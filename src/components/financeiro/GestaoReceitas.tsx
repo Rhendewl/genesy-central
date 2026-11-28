@@ -225,7 +225,7 @@ export function GestaoReceitas({ period }: { period: FinancialPeriod }) {
   const mensal = isFullMonth(period);
   const anterior = previousLabel(period);
 
-  const { revenues, isLoading, createRevenue, updateRevenue, deleteRevenue, markAsPaid } =
+  const { revenues, isLoading, createRevenue, updateRevenue, deleteRevenue, deleteOpenSaleRevenues, markAsPaid } =
     useReceitas(monthStart, monthEnd);
   const { revenues: prevRevenues } = useReceitas(prevStart, prevEnd);
   const { clients, assignableClients } = useAgencyClients();
@@ -370,9 +370,22 @@ export function GestaoReceitas({ period }: { period: FinancialPeriod }) {
   }, [modal.revenue, createRevenue, updateRevenue]);
 
   const handleDelete = useCallback(async (id: string) => {
-    if (deleting === id) { await deleteRevenue(id); setDeleting(null); }
-    else { setDeleting(id); setTimeout(() => setDeleting(null), 3000); }
+    if (deleting === id) {
+      setDeleting(null);
+      const result = await deleteRevenue(id);
+      if (result.error) toast.error(`Não foi possível excluir: ${result.error}`);
+    }
+    else { setDeleting(id); setTimeout(() => setDeleting(current => current === id ? null : current), 4000); }
   }, [deleting, deleteRevenue]);
+
+  // Receitas lançadas por uma venda do CRM: apaga de uma vez as parcelas em
+  // aberto daquela venda, inclusive as de outros meses. As já pagas ficam.
+  const handleDeleteSale = useCallback(async (leadId: string) => {
+    setDeleting(null);
+    const result = await deleteOpenSaleRevenues(leadId);
+    if (result.error) toast.error(`Não foi possível excluir as parcelas: ${result.error}`);
+    else toast.success(result.count === 1 ? "1 parcela em aberto excluída." : `${result.count} parcelas em aberto excluídas.`);
+  }, [deleteOpenSaleRevenues]);
 
   const handleMarkPaid = useCallback(async (id: string) => {
     const result = await markAsPaid(id, new Date().toISOString().split("T")[0]);
@@ -518,7 +531,7 @@ export function GestaoReceitas({ period }: { period: FinancialPeriod }) {
         {filtered.length > 0 && <div className="fin-mobile-ledger">{filtered.map(r => <article key={r.id}>
           <header><div><h3>{r.description}</h3><p>{(r.client as { name?: string } | undefined)?.name ?? "Sem cliente"} · {TYPE_CONFIG[r.type].label} · {PAYMENT_LABELS[r.payment_method]}</p></div><strong>{fmt(r.amount)}</strong></header>
           <div className="fin-entry-meta"><span className={STATUS_CONFIG[r.status].color}>{STATUS_CONFIG[r.status].label}</span><span>Lançado {format(parseISO(r.date), "dd/MM")}{r.paid_date ? ` · Recebido ${format(parseISO(r.paid_date), "dd/MM")}` : r.due_date ? ` · Vence ${format(parseISO(r.due_date), "dd/MM")}` : ""}</span></div>
-          <footer>{r.status !== "pago" && r.status !== "cancelado" && <button type="button" onClick={() => void handleMarkPaid(r.id)} aria-label={`Marcar ${r.description} como pago`}><Check size={15} />Receber</button>}<button type="button" onClick={() => setModal({ open: true, revenue: r })} aria-label={`Editar receita ${r.description}`}><Edit2 size={14} />Editar</button><button type="button" className="fin-entry-delete" onClick={() => void handleDelete(r.id)} aria-label={`Excluir receita ${r.description}`}><Trash2 size={14} />{deleting === r.id ? "Confirmar?" : "Excluir"}</button></footer>
+          <footer>{r.status !== "pago" && r.status !== "cancelado" && <button type="button" onClick={() => void handleMarkPaid(r.id)} aria-label={`Marcar ${r.description} como pago`}><Check size={15} />Receber</button>}<button type="button" onClick={() => setModal({ open: true, revenue: r })} aria-label={`Editar receita ${r.description}`}><Edit2 size={14} />Editar</button><button type="button" className="fin-entry-delete" onClick={() => void handleDelete(r.id)} aria-label={`Excluir receita ${r.description}`}><Trash2 size={14} />{deleting === r.id ? "Confirmar?" : "Excluir"}</button>{deleting === r.id && r.lead_id && <button type="button" className="fin-entry-delete" onClick={() => void handleDeleteSale(r.lead_id!)} aria-label={`Excluir todas as parcelas em aberto da venda ${r.description}`}><Trash2 size={14} />Todas em aberto</button>}</footer>
         </article>)}</div>}
         {filtered.length === 0 ? (
           <div className="p-12 text-center">
@@ -618,12 +631,21 @@ export function GestaoReceitas({ period }: { period: FinancialPeriod }) {
                               <Edit2 size={13} />
                             </button>
                             <button onClick={() => handleDelete(r.id)}
+                              aria-label={deleting === r.id ? `Confirmar exclusão de ${r.description}` : `Excluir receita ${r.description}`}
+                              title={deleting === r.id ? "Clique de novo para excluir" : "Excluir"}
                               className={cn("p-1.5 rounded-lg transition-colors",
                                 deleting === r.id
                                   ? "text-red-400 bg-red-400/10"
                                   : "text-[var(--silver)] hover:text-red-400 hover:bg-red-400/10")}>
                               <Trash2 size={13} />
                             </button>
+                            {deleting === r.id && r.lead_id && (
+                              <button onClick={() => void handleDeleteSale(r.lead_id!)}
+                                aria-label={`Excluir todas as parcelas em aberto da venda ${r.description}`}
+                                className="rounded-lg px-2 py-1 text-[11px] font-medium text-red-400 bg-red-400/10 hover:bg-red-400/20 transition-colors whitespace-nowrap">
+                                Todas em aberto
+                              </button>
+                            )}
                           </div>
                         </td>
                       </motion.tr>

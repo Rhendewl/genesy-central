@@ -3,7 +3,8 @@ import type { RevenueInstallment, SaleBilling } from "@/lib/crm/sale";
 
 export interface SaleRevenueParams {
   leadId: string;
-  leadName: string;
+  clientId: string;
+  clientName: string;
   productId: string;
   productName: string;
   billing: SaleBilling;
@@ -19,11 +20,6 @@ export interface SaleRevenueParams {
 export class FinanceRepository {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   constructor(private readonly db: SupabaseClient<any, any, any>) {}
-
-  async findLeadName(leadId: string): Promise<string | null> {
-    const { data } = await this.db.from("leads").select("name").eq("id", leadId).maybeSingle();
-    return (data as { name?: string } | null)?.name ?? null;
-  }
 
   /** true quando a venda deste lead já tem receitas ativas no Financeiro. */
   async hasActiveSaleRevenues(leadId: string): Promise<boolean> {
@@ -42,8 +38,8 @@ export class FinanceRepository {
     const rows = params.installments.map((installment) => ({
       type: recurring ? "mensalidade" : "outro",
       description: recurring
-        ? `${params.productName} · ${params.leadName} (${installment.index}/${installment.total})`
-        : `${params.productName} · ${params.leadName}`,
+        ? `${params.productName} · ${params.clientName} (${installment.index}/${installment.total})`
+        : `${params.productName} · ${params.clientName}`,
       amount: installment.amount,
       date: installment.dueDate,
       due_date: installment.dueDate,
@@ -52,6 +48,7 @@ export class FinanceRepository {
       status: "pendente",
       is_recurring: recurring,
       notes: "Lançada pelo CRM ao registrar a venda.",
+      client_id: params.clientId,
       lead_id: params.leadId,
       crm_product_id: params.productId,
     }));

@@ -18,7 +18,8 @@ import { LeadRepository, type CreateLeadParams } from "./repositories/lead-repos
 import { PipelineRepository } from "./repositories/pipeline-repository";
 import { ProductRepository } from "./repositories/product-repository";
 import { FinanceRepository } from "./repositories/finance-repository";
-import { buildRevenueSchedule, todayInFortaleza, type CrmProduct, type SaleInput } from "./sale";
+import { ClientRepository, type SaleClient } from "./repositories/client-repository";
+import { buildRevenueSchedule, todayInFortaleza, type CrmProduct, type RevenueInstallment, type SaleInput } from "./sale";
 import { LeadScoreEngine } from "./lead-score-engine";
 
 export interface MoveLeadOptions {
@@ -38,6 +39,10 @@ export interface MoveLeadResult {
   productCreated?: boolean;
   /** Lançamento no Financeiro, quando a venda pediu. */
   finance?: SaleFinanceResult | null;
+  /** Cliente da agência ligado à venda. */
+  client?: SaleClient | null;
+  /** true quando o cliente foi cadastrado agora, pela venda. */
+  clientCreated?: boolean;
 }
 
 export interface SaleFinanceResult {
@@ -71,6 +76,7 @@ export class LeadService {
   private readonly pipelines: PipelineRepository;
   private readonly products:  ProductRepository;
   private readonly finance:   FinanceRepository;
+  private readonly clients:   ClientRepository;
   private readonly bus:       EventBus<DomainEventType>;
 
   constructor(
@@ -82,6 +88,7 @@ export class LeadService {
     this.pipelines = new PipelineRepository(db);
     this.products  = new ProductRepository(db);
     this.finance   = new FinanceRepository(db);
+    this.clients   = new ClientRepository(db);
     this.bus       = bus ?? getPlatformEventBus();
   }
 
@@ -155,6 +162,9 @@ export class LeadService {
     const sale = targetStage.is_won ? options?.sale ?? null : null;
     let saleProduct: CrmProduct | null = null;
     let productCreated = false;
+    let saleClient: SaleClient | null = null;
+    let clientCreated = false;
+    let schedule: RevenueInstallment[] = [];
     if (sale) {
       try {
         if (sale.productId) {
@@ -165,11 +175,42 @@ export class LeadService {
           saleProduct = resolved.product;
           productCreated = resolved.created;
         }
-        await this.leads.recordSale(leadId, { productId: saleProduct.id, value: sale.value, billing: sale.billing ?? null });
+        const context = await this.leads.findSaleContext(leadId);
+        if (!context) return { ok: false, error: "Lead não encontrado", fromStageId: null };
+        schedule = buildRevenueSchedule(sale, todayInFortaleza());
+
+        if (sale.clientId) {
+          saleClient = await this.clients.findById(sale.clientId);
+          if (!saleClient) return { ok: false, error: "Cliente não encontrado", fromStageId: null };
+        } else if (sale.clientName) {
+          const first = schedule[0].dueDate;
+          const monthly = sale.billing === "mensal";
+          const resolved = await this.clients.findOrCreate({
+            name: sale.clientName,
+            companyType: context.perfil === "corretor" || context.perfil === "imobiliaria" || context.perfil === "construtora" ? context.perfil : "outro",
+            monthlyFee: monthly ? sale.value : 0,
+            contractStart: first,
+            contractEnd: monthly ? schedule[schedule.length - 1].dueDate : null,
+            paymentDay: Number(first.slice(8, 10)),
+            contactName: context.name,
+            contactPhone: context.contact || null,
+            contactEmail: context.email || null,
+          });
+          saleClient = resolved.client;
+          clientCreated = resolved.created;
+        }
+
+        await this.leads.recordSale(leadId, {
+          productId: saleProduct.id,
+          value: sale.value,
+          billing: sale.billing ?? null,
+          clientId: saleClient?.id ?? null,
+        });
       } catch (err) {
         const msg = err instanceof Error ? err.message : "";
         if (msg === "LEAD_NOT_FOUND") return { ok: false, error: "Lead não encontrado", fromStageId: null };
         if (msg === "PRODUCT_NAME_REQUIRED") return { ok: false, error: "Informe o que foi vendido", fromStageId: null };
+        if (msg === "CLIENT_NAME_REQUIRED") return { ok: false, error: "Informe o cliente", fromStageId: null };
         console.error("[LeadService.moveLead] Falha ao registrar a venda:", err);
         return { ok: false, error: "Não foi possível registrar a venda", fromStageId: null };
       }
@@ -256,26 +297,35 @@ export class LeadService {
 
     // 6. Financeiro: só depois do move confirmado. Uma falha aqui não desfaz a
     //    venda; a tela avisa para lançar à mão.
-    const finance = sale?.addToFinance && saleProduct
-      ? await this.launchSaleRevenues(leadId, saleProduct, sale)
+    const finance = sale?.addToFinance && saleProduct && saleClient
+      ? await this.launchSaleRevenues(leadId, saleProduct, saleClient, sale, schedule)
       : null;
 
-    return { ok: true, error: null, fromStageId: fromStageId ?? null, product: saleProduct, productCreated, finance };
+    return {
+      ok: true, error: null, fromStageId: fromStageId ?? null,
+      product: saleProduct, productCreated, client: saleClient, clientCreated, finance,
+    };
   }
 
-  private async launchSaleRevenues(leadId: string, product: CrmProduct, sale: SaleInput): Promise<SaleFinanceResult> {
+  private async launchSaleRevenues(
+    leadId: string,
+    product: CrmProduct,
+    client: SaleClient,
+    sale: SaleInput,
+    schedule: RevenueInstallment[],
+  ): Promise<SaleFinanceResult> {
     try {
       if (await this.finance.hasActiveSaleRevenues(leadId)) {
         return { created: 0, alreadyLaunched: true, error: null };
       }
-      const leadName = (await this.finance.findLeadName(leadId)) ?? "Lead";
       const created = await this.finance.createSaleRevenues({
         leadId,
-        leadName,
+        clientId: client.id,
+        clientName: client.name,
         productId: product.id,
         productName: product.name,
         billing: sale.billing ?? "unico",
-        installments: buildRevenueSchedule(sale, todayInFortaleza()),
+        installments: schedule,
       });
       return { created, alreadyLaunched: false, error: null };
     } catch (err) {

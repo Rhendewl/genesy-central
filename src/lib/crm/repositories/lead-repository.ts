@@ -165,10 +165,23 @@ export class LeadRepository {
   }
 
   /** Grava o produto e o valor da venda no lead. Lança LEAD_NOT_FOUND se o lead não existir ou não for visível. */
-  async recordSale(leadId: string, sale: { productId: string; value: number; billing: "mensal" | "unico" | null }): Promise<void> {
+  /** Nome, contato e perfil do lead, usados para cadastrar o cliente da venda. */
+  async findSaleContext(leadId: string): Promise<{ name: string; contact: string | null; email: string | null; perfil: string | null } | null> {
+    const { data } = await this.db
+      .from("leads")
+      .select("name, contact, email, perfil")
+      .eq("id", leadId)
+      .maybeSingle();
+    return (data as { name: string; contact: string | null; email: string | null; perfil: string | null } | null) ?? null;
+  }
+
+  async recordSale(
+    leadId: string,
+    sale: { productId: string; value: number; billing: "mensal" | "unico" | null; clientId: string | null },
+  ): Promise<void> {
     const { data, error } = await this.db
       .from("leads")
-      .update({ product_id: sale.productId, deal_value: sale.value, sale_billing: sale.billing })
+      .update({ product_id: sale.productId, deal_value: sale.value, sale_billing: sale.billing, agency_client_id: sale.clientId })
       .eq("id", leadId)
       .select("id")
       .maybeSingle();

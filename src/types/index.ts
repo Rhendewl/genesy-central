@@ -101,6 +101,8 @@ export interface Lead {
   product_id?: string | null;
   /** "mensal": deal_value é o valor do mês. "unico": valor total do contrato. */
   sale_billing?: "mensal" | "unico" | null;
+  /** Cliente da agência ligado à venda (agency_clients). */
+  agency_client_id?: string | null;
   entered_at: string;
   /** Original arrival instant. Null means historical time is unknown. */
   received_at?: string | null;
@@ -352,6 +354,8 @@ export interface Revenue {
   is_recurring: boolean;
   recurring_id: string | null;
   notes: string | null;
+  /** Lead do CRM cuja venda gerou esta receita. */
+  lead_id?: string | null;
   created_at: string;
   updated_at: string;
   client?: AgencyClient;

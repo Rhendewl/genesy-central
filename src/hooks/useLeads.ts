@@ -17,6 +17,7 @@ import { sortLeadsByRecentActivity } from "@/lib/crm/lead-order";
 import type { CrmProduct, SaleInput } from "@/lib/crm/sale";
 import type { SaleFinanceResult } from "@/lib/crm/lead-service";
 import { notifyCrmProductsChanged } from "@/hooks/useCrmProducts";
+import { notifyClientsChanged } from "@/lib/client-events";
 import { applyLeadStageRealtimeMessage, parseLeadStageRealtimeMessage, type LeadStageRealtimeMessage } from "@/lib/crm/lead-realtime";
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -327,7 +328,11 @@ export function useLeads(dateFilter?: DateFilter | null) {
     targetStageId: string,
     note?: string,
     sale?: SaleInput | null,
-  ): Promise<{ ok: boolean; requireNote: boolean; error: string | null; product?: CrmProduct | null; finance?: SaleFinanceResult | null }> {
+  ): Promise<{
+    ok: boolean; requireNote: boolean; error: string | null;
+    product?: CrmProduct | null; finance?: SaleFinanceResult | null;
+    client?: { id: string; name: string } | null; clientCreated?: boolean;
+  }> {
     const previousLead = leads.find((l) => l.id === id);
     const prevStageId = previousLead?.stage_id ?? null;
     const previousUpdatedAt = previousLead?.updated_at;
@@ -388,13 +393,21 @@ export function useLeads(dateFilter?: DateFilter | null) {
       }
 
       if (sale) {
-        const json = await res.json().catch(() => ({})) as { product?: CrmProduct | null; productCreated?: boolean; finance?: SaleFinanceResult | null };
+        const json = await res.json().catch(() => ({})) as {
+          product?: CrmProduct | null; productCreated?: boolean; finance?: SaleFinanceResult | null;
+          client?: { id: string; name: string } | null; clientCreated?: boolean;
+        };
         const product = json.product ?? null;
-        if (product) {
-          setLeads((prev) => prev.map((l) => (l.id === id ? { ...l, product_id: product.id } : l)));
-          if (json.productCreated) notifyCrmProductsChanged();
-        }
-        return { ok: true, requireNote: false, error: null, product, finance: json.finance ?? null };
+        const client = json.client ?? null;
+        setLeads((prev) => prev.map((l) => (l.id === id
+          ? { ...l, product_id: product?.id ?? l.product_id ?? null, agency_client_id: client?.id ?? l.agency_client_id ?? null }
+          : l)));
+        if (json.productCreated) notifyCrmProductsChanged();
+        if (json.clientCreated && client) notifyClientsChanged(client.id, "created");
+        return {
+          ok: true, requireNote: false, error: null, product, finance: json.finance ?? null,
+          client, clientCreated: json.clientCreated === true,
+        };
       }
 
       return { ok: true, requireNote: false, error: null };
