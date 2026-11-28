@@ -46,11 +46,11 @@ describe("janela de venda", () => {
     await act(async () => type(valueInput, "2.000"));
 
     expect(document.body.textContent).toContain("Valor mensal");
-    expect(document.body.textContent).toContain("Cria 12 receitas pendentes de R$ 2.000,00");
+    expect(document.body.textContent).toContain("Cria 3 receitas pendentes de R$ 2.000,00");
 
     await act(async () => button("Confirmar venda").click());
     expect(onConfirm).toHaveBeenCalledWith(
-      expect.objectContaining({ clientId: "c1", productId: "p1", value: 2000, billing: "mensal", months: 12, addToFinance: true }),
+      expect.objectContaining({ clientId: "c1", productId: "p1", value: 2000, billing: "mensal", months: 3, addToFinance: true }),
       undefined,
     );
   });

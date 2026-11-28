@@ -53,3 +53,7 @@ CREATE INDEX IF NOT EXISTS revenues_lead_idx
   ON public.revenues (lead_id) WHERE lead_id IS NOT NULL;
 
 COMMIT;
+
+-- O Supabase self-host guarda a estrutura do banco em cache; sem isto a API
+-- não enxerga as colunas novas até reiniciar.
+NOTIFY pgrst, 'reload schema';
