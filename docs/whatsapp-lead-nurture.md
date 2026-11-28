@@ -1,6 +1,6 @@
 # WhatsApp para leads de landing page (AstraCalls)
 
-Lead que preenche o formulário do **Guia do Impulsionar** (`genesycompany.com/impulsionar`) recebe o PDF no WhatsApp em até 1 minuto, enviado pelo número conectado no AstraCalls (`app.otomatic.com.br`).
+Lead que preenche o formulário do **Guia do Impulsionar** (`genesycompany.com/impulsionar`) recebe o PDF no WhatsApp em até 1 minuto, enviado pelo número conectado no AstraCalls (API em `https://api.genesycompany.com`; o painel em `app.otomatic.com.br` usa essa API).
 
 ## Sequência
 
@@ -55,8 +55,8 @@ Para pausar os antigos: `WHATSAPP_BACKLOG_DAILY_LIMIT=0`. Para tirar alguém da 
 
 | Variável | Valor |
 |---|---|
-| `ASTRACALLS_URL` | `https://app.otomatic.com.br` |
-| `ASTRACALLS_API_KEY` | API key do AstraCalls |
+| `ASTRACALLS_URL` | `https://api.genesycompany.com` (a URL de API salva no login do painel, não o endereço do painel) |
+| `ASTRACALLS_API_KEY` | API key do AstraCalls (a mesma do login do painel), marcada como Literal no Coolify |
 | `ASTRACALLS_SESSION_ID` | id da sessão do número que envia |
 | `ASTRACALLS_WEBHOOK_SECRET` | segredo aleatório (assina o webhook) |
 | `WHATSAPP_NURTURE_ENABLED` | `true` liga; qualquer outro valor desliga tudo |

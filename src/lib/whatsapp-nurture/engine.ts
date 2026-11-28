@@ -205,6 +205,25 @@ async function processSequence(db: Db, client: AstraCallsClient, row: SequenceRo
   return "sent" as const;
 }
 
+/**
+ * Reserva a sequência para este worker (trava de 3 min). Duas consultas simples em vez de um
+ * filtro "or" com data: o PostgREST não aceita o horário ISO sem aspas dentro do or(),
+ * e a reserva falhava sem erro.
+ */
+async function claimSequence(db: Db, id: string) {
+  const lockUntil = new Date(Date.now() + 3 * 60_000).toISOString();
+  const free = await db.from(TABLE).update({ processing_until: lockUntil })
+    .eq("id", id).eq("status", "active").is("processing_until", null)
+    .select("id").maybeSingle();
+  if (free.error) throw new Error(free.error.message);
+  if (free.data) return true;
+  const stale = await db.from(TABLE).update({ processing_until: lockUntil })
+    .eq("id", id).eq("status", "active").lt("processing_until", new Date().toISOString())
+    .select("id").maybeSingle();
+  if (stale.error) throw new Error(stale.error.message);
+  return Boolean(stale.data);
+}
+
 export async function runWhatsappNurture(db: Db, options: { now?: Date; limit?: number; client?: AstraCallsClient; typingPause?: boolean } = {}): Promise<NurtureRunResult> {
   const now = options.now ?? new Date();
   const result: NurtureRunResult = { enabled: nurtureEnabled(), released: 0, processed: 0, sent: 0, failed: 0, invalid: 0, postponed: 0 };
@@ -230,12 +249,7 @@ export async function runWhatsappNurture(db: Db, options: { now?: Date; limit?: 
   if (error) throw new Error(error.message);
 
   for (const row of (due ?? []) as SequenceRow[]) {
-    const lockUntil = new Date(Date.now() + 3 * 60_000).toISOString();
-    const { data: claimed } = await db.from(TABLE).update({ processing_until: lockUntil })
-      .eq("id", row.id).eq("status", "active")
-      .or(`processing_until.is.null,processing_until.lt.${new Date().toISOString()}`)
-      .select("id").maybeSingle();
-    if (!claimed) continue;
+    if (!(await claimSequence(db, row.id))) continue;
     result.processed += 1;
     try {
       const outcome = await processSequence(db, client, row, now, restricted, options.typingPause !== false);
