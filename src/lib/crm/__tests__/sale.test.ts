@@ -64,8 +64,8 @@ describe("validateSaleInput", () => {
       .toMatchObject({ productId: "p1", productName: null, clientId: "c1", clientName: null, value: 10.01, billing: "unico", months: null });
   });
 
-  it("usa 12 meses por padrão no mensal e recusa duração fora do limite", () => {
-    expect(validateSaleInput({ productName: "X", clientName: "C", value: 10, billing: "mensal" }).sale?.months).toBe(12);
+  it("usa 3 meses por padrão no mensal e recusa duração fora do limite", () => {
+    expect(validateSaleInput({ productName: "X", clientName: "C", value: 10, billing: "mensal" }).sale?.months).toBe(3);
     expect(validateSaleInput({ productName: "X", clientName: "C", value: 10, billing: "mensal", months: 0 }).error).toMatch(/1 a 60/);
     expect(validateSaleInput({ productName: "X", clientName: "C", value: 10, billing: "anual" }).error).toBe("Forma de pagamento inválida");
   });

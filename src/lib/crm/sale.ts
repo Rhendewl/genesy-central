@@ -10,7 +10,7 @@ export const PRODUCT_NAME_MAX = 80;
 export const CLIENT_NAME_MAX = 120;
 export const SALE_VALUE_MAX = 1_000_000_000;
 export const CONTRACT_MONTHS_MAX = 60;
-export const CONTRACT_MONTHS_DEFAULT = 12;
+export const CONTRACT_MONTHS_DEFAULT = 3;
 
 /** Mensal: o valor se repete todo mês. Único: o contrato é pago de uma vez. */
 export type SaleBilling = "mensal" | "unico";
