@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { crmSourceFor, resolveSite, siteCors, syncSiteLead } from "@/lib/site-analytics";
 import { parsePixelInput, recordPixelEvent } from "@/lib/site-meta-pixel";
+import { enqueueSiteLeadNurture } from "@/lib/whatsapp-nurture/engine";
 type Params = { params: Promise<{ siteKey: string }> };
 type LeadBody = { token?: string; name?: string; phone?: string; email?: string; profile?: string; monthly_vgv?: string; website?: string; pixel?: unknown };
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
@@ -24,6 +25,11 @@ export async function POST(req: NextRequest, { params }: Params) {
   }).select("id").single();
   if (error) return NextResponse.json({ error: error.message }, { status: 500, headers: siteCors(req) });
   const sync = await syncSiteLead(lead.id);
+  // WhatsApp (AstraCalls): páginas com material entram na fila de envio imediato. Não bloqueia o cadastro.
+  await enqueueSiteLeadNurture(db, {
+    siteKey, userId: site.user_id, crmLeadId: sync.crmLeadId ?? null, siteLeadId: lead.id,
+    name: body.name, phone: body.phone,
+  });
   // Pixel do Facebook: registra o Lead do navegador e envia pela API de Conversões com o contato (criptografado).
   const pixel = parsePixelInput(body.pixel);
   if (pixel && pixel.event === "Lead") {
