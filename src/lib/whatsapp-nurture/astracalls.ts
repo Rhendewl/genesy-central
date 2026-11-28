@@ -1,4 +1,5 @@
-// Cliente mínimo da API do AstraCalls (WhatsApp). Documentação: <ASTRACALLS_URL>/api-docs.html
+// Cliente mínimo da API do AstraCalls (WhatsApp). Documentação: https://app.otomatic.com.br/api-docs.html
+// ASTRACALLS_URL é a URL de API do login do painel (hoje https://api.genesycompany.com).
 // Variáveis: ASTRACALLS_URL, ASTRACALLS_API_KEY, ASTRACALLS_SESSION_ID.
 
 export class AstraCallsError extends Error {
