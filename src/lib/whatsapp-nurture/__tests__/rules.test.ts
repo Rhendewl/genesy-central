@@ -1,7 +1,7 @@
 import { createHmac } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import {
-  backlogGapMs, documentCaption, experienceQuestion, firstName, followUpMessage, isBusinessTime,
+  backlogGapMs, documentCaption, parseGapRange, experienceQuestion, firstName, followUpMessage, isBusinessTime,
   nextBusinessTime, nextStepAt, normalizeBrazilPhone, normalizePerfil, parseInboundMessage, phoneMatchKey,
   startOfLocalDay,
 } from "../rules";
@@ -53,6 +53,19 @@ describe("horário comercial (Fortaleza)", () => {
     expect(nextStepAt(1, at("2026-11-30T23:33:00Z"))?.toISOString()).toBe("2026-12-02T12:00:00.000Z"); // ter 20h33 → qua 9h
     expect(nextStepAt(1, at("2026-11-30T15:00:00Z"))?.toISOString()).toBe("2026-12-01T15:00:00.000Z");
     expect(nextStepAt(2, at("2026-11-30T15:00:00Z"))).toBeNull();
+  });
+
+  it("lê o intervalo configurado e cai no padrão se for inválido", () => {
+    expect(parseGapRange("4-6")).toEqual({ min: 4, max: 6 });
+    expect(parseGapRange(" 3 - 3 ")).toEqual({ min: 3, max: 3 });
+    expect(parseGapRange("")).toEqual({ min: 9, max: 16 });
+    expect(parseGapRange("6-4")).toEqual({ min: 9, max: 16 });
+    expect(parseGapRange("0-5")).toEqual({ min: 9, max: 16 });
+    for (const id of ["a", "b", "c", "0f8e"]) {
+      const gap = backlogGapMs(id, { min: 4, max: 6 }) / 60_000;
+      expect(gap).toBeGreaterThanOrEqual(4);
+      expect(gap).toBeLessThanOrEqual(6);
+    }
   });
 
   it("intervalo entre leads antigos fica entre 9 e 16 minutos", () => {

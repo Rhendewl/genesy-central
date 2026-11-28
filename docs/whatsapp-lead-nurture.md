@@ -22,7 +22,7 @@ Lead que preenche o formulário do **Guia do Impulsionar** (`genesycompany.com/i
 Entram com `status = 'queued'` e `origin = 'antigo'`. A cada minuto o worker libera no máximo um, se:
 - estiver entre 9h e 19h (qualquer dia);
 - o limite do dia não foi atingido (`WHATSAPP_BACKLOG_DAILY_LIMIT`, padrão 25);
-- passou o intervalo desde o último (9 a 16 min, varia por lead);
+- passou o intervalo desde o último (padrão 9 a 16 min, varia por lead; ajustável em `WHATSAPP_BACKLOG_GAP_MINUTES`, ex.: `4-6`);
 - o AstraCalls não indica restrição do número (`/restriction-status`). Com restrição, mensagens para quem nunca respondeu podem sumir sem aviso.
 
 Para enfileirar os leads antigos do guia (rodar no SQL do Supabase depois de conferir a prévia):
@@ -61,6 +61,7 @@ Para pausar os antigos: `WHATSAPP_BACKLOG_DAILY_LIMIT=0`. Para tirar alguém da 
 | `ASTRACALLS_WEBHOOK_SECRET` | segredo aleatório (assina o webhook) |
 | `WHATSAPP_NURTURE_ENABLED` | `true` liga; qualquer outro valor desliga tudo |
 | `WHATSAPP_BACKLOG_DAILY_LIMIT` | opcional, padrão 25 |
+| `WHATSAPP_BACKLOG_GAP_MINUTES` | opcional, intervalo entre leads antigos em minutos, padrão `9-16` |
 
 - Migration: `supabase/migrations/20261128160000_whatsapp_lead_nurture.sql` (tabelas, funções de telefone e cron `whatsapp-nurture-tick` a cada minuto via `pg_cron`/`pg_net`, mesmo segredo do Vault dos outros workers).
 - O webhook `https://dash.genesycompany.com/api/whatsapp/astracalls/webhook` é cadastrado sozinho no AstraCalls na primeira rodada do worker (em `/webhooks`, sem mexer no webhook `default`), só com o evento `message`.
