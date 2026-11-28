@@ -7,6 +7,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 export const PRODUCT_NAME_MAX = 80;
+export const CLIENT_NAME_MAX = 120;
 export const SALE_VALUE_MAX = 1_000_000_000;
 export const CONTRACT_MONTHS_MAX = 60;
 export const CONTRACT_MONTHS_DEFAULT = 12;
@@ -24,6 +25,9 @@ export interface CrmProduct {
 export interface SaleInput {
   productId?: string | null;
   productName?: string | null;
+  /** Cliente da agência (agency_clients). Nome novo é cadastrado na confirmação. */
+  clientId?: string | null;
+  clientName?: string | null;
   /** Valor mensal (billing "mensal") ou valor total (billing "unico"). */
   value: number;
   billing?: SaleBilling;
@@ -46,7 +50,11 @@ export interface RevenueInstallment {
 
 /** Espaços repetidos viram um só; pontas são removidas. */
 export function normalizeProductName(name: string): string {
-  return name.replace(/\s+/g, " ").trim().slice(0, PRODUCT_NAME_MAX);
+  return normalizeName(name, PRODUCT_NAME_MAX);
+}
+
+export function normalizeName(name: string, max: number): string {
+  return name.replace(/\s+/g, " ").trim().slice(0, max);
 }
 
 /** Chave usada para comparar nomes sem diferenciar maiúsculas nem espaços extras. */
@@ -138,6 +146,10 @@ export function validateSaleInput(input: unknown): { sale: SaleInput | null; err
   const productName = typeof raw.productName === "string" ? normalizeProductName(raw.productName) : "";
   if (!productId && !productName) return { sale: null, error: "Informe o que foi vendido" };
 
+  const clientId = typeof raw.clientId === "string" && raw.clientId.trim() ? raw.clientId.trim() : null;
+  const clientName = typeof raw.clientName === "string" ? normalizeName(raw.clientName, CLIENT_NAME_MAX) : "";
+  if (!clientId && !clientName) return { sale: null, error: "Informe o cliente" };
+
   const billing: SaleBilling = raw.billing === "mensal" ? "mensal" : "unico";
   if (raw.billing !== undefined && raw.billing !== "mensal" && raw.billing !== "unico") {
     return { sale: null, error: "Forma de pagamento inválida" };
@@ -163,6 +175,8 @@ export function validateSaleInput(input: unknown): { sale: SaleInput | null; err
     sale: {
       productId,
       productName: productId ? null : productName,
+      clientId,
+      clientName: clientId ? null : clientName,
       value: Math.round(value * 100) / 100,
       billing,
       months,

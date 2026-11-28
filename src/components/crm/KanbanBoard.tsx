@@ -40,6 +40,7 @@ import { isAdministrativeMember } from "@/lib/user-access";
 import { Button } from "@/components/ui/button";
 import { SaleDialog, type PendingSale } from "./SaleDialog";
 import { useCrmProducts } from "@/hooks/useCrmProducts";
+import { useAgencyClients } from "@/hooks/useAgencyClients";
 import { formatBrl, type SaleInput } from "@/lib/crm/sale";
 import type { SaleFinanceResult } from "@/lib/crm/lead-service";
 
@@ -101,6 +102,7 @@ export function KanbanBoard() {
     isLoading: pipelinesLoading,
   } = usePipelines();
   const { products, isLoading: productsLoading } = useCrmProducts();
+  const { assignableClients } = useAgencyClients();
   const { member, isOwner } = useCurrentMember();
   const hasFullCrmAccess = isAdministrativeMember(member, isOwner === true);
   const { preferences, updatePreferences } = useCrmViewPreferences(member?.id);
@@ -189,9 +191,9 @@ export function KanbanBoard() {
       if (!result.ok) return { ok: false, error: result.error ?? "Não foi possível registrar a venda" };
       const productName = result.product?.name ?? sale.productName ?? "Venda";
       const suffix = sale.billing === "mensal" ? "/mês" : "";
-      toast.success(`Venda registrada: ${productName} · R$ ${formatBrl(sale.value)}${suffix}`, {
-        description: financeMessage(result.finance ?? null),
-      });
+      const clientNote = result.clientCreated && result.client ? `Cliente ${result.client.name} cadastrado em Clientes.` : null;
+      const description = [financeMessage(result.finance ?? null), clientNote].filter(Boolean).join(" ") || undefined;
+      toast.success(`Venda registrada: ${productName} · R$ ${formatBrl(sale.value)}${suffix}`, { description });
       if (result.finance?.error) toast.error(`${result.finance.error}. Lance a receita à mão no Financeiro.`);
       finishSale({ ok: true, requireNote: false, error: null });
       return { ok: true };
@@ -703,6 +705,7 @@ export function KanbanBoard() {
           key={`${pendingSale.lead.id}-${pendingSale.stage.id}`}
           pending={pendingSale}
           products={products}
+          clients={assignableClients}
           productsLoading={productsLoading}
           onConfirm={confirmSale}
           onCancel={cancelSale}

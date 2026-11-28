@@ -39,5 +39,7 @@ export async function PATCH(req: NextRequest, { params }: Params) {
     product: result.product ?? null,
     productCreated: result.productCreated === true,
     finance: result.finance ?? null,
+    client: result.client ?? null,
+    clientCreated: result.clientCreated === true,
   });
 }

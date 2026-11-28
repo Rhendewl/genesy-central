@@ -51,26 +51,27 @@ describe("validateSaleInput", () => {
   });
 
   it("exige valor positivo", () => {
-    expect(validateSaleInput({ productName: "X", value: 0 }).error).toBe("Informe o valor da venda");
+    expect(validateSaleInput({ productName: "X", clientName: "C", value: 0 }).error).toBe("Informe o valor da venda");
   });
 
   it("exige produto", () => {
-    expect(validateSaleInput({ value: 10 }).error).toBe("Informe o que foi vendido");
+    expect(validateSaleInput({ clientName: "C", value: 10 }).error).toBe("Informe o que foi vendido");
+    expect(validateSaleInput({ productName: "X", value: 10 }).error).toBe("Informe o cliente");
   });
 
   it("prefere o id quando vem id e nome", () => {
-    expect(validateSaleInput({ productId: "p1", productName: "X", value: 10.005 }).sale)
-      .toMatchObject({ productId: "p1", productName: null, value: 10.01, billing: "unico", months: null });
+    expect(validateSaleInput({ productId: "p1", productName: "X", clientId: "c1", clientName: "Y", value: 10.005 }).sale)
+      .toMatchObject({ productId: "p1", productName: null, clientId: "c1", clientName: null, value: 10.01, billing: "unico", months: null });
   });
 
   it("usa 12 meses por padrão no mensal e recusa duração fora do limite", () => {
-    expect(validateSaleInput({ productName: "X", value: 10, billing: "mensal" }).sale?.months).toBe(12);
-    expect(validateSaleInput({ productName: "X", value: 10, billing: "mensal", months: 0 }).error).toMatch(/1 a 60/);
-    expect(validateSaleInput({ productName: "X", value: 10, billing: "anual" }).error).toBe("Forma de pagamento inválida");
+    expect(validateSaleInput({ productName: "X", clientName: "C", value: 10, billing: "mensal" }).sale?.months).toBe(12);
+    expect(validateSaleInput({ productName: "X", clientName: "C", value: 10, billing: "mensal", months: 0 }).error).toMatch(/1 a 60/);
+    expect(validateSaleInput({ productName: "X", clientName: "C", value: 10, billing: "anual" }).error).toBe("Forma de pagamento inválida");
   });
 
   it("recusa data de vencimento inválida", () => {
-    expect(validateSaleInput({ productName: "X", value: 10, firstDueDate: "30/11/2026" }).error).toMatch(/vencimento/);
+    expect(validateSaleInput({ productName: "X", clientName: "C", value: 10, firstDueDate: "30/11/2026" }).error).toMatch(/vencimento/);
   });
 });
 
@@ -96,8 +97,9 @@ describe("receitas da venda", () => {
 
 type Row = Record<string, unknown>;
 
-function fakeDb(state: { stage: Row; products: Row[]; lead: Row | null; revenues?: Row[] }) {
+function fakeDb(state: { stage: Row; products: Row[]; lead: Row | null; revenues?: Row[]; clients?: Row[] }) {
   state.revenues ??= [];
+  state.clients ??= [];
   const writes: { table: string; op: string }[] = [];
 
   function query(table: string) {
@@ -117,6 +119,16 @@ function fakeDb(state: { stage: Row; products: Row[]; lead: Row | null; revenues
         return state.products.filter((p) =>
           (filters.id === undefined || p.id === filters.id) &&
           (ilike === null || String(p.name).toLowerCase() === ilike.toLowerCase()));
+      }
+      if (table === "agency_clients") {
+        if (op === "insert") {
+          const created = { id: `c${state.clients!.length + 1}`, ...(payload as Row) };
+          state.clients!.push(created);
+          return [created];
+        }
+        return state.clients!.filter((c) =>
+          (filters.id === undefined || c.id === filters.id) &&
+          (ilike === null || String(c.name).toLowerCase() === ilike.toLowerCase()));
       }
       if (table === "revenues") {
         if (op === "insert") {
@@ -172,7 +184,7 @@ describe("LeadService.moveLead com venda", () => {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const service = new LeadService(db as any, bus as any);
 
-    const result = await service.moveLead("l1", "s-won", { movedBy: "u1", sale: { productName: "Serviço Genesy", value: 2000 } });
+    const result = await service.moveLead("l1", "s-won", { movedBy: "u1", sale: { productName: "Serviço Genesy", clientName: "Construtora Alfa", value: 2000 } });
 
     expect(result.ok).toBe(true);
     expect(result.productCreated).toBe(true);
@@ -187,7 +199,7 @@ describe("LeadService.moveLead com venda", () => {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const service = new LeadService(db as any, bus as any);
 
-    const result = await service.moveLead("l1", "s-won", { sale: { productName: "serviço genesy", value: 1500 } });
+    const result = await service.moveLead("l1", "s-won", { sale: { productName: "serviço genesy", clientName: "Alfa", value: 1500 } });
 
     expect(result.ok).toBe(true);
     expect(result.productCreated).toBe(false);
@@ -201,20 +213,20 @@ describe("LeadService.moveLead com venda", () => {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const service = new LeadService(db as any, bus as any);
 
-    const result = await service.moveLead("l1", "s-won", { sale: { productId: "nao-existe", value: 100 } });
+    const result = await service.moveLead("l1", "s-won", { sale: { productId: "nao-existe", clientName: "Alfa", value: 100 } });
 
     expect(result).toMatchObject({ ok: false, error: "Produto não encontrado" });
     expect(db.rpc).not.toHaveBeenCalled();
   });
 
   it("lança uma receita pendente por mês no Financeiro", async () => {
-    const state = { stage: wonStage(), products: [] as Row[], lead: { id: "l1", name: "Construtora Alfa" } as Row, revenues: [] as Row[] };
+    const state = { stage: wonStage(), products: [] as Row[], lead: { id: "l1", name: "Construtora Alfa", contact: "85999990000", perfil: "construtora" } as Row, revenues: [] as Row[], clients: [] as Row[] };
     const { db } = fakeDb(state);
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const service = new LeadService(db as any, bus as any);
 
     const result = await service.moveLead("l1", "s-won", {
-      sale: { productName: "Serviço Genesy", value: 2000, billing: "mensal", months: 3, addToFinance: true, firstDueDate: "2026-12-10" },
+      sale: { productName: "Serviço Genesy", clientName: "Construtora Alfa", value: 2000, billing: "mensal", months: 3, addToFinance: true, firstDueDate: "2026-12-10" },
     });
 
     expect(result.finance).toEqual({ created: 3, alreadyLaunched: false, error: null });
@@ -223,7 +235,26 @@ describe("LeadService.moveLead com venda", () => {
       type: "mensalidade", is_recurring: true, status: "pendente", amount: 2000,
       date: "2026-12-10", lead_id: "l1", description: "Serviço Genesy · Construtora Alfa (1/3)",
     });
-    expect(state.lead).toMatchObject({ sale_billing: "mensal" });
+    expect(state.lead).toMatchObject({ sale_billing: "mensal", agency_client_id: "c1" });
+    expect(result.clientCreated).toBe(true);
+    expect(state.clients[0]).toMatchObject({
+      name: "Construtora Alfa", monthly_fee: 2000, payment_day: 10,
+      contract_start: "2026-12-10", contract_end: "2027-02-10", company_type: "construtora",
+    });
+    expect(state.revenues[0]).toMatchObject({ client_id: "c1" });
+  });
+
+  it("reaproveita o cliente existente pelo nome", async () => {
+    const state = { stage: wonStage(), products: [] as Row[], lead: { id: "l1", name: "Maria" } as Row, revenues: [] as Row[], clients: [{ id: "c7", name: "Imobiliária Beta" }] as Row[] };
+    const { db } = fakeDb(state);
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const service = new LeadService(db as any, bus as any);
+
+    const result = await service.moveLead("l1", "s-won", { sale: { productName: "X", clientName: "imobiliária beta", value: 900, billing: "unico", addToFinance: true } });
+
+    expect(result).toMatchObject({ ok: true, clientCreated: false, client: { id: "c7" } });
+    expect(state.clients).toHaveLength(1);
+    expect(state.revenues[0]).toMatchObject({ client_id: "c7", description: "X · Imobiliária Beta" });
   });
 
   it("não lança de novo uma venda que já está no Financeiro", async () => {
@@ -235,7 +266,7 @@ describe("LeadService.moveLead com venda", () => {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const service = new LeadService(db as any, bus as any);
 
-    const result = await service.moveLead("l1", "s-won", { sale: { productId: "p1", value: 24000, billing: "unico", addToFinance: true } });
+    const result = await service.moveLead("l1", "s-won", { sale: { productId: "p1", clientName: "Alfa", value: 24000, billing: "unico", addToFinance: true } });
 
     expect(result.finance).toEqual({ created: 0, alreadyLaunched: true, error: null });
     expect(state.revenues).toHaveLength(1);
@@ -247,7 +278,7 @@ describe("LeadService.moveLead com venda", () => {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const service = new LeadService(db as any, bus as any);
 
-    const result = await service.moveLead("l1", "s-won", { sale: { productName: "X", value: 500, billing: "unico", addToFinance: false } });
+    const result = await service.moveLead("l1", "s-won", { sale: { productName: "X", clientName: "Alfa", value: 500, billing: "unico", addToFinance: false } });
 
     expect(result.finance).toBeNull();
     expect(state.revenues).toHaveLength(0);
@@ -259,7 +290,7 @@ describe("LeadService.moveLead com venda", () => {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const service = new LeadService(db as any, bus as any);
 
-    const result = await service.moveLead("l1", "s-won", { sale: { productName: "X", value: 100 } });
+    const result = await service.moveLead("l1", "s-won", { sale: { productName: "X", clientName: "Alfa", value: 100 } });
 
     expect(result.ok).toBe(true);
     expect(writes.some((w) => w.table === "crm_products")).toBe(false);
