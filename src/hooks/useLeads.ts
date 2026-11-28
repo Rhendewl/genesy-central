@@ -14,6 +14,9 @@ import { useCurrentMember } from "@/context/CurrentMemberContext";
 import { isAdministrativeMember } from "@/lib/user-access";
 import { countCanonicalLeads } from "@/lib/crm/lead-identity";
 import { sortLeadsByRecentActivity } from "@/lib/crm/lead-order";
+import type { CrmProduct, SaleInput } from "@/lib/crm/sale";
+import type { SaleFinanceResult } from "@/lib/crm/lead-service";
+import { notifyCrmProductsChanged } from "@/hooks/useCrmProducts";
 import { applyLeadStageRealtimeMessage, parseLeadStageRealtimeMessage, type LeadStageRealtimeMessage } from "@/lib/crm/lead-realtime";
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -323,7 +326,8 @@ export function useLeads(dateFilter?: DateFilter | null) {
     id: string,
     targetStageId: string,
     note?: string,
-  ): Promise<{ ok: boolean; requireNote: boolean; error: string | null }> {
+    sale?: SaleInput | null,
+  ): Promise<{ ok: boolean; requireNote: boolean; error: string | null; product?: CrmProduct | null; finance?: SaleFinanceResult | null }> {
     const previousLead = leads.find((l) => l.id === id);
     const prevStageId = previousLead?.stage_id ?? null;
     const previousUpdatedAt = previousLead?.updated_at;
@@ -340,7 +344,14 @@ export function useLeads(dateFilter?: DateFilter | null) {
     };
     setLeads((prev) =>
       prev.map((l) =>
-        l.id === id ? { ...l, stage_id: targetStageId, updated_at: movedAt } : l
+        l.id === id
+          ? {
+              ...l,
+              stage_id: targetStageId,
+              updated_at: movedAt,
+              ...(sale ? { deal_value: sale.value, product_id: sale.productId ?? l.product_id ?? null, sale_billing: sale.billing ?? null } : {}),
+            }
+          : l
       )
     );
     broadcastStage({ leadId: id, stageId: targetStageId, updatedAt: movedAt, mutationId });
@@ -349,7 +360,7 @@ export function useLeads(dateFilter?: DateFilter | null) {
       const res = await fetch(`/api/crm/leads/${id}/move`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ stage_id: targetStageId, note }),
+        body: JSON.stringify({ stage_id: targetStageId, note, ...(sale ? { sale } : {}) }),
       });
 
       if (!res.ok) {
@@ -358,7 +369,12 @@ export function useLeads(dateFilter?: DateFilter | null) {
         setLeads((prev) =>
           prev.map((l) =>
             l.id === id
-              ? { ...l, stage_id: prevStageId, updated_at: previousUpdatedAt ?? l.updated_at }
+              ? {
+                  ...l,
+                  stage_id: prevStageId,
+                  updated_at: previousUpdatedAt ?? l.updated_at,
+                  ...(sale && previousLead ? { deal_value: previousLead.deal_value, product_id: previousLead.product_id ?? null } : {}),
+                }
               : l
           )
         );
@@ -371,13 +387,28 @@ export function useLeads(dateFilter?: DateFilter | null) {
         };
       }
 
+      if (sale) {
+        const json = await res.json().catch(() => ({})) as { product?: CrmProduct | null; productCreated?: boolean; finance?: SaleFinanceResult | null };
+        const product = json.product ?? null;
+        if (product) {
+          setLeads((prev) => prev.map((l) => (l.id === id ? { ...l, product_id: product.id } : l)));
+          if (json.productCreated) notifyCrmProductsChanged();
+        }
+        return { ok: true, requireNote: false, error: null, product, finance: json.finance ?? null };
+      }
+
       return { ok: true, requireNote: false, error: null };
     } catch (err) {
       // Reverte em caso de erro de rede
       setLeads((prev) =>
         prev.map((l) =>
           l.id === id
-            ? { ...l, stage_id: prevStageId, updated_at: previousUpdatedAt ?? l.updated_at }
+            ? {
+                ...l,
+                stage_id: prevStageId,
+                updated_at: previousUpdatedAt ?? l.updated_at,
+                ...(sale && previousLead ? { deal_value: previousLead.deal_value, product_id: previousLead.product_id ?? null } : {}),
+              }
             : l
         )
       );

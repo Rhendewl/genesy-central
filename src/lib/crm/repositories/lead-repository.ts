@@ -164,6 +164,18 @@ export class LeadRepository {
     return rows[0];
   }
 
+  /** Grava o produto e o valor da venda no lead. Lança LEAD_NOT_FOUND se o lead não existir ou não for visível. */
+  async recordSale(leadId: string, sale: { productId: string; value: number; billing: "mensal" | "unico" | null }): Promise<void> {
+    const { data, error } = await this.db
+      .from("leads")
+      .update({ product_id: sale.productId, deal_value: sale.value, sale_billing: sale.billing })
+      .eq("id", leadId)
+      .select("id")
+      .maybeSingle();
+    if (error) throw new Error(error.message);
+    if (!data) throw new Error("LEAD_NOT_FOUND");
+  }
+
   // IE é recalculado a cada movimentação (LeadScoreEngine.calculateIE). Grava
   // via UPDATE simples logo após o commit da RPC — mais simples e de menor
   // risco do que estender crm_move_lead para fazer isso na mesma transação.

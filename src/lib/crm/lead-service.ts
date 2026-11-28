@@ -16,17 +16,37 @@ import type { DomainEventType } from "@/lib/event-bus/domain-events";
 import { getPlatformEventBus } from "@/lib/event-bus/platform";
 import { LeadRepository, type CreateLeadParams } from "./repositories/lead-repository";
 import { PipelineRepository } from "./repositories/pipeline-repository";
+import { ProductRepository } from "./repositories/product-repository";
+import { FinanceRepository } from "./repositories/finance-repository";
+import { buildRevenueSchedule, todayInFortaleza, type CrmProduct, type SaleInput } from "./sale";
 import { LeadScoreEngine } from "./lead-score-engine";
 
 export interface MoveLeadOptions {
   note?:    string;
   movedBy?: string;
+  /** Produto e valor da venda. Só é gravado quando a etapa de destino é de venda ganha. */
+  sale?:    SaleInput | null;
 }
 
 export interface MoveLeadResult {
   ok:          boolean;
   error:       string | null;
   fromStageId: string | null;
+  /** Produto gravado na venda, quando houve venda. */
+  product?:        CrmProduct | null;
+  /** true quando o produto foi criado agora, no primeiro uso. */
+  productCreated?: boolean;
+  /** Lançamento no Financeiro, quando a venda pediu. */
+  finance?: SaleFinanceResult | null;
+}
+
+export interface SaleFinanceResult {
+  /** Quantas receitas pendentes foram criadas. */
+  created: number;
+  /** A venda deste lead já estava no Financeiro: nada foi criado de novo. */
+  alreadyLaunched: boolean;
+  /** Falha ao lançar. A venda e a movimentação continuam valendo. */
+  error: string | null;
 }
 
 export interface CopyLeadResult {
@@ -49,6 +69,8 @@ export interface CreateLeadResult {
 export class LeadService {
   private readonly leads:     LeadRepository;
   private readonly pipelines: PipelineRepository;
+  private readonly products:  ProductRepository;
+  private readonly finance:   FinanceRepository;
   private readonly bus:       EventBus<DomainEventType>;
 
   constructor(
@@ -58,6 +80,8 @@ export class LeadService {
   ) {
     this.leads     = new LeadRepository(db);
     this.pipelines = new PipelineRepository(db);
+    this.products  = new ProductRepository(db);
+    this.finance   = new FinanceRepository(db);
     this.bus       = bus ?? getPlatformEventBus();
   }
 
@@ -123,6 +147,32 @@ export class LeadService {
     // 2. Pre-validate: note required
     if (targetStage.require_note && !options?.note?.trim()) {
       return { ok: false, error: "Esta etapa exige uma observação", fromStageId: null };
+    }
+
+    // 2b. Venda realizada: grava produto e valor antes de mover. Se a venda não
+    //     puder ser gravada, o lead não muda de etapa. Se o move falhar depois,
+    //     o lead fica com o valor atualizado na etapa antiga, sem perda de dados.
+    const sale = targetStage.is_won ? options?.sale ?? null : null;
+    let saleProduct: CrmProduct | null = null;
+    let productCreated = false;
+    if (sale) {
+      try {
+        if (sale.productId) {
+          saleProduct = await this.products.findById(sale.productId);
+          if (!saleProduct) return { ok: false, error: "Produto não encontrado", fromStageId: null };
+        } else {
+          const resolved = await this.products.findOrCreate(sale.productName ?? "");
+          saleProduct = resolved.product;
+          productCreated = resolved.created;
+        }
+        await this.leads.recordSale(leadId, { productId: saleProduct.id, value: sale.value, billing: sale.billing ?? null });
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : "";
+        if (msg === "LEAD_NOT_FOUND") return { ok: false, error: "Lead não encontrado", fromStageId: null };
+        if (msg === "PRODUCT_NAME_REQUIRED") return { ok: false, error: "Informe o que foi vendido", fromStageId: null };
+        console.error("[LeadService.moveLead] Falha ao registrar a venda:", err);
+        return { ok: false, error: "Não foi possível registrar a venda", fromStageId: null };
+      }
     }
 
     // 3. Atomic transaction: update lead + crm_lead_stage_history + lead_movements
@@ -192,7 +242,7 @@ export class LeadService {
         leadId,
         pipelineId: result.pipeline_id,
         stageId:    targetStageId,
-        dealValue:  null,
+        dealValue:  sale?.value ?? null,
         userId,
       });
     } else if (targetStage.is_lost) {
@@ -204,7 +254,34 @@ export class LeadService {
       });
     }
 
-    return { ok: true, error: null, fromStageId: fromStageId ?? null };
+    // 6. Financeiro: só depois do move confirmado. Uma falha aqui não desfaz a
+    //    venda; a tela avisa para lançar à mão.
+    const finance = sale?.addToFinance && saleProduct
+      ? await this.launchSaleRevenues(leadId, saleProduct, sale)
+      : null;
+
+    return { ok: true, error: null, fromStageId: fromStageId ?? null, product: saleProduct, productCreated, finance };
+  }
+
+  private async launchSaleRevenues(leadId: string, product: CrmProduct, sale: SaleInput): Promise<SaleFinanceResult> {
+    try {
+      if (await this.finance.hasActiveSaleRevenues(leadId)) {
+        return { created: 0, alreadyLaunched: true, error: null };
+      }
+      const leadName = (await this.finance.findLeadName(leadId)) ?? "Lead";
+      const created = await this.finance.createSaleRevenues({
+        leadId,
+        leadName,
+        productId: product.id,
+        productName: product.name,
+        billing: sale.billing ?? "unico",
+        installments: buildRevenueSchedule(sale, todayInFortaleza()),
+      });
+      return { created, alreadyLaunched: false, error: null };
+    } catch (err) {
+      console.error("[LeadService.moveLead] Falha ao lançar a venda no Financeiro:", err);
+      return { created: 0, alreadyLaunched: false, error: "Não foi possível lançar no Financeiro" };
+    }
   }
 
   async copyLeadToPipeline(
