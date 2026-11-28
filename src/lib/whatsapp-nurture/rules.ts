@@ -132,14 +132,24 @@ export function retryDelayMs(attempts: number) {
 
 export const MAX_ATTEMPTS = 5;
 
+/** Lê o intervalo "min-max" em minutos (ex.: "4-6"). Valor inválido volta ao padrão 9-16. */
+export function parseGapRange(value: string | null | undefined): { min: number; max: number } {
+  const match = String(value ?? "").trim().match(/^(\d+)\s*-\s*(\d+)$/);
+  if (!match) return { min: 9, max: 16 };
+  const min = Number(match[1]);
+  const max = Number(match[2]);
+  if (min < 1 || max < min || max > 120) return { min: 9, max: 16 };
+  return { min, max };
+}
+
 /**
- * Intervalo mínimo entre o início de dois leads antigos: entre 9 e 16 minutos,
- * variando por lead para não parecer robô.
+ * Intervalo mínimo entre o início de dois leads antigos, variando por lead para não parecer robô.
+ * Padrão 9 a 16 minutos; ajustável por WHATSAPP_BACKLOG_GAP_MINUTES (ex.: "4-6").
  */
-export function backlogGapMs(sequenceId: string) {
+export function backlogGapMs(sequenceId: string, range = parseGapRange(process.env.WHATSAPP_BACKLOG_GAP_MINUTES)) {
   let hash = 0;
   for (const char of sequenceId) hash = (hash * 31 + char.charCodeAt(0)) >>> 0;
-  return (9 + (hash % 8)) * 60_000;
+  return (range.min + (hash % (range.max - range.min + 1))) * 60_000;
 }
 
 /** Extrai, de um evento de webhook do AstraCalls, quem mandou a mensagem. */
