@@ -39,27 +39,22 @@ export function startOfLocalDay(now: Date) {
 
 /**
  * Janela de envio para mensagens que não são resposta imediata ao formulário
- * (follow-up do dia seguinte e leads antigos): segunda a sábado, 9h às 19h.
+ * (follow-up do dia seguinte e leads antigos): todos os dias, inclusive domingo, 9h às 19h.
  */
 export const BUSINESS_WINDOW = { startMinutes: 9 * 60, endMinutes: 19 * 60 };
 
 export function isBusinessTime(date: Date) {
-  const { day, minutes } = localParts(date);
-  return day !== 0 && minutes >= BUSINESS_WINDOW.startMinutes && minutes < BUSINESS_WINDOW.endMinutes;
+  const { minutes } = localParts(date);
+  return minutes >= BUSINESS_WINDOW.startMinutes && minutes < BUSINESS_WINDOW.endMinutes;
 }
 
-/** Próximo instante dentro da janela comercial (o próprio, se já estiver dentro). */
+/** Próximo instante dentro da janela (o próprio, se já estiver dentro). */
 export function nextBusinessTime(date: Date): Date {
   if (isBusinessTime(date)) return date;
-  let { day, minutes, local } = localParts(date);
-  if (day !== 0 && minutes < BUSINESS_WINDOW.startMinutes) return fromLocal(local, BUSINESS_WINDOW.startMinutes);
-  // Depois do horário ou domingo: avança para o próximo dia útil às 9h.
-  for (let i = 0; i < 8; i++) {
-    local = new Date(local.getTime() + 86_400_000);
-    day = local.getUTCDay();
-    if (day !== 0) return fromLocal(local, BUSINESS_WINDOW.startMinutes);
-  }
-  return date;
+  const { minutes, local } = localParts(date);
+  if (minutes < BUSINESS_WINDOW.startMinutes) return fromLocal(local, BUSINESS_WINDOW.startMinutes);
+  // Depois das 19h: dia seguinte às 9h.
+  return fromLocal(new Date(local.getTime() + 86_400_000), BUSINESS_WINDOW.startMinutes);
 }
 
 /** Normaliza o WhatsApp do formulário para DDI 55 + DDD + número. Devolve null se não der. */

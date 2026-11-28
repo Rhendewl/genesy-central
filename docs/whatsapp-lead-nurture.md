@@ -8,11 +8,11 @@ Lead que preenche o formulário do **Guia do Impulsionar** (`genesycompany.com/i
 |---|---|---|
 | 0 | Lead novo: na hora (próxima rodada do cron, até 1 min). Lead antigo: liberado aos poucos | PDF do guia com legenda de apresentação (Lancaster, da Genesy) |
 | 1 | 3 min depois | Pergunta aberta sobre a experiência do lead (varia por perfil: corretor, imobiliária, construtora) |
-| 2 | 24 h depois, em horário comercial, só se não respondeu | "Passando só pra saber se você conseguiu abrir o guia…" (sem oferta) |
+| 2 | 24 h depois, entre 9h e 19h, só se não respondeu | "Passando só pra saber se você conseguiu abrir o guia…" (sem oferta) |
 
 - Qualquer resposta do lead (webhook do AstraCalls) encerra a sequência, grava a resposta e avisa os admins (notificação com link para o lead no CRM).
 - Textos em `src/lib/whatsapp-nurture/rules.ts`.
-- Horário comercial: segunda a sábado, 9h às 19h (Fortaleza). O PDF do lead novo sai a qualquer hora, porque é resposta ao formulário.
+- Horário de envio: todos os dias, inclusive domingo, 9h às 19h (Fortaleza). O PDF do lead novo sai a qualquer hora, porque é resposta ao formulário.
 - Um número recebe a sequência uma vez só por material (`user_id + sequence_key + DDD + 8 últimos dígitos`).
 - Antes do primeiro envio o número é conferido em `/contacts/check`; número fora do WhatsApp vira `invalid`.
 - Envio idempotente: o id da mensagem (`X-Message-ID`) é gerado e gravado antes do envio, então uma nova tentativa não duplica. Até 5 tentativas (2, 4, 8, 16 min), depois `failed`.
@@ -20,7 +20,7 @@ Lead que preenche o formulário do **Guia do Impulsionar** (`genesycompany.com/i
 ## Leads antigos
 
 Entram com `status = 'queued'` e `origin = 'antigo'`. A cada minuto o worker libera no máximo um, se:
-- estiver em horário comercial;
+- estiver entre 9h e 19h (qualquer dia);
 - o limite do dia não foi atingido (`WHATSAPP_BACKLOG_DAILY_LIMIT`, padrão 25);
 - passou o intervalo desde o último (9 a 16 min, varia por lead);
 - o AstraCalls não indica restrição do número (`/restriction-status`). Com restrição, mensagens para quem nunca respondeu podem sumir sem aviso.

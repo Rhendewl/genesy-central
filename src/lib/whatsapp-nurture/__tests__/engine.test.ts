@@ -128,7 +128,7 @@ describe("sequência de WhatsApp do Guia do Impulsionar", () => {
     expect(calls.some(call => call.method === "sendDocument")).toBe(false);
   });
 
-  it("libera leads antigos um por vez, com intervalo, limite diário e só em horário comercial", async () => {
+  it("libera leads antigos um por vez, com intervalo, limite diário e só das 9h às 19h (domingo incluso)", async () => {
     const db = new FakeSupabase();
     ["85911110000", "85922220000", "85933330000"].forEach((phone, i) => {
       db.seed("whatsapp_lead_sequences", {
@@ -151,11 +151,11 @@ describe("sequência de WhatsApp do Guia do Impulsionar", () => {
     // Limite diário de 2.
     vi.setSystemTime(new Date(MONDAY_NOON.getTime() + 60 * 60_000));
     expect((await tick(db, client)).released).toBe(0);
-    // Domingo não libera nada.
-    vi.setSystemTime(new Date("2026-12-06T15:00:00Z"));
+    // Fora do horário (22h) não libera nada.
+    vi.setSystemTime(new Date("2026-12-01T01:00:00Z"));
     expect((await tick(db, client)).released).toBe(0);
-    // Segunda seguinte libera o terceiro.
-    vi.setSystemTime(new Date("2026-12-07T15:00:00Z"));
+    // Domingo às 12h libera o terceiro.
+    vi.setSystemTime(new Date("2026-12-06T15:00:00Z"));
     expect((await tick(db, client)).released).toBe(1);
   });
 

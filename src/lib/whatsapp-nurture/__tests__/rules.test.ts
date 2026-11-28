@@ -28,17 +28,17 @@ describe("telefone", () => {
 });
 
 describe("horário comercial (Fortaleza)", () => {
-  it("reconhece a janela de segunda a sábado, 9h às 19h", () => {
+  it("reconhece a janela de todos os dias, 9h às 19h", () => {
     expect(isBusinessTime(at("2026-11-30T12:00:00Z"))).toBe(true);  // seg 9h
     expect(isBusinessTime(at("2026-11-30T11:59:00Z"))).toBe(false); // seg 8h59
     expect(isBusinessTime(at("2026-11-30T22:00:00Z"))).toBe(false); // seg 19h
-    expect(isBusinessTime(at("2026-11-29T15:00:00Z"))).toBe(false); // domingo
+    expect(isBusinessTime(at("2026-11-29T15:00:00Z"))).toBe(true);  // domingo 12h
     expect(isBusinessTime(at("2026-11-28T15:00:00Z"))).toBe(true);  // sábado 12h
   });
 
   it("empurra para o próximo horário útil", () => {
     expect(nextBusinessTime(at("2026-11-30T10:00:00Z")).toISOString()).toBe("2026-11-30T12:00:00.000Z"); // seg 7h → 9h
-    expect(nextBusinessTime(at("2026-11-28T23:00:00Z")).toISOString()).toBe("2026-11-30T12:00:00.000Z"); // sáb 20h → seg 9h
+    expect(nextBusinessTime(at("2026-11-28T23:00:00Z")).toISOString()).toBe("2026-11-29T12:00:00.000Z"); // sáb 20h → dom 9h
     expect(nextBusinessTime(at("2026-12-01T02:30:00Z")).toISOString()).toBe("2026-12-01T12:00:00.000Z"); // seg 23h30 → ter 9h
     const inside = at("2026-11-30T15:00:00Z");
     expect(nextBusinessTime(inside)).toBe(inside);
