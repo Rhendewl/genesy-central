@@ -38,6 +38,10 @@ import { CrmSettingsModal } from "./settings/CrmSettingsModal";
 import { useCurrentMember } from "@/context/CurrentMemberContext";
 import { isAdministrativeMember } from "@/lib/user-access";
 import { Button } from "@/components/ui/button";
+import { SaleDialog, type PendingSale } from "./SaleDialog";
+import { useCrmProducts } from "@/hooks/useCrmProducts";
+import { formatBrl, type SaleInput } from "@/lib/crm/sale";
+import type { SaleFinanceResult } from "@/lib/crm/lead-service";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // KanbanBoard
@@ -56,6 +60,16 @@ import { Button } from "@/components/ui/button";
 interface PendingMove {
   leadId:        string;
   targetStageId: string;
+}
+
+type MoveResult = { ok: boolean; requireNote: boolean; error: string | null };
+
+function financeMessage(finance: SaleFinanceResult | null): string | undefined {
+  if (!finance || finance.error) return undefined;
+  if (finance.alreadyLaunched) return "Esta venda já estava no Financeiro; nada foi lançado de novo.";
+  if (finance.created === 1) return "1 receita pendente lançada no Financeiro.";
+  if (finance.created > 1) return `${finance.created} receitas pendentes lançadas no Financeiro, uma por mês.`;
+  return undefined;
 }
 
 export function KanbanBoard() {
@@ -86,6 +100,7 @@ export function KanbanBoard() {
     pipelines,
     isLoading: pipelinesLoading,
   } = usePipelines();
+  const { products, isLoading: productsLoading } = useCrmProducts();
   const { member, isOwner } = useCurrentMember();
   const hasFullCrmAccess = isAdministrativeMember(member, isOwner === true);
   const { preferences, updatePreferences } = useCrmViewPreferences(member?.id);
@@ -143,6 +158,61 @@ export function KanbanBoard() {
   const [isMoveSubmitting, setIsMoveSubmitting] = useState(false);
   const noteInputRef = useRef<HTMLTextAreaElement>(null);
 
+  // ── Venda realizada ────────────────────────────────────────────────────────
+  // Entrar numa etapa de venda ganha (is_won) abre a janela que pergunta o que
+  // foi vendido e o valor. A promessa resolve quando a pessoa confirma ou
+  // cancela, para o "Mover lead" do modal saber o resultado.
+
+  const [pendingSale, setPendingSale] = useState<PendingSale | null>(null);
+  const saleResolver = useRef<((result: MoveResult) => void) | null>(null);
+  const allStages = visiblePipelines.flatMap((pipeline) => pipeline.crm_stages ?? []);
+
+  const askSale = useCallback((lead: Lead, stage: CrmStage, note?: string) => new Promise<MoveResult>((resolve) => {
+    saleResolver.current?.({ ok: false, requireNote: false, error: null });
+    saleResolver.current = resolve;
+    setPendingSale({ lead, stage, note });
+  }), []);
+
+  const finishSale = useCallback((result: MoveResult) => {
+    saleResolver.current?.(result);
+    saleResolver.current = null;
+    setPendingSale(null);
+  }, []);
+
+  async function confirmSale(sale: SaleInput, note?: string) {
+    if (!pendingSale) return { ok: false, error: "Nenhuma venda pendente" };
+    const { lead, stage } = pendingSale;
+    moveLock.current = true;
+    setIsMoveSubmitting(true);
+    try {
+      const result = await moveLead(lead.id, stage.id, note, sale);
+      if (!result.ok) return { ok: false, error: result.error ?? "Não foi possível registrar a venda" };
+      const productName = result.product?.name ?? sale.productName ?? "Venda";
+      const suffix = sale.billing === "mensal" ? "/mês" : "";
+      toast.success(`Venda registrada: ${productName} · R$ ${formatBrl(sale.value)}${suffix}`, {
+        description: financeMessage(result.finance ?? null),
+      });
+      if (result.finance?.error) toast.error(`${result.finance.error}. Lance a receita à mão no Financeiro.`);
+      finishSale({ ok: true, requireNote: false, error: null });
+      return { ok: true };
+    } finally {
+      moveLock.current = false;
+      setIsMoveSubmitting(false);
+    }
+  }
+
+  function cancelSale() {
+    finishSale({ ok: false, requireNote: false, error: "Venda não registrada. O lead continua na etapa anterior." });
+  }
+
+  /** Usado pelo "Mover lead" do modal: passa pela janela de venda quando preciso. */
+  const moveFromModal = useCallback(async (leadId: string, stageId: string, note?: string): Promise<MoveResult> => {
+    const lead = getLeadById(leadId);
+    const stage = allStages.find((item) => item.id === stageId);
+    if (lead && stage?.is_won && lead.stage_id !== stageId) return askSale(lead, stage, note);
+    return moveLead(leadId, stageId, note);
+  }, [getLeadById, allStages, askSale, moveLead]);
+
   useEffect(() => {
     const media = window.matchMedia("(pointer: coarse)");
     const syncPointerMode = () => setIsTouchDevice(media.matches);
@@ -168,11 +238,15 @@ export function KanbanBoard() {
   );
 
   const requestMove = useCallback(async (leadId: string, targetStageId: string) => {
-    if (moveLock.current || pendingMove) return;
+    if (moveLock.current || pendingMove || pendingSale) return;
     const lead = getLeadById(leadId);
     if (!lead || lead.stage_id === targetStageId) return;
     const target = stages.find(stage => stage.id === targetStageId);
     if (!target) return;
+    if (target.is_won) {
+      await askSale(lead, target);
+      return;
+    }
     if (target.require_note) {
       setPendingMove({ leadId, targetStageId });
       setPendingNote("");
@@ -190,7 +264,7 @@ export function KanbanBoard() {
       } else if (!result.ok) toast.error(result.error ?? "Erro ao mover lead");
     } catch { toast.error("Erro ao mover lead. Tente novamente."); }
     finally { moveLock.current = false; setIsMoveSubmitting(false); }
-  }, [getLeadById, stages, moveLead, pendingMove]);
+  }, [getLeadById, stages, moveLead, pendingMove, pendingSale, askSale]);
 
   // ── Drag handlers ──────────────────────────────────────────────────────────
 
@@ -448,7 +522,7 @@ export function KanbanBoard() {
       {preferences.view === "list" ? (
         <LeadList leads={visibleLeads} stages={stages} pipelineId={selectedPipelineId} activities={leadActivities}
           preferences={preferences} onPreferencesChange={updatePreferences} onOpen={openEditModal}
-          onMove={requestMove} moving={isMoveSubmitting || pendingMove !== null} />
+          onMove={requestMove} moving={isMoveSubmitting || pendingMove !== null || pendingSale !== null} />
       ) : (
       <DndContext
         sensors={sensors}
@@ -623,6 +697,18 @@ export function KanbanBoard() {
         </div>
       )}
 
+      {/* ── Venda realizada dialog ─────────────────────────────────────────── */}
+      {pendingSale && (
+        <SaleDialog
+          key={`${pendingSale.lead.id}-${pendingSale.stage.id}`}
+          pending={pendingSale}
+          products={products}
+          productsLoading={productsLoading}
+          onConfirm={confirmSale}
+          onCancel={cancelSale}
+        />
+      )}
+
       {/* Modal criar / editar */}
       <LeadModal
         isOpen={isModalOpen}
@@ -632,7 +718,7 @@ export function KanbanBoard() {
         onClose={closeModal}
         onCreate={createLead}
         onUpdate={updateLead}
-        onMove={moveLead}
+        onMove={moveFromModal}
         onDelete={deleteLead}
         onTransfer={transferLead}
       />

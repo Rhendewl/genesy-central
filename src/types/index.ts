@@ -97,6 +97,10 @@ export interface Lead {
   // calendário) — nunca escrito pelo CRM/Conversas, só por essas rotas.
   integration_notes: string | null;
   deal_value: number;
+  /** Produto da venda (crm_products), preenchido ao entrar numa etapa de venda ganha. */
+  product_id?: string | null;
+  /** "mensal": deal_value é o valor do mês. "unico": valor total do contrato. */
+  sale_billing?: "mensal" | "unico" | null;
   entered_at: string;
   /** Original arrival instant. Null means historical time is unknown. */
   received_at?: string | null;
