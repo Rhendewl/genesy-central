@@ -53,6 +53,28 @@ class Query implements PromiseLike<{ data: any; error: any; count?: number | nul
   lte(column: string, value: any) { this.filters.push(row => read(row, column) !== null && read(row, column) <= value); return this; }
   gt(column: string, value: any) { this.filters.push(row => read(row, column) !== null && read(row, column) > value); return this; }
   gte(column: string, value: any) { this.filters.push(row => read(row, column) !== null && read(row, column) >= value); return this; }
+  is(column: string, value: unknown) { this.filters.push(row => (read(row, column) ?? null) === value); return this; }
+  not(column: string, operator: string, value: unknown) {
+    if (operator === "is") this.filters.push(row => (read(row, column) ?? null) !== value);
+    return this;
+  }
+  /** Suporta o formato "col.is.null,col.lt.valor" (OU entre as condições). */
+  or(expression: string) {
+    const conditions = expression.split(",").map(part => {
+      const [column, operator, ...rest] = part.split(".");
+      const value = rest.join(".");
+      return (row: Row) => {
+        const current = read(row, column) ?? null;
+        if (operator === "is") return current === (value === "null" ? null : value);
+        if (operator === "eq") return current === value;
+        if (operator === "lt") return current !== null && current < value;
+        if (operator === "gt") return current !== null && current > value;
+        return false;
+      };
+    });
+    this.filters.push(row => conditions.some(condition => condition(row)));
+    return this;
+  }
   order(column: string, options: { ascending?: boolean } = {}) { this.orderBy.push({ column, ascending: options.ascending !== false }); return this; }
   limit(count: number) { this.max = count; return this; }
   maybeSingle() { this.singleMode = "maybe"; return this; }

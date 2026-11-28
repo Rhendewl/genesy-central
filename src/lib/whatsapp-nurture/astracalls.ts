@@ -1,0 +1,99 @@
+// Cliente mínimo da API do AstraCalls (WhatsApp). Documentação: <ASTRACALLS_URL>/api-docs.html
+// Variáveis: ASTRACALLS_URL, ASTRACALLS_API_KEY, ASTRACALLS_SESSION_ID.
+
+export class AstraCallsError extends Error {
+  constructor(message: string, public status: number) { super(message); }
+}
+
+export interface AstraCallsConfig { baseUrl: string; apiKey: string; sessionId: string }
+
+export function astraCallsConfig(): AstraCallsConfig | null {
+  const baseUrl = (process.env.ASTRACALLS_URL ?? "").trim().replace(/\/+$/, "");
+  const apiKey = (process.env.ASTRACALLS_API_KEY ?? "").trim();
+  const sessionId = (process.env.ASTRACALLS_SESSION_ID ?? "").trim();
+  if (!baseUrl || !apiKey || !sessionId) return null;
+  return { baseUrl, apiKey, sessionId };
+}
+
+export interface ContactCheck { exists: boolean; jid: string | null; number: string | null; lid: string | null }
+export interface Restriction { active: boolean; secondsRemaining: number }
+export interface SentMessage { id: string | null }
+
+export class AstraCallsClient {
+  constructor(private config: AstraCallsConfig, private fetcher: typeof fetch = fetch) {}
+
+  private session(path: string) {
+    return `${this.config.baseUrl}/api/sessions/${encodeURIComponent(this.config.sessionId)}${path}`;
+  }
+
+  private async request<T>(url: string, init: RequestInit = {}, timeoutMs = 20_000): Promise<T> {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    try {
+      const response = await this.fetcher(url, {
+        ...init,
+        signal: controller.signal,
+        headers: { "Content-Type": "application/json", "X-API-Key": this.config.apiKey, ...(init.headers ?? {}) },
+        cache: "no-store",
+      });
+      const text = await response.text();
+      const body = text ? (() => { try { return JSON.parse(text); } catch { return { error: text.slice(0, 300) }; } })() : {};
+      if (!response.ok) throw new AstraCallsError(String(body?.error ?? `HTTP ${response.status}`), response.status);
+      return body as T;
+    } catch (error) {
+      if (error instanceof AstraCallsError) throw error;
+      throw new AstraCallsError(error instanceof Error ? error.message : "Falha de rede", 0);
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  async checkContact(phone: string): Promise<ContactCheck> {
+    const body = await this.request<{ exists?: boolean; jid?: string; number?: string; lid?: string }>(
+      this.session(`/contacts/check?phone=${encodeURIComponent(phone)}`),
+    );
+    return { exists: Boolean(body.exists), jid: body.jid ?? null, number: body.number ?? null, lid: body.lid ?? null };
+  }
+
+  async restriction(): Promise<Restriction> {
+    const body = await this.request<{ restriction?: { active?: boolean; seconds_remaining?: number } }>(this.session("/restriction-status"));
+    return { active: Boolean(body.restriction?.active), secondsRemaining: Number(body.restriction?.seconds_remaining ?? 0) || 0 };
+  }
+
+  /** Id gerado pelo AstraCalls para envio idempotente (header X-Message-ID). */
+  async newMessageId(): Promise<string> {
+    const body = await this.request<{ id?: string }>(this.session("/messages/new-message-id"));
+    if (!body.id) throw new AstraCallsError("AstraCalls não devolveu id de mensagem", 500);
+    return body.id;
+  }
+
+  async typing(to: string, typing = true) {
+    await this.request(this.session("/messages/typing"), { method: "POST", body: JSON.stringify({ to, typing }) }, 8_000);
+  }
+
+  async sendText(to: string, text: string, messageId: string): Promise<SentMessage> {
+    const body = await this.request<{ id?: string }>(this.session("/messages/text"), {
+      method: "POST", headers: { "X-Message-ID": messageId }, body: JSON.stringify({ to, text }),
+    });
+    return { id: body.id ?? messageId };
+  }
+
+  async sendDocument(to: string, input: { url: string; filename: string; caption: string }, messageId: string): Promise<SentMessage> {
+    const body = await this.request<{ id?: string }>(this.session("/messages/document"), {
+      method: "POST", headers: { "X-Message-ID": messageId },
+      body: JSON.stringify({ to, url: input.url, filename: input.filename, caption: input.caption, mimetype: "application/pdf" }),
+    }, 45_000);
+    return { id: body.id ?? messageId };
+  }
+
+  async listWebhooks(): Promise<Array<{ id?: string; url?: string }>> {
+    const body = await this.request<{ webhooks?: Array<{ id?: string; url?: string }> }>(this.session("/webhooks"));
+    return body.webhooks ?? [];
+  }
+
+  async addWebhook(input: { name: string; url: string; secret: string; events: string[] }) {
+    await this.request(this.session("/webhooks"), {
+      method: "POST", body: JSON.stringify({ ...input, ignoreGroups: true }),
+    });
+  }
+}
