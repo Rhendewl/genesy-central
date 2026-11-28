@@ -149,7 +149,7 @@ async function processSequence(db: Db, client: AstraCallsClient, row: SequenceRo
   const release = (patch: Record<string, unknown>) =>
     db.from(TABLE).update({ ...patch, processing_until: null, updated_at: new Date().toISOString() }).eq("id", row.id);
 
-  // Follow-up e leads antigos só em horário comercial.
+  // Follow-up e leads antigos só entre 9h e 19h (todos os dias).
   if ((row.step >= 2 || row.origin === "antigo") && !isBusinessTime(now)) {
     await release({ next_run_at: nextBusinessTime(now).toISOString() });
     return "postponed" as const;
