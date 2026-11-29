@@ -90,7 +90,7 @@ async function perfilDoDono(db: Db, ownerId: string): Promise<string | null> {
   return (data?.id as string | undefined) ?? null;
 }
 
-async function responsavelDoPipeline(db: Db, ownerId: string, pipelineId: string | null): Promise<string | null> {
+export async function responsavelDoPipeline(db: Db, ownerId: string, pipelineId: string | null): Promise<string | null> {
   if (!pipelineId) return null;
   const { data: pipeline } = await db.from("crm_pipelines").select("default_assignee_id").eq("id", pipelineId).eq("user_id", ownerId).maybeSingle();
   const perfilId = pipeline?.default_assignee_id as string | null | undefined;

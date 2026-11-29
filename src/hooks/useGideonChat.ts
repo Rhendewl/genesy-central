@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import type { ContextoLeitura } from "@/store/gideon-contexto";
 
 export interface PropostaUi {
@@ -74,16 +74,17 @@ function gravar(lista: MensagemGideon[]) {
 export function useGideonChat() {
   const [mensagens, setMensagens] = useState<MensagemGideon[]>([]);
   const [enviando, setEnviando] = useState(false);
-  const carregado = useRef(false);
+  const [pronto, setPronto] = useState(false);
 
+  // Carrega a conversa da sessão antes de começar a gravar (senão a lista vazia inicial apagaria a salva).
   useEffect(() => {
     setMensagens(ler());
-    carregado.current = true;
+    setPronto(true);
   }, []);
 
   useEffect(() => {
-    if (carregado.current) gravar(mensagens);
-  }, [mensagens]);
+    if (pronto) gravar(mensagens);
+  }, [mensagens, pronto]);
 
   const pedir = useCallback(async (minha: MensagemGideon, corpo: Record<string, unknown>, leitura?: ContextoLeitura) => {
     setMensagens(prev => [...prev, minha]);

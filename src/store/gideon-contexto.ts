@@ -11,7 +11,8 @@ import { create } from "zustand";
 
 export type ContextoLeitura =
   | { tela: "site"; site: string; nome: string; dias: number }
-  | { tela: "trafego"; conta: string; campanha?: string; nome: string; dias: number };
+  | { tela: "trafego"; conta: string; campanha?: string; nome: string; dias: number }
+  | { tela: "crm"; pipelines: string[]; nome: string; dias: number };
 
 interface Estado {
   contexto: ContextoLeitura | null;
@@ -25,7 +26,9 @@ export const useGideonContextoStore = create<Estado>(set => ({
 
 /** Chave estável de um contexto (para o convite aparecer uma vez por dia e para a leitura guardada). */
 export function chaveContexto(c: ContextoLeitura): string {
-  return c.tela === "site" ? `site:${c.site}:${c.dias}` : `trafego:${c.conta}:${c.campanha ?? "-"}:${c.dias}`;
+  if (c.tela === "site") return `site:${c.site}:${c.dias}`;
+  if (c.tela === "crm") return `crm:${[...c.pipelines].sort().join(",") || "todas"}:${c.dias}`;
+  return `trafego:${c.conta}:${c.campanha ?? "-"}:${c.dias}`;
 }
 
 /** A tela informa o contexto enquanto estiver aberta. Passe null quando ainda não houver dados. */

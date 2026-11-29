@@ -29,7 +29,7 @@ export interface SinalLeitura {
 }
 
 export interface PacoteLeitura {
-  tipo: "site" | "trafego";
+  tipo: "site" | "trafego" | "crm";
   titulo: string;
   periodo: { de: string; ate: string; dias: number; comparado_com: { de: string; ate: string } };
   dados_suficientes: boolean;

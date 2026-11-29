@@ -37,7 +37,7 @@ export function autenticarAgenteGideon(req: NextRequest): AuthAgente {
 export const SO_COM_CONFIRMACAO = new Set(["registrar_receita", "registrar_despesa", "marcar_receita_paga"]);
 
 export interface PropostaAgente { tool: string; args: Record<string, unknown> }
-export interface AcaoAgente { tool: string; resumo: string }
+export interface AcaoAgente { tool: string; resumo: string; id?: string }
 export interface RespostaAgente { texto: string; propostas: PropostaAgente[]; acoes: AcaoAgente[] }
 
 /** Valida o que a sessão devolveu. Devolve erro legível para ela corrigir. */
@@ -67,7 +67,8 @@ export function lerRespostaAgente(body: unknown): { ok: true; value: RespostaAge
       const tool = (a as { tool?: unknown })?.tool;
       const resumo = (a as { resumo?: unknown })?.resumo;
       if (typeof tool !== "string" || typeof resumo !== "string" || !resumo.trim()) return { ok: false, error: 'Cada item de "acoes" precisa de "tool" e "resumo".' };
-      acoes.push({ tool: tool.slice(0, 60), resumo: resumo.trim().slice(0, 300) });
+      const id = (a as { id?: unknown })?.id;
+      acoes.push({ tool: tool.slice(0, 60), resumo: resumo.trim().slice(0, 300), ...(typeof id === "string" && UUID.test(id) ? { id } : {}) });
     }
   }
   return { ok: true, value: { texto, propostas, acoes } };
@@ -84,7 +85,14 @@ export function historicoCurto(turnos: Turno[], max = 10): Turno[] {
 
 export type ContextoLeituraServidor =
   | { tela: "site"; site: string; nome: string; dias: number }
-  | { tela: "trafego"; conta: string; campanha?: string; nome: string; dias: number };
+  | { tela: "trafego"; conta: string; campanha?: string; nome: string; dias: number }
+  | { tela: "crm"; pipelines: string[]; nome: string; dias: number };
+
+/** Chave da leitura guardada no dia. */
+export function chaveLeitura(c: ContextoLeituraServidor, dia: string): string {
+  const alvo = c.tela === "site" ? c.site : c.tela === "crm" ? ([...c.pipelines].sort().join(",") || "todas") : `${c.conta}:${c.campanha ?? "-"}`;
+  return `${c.tela}:${alvo}:${c.dias}:${dia}`;
+}
 
 /** Valida o contexto que a tela mandou. */
 export function lerContextoLeitura(v: unknown): ContextoLeituraServidor | null {
@@ -98,12 +106,19 @@ export function lerContextoLeitura(v: unknown): ContextoLeituraServidor | null {
     const campanha = typeof c.campanha === "string" && UUID.test(c.campanha) ? c.campanha : undefined;
     return { tela: "trafego", conta: c.conta, ...(campanha ? { campanha } : {}), nome, dias };
   }
+  if (c.tela === "crm" && Array.isArray(c.pipelines)) {
+    const pipelines = (c.pipelines as unknown[]).filter((p): p is string => typeof p === "string" && UUID.test(p)).slice(0, 20);
+    return { tela: "crm", pipelines, nome, dias };
+  }
   return null;
 }
 
 /** A pergunta que vai para o Gideon (e aparece no chat) quando a pessoa clica em "Ler dados". */
 export function perguntaDaLeitura(c: ContextoLeituraServidor): string {
   const periodo = `últimos ${c.dias} dias`;
+  if (c.tela === "crm") {
+    return `Ler dados comerciais do CRM "${c.nome}" (${periodo}). Use ler_crm${c.pipelines.length ? ` com pipelines=${JSON.stringify(c.pipelines)}` : " (todas as pipelines ativas)"} e dias=${c.dias} e responda no formato da leitura.`;
+  }
   return c.tela === "site"
     ? `Ler dados do site "${c.nome}" (${periodo}). Use ler_site com site="${c.site}" e dias=${c.dias} e responda no formato da leitura.`
     : `Ler dados do tráfego de "${c.nome}" (${periodo}). Use ler_trafego com conta="${c.conta}"${c.campanha ? ` e campanha="${c.campanha}"` : ""} e dias=${c.dias} e responda no formato da leitura.`;

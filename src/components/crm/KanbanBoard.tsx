@@ -17,7 +17,7 @@ import {
 } from "@dnd-kit/core";
 import { sortableKeyboardCoordinates } from "@dnd-kit/sortable";
 import { motion } from "framer-motion";
-import { ChevronDown, Cog, LayoutGrid, List, Loader2, Search, X, UserPlus, SlidersHorizontal, Plus } from "lucide-react";
+import { ChevronDown, Cog, LayoutGrid, List, Loader2, Pin, Search, X, UserPlus, SlidersHorizontal, Plus } from "lucide-react";
 import { toast } from "sonner";
 
 import { matchesLeadSearch } from "@/lib/crm/lead-search";
@@ -117,13 +117,34 @@ export function KanbanBoard() {
     : pipelines.filter((p) => p.id === member?.crm_pipeline_id);
   const activePipelines = visiblePipelines.filter((p) => p.is_active);
 
-  // Auto-seleciona o primeiro pipeline ativo na montagem
+  // Pipeline fixada por usuário (neste navegador): é a que abre primeiro.
+  const chaveFixada = member?.id ? `crm-pipeline-fixada:${member.id}` : null;
+  const [fixadaId, setFixadaId] = useState<string | null>(null);
   useEffect(() => {
-    if (!selectedPipelineId && activePipelines.length > 0) {
+    if (!chaveFixada) return;
+    try { setFixadaId(localStorage.getItem(chaveFixada)); } catch { /* sem armazenamento */ }
+  }, [chaveFixada]);
+  function alternarFixada() {
+    if (!chaveFixada || !selectedPipelineId) return;
+    const nova = fixadaId === selectedPipelineId ? null : selectedPipelineId;
+    setFixadaId(nova);
+    try { if (nova) localStorage.setItem(chaveFixada, nova); else localStorage.removeItem(chaveFixada); } catch { /* sem armazenamento */ }
+  }
+
+  // Na montagem: pipeline do link (?pipeline=) → a fixada → a primeira ativa
+  useEffect(() => {
+    // Espera saber quem é o usuário para respeitar a pipeline fixada dele.
+    if (!selectedPipelineId && activePipelines.length > 0 && chaveFixada) {
       const requested = new URLSearchParams(window.location.search).get("pipeline");
-      setSelectedPipelineId(activePipelines.find(p=>p.id===requested)?.id ?? activePipelines[0].id);
+      let fixada: string | null = fixadaId;
+      if (!fixada && chaveFixada) { try { fixada = localStorage.getItem(chaveFixada); } catch { fixada = null; } }
+      setSelectedPipelineId(
+        activePipelines.find(p => p.id === requested)?.id
+        ?? activePipelines.find(p => p.id === fixada)?.id
+        ?? activePipelines[0].id,
+      );
     }
-  }, [activePipelines, selectedPipelineId]);
+  }, [activePipelines, selectedPipelineId, chaveFixada, fixadaId]);
 
   // Links do Gideon (/crm?pipeline=<id>) trocam o pipeline mesmo com o CRM já aberto.
   useEffect(() => {
@@ -466,6 +487,22 @@ export function KanbanBoard() {
                 className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-[var(--muted-foreground)]"
               />
             </div>
+          )}
+          {hasFullCrmAccess && activePipelines.length > 1 && selectedPipelineId && (
+            <button
+              type="button"
+              onClick={alternarFixada}
+              aria-pressed={fixadaId === selectedPipelineId}
+              aria-label={fixadaId === selectedPipelineId ? "Desafixar esta pipeline" : "Fixar esta pipeline"}
+              title={fixadaId === selectedPipelineId ? "Pipeline fixada: abre primeiro. Clique para desafixar." : "Fixar esta pipeline para abrir primeiro"}
+              className="flex h-8 w-8 flex-none items-center justify-center rounded-full transition-colors hover:bg-[var(--hover)]"
+              style={{
+                color: fixadaId === selectedPipelineId ? "#25bbff" : "var(--muted-foreground)",
+                background: fixadaId === selectedPipelineId ? "rgba(37,187,255,0.12)" : "transparent",
+              }}
+            >
+              <Pin size={14} className={fixadaId === selectedPipelineId ? "fill-current" : ""} />
+            </button>
           )}
           {(!hasFullCrmAccess || activePipelines.length <= 1) && <p className="crm-kanban-single-pipeline md:hidden">{selectedPipeline?.name ?? "Funil"}</p>}
           <div className="crm-kanban-mobile-actions md:hidden">

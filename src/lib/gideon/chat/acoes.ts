@@ -29,10 +29,14 @@ export async function registrarAcao(db: Db, a: AcaoRegistro) {
   if (error) console.warn("[gideon] histórico de ações:", error.message);
 }
 
-/** Link para abrir o que a ação criou. */
-export function linkDaAcao(tool: string): string | null {
-  if (tool === "criar_tarefa") return "/workspace";
-  if (tool === "criar_nota") return "/workspace";
-  if (tool.startsWith("registrar_") || tool === "marcar_receita_paga") return "/financeiro";
+/** Link para abrir exatamente o que a ação criou (a tarefa, a nota, a aba de despesas…). */
+export function linkDaAcao(tool: string, resultado?: unknown, id?: string | null): string | null {
+  const r = (resultado ?? {}) as { tarefa?: { id?: string }; nota?: { id?: string } };
+  const tarefa = id ?? r.tarefa?.id;
+  const nota = id ?? r.nota?.id;
+  if (tool === "criar_tarefa") return tarefa ? `/workspace/kanban?task=${tarefa}` : "/workspace/kanban";
+  if (tool === "criar_nota") return nota ? `/workspace/notas/${nota}` : "/workspace/notas";
+  if (tool === "registrar_despesa") return "/financeiro?tab=despesas";
+  if (tool === "registrar_receita" || tool === "marcar_receita_paga") return "/financeiro?tab=receitas";
   return null;
 }

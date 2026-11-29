@@ -267,7 +267,7 @@ export function LeadsAnalytics() {
     <div className="pt-6" aria-busy={isLoading}>
       {isLoading && <p role="status" className="mx-4 mb-3 flex items-center gap-2 text-xs text-[var(--muted-foreground)] sm:mx-6"><Loader2 size={13} className="animate-spin"/>Atualizando os dados da seleção…</p>}
       {error && <div role="alert" className="mx-4 mb-4 rounded-xl border border-rose-500/30 p-4 text-sm sm:mx-6">Não foi possível carregar a análise completa. {error}<button onClick={() => void refetch()} className="ml-3 underline">Tentar novamente</button></div>}
-      {!error && <OperationAnalytics leads={leads} history={stageHistory} stages={stages} pipelines={pipelines} refresh={() => void refetch()} pipelineFilter={hasFullCrmAccess && activePipelines.length > 0 ? <PipelineFilter pipelines={activePipelines} value={selectedPipelineIds} onChange={setPipelineFilter} /> : undefined} />}
+      {!error && <OperationAnalytics leads={leads} history={stageHistory} stages={stages} pipelines={pipelines} refresh={() => void refetch()} filtroPipelines={effectivePipelineIds} pipelineFilter={hasFullCrmAccess && activePipelines.length > 0 ? <PipelineFilter pipelines={activePipelines} value={selectedPipelineIds} onChange={setPipelineFilter} /> : undefined} />}
       <details className="mb-8">
         <summary className="mx-4 mb-6 cursor-pointer rounded-xl border border-[var(--border)] p-4 text-sm font-semibold sm:mx-6">Indicadores gerais, metas e base de leads</summary>
       {/* ── Section 1: Metric cards ─────────────────────────────────────────── */}

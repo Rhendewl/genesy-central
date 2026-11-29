@@ -15,6 +15,7 @@ import { analyzeSegments } from "@/lib/crm/origin-analytics";
 import { useFinancialPrivacyStore, FINANCIAL_VALUE_MASK } from "@/store/financial-privacy";
 import { useUsers } from "@/hooks/useUsers";
 import "./crm-analysis.css";
+import { useGideonContexto } from "@/store/gideon-contexto";
 
 type TimeMetric = "average" | "median" | "p90";
 const metricLabels: Record<TimeMetric, string> = { average: "Média", median: "Mediana", p90: "P90" };
@@ -56,9 +57,11 @@ function DayNightDonut({ night, day }: { night: number; day: number }) {
     </div></div>
   </div>;
 }
-export function OperationAnalytics({ leads, history, stages, pipelines, refresh, pipelineFilter }: {
+export function OperationAnalytics({ leads, history, stages, pipelines, refresh, pipelineFilter, filtroPipelines }: {
   leads: Lead[]; history: TimingEvent[]; stages: TimingStage[];
   pipelines: { id: string; name: string; color?: string }[]; refresh: () => void; pipelineFilter?: ReactNode;
+  /** pipelines escolhidos no filtro (vazio = todos), para a leitura do Gideon */
+  filtroPipelines?: string[] | null;
 }) {
   const { profiles } = useUsers();
   const [now, setNow] = useState(Date.now);
@@ -66,6 +69,11 @@ export function OperationAnalytics({ leads, history, stages, pipelines, refresh,
   const [start, setStart] = useState(() => crmDate(new Date(Date.now() - 29 * 86400000).toISOString()));
   const [end, setEnd] = useState(() => crmDate(new Date().toISOString()));
   const [assignee, setAssignee] = useState("all");
+  // Gideon: oferece a leitura comercial do período e dos pipelines escolhidos.
+  const diasLeitura = Math.min(90, Math.max(1, Math.round((Date.now() - new Date(`${start}T00:00:00-03:00`).getTime()) / 86_400_000)));
+  const escolhidos = filtroPipelines ?? [];
+  const nomesPipes = escolhidos.length ? pipelines.filter(p => escolhidos.includes(p.id)).map(p => p.name) : [];
+  useGideonContexto({ tela: "crm", pipelines: escolhidos, nome: nomesPipes.length ? `Análise do CRM · ${nomesPipes.join(", ")}` : "Análise do CRM", dias: diasLeitura });
   const [sla, setSla] = useState(DEFAULT_SLA);
   // A meta escolhida fica guardada neste navegador e só muda quando outra opção é selecionada.
   useEffect(() => {

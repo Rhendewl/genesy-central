@@ -9,7 +9,7 @@ import { promptGideon } from "@/lib/gideon/chat/prompt";
 import { gastoDoMes, registrarUso, tetoMensalUsd } from "@/lib/gideon/chat/uso";
 import { linkDaAcao, registrarAcao } from "@/lib/gideon/chat/acoes";
 import { mensagemDeErro } from "@/lib/gideon/chat/erros";
-import { historicoCurto, lerContextoLeitura, modoGideon, perguntaDaLeitura } from "@/lib/gideon/agente/ponte";
+import { chaveLeitura, historicoCurto, lerContextoLeitura, modoGideon, perguntaDaLeitura } from "@/lib/gideon/agente/ponte";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 90;
@@ -62,7 +62,7 @@ export async function POST(req: NextRequest) {
     }
     // A leitura de uma tela fica guardada no dia: reabrir é instantâneo e não gasta o agente de novo.
     const hojeFtz = todayInFortaleza();
-    const chave = leitura ? `${leitura.tela}:${leitura.tela === "site" ? leitura.site : `${leitura.conta}:${leitura.campanha ?? "-"}`}:${leitura.dias}:${hojeFtz}` : null;
+    const chave = leitura ? chaveLeitura(leitura, hojeFtz) : null;
     if (chave && corpo?.atualizar !== true) {
       const { data: guardada } = await db.from("gideon_pedidos").select("id")
         .eq("owner_id", acesso.ownerId).eq("chave_cache", chave).eq("status", "respondido")
@@ -144,7 +144,7 @@ export async function POST(req: NextRequest) {
           if (f.tipo === "direta") {
             const resumo = f.resumo ? f.resumo(args) : f.name;
             await registrarAcao(db, { ownerId: acesso.ownerId, actorUserId: acesso.authUserId, tool: f.name, args, resumo, status: "feita", resultado: saida });
-            acoes.push({ tool: f.name, resumo, url: linkDaAcao(f.name), ok: true });
+            acoes.push({ tool: f.name, resumo, url: linkDaAcao(f.name, saida), ok: true });
           }
           resultados.push({ type: "tool_result", tool_use_id: bloco.id, content: JSON.stringify(saida).slice(0, 30_000) });
         } catch (error) {
