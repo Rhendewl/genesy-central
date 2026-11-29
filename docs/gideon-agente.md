@@ -34,7 +34,7 @@ Na plataforma (Coolify), nada novo: usa `ESTEIRA_AGENT_SECRET` e `ESTEIRA_OWNER_
 No servidor dos agentes, como usuário `agentes`, com os arquivos de `scripts/gideon-agente/` numa pasta:
 
 ```bash
-GENESY_MCP_SECRET='<o mesmo segredo do conector do Alfred>' bash instalar.sh
+bash instalar.sh   # copia o conector do Alfred; ou GENESY_MCP_SECRET='...' bash instalar.sh
 tmux attach -t gideon   # só na primeira vez: aceite a pasta e o conector, depois Ctrl+B D
 ```
 
