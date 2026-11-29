@@ -125,8 +125,8 @@ function GideonLauncherInner() {
         whileTap={{ scale: 0.96 }}
         className="fixed z-[95] rounded-full"
         style={{
-          right: "max(16px, env(safe-area-inset-right, 0px))",
-          bottom: "calc(env(safe-area-inset-bottom, 0px) + 16px)",
+          right: "calc(env(safe-area-inset-right, 0px) + clamp(20px, 2.5vw, 32px))",
+          bottom: "calc(env(safe-area-inset-bottom, 0px) + clamp(20px, 2.5vw, 32px))",
           boxShadow: "0 10px 30px rgba(0,0,0,0.35)",
         }}
       >
@@ -163,7 +163,7 @@ function GideonLauncherInner() {
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={{ opacity: 0, y: 24, scale: 0.98 }}
               transition={{ type: "spring", stiffness: 420, damping: 36 }}
-              className="fixed inset-x-0 bottom-0 z-[97] flex max-h-[82dvh] flex-col overflow-hidden rounded-t-3xl outline-none sm:inset-x-auto sm:bottom-[88px] sm:right-4 sm:max-h-[min(600px,calc(100dvh-120px))] sm:w-[400px] sm:rounded-3xl"
+              className="fixed inset-x-0 bottom-0 z-[97] flex max-h-[82dvh] flex-col overflow-hidden rounded-t-3xl outline-none sm:inset-x-auto sm:bottom-[108px] sm:right-8 sm:max-h-[min(600px,calc(100dvh-140px))] sm:w-[400px] sm:rounded-3xl"
               style={{
                 background: "var(--bg-modal)",
                 backdropFilter: "blur(24px) saturate(160%)",
