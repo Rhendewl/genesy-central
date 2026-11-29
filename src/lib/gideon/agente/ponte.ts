@@ -84,7 +84,14 @@ export function historicoCurto(turnos: Turno[], max = 10): Turno[] {
 
 export type ContextoLeituraServidor =
   | { tela: "site"; site: string; nome: string; dias: number }
-  | { tela: "trafego"; conta: string; campanha?: string; nome: string; dias: number };
+  | { tela: "trafego"; conta: string; campanha?: string; nome: string; dias: number }
+  | { tela: "crm"; pipelines: string[]; nome: string; dias: number };
+
+/** Chave da leitura guardada no dia. */
+export function chaveLeitura(c: ContextoLeituraServidor, dia: string): string {
+  const alvo = c.tela === "site" ? c.site : c.tela === "crm" ? ([...c.pipelines].sort().join(",") || "todas") : `${c.conta}:${c.campanha ?? "-"}`;
+  return `${c.tela}:${alvo}:${c.dias}:${dia}`;
+}
 
 /** Valida o contexto que a tela mandou. */
 export function lerContextoLeitura(v: unknown): ContextoLeituraServidor | null {
@@ -98,12 +105,19 @@ export function lerContextoLeitura(v: unknown): ContextoLeituraServidor | null {
     const campanha = typeof c.campanha === "string" && UUID.test(c.campanha) ? c.campanha : undefined;
     return { tela: "trafego", conta: c.conta, ...(campanha ? { campanha } : {}), nome, dias };
   }
+  if (c.tela === "crm" && Array.isArray(c.pipelines)) {
+    const pipelines = (c.pipelines as unknown[]).filter((p): p is string => typeof p === "string" && UUID.test(p)).slice(0, 20);
+    return { tela: "crm", pipelines, nome, dias };
+  }
   return null;
 }
 
 /** A pergunta que vai para o Gideon (e aparece no chat) quando a pessoa clica em "Ler dados". */
 export function perguntaDaLeitura(c: ContextoLeituraServidor): string {
   const periodo = `últimos ${c.dias} dias`;
+  if (c.tela === "crm") {
+    return `Ler dados comerciais do CRM "${c.nome}" (${periodo}). Use ler_crm${c.pipelines.length ? ` com pipelines=${JSON.stringify(c.pipelines)}` : " (todas as pipelines ativas)"} e dias=${c.dias} e responda no formato da leitura.`;
+  }
   return c.tela === "site"
     ? `Ler dados do site "${c.nome}" (${periodo}). Use ler_site com site="${c.site}" e dias=${c.dias} e responda no formato da leitura.`
     : `Ler dados do tráfego de "${c.nome}" (${periodo}). Use ler_trafego com conta="${c.conta}"${c.campanha ? ` e campanha="${c.campanha}"` : ""} e dias=${c.dias} e responda no formato da leitura.`;

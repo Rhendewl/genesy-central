@@ -6,6 +6,7 @@ import { ErroFerramenta, type McpFerramenta } from "./protocol";
 import { conferirDestino, urlPublicaSegura } from "./seguranca";
 import { FERRAMENTAS_FINANCEIRO } from "./financeiro";
 import { FERRAMENTAS_LEITURA } from "./leitura";
+import { responsavelDoPipeline } from "@/lib/gideon/tarefas";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Ferramentas do conector MCP da Genesy. Tudo roda com o service role, sempre
@@ -271,7 +272,7 @@ export const FERRAMENTAS_GENESY: McpFerramenta[] = [
   {
     name: "criar_tarefa",
     title: "Criar tarefa no Workspace",
-    description: "Cria uma tarefa no Workspace do dono da agência (quadro padrão, coluna A fazer). Ex.: \"Subir campanha Luna com os 2 criativos aprovados\".",
+    description: "Cria uma tarefa no Workspace (quadro padrão, coluna A fazer). Ex.: \"Subir campanha Luna com os 2 criativos aprovados\". Responsável: quem for indicado em \"responsavel\"; se a tarefa for de um pipeline do CRM, passe \"pipeline\" e ela vai para o responsável padrão desse pipeline; sem nenhum dos dois, fica com o dono.",
     inputSchema: {
       type: "object",
       properties: {
@@ -280,6 +281,8 @@ export const FERRAMENTAS_GENESY: McpFerramenta[] = [
         prioridade: { type: "string", enum: [...PRIORIDADES], description: "Padrão: media." },
         prazo: { type: "string", description: "Data no formato AAAA-MM-DD (opcional)." },
         cliente_id: { type: "string", description: "Opcional: o nome do cliente vai na descrição." },
+        pipeline: { type: "string", description: "Opcional: id ou parte do nome do pipeline do CRM a que a tarefa se refere. A tarefa vai para o responsável padrão do pipeline." },
+        responsavel: { type: "string", description: "Opcional: parte do nome de quem da equipe deve fazer a tarefa (tem prioridade sobre o pipeline)." },
       },
       required: ["titulo"],
       additionalProperties: false,
@@ -303,10 +306,37 @@ export const FERRAMENTAS_GENESY: McpFerramenta[] = [
         position: ((ultima?.position as number | undefined) ?? -10) + 10,
       }).select("id,title,status,priority,due_date").single();
       if (error) throw new Error(error.message);
-      const { data: perfil } = await db.from("user_profiles").select("id")
-        .eq("auth_user_id", ctx.ownerId).eq("owner_id", ctx.ownerId).eq("is_active", true).limit(1).maybeSingle();
-      if (perfil) await db.from("workspace_task_assignees").insert({ task_id: data.id, assignee_id: perfil.id });
-      return { tarefa: data };
+      // Responsável: nome indicado → responsável padrão do pipeline → dono.
+      let responsavelId: string | null = null;
+      let responsavelNome: string | null = null;
+      const nomeResp = texto(args, "responsavel", 80);
+      if (nomeResp) {
+        const { data: equipe } = await db.from("user_profiles").select("id,full_name,role,permissions")
+          .eq("owner_id", ctx.ownerId).eq("is_active", true).ilike("full_name", `%${nomeResp.replace(/[%_]/g, "")}%`).limit(5);
+        const apto = (equipe ?? []).find(p => p.role === "admin" || (Array.isArray(p.permissions) && (p.permissions as string[]).includes("workspace")));
+        if (!apto) throw new ErroFerramenta(`Ninguém da equipe com acesso ao Workspace com o nome "${nomeResp}".`);
+        responsavelId = apto.id as string; responsavelNome = apto.full_name as string;
+      }
+      const pipe = texto(args, "pipeline", 120);
+      if (!responsavelId && pipe) {
+        const { data: pipes } = await db.from("crm_pipelines").select("id,name").eq("user_id", ctx.ownerId).eq("is_active", true);
+        const alvo = (pipes ?? []).find(p => p.id === pipe) ?? (pipes ?? []).find(p => (p.name as string).toLowerCase().includes(pipe.toLowerCase()));
+        if (alvo) {
+          responsavelId = await responsavelDoPipeline(db, ctx.ownerId, alvo.id as string);
+          if (responsavelId) {
+            const { data: p } = await db.from("user_profiles").select("full_name").eq("id", responsavelId).maybeSingle();
+            responsavelNome = (p?.full_name as string | undefined) ?? null;
+          }
+        }
+      }
+      if (!responsavelId) {
+        const { data: perfil } = await db.from("user_profiles").select("id,full_name")
+          .eq("auth_user_id", ctx.ownerId).eq("owner_id", ctx.ownerId).eq("is_active", true).limit(1).maybeSingle();
+        responsavelId = (perfil?.id as string | undefined) ?? null;
+        responsavelNome = (perfil?.full_name as string | undefined) ?? null;
+      }
+      if (responsavelId) await db.from("workspace_task_assignees").insert({ task_id: data.id, assignee_id: responsavelId });
+      return { tarefa: { ...data, responsavel: responsavelNome } };
     },
   },
   {

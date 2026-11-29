@@ -13,6 +13,7 @@ import { GIDEON_METRICAS } from "@/lib/gideon/metricas";
 import { shiftDate, sugerirTipoEtapa, type StageRow } from "@/lib/gideon/regras";
 import { lerSite } from "@/lib/gideon/leitura/site";
 import { lerTrafego } from "@/lib/gideon/leitura/trafego";
+import { lerCrm } from "@/lib/gideon/leitura/crm";
 import { DEFAULT_SITE_KEY } from "@/lib/site-analytics";
 import { ErroFerramenta, type McpFerramenta } from "./protocol";
 
@@ -334,6 +335,37 @@ const lerTrafegoFerramenta: McpFerramenta = {
   },
 };
 
+const lerCrmFerramenta: McpFerramenta = {
+  name: "ler_crm",
+  title: "Ler os dados comerciais do CRM",
+  description: "Leitura comercial pronta do CRM (aba Análise): leads novos, vendas e valor vendido, perdas, tempo até o primeiro contato, leads sem contato, funil por etapa, por origem e por responsável, parados há 7+ dias, comparados com o período anterior, e os sinais do que fugiu do normal. Responda seguindo formato_resposta. Aceita ids ou partes dos nomes dos pipelines; sem pipeline, lê todos os ativos.",
+  inputSchema: {
+    type: "object",
+    properties: {
+      pipelines: { type: "array", items: { type: "string" }, description: "Opcional: ids ou partes dos nomes dos pipelines." },
+      dias: PERIODO,
+    },
+    additionalProperties: false,
+  },
+  readOnly: true,
+  async handler(args, ctx) {
+    const db = createAdminSupabaseClient();
+    let pipelineIds: string[] | undefined;
+    const pedidos = Array.isArray(args.pipelines) ? (args.pipelines as unknown[]).filter((p): p is string => typeof p === "string" && p.trim() !== "").slice(0, 10) : [];
+    if (pedidos.length) {
+      const { data } = await db.from("crm_pipelines").select("id,name").eq("user_id", ctx.ownerId).eq("is_active", true);
+      const todos = (data ?? []) as Array<{ id: string; name: string }>;
+      pipelineIds = todos.filter(p => pedidos.some(q => p.id === q || p.name.toLowerCase().includes(q.toLowerCase()))).map(p => p.id);
+      if (!pipelineIds.length) throw new ErroFerramenta(`Nenhum pipeline com ${pedidos.join(", ")}. Ativos: ${todos.map(p => p.name).join(", ")}.`);
+    }
+    try {
+      return await lerCrm(db, ctx.ownerId, { pipelineIds, dias: periodo(args, 30) });
+    } catch (e) {
+      throw new ErroFerramenta(e instanceof Error ? e.message : "Não consegui ler o CRM.");
+    }
+  },
+};
+
 export const FERRAMENTAS_LEITURA: McpFerramenta[] = [
   lerAlertas,
   resumoCrm,
@@ -343,4 +375,5 @@ export const FERRAMENTAS_LEITURA: McpFerramenta[] = [
   listarSites,
   lerSiteFerramenta,
   lerTrafegoFerramenta,
+  lerCrmFerramenta,
 ];
