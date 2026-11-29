@@ -427,7 +427,9 @@ export interface MetaAdWithCreative {
   id: string;
   name: string;
   status: string; // "ACTIVE" | "PAUSED" | "DELETED" | "ARCHIVED"
+  effective_status?: string;
   campaign_id: string;
+  adset_id?: string;
   creative?: MetaCreativeExtended;
 }
 
@@ -470,7 +472,7 @@ export async function getAdsWithCreatives(
   const cleanId = adAccountId.replace(/^act_/, "");
   // effective_object_story_spec cannot be fetched as a nested field in /ads — causes #100.
   // effective_object_story_id, degrees_of_freedom_spec, instagram_permalink_url added for diagnostic coverage.
-  const fields = "id,name,status,campaign_id,creative{id,thumbnail_url,image_url,image_hash,object_story_spec,asset_feed_spec{images,videos},object_type,effective_object_story_id,degrees_of_freedom_spec,instagram_permalink_url}";
+  const fields = "id,name,status,effective_status,campaign_id,adset_id,creative{id,thumbnail_url,image_url,image_hash,object_story_spec,asset_feed_spec{images,videos},object_type,effective_object_story_id,degrees_of_freedom_spec,instagram_permalink_url}";
   // Include all effective statuses so archived/deleted ads from the insight period are captured
   const filtering = encodeURIComponent(JSON.stringify([
     { field: "effective_status", operator: "IN", value: ["ACTIVE", "PAUSED", "DELETED", "ARCHIVED", "IN_PROCESS", "WITH_ISSUES"] },
@@ -643,4 +645,68 @@ export async function getMessagingBreakdown(adAccountId:string,token:string,sinc
  for(const row of rows){const key=`${row.campaign_id}:${row.date_start}`;const count=extractConversations(row.actions);if(count>0)grouped.set(key,[...(grouped.get(key)??[]),{count,destination:destinations.get(row.adset_id)}]);}
  for(const row of totals){const key=`${row.campaign_id}:${row.date_start}`;result.set(key,classifyMessaging(extractConversations(row.actions),grouped.get(key)??[]));}
  return result;
+}
+
+
+// ── Conjuntos de anúncios e métricas por anúncio (Gerenciador do Tráfego) ─────
+
+export interface MetaAdSet {
+  id: string;
+  name: string;
+  status: string;
+  effective_status?: string;
+  campaign_id: string;
+  daily_budget?: string;    // centavos, como string
+  lifetime_budget?: string; // centavos, como string
+  optimization_goal?: string;
+  targeting?: {
+    age_min?: number;
+    age_max?: number;
+    geo_locations?: { cities?: Array<{ name?: string }>; regions?: Array<{ name?: string }>; countries?: string[] };
+    custom_audiences?: Array<{ name?: string }>;
+  };
+}
+
+async function paginarTudo<T>(path: string, token: string): Promise<T[]> {
+  const first = await metaGet<{ data: T[]; paging?: { next?: string } }>(path, token);
+  const rows = [...(first.data ?? [])];
+  let nextUrl = first.paging?.next;
+  while (nextUrl) {
+    const response = await fetch(nextUrl, { next: { revalidate: 0 } });
+    if (!response.ok) throw new Error(`Meta API ${response.status} ao paginar`);
+    const page = await response.json() as { data?: T[]; paging?: { next?: string } };
+    rows.push(...(page.data ?? []));
+    nextUrl = page.paging?.next;
+  }
+  return rows;
+}
+
+export async function getAdSets(adAccountId: string, token: string): Promise<MetaAdSet[]> {
+  const cleanId = adAccountId.replace(/^act_/, "");
+  const fields = "id,name,status,effective_status,campaign_id,daily_budget,lifetime_budget,optimization_goal,targeting";
+  const filtering = encodeURIComponent(JSON.stringify([
+    { field: "effective_status", operator: "IN", value: ["ACTIVE", "PAUSED", "CAMPAIGN_PAUSED", "ARCHIVED", "IN_PROCESS", "WITH_ISSUES"] },
+  ]));
+  return paginarTudo<MetaAdSet>(`/act_${cleanId}/adsets?fields=${fields}&filtering=${filtering}&limit=200`, token);
+}
+
+export interface MetaAdDailyRow {
+  date_start: string;
+  ad_id: string;
+  adset_id?: string;
+  campaign_id?: string;
+  spend?: string;
+  impressions?: string;
+  reach?: string;
+  clicks?: string;
+  inline_link_clicks?: string;
+  actions?: MetaInsightAction[];
+  results?: MetaInsightAction[];
+}
+
+export async function getAdDailyInsights(adAccountId: string, token: string, since: string, until: string): Promise<MetaAdDailyRow[]> {
+  const cleanId = adAccountId.replace(/^act_/, "");
+  const fields = "date_start,ad_id,adset_id,campaign_id,spend,impressions,reach,clicks,inline_link_clicks,actions,results";
+  const timeRange = encodeURIComponent(JSON.stringify({ since, until }));
+  return paginarTudo<MetaAdDailyRow>(`/act_${cleanId}/insights?fields=${fields}&time_range=${timeRange}&time_increment=1&level=ad&limit=500`, token);
 }

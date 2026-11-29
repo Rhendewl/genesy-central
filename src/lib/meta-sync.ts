@@ -20,6 +20,7 @@ import {
 } from "@/lib/meta-api";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { MetaAdWithCreative } from "@/lib/meta-api";
+import { syncAdLevel } from "@/lib/meta-ad-sync";
 
 function pickBestAdImage(creative: MetaAdWithCreative["creative"]): string | null {
   if (!creative) return null;
@@ -470,8 +471,9 @@ export async function syncMetaAccount(params: SyncParams): Promise<SyncResult> {
     // Picks the best thumbnail URL per campaign from the account's active ads
     // and stores it in campaigns.thumbnail_url for use in the client portal.
 
+    let ads: MetaAdWithCreative[] = [];
     try {
-      const ads = await getAdsWithCreatives(adAccountId, accessToken);
+      ads = await getAdsWithCreatives(adAccountId, accessToken);
       console.log(`[meta-sync] thumbnails: ${ads.length} anúncios retornados`);
 
       // Best image per Meta campaign_id
@@ -495,6 +497,17 @@ export async function syncMetaAccount(params: SyncParams): Promise<SyncResult> {
       }));
     } catch (thumbErr) {
       console.warn("[meta-sync] sync de thumbnails falhou (não-fatal):", thumbErr);
+    }
+
+    // ── Conjuntos, anúncios e métricas por anúncio (best-effort, não-fatal) ──
+    try {
+      const adLevel = await syncAdLevel({
+        supabase, userId, platformAccountId, adAccountId, accessToken, since, until,
+        campMap, ads, thumbnailOf: pickBestAdImage,
+      });
+      console.log(`[meta-sync] nível de anúncio: ${adLevel.adsets} conjuntos, ${adLevel.ads} anúncios, ${adLevel.metricas} linhas`);
+    } catch (adErr) {
+      console.warn("[meta-sync] sync de conjuntos e anúncios falhou (não-fatal):", adErr);
     }
 
     // ── Mark account as synced ────────────────────────────────────────────────
