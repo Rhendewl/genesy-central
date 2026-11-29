@@ -35,6 +35,12 @@ const SEVERIDADE: Record<GideonSeveridade, { label: string; color: string }> = {
   baixa: { label: "Observação", color: "#94a3b8" },
 };
 
+/** Se o link é de um pipeline do CRM, avisa o quadro já aberto para trocar de pipeline. */
+function avisarPipeline(url: string | null) {
+  const id = url?.startsWith("/crm?") ? new URLSearchParams(url.slice(5)).get("pipeline") : null;
+  if (id) window.setTimeout(() => window.dispatchEvent(new CustomEvent("crm:abrir-pipeline", { detail: id })), 50);
+}
+
 function prazoLegivel(iso: string) {
   const hoje = new Date().toLocaleDateString("en-CA", { timeZone: "America/Fortaleza" });
   if (iso === hoje) return "hoje";
@@ -365,7 +371,7 @@ function GideonLauncherInner() {
                                 ) : sinal.action_url && (
                                   <Link
                                     href={sinal.action_url}
-                                    onClick={() => setOpen(false)}
+                                    onClick={() => { setOpen(false); avisarPipeline(sinal.action_url); }}
                                     className="flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium transition-colors hover:bg-[var(--hover)]"
                                     style={{ color: "var(--text-title)" }}
                                   >

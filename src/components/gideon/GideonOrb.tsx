@@ -39,9 +39,9 @@ const BASE: CrystalizedBallProps = {
 };
 
 const VARIANTES: Record<"botao" | "cabecalho" | "destaque", CrystalizedBallProps> = {
-  botao: { ...BASE, size: 0.86, particleCount: 900, interactive: false, glow: 0.45, sparks: 0.2 },
-  cabecalho: { ...BASE, size: 0.86, particleCount: 600, interactive: false, glow: 0.45, sparks: 0.15 },
-  destaque: { ...BASE, size: 0.67, particleCount: 10000, interactive: true, hoverStrength: 1 },
+  botao: { ...BASE, size: 0.88, particleCount: 1800, particleScale: 0.42, interactive: true, hoverStrength: 1, glow: 0.45, sparks: 0.2 },
+  cabecalho: { ...BASE, size: 0.88, particleCount: 1000, particleScale: 0.4, interactive: false, glow: 0.45, sparks: 0.15 },
+  destaque: { ...BASE, size: 0.82, particleCount: 14000, particleScale: 0.55, interactive: true, hoverStrength: 1 },
 };
 
 let webgl2: boolean | null = null;

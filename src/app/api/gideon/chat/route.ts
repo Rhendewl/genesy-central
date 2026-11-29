@@ -8,6 +8,7 @@ import { FERRAMENTAS_CHAT, ferramentaPorNome } from "@/lib/gideon/chat/ferrament
 import { promptGideon } from "@/lib/gideon/chat/prompt";
 import { gastoDoMes, registrarUso, tetoMensalUsd } from "@/lib/gideon/chat/uso";
 import { linkDaAcao, registrarAcao } from "@/lib/gideon/chat/acoes";
+import { mensagemDeErro } from "@/lib/gideon/chat/erros";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 90;
@@ -116,6 +117,6 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ texto: "Não consegui fechar a análise agora. Tente uma pergunta mais específica, como um pipeline ou uma conta.", propostas, acoes });
   } catch (error) {
     console.error("[gideon/chat]", error);
-    return NextResponse.json({ error: "O Gideon não conseguiu responder agora. Tente de novo em instantes." }, { status: 502 });
+    return NextResponse.json({ error: mensagemDeErro(error) }, { status: 502 });
   }
 }
