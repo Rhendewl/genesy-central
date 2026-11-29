@@ -40,3 +40,22 @@ describe("modo do Gideon", () => {
     expect(modoGideon()).toBe("agente");
   });
 });
+
+import { lerContextoLeitura, perguntaDaLeitura } from "../ponte";
+
+describe("contexto de leitura", () => {
+  const conta = "6f1d2c3b-1a2b-4c5d-8e9f-0a1b2c3d4e5f";
+  it("aceita site e tráfego válidos e monta a pergunta", () => {
+    const site = lerContextoLeitura({ tela: "site", site: "scripts", nome: "Site Scripts", dias: 7 });
+    expect(site).toEqual({ tela: "site", site: "scripts", nome: "Site Scripts", dias: 7 });
+    expect(perguntaDaLeitura(site!)).toContain('ler_site com site="scripts" e dias=7');
+    const t = lerContextoLeitura({ tela: "trafego", conta, campanha: "x", nome: "Conta", dias: 7 });
+    expect(t).toEqual({ tela: "trafego", conta, nome: "Conta", dias: 7 });
+  });
+  it("recusa contexto inválido", () => {
+    expect(lerContextoLeitura({ tela: "site", site: "../etc", nome: "X", dias: 7 })).toBeNull();
+    expect(lerContextoLeitura({ tela: "trafego", conta: "nao-e-id", nome: "X", dias: 7 })).toBeNull();
+    expect(lerContextoLeitura({ tela: "site", site: "scripts", nome: "X", dias: 500 })).toBeNull();
+    expect(lerContextoLeitura(null)).toBeNull();
+  });
+});

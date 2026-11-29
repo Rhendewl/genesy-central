@@ -24,6 +24,7 @@ import {
 } from "@/lib/trafego-gerenciador";
 import { useDadosConta, useGastoPorConta, type AnuncioG } from "@/hooks/useGerenciadorTrafego";
 import { DashboardTrafego } from "@/components/trafego/DashboardTrafego";
+import { useGideonContexto } from "@/store/gideon-contexto";
 
 // ── Formatos ─────────────────────────────────────────────────────────────────
 
@@ -325,6 +326,7 @@ function ContaView({ conta, since, until, desde, year, month, revision, onSync, 
   const campanha = dados?.campanhas.find(c => c.id === campanhaSel) ?? null;
   const conjunto = dados?.conjuntos.find(c => c.id === conjuntoSel) ?? null;
   const nivel: Nivel = conjunto ? "anuncios" : campanha ? "conjuntos" : "campanhas";
+  useGideonContexto({ tela: "trafego", conta: conta.id, campanha: campanha?.id, nome: campanha ? campanha.name : conta.account_name, dias: 7 });
 
   const listas = useMemo(() => {
     if (!dados || !calc) return null;
