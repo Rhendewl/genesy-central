@@ -1,4 +1,5 @@
-// Vendored de React Bits (Strands, JS + CSS). Alteração local: prop `paused`.
+// Vendored de React Bits (Strands, JS + CSS). Alterações locais: props `paused`
+// e `clear` (vidro transparente: só a luz, a borda e a refração aparecem).
 'use client';
 
 import { useEffect, useRef } from 'react';
@@ -42,6 +43,7 @@ uniform float uIntro;
 uniform float uPulse;
 uniform float uLight;
 uniform float uOpacity;
+uniform float uClear;
 
 out vec4 fragColor;
 
@@ -218,7 +220,7 @@ void main() {
     vec2 pc = p / R;
     float rho = length(pc);
     if (rho > 1.0 + 2.0 * px) {
-      float sh = uLight * 0.07 * exp(-pow((rho - 0.985) / 0.07, 2.0)) * smoothstep(-0.6, 0.4, -pc.y) * appear * uOpacity;
+      float sh = uLight * (1.0 - uClear) * 0.07 * exp(-pow((rho - 0.985) / 0.07, 2.0)) * smoothstep(-0.6, 0.4, -pc.y) * appear * uOpacity;
       fragColor = vec4(0.0, 0.0, 0.0, sh);
       return;
     }
@@ -243,6 +245,26 @@ void main() {
     float hzk = 0.25 + 0.7 * pow(max(0.0, -d.x * 0.6 + d.y * 0.8), 2.0) + pow(max(0.0, d.x * 0.8 - d.y * 0.6), 2.0);
     float haze = exp(-pow((1.0 - r) / 0.09, 2.0)) * hzk * 0.13 * uRim;
     vec3 orb;
+    if (uClear > 0.5) {
+      float inside = clamp((1.0 - rho) / px + 0.5, 0.0, 1.0) * appear;
+      if (uLight > 0.5) {
+        // Página clara: tinta sobre vidro branco; alfa vem do quanto escurece.
+        vec3 c = lightInk(L, halo * 0.5, vec3(1.0));
+        float spec = exp(-pow((r - 0.955) / 0.03, 2.0)) * pow(max(0.0, dot(d, vec2(-0.55, 0.83))), 3.0);
+        c = mix(c, vec3(1.0), clamp(spec * 0.85 * uRim, 0.0, 1.0));
+        float edge = exp(-pow((1.0 - r) / (0.012 + 1.2 * px), 2.0));
+        c *= 1.0 - 0.22 * edge * uRim;
+        float a = clamp(1.0 - min(c.r, min(c.g, c.b)), 0.0, 1.0) * inside;
+        fragColor = vec4((c - (1.0 - a)) * inside, a) * uOpacity;
+      } else {
+        // Página escura: só luz somada; um véu leve dá o corpo do vidro.
+        vec3 lit = col * (1.0 + 0.1 * bend * uRim) + ring * key * uRim * (1.0 + 0.4 * level) + haze * vec3(1.0, 1.02, 1.04) + ring * 0.18 * uRim;
+        vec3 rgb = grade(clamp(lit, 0.0, 1.0)) * inside;
+        float a = max(max(max(rgb.r, rgb.g), rgb.b), 0.1 * inside);
+        fragColor = vec4(rgb, a) * uOpacity;
+      }
+      return;
+    }
     if (uLight > 0.5) {
       float lz = dot(d * r, vec2(-0.55, 0.83));
       vec3 body = mix(vec3(0.885, 0.893, 0.915), vec3(0.972, 0.975, 0.983), 0.5 + 0.5 * lz);
@@ -349,6 +371,7 @@ export default function Strands({
   lightMode = false,
   maxDevicePixelRatio = 2,
   paused = false,
+  clear = false,
   className = '',
   style
 }) {
@@ -382,7 +405,8 @@ export default function Strands({
     intro,
     lightMode,
     maxDevicePixelRatio,
-    paused
+    paused,
+    clear
   };
   const wakeRef = useRef(null);
 
@@ -426,7 +450,8 @@ export default function Strands({
       'uIntro',
       'uPulse',
       'uLight',
-      'uOpacity'
+      'uOpacity',
+      'uClear'
     ];
     const setup = () => {
       const next = createProgram(gl);
@@ -542,6 +567,7 @@ export default function Strands({
       gl.uniform1f(loc.uPulse, st.pulse);
       gl.uniform1f(loc.uLight, p.lightMode ? 1 : 0);
       gl.uniform1f(loc.uOpacity, p.opacity);
+      gl.uniform1f(loc.uClear, p.clear ? 1 : 0);
       gl.clear(gl.COLOR_BUFFER_BIT);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
     };

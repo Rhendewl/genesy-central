@@ -30,6 +30,8 @@ export interface StrandsProps {
   maxDevicePixelRatio?: number;
   /** Genesy: para a animação no último quadro. */
   paused?: boolean;
+  /** Genesy: vidro transparente (sem corpo opaco nem sombra). */
+  clear?: boolean;
   className?: string;
   style?: CSSProperties;
 }

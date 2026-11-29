@@ -11,7 +11,7 @@ import type { StrandsProps } from "./Strands";
 //
 // O orbe do Gideon: esfera de vidro com faixas de luz (Strands, React Bits,
 // WebGL2). Três tamanhos:
-//   botao     → botão flutuante (aparece em toda tela): anima só quando ativo
+//   botao     → botão flutuante (aparece em toda tela)
 //   cabecalho → cabeçalho do painel
 //   destaque  → abertura do chat, com interação
 // "pensando" faz a luz "falar" enquanto o Gideon responde.
@@ -20,13 +20,34 @@ import type { StrandsProps } from "./Strands";
 
 const Strands = dynamic(() => import("./Strands"), { ssr: false });
 
-export const GIDEON_COR = "#93f1ff";
+export const GIDEON_COR = "#25bbff";
+
+// Visual de referência (React Bits, Strands): luz azul e branca, sempre aberta,
+// com mais refração e dispersão na borda do vidro.
+const BASE: StrandsProps = {
+  colors: ["#ffffff", "#ffffff", "#25bbff", "#ffffff", "#00deff", "#6bafff", "#4f7fff"],
+  speed: 1.75,
+  amplitude: 1.55,
+  waviness: 2.2,
+  energy: 0.97,
+  thickness: 0.4,
+  spread: 1.35,
+  glow: 1.95,
+  taper: 1.05,
+  saturation: 1.45,
+  scale: 1.25,
+  refraction: 1.25,
+  rim: 1.1,
+  dispersion: 1.75,
+  clear: true,
+};
 
 // O vidro ocupa 0,84 do quadro com glassSize 1; 1,18 faz ele encostar na borda.
+// Nos tamanhos pequenos a linha fica um pouco mais grossa para não sumir.
 const VARIANTES: Record<"botao" | "cabecalho" | "destaque", StrandsProps> = {
-  botao: { glassSize: 1.18, energy: 0.55, thickness: 1.25, interactive: true, clickPulse: false, maxDevicePixelRatio: 2 },
-  cabecalho: { glassSize: 1.18, energy: 0.6, thickness: 1.4, interactive: false, clickPulse: false, intro: false, maxDevicePixelRatio: 2 },
-  destaque: { glassSize: 1.05, energy: 0.65, interactive: true, clickPulse: true },
+  botao: { ...BASE, glassSize: 1.18, thickness: 0.7, interactive: true, clickPulse: false },
+  cabecalho: { ...BASE, glassSize: 1.18, thickness: 0.8, interactive: false, clickPulse: false, intro: false },
+  destaque: { ...BASE, glassSize: 1.05, interactive: true, clickPulse: true },
 };
 
 let webgl2: boolean | null = null;
@@ -51,9 +72,9 @@ export function GideonOrbStatic({ size, className }: { size: number; className?:
         width: size,
         height: size,
         background: [
-          "radial-gradient(ellipse 45% 18% at 55% 58%, rgba(255,255,255,0.95) 0%, rgba(147,241,255,0.55) 45%, transparent 75%)",
-          "radial-gradient(ellipse 70% 22% at 40% 66%, rgba(53,105,250,0.75) 0%, transparent 70%)",
-          "radial-gradient(ellipse 50% 22% at 50% 42%, rgba(255,224,179,0.45) 0%, transparent 70%)",
+          "radial-gradient(ellipse 45% 18% at 55% 58%, rgba(255,255,255,0.95) 0%, rgba(37,187,255,0.6) 45%, transparent 75%)",
+          "radial-gradient(ellipse 70% 22% at 40% 66%, rgba(79,127,255,0.75) 0%, transparent 70%)",
+          "radial-gradient(ellipse 50% 22% at 50% 42%, rgba(255,255,255,0.35) 0%, transparent 70%)",
           "#0a0a0c",
         ].join(", "),
         boxShadow: `inset 0 0 0 ${Math.max(1, size / 40)}px rgba(255,255,255,0.28), inset 0 0 ${size / 8}px rgba(255,255,255,0.12)`,
@@ -106,8 +127,7 @@ export function GideonOrb({ variante, size, pensando = false, ativo = true, clas
           lightMode={theme === "light"}
           paused={!ativo && !pensando}
           listening={pensando}
-          speed={pensando ? 1.6 : 1}
-          energy={pensando ? 0.85 : props.energy}
+          speed={(props.speed ?? 1) * (pensando ? 1.5 : 1)}
         />
       )}
     </span>
