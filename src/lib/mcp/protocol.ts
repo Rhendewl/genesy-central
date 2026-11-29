@@ -11,6 +11,7 @@ export const MCP_INSTRUCOES = [
   "salvar_criativo guarda a imagem ou o vídeo na biblioteca do cliente e devolve uma URL pública, pronta para Meta Ads e Instagram.",
   "criar_tarefa cria uma tarefa no Workspace do dono da agência.",
   "esteira_registrar mostra o andamento de um trabalho na Esteira das IAs.",
+  "Para ler os dados da plataforma: ler_trafego (conta ou campanha), ler_site (site ou landing page; veja listar_sites), resumo_crm, origem_leads, resumo_trafego e ler_alertas. ler_trafego e ler_site já trazem os números calculados e os sinais: interprete e responda no formato_resposta, sem inventar números.",
   "Financeiro: listar_financeiro mostra o mês; registrar_receita, registrar_despesa e marcar_receita_paga lançam na plataforma — só quando o dono pedir, confirmando valor, data e cliente antes.",
 ].join(" ");
 
