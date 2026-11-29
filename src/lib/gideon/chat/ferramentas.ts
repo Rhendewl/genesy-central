@@ -16,6 +16,7 @@ import type { McpFerramenta } from "@/lib/mcp/protocol";
 import { todayInFortaleza } from "@/lib/crm/sale";
 import { GIDEON_METRICAS } from "../metricas";
 import { shiftDate, sugerirTipoEtapa, type StageRow } from "../regras";
+import { etiquetaGideon } from "../tarefas";
 
 export type TipoFerramenta = "leitura" | "direta" | "confirmar";
 
@@ -289,8 +290,10 @@ const criarNota: FerramentaChat = {
     const titulo = String(args.titulo ?? "").trim().slice(0, 160);
     const texto = String(args.texto ?? "").trim().slice(0, 20000);
     if (!titulo || !texto) throw new Error("Informe título e texto da nota.");
-    const { data, error } = await createAdminSupabaseClient().from("workspace_notes")
-      .insert({ user_id: ctx.ownerId, created_by: ctx.ownerId, title: titulo, content: docDeTexto(texto), tags: ["gideon"] })
+    const db = createAdminSupabaseClient();
+    const tag = await etiquetaGideon(db, ctx.ownerId);
+    const { data, error } = await db.from("workspace_notes")
+      .insert({ user_id: ctx.ownerId, created_by: ctx.ownerId, title: titulo, content: docDeTexto(texto), tags: tag ? [tag] : [] })
       .select("id,title").single();
     if (error) throw new Error(error.message);
     return { nota: data };

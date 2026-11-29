@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { exigirAdminGideon } from "@/lib/gideon/acesso";
-import { fecharTarefas, inicioDoDia } from "@/lib/gideon/tarefas";
+import { etiquetaGideon, fecharTarefas, inicioDoDia } from "@/lib/gideon/tarefas";
 import { todayInFortaleza } from "@/lib/crm/sale";
 import { createAdminSupabaseClient } from "@/lib/supabase-admin";
 
@@ -53,11 +53,13 @@ export async function GET() {
   // Cartão "Hoje": o que pede você e o que o Gideon fez
   const admin = createAdminSupabaseClient();
   const now = new Date();
-  const [criadas, fechadas, vencidas] = await Promise.all([
-    admin.from("workspace_tasks").select("id", { count: "exact", head: true }).eq("user_id", acesso.ownerId).contains("tags", ["gideon"]).gte("created_at", inicioDoDia(now)),
-    admin.from("workspace_tasks").select("id", { count: "exact", head: true }).eq("user_id", acesso.ownerId).contains("tags", ["gideon"]).eq("status", "concluido").gte("completed_at", inicioDoDia(now)),
-    admin.from("workspace_tasks").select("id", { count: "exact", head: true }).eq("user_id", acesso.ownerId).contains("tags", ["gideon"]).neq("status", "concluido").lt("due_date", todayInFortaleza(now)),
-  ]);
+  const tag = await etiquetaGideon(admin, acesso.ownerId, false);
+  const vazio = { count: 0 };
+  const [criadas, fechadas, vencidas] = tag ? await Promise.all([
+    admin.from("workspace_tasks").select("id", { count: "exact", head: true }).eq("user_id", acesso.ownerId).contains("tags", [tag]).gte("created_at", inicioDoDia(now)),
+    admin.from("workspace_tasks").select("id", { count: "exact", head: true }).eq("user_id", acesso.ownerId).contains("tags", [tag]).eq("status", "concluido").gte("completed_at", inicioDoDia(now)),
+    admin.from("workspace_tasks").select("id", { count: "exact", head: true }).eq("user_id", acesso.ownerId).contains("tags", [tag]).neq("status", "concluido").lt("due_date", todayInFortaleza(now)),
+  ]) : [vazio, vazio, vazio];
 
   return NextResponse.json({
     sinais,
