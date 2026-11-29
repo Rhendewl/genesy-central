@@ -87,7 +87,7 @@ export function ConversaAgentes({ agenteInicial }: { agenteInicial?: EsteiraAgen
       <div className="flex flex-wrap items-center gap-3 px-5 pb-3 pt-4" style={{ borderBottom: "1px solid var(--glass-border)" }}>
         <MessagesSquare size={16} style={{ color: info.cor }} />
         <p className="text-sm font-semibold" style={{ color: "var(--text-title)" }}>Conversa</p>
-        <p className="text-xs" style={{ color: "var(--text-subtitle)" }}>Fale com o agente por aqui: a mensagem chega na sessão dele em segundos.</p>
+        <p className="text-xs" style={{ color: "var(--text-subtitle)" }}>A mensagem chega na sessão dele em segundos. Sem histórico: a conversa some depois de 24 h.</p>
         <div className="ml-auto flex gap-1 rounded-xl p-1" style={{ background: "var(--glass-bg-soft)", border: "1px solid var(--glass-border)" }}>
           {AGENTES.map(a => (
             <button
