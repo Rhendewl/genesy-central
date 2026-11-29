@@ -124,11 +124,27 @@ export function messagingTotal(value: unknown): number {
   return 0;
 }
 
-/** Primeira etapa aberta de cada pipeline (menor order_index que não é ganho nem perda). */
+// Muitos pipelines têm etapas finais que não estão marcadas como perda no CRM
+// ("Perdido", "Desqualificado", "Nome sujo"…) ou etapas de espera ("Contato
+// futuro"). Lead nelas não está parado: está encerrado ou esperando de propósito.
+const ETAPA_ENCERRADA = /perdid|desqualific|descartad|cancelad|reprovad|nome sujo|arquivad|sem interesse|inativ/i;
+const ETAPA_ESPERA = /futuro|nutri|stand ?by|pausad|aguardando retorno|geladeira/i;
+
+/** Etapa que encerra o lead: ganho, perda ou nome de perda. */
+export function etapaEncerrada(stage: StageRow): boolean {
+  return !!(stage.is_won || stage.is_lost || ETAPA_ENCERRADA.test(stage.name));
+}
+
+/** Etapa onde o lead espera de propósito (contato futuro, nutrição). */
+export function etapaEspera(stage: StageRow): boolean {
+  return ETAPA_ESPERA.test(stage.name);
+}
+
+/** Primeira etapa aberta de cada pipeline (menor order_index que não encerra o lead). */
 export function firstStageByPipeline(stages: StageRow[]): Map<string, StageRow> {
   const result = new Map<string, StageRow>();
   for (const stage of stages) {
-    if (stage.is_active === false || stage.is_won || stage.is_lost) continue;
+    if (stage.is_active === false || etapaEncerrada(stage) || etapaEspera(stage)) continue;
     const current = result.get(stage.pipeline_id);
     if (!current || stage.order_index < current.order_index) result.set(stage.pipeline_id, stage);
   }
@@ -196,7 +212,7 @@ const leadsParados: GideonRegra = {
     for (const lead of dados.leads) {
       if (!lead.pipeline_id || !lead.stage_id) continue;
       const stage = stageById.get(lead.stage_id);
-      if (!stage || stage.is_won || stage.is_lost) continue;
+      if (!stage || etapaEncerrada(stage) || etapaEspera(stage)) continue;
       if (first.get(lead.pipeline_id)?.id === lead.stage_id) continue; // coberto por "sem atendimento"
       if (now - new Date(lead.created_at).getTime() > p.janela_dias * DAY) continue;
       const last = dados.lastMoveByLead.get(lead.id) ?? lead.created_at;
@@ -214,7 +230,7 @@ const leadsParados: GideonRegra = {
       sinais.push({
         ruleCode: this.code,
         module: this.module,
-        severity: count >= p.alta_a_partir_de ? "alta" : "media",
+        severity: count >= p.alta_a_partir_de ? "media" : "baixa",
         fingerprint: `${this.code}:${pipelineId}`,
         title: `${plural(count, "lead parado", "leads parados")} em ${pipelineName(dados, pipelineId)}`,
         detail: `Sem mudar de etapa há mais de ${p.dias} dias. A maior parte está em “${topStage}” (${topCount}).`,

@@ -77,6 +77,23 @@ describe("crm.leads_parados", () => {
     expect(sinal.metrics).toMatchObject({ leads: 3, etapa_principal: "Proposta" });
   });
 
+  it("ignora etapas de perda e de espera mesmo sem a marcação no CRM", () => {
+    const dados = base();
+    dados.stages.push(
+      { id: "s4", pipeline_id: "p1", name: "Perdido", order_index: 3, is_active: true, is_won: false, is_lost: false },
+      { id: "s5", pipeline_id: "p1", name: "Contato Futuro", order_index: 4, is_active: true, is_won: false, is_lost: false },
+      { id: "s6", pipeline_id: "p1", name: "Nome sujo", order_index: 5, is_active: true, is_won: false, is_lost: false },
+    );
+    dados.leads = ["s4", "s5", "s6", "s4", "s5"].map((stage, i) => lead(`x${i}`, stage, 20 * D));
+    expect(rodar("crm.leads_parados", dados)).toHaveLength(0);
+  });
+
+  it("leads parados não chega a urgente", () => {
+    const dados = base();
+    dados.leads = Array.from({ length: 12 }, (_, i) => lead(`p${i}`, "s2", 20 * D));
+    expect(rodar("crm.leads_parados", dados)[0].severity).toBe("media");
+  });
+
   it("não abre abaixo do mínimo", () => {
     const dados = base();
     dados.leads = [lead("l1", "s2", 20 * D)];
