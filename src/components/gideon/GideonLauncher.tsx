@@ -183,9 +183,8 @@ function GideonLauncherInner() {
         onClick={() => { setOpen(v => !v); if (convite) { setAba("chat"); setConvite(false); } }}
         aria-label={naoVistos > 0 ? `Gideon: ${naoVistos} notificações novas` : "Abrir Gideon"}
         aria-expanded={open}
-        whileHover={{ scale: 1.12 }}
-        whileTap={{ scale: 0.95 }}
-        transition={{ type: "spring", stiffness: 380, damping: 22 }}
+        whileHover="hover"
+        whileTap="tap"
         className="fixed z-[95] rounded-full"
         style={{
           right: "calc(env(safe-area-inset-right, 0px) + clamp(20px, 2.5vw, 32px))",
@@ -195,8 +194,15 @@ function GideonLauncherInner() {
           border: 0,
         }}
       >
-        {!open && (novidade || naoVistos > 0 || convite) && <span className="gideon-pulso" aria-hidden="true" />}
-        <GideonOrb variante="botao" size={56} pensando={chat.enviando} />
+        {/* Só o orbe cresce no hover; o convite ao lado fica parado. */}
+        <motion.span
+          className="relative block rounded-full"
+          variants={{ hover: { scale: 1.12 }, tap: { scale: 0.95 } }}
+          transition={{ type: "spring", stiffness: 380, damping: 22 }}
+        >
+          {!open && (novidade || naoVistos > 0 || convite) && <span className="gideon-pulso" aria-hidden="true" />}
+          <GideonOrb variante="botao" size={56} pensando={chat.enviando} />
+        </motion.span>
         <AnimatePresence>
           {convite && !open && contexto && (
             <motion.span
@@ -264,7 +270,7 @@ function GideonLauncherInner() {
               transition={{ type: "spring", stiffness: 420, damping: 36 }}
               className="fixed inset-x-3 bottom-[calc(env(safe-area-inset-bottom,0px)+12px)] z-[97] mx-auto flex h-[min(82dvh,720px)] max-w-[480px] flex-col overflow-hidden rounded-3xl outline-none sm:inset-x-auto sm:bottom-[108px] sm:right-8 sm:mx-0 sm:h-[min(660px,calc(100dvh-140px))] sm:w-[420px]"
               style={{
-                background: escuro ? "linear-gradient(180deg, rgba(10,13,22,0.86), rgba(6,8,14,0.9))" : "var(--bg-modal)",
+                background: escuro ? "linear-gradient(155deg, rgba(42,42,44,0.88) 0%, rgba(20,20,21,0.91) 45%, rgba(4,4,4,0.94) 100%)" : "var(--bg-modal)",
                 backdropFilter: "blur(28px) saturate(170%)",
                 WebkitBackdropFilter: "blur(28px) saturate(170%)",
                 boxShadow: escuro ? "0 24px 64px rgba(0,0,0,0.55)" : "0 24px 64px var(--shadow-modal)",
