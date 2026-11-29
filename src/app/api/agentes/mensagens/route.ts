@@ -14,7 +14,10 @@ export async function GET(req: NextRequest) {
   if (!agente) return NextResponse.json({ error: "Agente inválido" }, { status: 400 });
   const { data, error } = await createAdminSupabaseClient().from("agentes_mensagens")
     .select("id,agente,direcao,origem,autor_nome,texto,status,responde_a,created_at,entregue_at")
-    .eq("owner_id", ctx.ownerId).eq("agente", agente).order("created_at", { ascending: false }).limit(60);
+    .eq("owner_id", ctx.ownerId).eq("agente", agente)
+    // Sem histórico: só as últimas 24 h (o resto é apagado pela limpeza automática).
+    .gte("created_at", new Date(Date.now() - 24 * 3_600_000).toISOString())
+    .order("created_at", { ascending: false }).limit(60);
   if (error) return NextResponse.json({ error: "Não foi possível carregar a conversa." }, { status: 500 });
   return NextResponse.json({ mensagens: (data ?? []).reverse() });
 }
