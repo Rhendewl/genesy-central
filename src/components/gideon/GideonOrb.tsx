@@ -5,6 +5,7 @@ import { useEffect, useState, type CSSProperties } from "react";
 import { cn } from "@/lib/utils";
 import { useGlobalStore } from "@/store";
 import type { CrystalizedBallProps } from "./CrystalizedBall";
+import "./gideon-orb.css";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // GideonOrb
@@ -35,12 +36,15 @@ const BASE: CrystalizedBallProps = {
   depth: 0.35,
   twinkle: 0.8,
   haze: 1.5,
-  dustSpeed: 0.65,
+  dustSpeed: 1.35,
+  sway: 0.75,
 };
 
 const VARIANTES: Record<"botao" | "cabecalho" | "destaque", CrystalizedBallProps> = {
-  botao: { ...BASE, size: 0.88, particleCount: 1800, particleScale: 0.42, interactive: true, hoverStrength: 1, glow: 0.45, sparks: 0.2 },
-  cabecalho: { ...BASE, size: 0.88, particleCount: 1000, particleScale: 0.4, interactive: false, glow: 0.45, sparks: 0.15 },
+  // Botão e cabeçalho: o orbe é maior que o recorte, então o aro dele fica de fora
+  // e o contorno visível é o arco de luz girando (gideon-orb.css).
+  botao: { ...BASE, size: 1.12, particleCount: 1800, particleScale: 0.42, interactive: true, hoverStrength: 1, glow: 0.2, sparks: 0, strands: 1 },
+  cabecalho: { ...BASE, size: 1.12, particleCount: 900, particleScale: 0.4, interactive: false, glow: 0.2, sparks: 0, strands: 1 },
   destaque: { ...BASE, size: 0.82, particleCount: 14000, particleScale: 0.55, interactive: true, hoverStrength: 1 },
 };
 
@@ -96,9 +100,7 @@ export function GideonOrb({ variante, size, pensando = false, ativo = true, clas
   }
 
   const props = VARIANTES[variante];
-  return (
-    <span aria-hidden="true" className={cn("inline-block flex-none", className)} style={quadro}>
-      {pronto && (
+  const bola = pronto && (
         <CrystalizedBall
           {...props}
           theme={theme === "light" ? "light" : "dark"}
@@ -109,7 +111,27 @@ export function GideonOrb({ variante, size, pensando = false, ativo = true, clas
           sparks={pensando ? 0.9 : props.sparks}
           glow={pensando ? (props.glow ?? 0.3) + 0.35 : props.glow}
         />
-      )}
+  );
+
+  if (variante === "destaque") {
+    return <span aria-hidden="true" className={cn("inline-block flex-none", className)} style={quadro}>{bola}</span>;
+  }
+
+  // Contorno: arco de luz girando. No cabeçalho a linha é mais fina.
+  const anel = {
+    width: size,
+    height: size,
+    "--anel-linha": variante === "cabecalho" ? "1px" : "1.5px",
+    "--anel-folga": variante === "cabecalho" ? "1.5px" : "2px",
+    "--anel-velocidade": pensando ? "2.5s" : "6s",
+    ...style,
+  } as CSSProperties;
+  return (
+    <span aria-hidden="true" className={cn("gideon-anel", className)} style={anel}>
+      <span className="gideon-anel__brilho" />
+      <span className="gideon-anel__trilho" />
+      <span className="gideon-anel__arco" />
+      <span className="gideon-anel__miolo" style={{ background: fundo }}>{bola}</span>
     </span>
   );
 }
