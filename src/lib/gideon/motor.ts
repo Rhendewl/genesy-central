@@ -13,6 +13,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { persistOperationalAlert } from "@/lib/notifications/operational-alert";
 import { todayInFortaleza } from "@/lib/crm/sale";
+import { sincronizarTarefas, type ResultadoTarefas } from "./tarefas";
 import type { GideonModulo } from "./metricas";
 import {
   resolveRegras,
@@ -108,7 +109,7 @@ async function carregarDados(db: Db, ownerId: string, now: Date) {
   const crm = (async () => {
     const [pipelines, stages, leads] = await Promise.all([
       db.from("crm_pipelines").select("id,name").eq("user_id", ownerId).eq("is_active", true),
-      db.from("crm_stages").select("id,pipeline_id,name,order_index,is_active,is_won,is_lost").eq("user_id", ownerId),
+      db.from("crm_stages").select("id,pipeline_id,name,order_index,is_active,is_won,is_lost,stage_kind").eq("user_id", ownerId),
       fetchAll((from, to) => db.from("leads")
         .select("id,pipeline_id,stage_id,created_at,source,campaign_name")
         .eq("user_id", ownerId)
@@ -177,6 +178,7 @@ export interface GideonRunOwnerResult {
   atualizados: number;
   resolvidos: number;
   notificados: number;
+  tarefas?: ResultadoTarefas;
   falhas: string[];
 }
 
@@ -278,6 +280,12 @@ export async function runGideonForOwner(db: Db, ownerId: string, now = new Date(
     } catch (error) {
       console.warn("[gideon] notificação:", error);
     }
+  }
+
+  try {
+    result.tarefas = await sincronizarTarefas(db, ownerId, calculados, now);
+  } catch (error) {
+    result.falhas.push(`tarefas: ${error instanceof Error ? error.message : String(error)}`);
   }
 
   return result;

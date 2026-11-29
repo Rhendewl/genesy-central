@@ -52,7 +52,7 @@ export async function POST(req: NextRequest) {
   const templateId = typeof body.template_pipeline_id === "string" ? body.template_pipeline_id : "";
   if (templateId) {
     const { data: stages, error: templateError } = await supabase.from("crm_stages")
-      .select("name,description,color,icon,order_index,is_active,allow_free_move,require_note,require_attachment,allow_edit,legacy_column,is_won,is_lost,metric_type")
+      .select("name,description,color,icon,order_index,is_active,allow_free_move,require_note,require_attachment,allow_edit,legacy_column,is_won,is_lost,metric_type,stage_kind")
       .eq("pipeline_id", templateId).order("order_index");
     if (templateError || !stages?.length) {
       await supabase.from("crm_pipelines").delete().eq("id", data.id);

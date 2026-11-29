@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { GIDEON_REGRAS, resolveRegras, shiftDate, type GideonDados } from "@/lib/gideon/regras";
+import { GIDEON_REGRAS, resolveRegras, shiftDate, sugerirTipoEtapa, type GideonDados } from "@/lib/gideon/regras";
+import { descricaoTarefa, inicioDoDia } from "@/lib/gideon/tarefas";
 import { planejarConciliacao } from "@/lib/gideon/motor";
 
 const NOW = new Date("2026-11-29T15:00:00Z");
@@ -230,5 +231,44 @@ describe("planejarConciliacao", () => {
       new Map([["crm.x", true]]),
     );
     expect(plano.atualizar[0]).toMatchObject({ reabrir: false, notificar: false });
+  });
+});
+
+describe("tipo de etapa", () => {
+  it("o tipo revisado vence a dedução pelo nome", () => {
+    const dados = base();
+    dados.stages.push({ id: "s4", pipeline_id: "p1", name: "Aguardando retorno", order_index: 3, is_active: true, is_won: false, is_lost: false, stage_kind: "andamento" });
+    dados.leads = ["a", "b", "c"].map(id => lead(id, "s4", 20 * D));
+    expect(rodar("crm.leads_parados", dados)[0].metrics.leads).toBe(3);
+  });
+
+  it("sugere encerrada, espera ou andamento", () => {
+    expect(sugerirTipoEtapa({ name: "Desqualificado", is_won: false, is_lost: false })).toBe("encerrada");
+    expect(sugerirTipoEtapa({ name: "Contato Futuro", is_won: false, is_lost: false })).toBe("espera");
+    expect(sugerirTipoEtapa({ name: "Proposta enviada", is_won: false, is_lost: false })).toBe("andamento");
+    expect(sugerirTipoEtapa({ name: "Fechado", is_won: true, is_lost: false })).toBe("encerrada");
+  });
+
+  it("pede revisão só das etapas com leads e sem tipo", () => {
+    const dados = base();
+    dados.leads = [lead("a", "s2", D)];
+    const [sinal] = rodar("crm.etapas_sem_tipo", dados);
+    expect(sinal.metrics.etapas).toBe(1);
+    expect(sinal.actionUrl).toBe("gideon:etapas");
+    dados.stages = dados.stages.map(s => (s.id === "s2" ? { ...s, stage_kind: "andamento" as const } : s));
+    expect(rodar("crm.etapas_sem_tipo", dados)).toHaveLength(0);
+  });
+});
+
+describe("tarefas", () => {
+  it("lead sem atendimento vira tarefa de hoje para o responsável do pipeline", () => {
+    const dados = base();
+    dados.leads = [lead("l1", "s1", 5 * H), lead("l2", "s1", 6 * H)];
+    expect(rodar("crm.lead_sem_atendimento", dados)[0].tarefa).toEqual({ titulo: "Atender hoje 2 leads novos em Vendas", prazoDias: 0, prioridade: "alta", para: "pipeline" });
+  });
+
+  it("descrição explica que a tarefa fecha sozinha", () => {
+    expect(descricaoTarefa({ detail: "Detalhe.", actionUrl: "/crm" })).toBe("Detalhe.\n\nAbrir: /crm\n\nCriada pelo Gideon. Ela fecha sozinha quando o problema for resolvido.");
+    expect(inicioDoDia(new Date("2026-11-29T02:00:00Z"))).toBe("2026-11-28T03:00:00.000Z");
   });
 });

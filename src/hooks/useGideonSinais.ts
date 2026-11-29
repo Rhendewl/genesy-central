@@ -15,9 +15,12 @@ export interface GideonSinal {
   action_url: string | null;
   metrics: Record<string, unknown>;
   status: "aberto" | "visto";
+  tarefa: { status: string; due_date: string | null; responsavel: string | null } | null;
   first_seen_at: string;
   last_seen_at: string;
 }
+
+export interface GideonHoje { urgentes: number; tarefasCriadas: number; tarefasFechadas: number; tarefasVencidas: number }
 
 const REFRESH_MS = 5 * 60_000;
 
@@ -25,6 +28,7 @@ const REFRESH_MS = 5 * 60_000;
 export function useGideonSinais(enabled: boolean) {
   const [sinais, setSinais] = useState<GideonSinal[]>([]);
   const [naoVistos, setNaoVistos] = useState(0);
+  const [hoje, setHoje] = useState<GideonHoje | null>(null);
   const [loading, setLoading] = useState(false);
   const [running, setRunning] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -40,6 +44,7 @@ export function useGideonSinais(enabled: boolean) {
       if (!res.ok) throw new Error(json.error ?? "Não foi possível carregar os alertas");
       setSinais(json.sinais ?? []);
       setNaoVistos(json.naoVistos ?? 0);
+      setHoje(json.hoje ?? null);
       setError(null);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Não foi possível carregar os alertas");
@@ -104,5 +109,5 @@ export function useGideonSinais(enabled: boolean) {
     }
   }, [load]);
 
-  return { sinais, naoVistos, loading, running, error, reload: load, markSeen, dismiss, runNow };
+  return { sinais, naoVistos, hoje, loading, running, error, reload: load, markSeen, dismiss, runNow };
 }

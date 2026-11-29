@@ -42,6 +42,9 @@ export type CrmStageMetricType =
   | "sale"
   | "lost";
 
+/** Como o Gideon lê a etapa. null = ainda não revisada (deduz pelo nome). */
+export type CrmStageKind = "andamento" | "espera" | "encerrada";
+
 export interface CrmStage {
   id:                 string;
   pipeline_id:        string;
@@ -63,6 +66,8 @@ export interface CrmStage {
   is_lost:            boolean;
   /** Significado da etapa nos indicadores, independente do nome personalizado. */
   metric_type:        CrmStageMetricType | null;
+  /** Como o Gideon lê a etapa: em andamento, em espera ou encerrada. */
+  stage_kind?:        CrmStageKind | null;
   created_at:         string;
   updated_at:         string;
 }
@@ -90,6 +95,7 @@ export type UpdateCrmStage = Partial<{
   is_won:             boolean;
   is_lost:            boolean;
   metric_type:        CrmStageMetricType | null;
+  stage_kind:         CrmStageKind | null;
 }>;
 
 // ── Commercial goals ─────────────────────────────────────────────────────────
