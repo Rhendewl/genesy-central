@@ -37,7 +37,7 @@ export function autenticarAgenteGideon(req: NextRequest): AuthAgente {
 export const SO_COM_CONFIRMACAO = new Set(["registrar_receita", "registrar_despesa", "marcar_receita_paga"]);
 
 export interface PropostaAgente { tool: string; args: Record<string, unknown> }
-export interface AcaoAgente { tool: string; resumo: string }
+export interface AcaoAgente { tool: string; resumo: string; id?: string }
 export interface RespostaAgente { texto: string; propostas: PropostaAgente[]; acoes: AcaoAgente[] }
 
 /** Valida o que a sessão devolveu. Devolve erro legível para ela corrigir. */
@@ -67,7 +67,8 @@ export function lerRespostaAgente(body: unknown): { ok: true; value: RespostaAge
       const tool = (a as { tool?: unknown })?.tool;
       const resumo = (a as { resumo?: unknown })?.resumo;
       if (typeof tool !== "string" || typeof resumo !== "string" || !resumo.trim()) return { ok: false, error: 'Cada item de "acoes" precisa de "tool" e "resumo".' };
-      acoes.push({ tool: tool.slice(0, 60), resumo: resumo.trim().slice(0, 300) });
+      const id = (a as { id?: unknown })?.id;
+      acoes.push({ tool: tool.slice(0, 60), resumo: resumo.trim().slice(0, 300), ...(typeof id === "string" && UUID.test(id) ? { id } : {}) });
     }
   }
   return { ok: true, value: { texto, propostas, acoes } };

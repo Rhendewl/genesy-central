@@ -21,7 +21,7 @@ export async function POST(req: NextRequest) {
   try {
     const resultado = await f.run(args, { ownerId: acesso.ownerId });
     await registrarAcao(db, { ownerId: acesso.ownerId, actorUserId: acesso.authUserId, tool: f.name, args, resumo, status: "feita", resultado });
-    return NextResponse.json({ ok: true, resumo, url: linkDaAcao(f.name) });
+    return NextResponse.json({ ok: true, resumo, url: linkDaAcao(f.name, resultado) });
   } catch (error) {
     const msg = error instanceof Error ? error.message : "Falha ao executar";
     await registrarAcao(db, { ownerId: acesso.ownerId, actorUserId: acesso.authUserId, tool: f.name, args, resumo, status: "erro", erro: msg });

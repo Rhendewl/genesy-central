@@ -144,7 +144,7 @@ export async function POST(req: NextRequest) {
           if (f.tipo === "direta") {
             const resumo = f.resumo ? f.resumo(args) : f.name;
             await registrarAcao(db, { ownerId: acesso.ownerId, actorUserId: acesso.authUserId, tool: f.name, args, resumo, status: "feita", resultado: saida });
-            acoes.push({ tool: f.name, resumo, url: linkDaAcao(f.name), ok: true });
+            acoes.push({ tool: f.name, resumo, url: linkDaAcao(f.name, saida), ok: true });
           }
           resultados.push({ type: "tool_result", tool_use_id: bloco.id, content: JSON.stringify(saida).slice(0, 30_000) });
         } catch (error) {
