@@ -2,7 +2,16 @@ import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { autenticarMcp } from "./auth";
 import { FERRAMENTAS_GENESY } from "./ferramentas";
-import { processarCorpo } from "./protocol";
+import { ErroFerramenta, processarCorpo, type McpFerramenta } from "./protocol";
+
+// Na sessão do Gideon (cabeçalho X-Genesy-Agente: gideon), lançamentos financeiros
+// não rodam direto: a sessão devolve uma proposta e a pessoa confirma no cartão.
+const SO_COM_CONFIRMACAO = new Set(["registrar_receita", "registrar_despesa", "marcar_receita_paga"]);
+const FERRAMENTAS_GIDEON: McpFerramenta[] = FERRAMENTAS_GENESY.map(f => !SO_COM_CONFIRMACAO.has(f.name) ? f : {
+  ...f,
+  description: `${f.description} NO GIDEON: não lance direto. Coloque {"tool":"${f.name}","args":{...}} em "propostas" da sua resposta; a pessoa confirma no cartão.`,
+  handler: async () => { throw new ErroFerramenta(`No Gideon, ${f.name} não roda direto: inclua {"tool":"${f.name}","args":{...}} em "propostas" da resposta e diga que é só confirmar no cartão.`); },
+});
 
 const MAX_CORPO = 256 * 1024;
 
@@ -25,7 +34,8 @@ export async function responderMcp(req: NextRequest, chave: string | null) {
   } catch {
     return NextResponse.json({ jsonrpc: "2.0", id: null, error: { code: -32700, message: "JSON inválido" } }, { status: 400 });
   }
-  const { status, body } = await processarCorpo(corpo, FERRAMENTAS_GENESY, { ownerId: auth.ownerId });
+  const ferramentas = req.headers.get("x-genesy-agente")?.toLowerCase() === "gideon" ? FERRAMENTAS_GIDEON : FERRAMENTAS_GENESY;
+  const { status, body } = await processarCorpo(corpo, ferramentas, { ownerId: auth.ownerId });
   if (body === undefined) return new NextResponse(null, { status });
   return NextResponse.json(body, { status, headers: { "Cache-Control": "no-store" } });
 }

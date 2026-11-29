@@ -27,6 +27,25 @@ export interface MensagemGideon {
 const CHAVE = "gideon:chat:sessao";
 const MAX_GUARDADAS = 40;
 
+const ESPERA_MAX_MS = 4 * 60_000;
+const espera = (ms: number) => new Promise(r => setTimeout(r, ms));
+
+/** No modo agente, a resposta vem da sessão "gideon" no servidor: acompanha até chegar. */
+async function aguardarPedido(id: string): Promise<{ texto?: string; propostas?: unknown[]; acoes?: unknown[] }> {
+  const inicio = Date.now();
+  let intervalo = 1500;
+  while (Date.now() - inicio < ESPERA_MAX_MS) {
+    await espera(intervalo);
+    intervalo = Math.min(4000, intervalo + 250);
+    const res = await fetch(`/api/gideon/pedidos/${id}`, { cache: "no-store" });
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(json.error ?? "O Gideon não conseguiu responder agora.");
+    if (json.status === "respondido") return json;
+    if (json.status === "erro") throw new Error(json.erro ?? "O Gideon não conseguiu responder agora.");
+  }
+  throw new Error("O Gideon está demorando para responder. A sessão dele no servidor pode estar parada.");
+}
+
 function novoId() {
   return Math.random().toString(36).slice(2) + Date.now().toString(36);
 }
@@ -74,8 +93,9 @@ export function useGideonChat() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ mensagens: historico.map(m => ({ role: m.role, content: m.content })) }),
       });
-      const json = await res.json().catch(() => ({}));
+      let json = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(json.error ?? "O Gideon não conseguiu responder agora.");
+      if (json.pedido_id) json = await aguardarPedido(json.pedido_id);
       setMensagens(prev => [...prev, {
         id: novoId(),
         role: "assistant",

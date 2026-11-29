@@ -1,0 +1,81 @@
+// ─────────────────────────────────────────────────────────────────────────────
+// Gideon como agente: a ponte entre o chat da plataforma e a sessão "gideon"
+// (Claude Code no servidor dos agentes, com o plano Max — sem chave de API).
+//
+//   chat → gideon_pedidos (pendente) → servidor dos agentes pega (claim)
+//        → sessão gideon responde → /api/gideon/agente/responder → chat
+//
+// Lançamentos financeiros nunca são feitos pela sessão: ela devolve
+// "propostas" e a pessoa confirma no cartão, como antes.
+// ─────────────────────────────────────────────────────────────────────────────
+
+import type { NextRequest } from "next/server";
+import { secretMatches } from "@/lib/esteira/auth";
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** "agente" (padrão): responde pela sessão no servidor. "api": usa a chave da Anthropic. */
+export function modoGideon(): "agente" | "api" {
+  return process.env.GIDEON_MODO === "api" && process.env.ANTHROPIC_API_KEY ? "api" : "agente";
+}
+
+export type AuthAgente = { ok: true; ownerId: string } | { ok: false; status: 401 | 503; error: string };
+
+/** O servidor dos agentes usa o mesmo segredo da Esteira (ou GIDEON_AGENT_SECRET, se existir). */
+export function autenticarAgenteGideon(req: NextRequest): AuthAgente {
+  const segredo = process.env.GIDEON_AGENT_SECRET || process.env.ESTEIRA_AGENT_SECRET;
+  const ownerId = process.env.ESTEIRA_OWNER_ID || process.env.GENESY_MCP_OWNER_ID;
+  if (!segredo || segredo.length < 32 || !ownerId || !UUID.test(ownerId)) {
+    return { ok: false, status: 503, error: "Ponte do Gideon não configurada (ESTEIRA_AGENT_SECRET / ESTEIRA_OWNER_ID)." };
+  }
+  const recebido = req.headers.get("authorization")?.replace(/^Bearer\s+/i, "") ?? null;
+  if (!secretMatches(recebido, segredo)) return { ok: false, status: 401, error: "Não autorizado" };
+  return { ok: true, ownerId };
+}
+
+/** Ferramentas que no Gideon nunca rodam direto: viram cartão de confirmação. */
+export const SO_COM_CONFIRMACAO = new Set(["registrar_receita", "registrar_despesa", "marcar_receita_paga"]);
+
+export interface PropostaAgente { tool: string; args: Record<string, unknown> }
+export interface AcaoAgente { tool: string; resumo: string }
+export interface RespostaAgente { texto: string; propostas: PropostaAgente[]; acoes: AcaoAgente[] }
+
+/** Valida o que a sessão devolveu. Devolve erro legível para ela corrigir. */
+export function lerRespostaAgente(body: unknown): { ok: true; value: RespostaAgente } | { ok: false; error: string } {
+  if (!body || typeof body !== "object") return { ok: false, error: "Corpo inválido." };
+  const b = body as Record<string, unknown>;
+  const texto = typeof b.texto === "string" ? b.texto.trim() : "";
+  if (!texto) return { ok: false, error: 'Informe "texto" com a resposta.' };
+  if (texto.length > 8000) return { ok: false, error: '"texto" passa de 8000 caracteres: resuma.' };
+
+  const propostas: PropostaAgente[] = [];
+  if (b.propostas !== undefined) {
+    if (!Array.isArray(b.propostas)) return { ok: false, error: '"propostas" precisa ser uma lista.' };
+    for (const p of b.propostas.slice(0, 5)) {
+      const tool = (p as { tool?: unknown })?.tool;
+      const args = (p as { args?: unknown })?.args;
+      if (typeof tool !== "string" || !SO_COM_CONFIRMACAO.has(tool)) return { ok: false, error: `Proposta inválida: "tool" precisa ser um de ${Array.from(SO_COM_CONFIRMACAO).join(", ")}.` };
+      if (!args || typeof args !== "object" || Array.isArray(args)) return { ok: false, error: `Proposta de ${tool} sem "args".` };
+      propostas.push({ tool, args: args as Record<string, unknown> });
+    }
+  }
+
+  const acoes: AcaoAgente[] = [];
+  if (b.acoes !== undefined) {
+    if (!Array.isArray(b.acoes)) return { ok: false, error: '"acoes" precisa ser uma lista.' };
+    for (const a of b.acoes.slice(0, 10)) {
+      const tool = (a as { tool?: unknown })?.tool;
+      const resumo = (a as { resumo?: unknown })?.resumo;
+      if (typeof tool !== "string" || typeof resumo !== "string" || !resumo.trim()) return { ok: false, error: 'Cada item de "acoes" precisa de "tool" e "resumo".' };
+      acoes.push({ tool: tool.slice(0, 60), resumo: resumo.trim().slice(0, 300) });
+    }
+  }
+  return { ok: true, value: { texto, propostas, acoes } };
+}
+
+export interface Turno { role: "user" | "assistant"; content: string }
+
+/** Últimas mensagens da conversa, para a sessão ter o contexto (o chat não guarda histórico entre sessões). */
+export function historicoCurto(turnos: Turno[], max = 10): Turno[] {
+  return turnos.slice(-max).map(t => ({ role: t.role, content: t.content.slice(0, 1500) }));
+}

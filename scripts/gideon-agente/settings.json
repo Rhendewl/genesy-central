@@ -1,0 +1,15 @@
+{
+  "permissions": {
+    "allow": [
+      "Read(./pedidos/**)",
+      "Edit(./respostas/**)",
+      "Bash(bash ../ferramentas/gideon.sh:*)",
+      "mcp__genesy"
+    ],
+    "deny": [
+      "WebFetch",
+      "WebSearch"
+    ]
+  },
+  "enableAllProjectMcpServers": true
+}
