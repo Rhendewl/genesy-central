@@ -7,6 +7,10 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import type { GideonModulo } from "./metricas";
+import { NURTURE_CRM_SOURCES } from "@/lib/whatsapp-nurture/rules";
+
+/** Origens que já recebem a sequência automática de WhatsApp: contam como atendidas. */
+const ORIGENS_NUTRIDAS = new Set(Object.values(NURTURE_CRM_SOURCES));
 
 export type GideonSeveridade = "alta" | "media" | "baixa";
 
@@ -141,7 +145,7 @@ const leadSemAtendimento: GideonRegra = {
   code: "crm.lead_sem_atendimento",
   module: "crm",
   nome: "Lead sem atendimento",
-  descricao: "Leads que seguem na primeira etapa do pipeline depois de N horas.",
+  descricao: "Leads que seguem na primeira etapa do pipeline depois de N horas (sem contar os que recebem a nutrição automática do WhatsApp).",
   push: true,
   defaults: { horas: 4, janela_dias: 14, alta_a_partir_de: 5 },
   avaliar(dados, p) {
@@ -152,6 +156,7 @@ const leadSemAtendimento: GideonRegra = {
     for (const lead of dados.leads) {
       if (!lead.pipeline_id || !lead.stage_id) continue;
       if (first.get(lead.pipeline_id)?.id !== lead.stage_id) continue;
+      if (lead.source && ORIGENS_NUTRIDAS.has(lead.source)) continue;
       const age = now - new Date(lead.created_at).getTime();
       if (age < p.horas * HOUR || age > p.janela_dias * DAY) continue;
       const entry = porPipeline.get(lead.pipeline_id) ?? { count: 0, oldest: 0 };
