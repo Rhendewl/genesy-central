@@ -183,9 +183,8 @@ function GideonLauncherInner() {
         onClick={() => { setOpen(v => !v); if (convite) { setAba("chat"); setConvite(false); } }}
         aria-label={naoVistos > 0 ? `Gideon: ${naoVistos} notificações novas` : "Abrir Gideon"}
         aria-expanded={open}
-        whileHover={{ scale: 1.12 }}
-        whileTap={{ scale: 0.95 }}
-        transition={{ type: "spring", stiffness: 380, damping: 22 }}
+        whileHover="hover"
+        whileTap="tap"
         className="fixed z-[95] rounded-full"
         style={{
           right: "calc(env(safe-area-inset-right, 0px) + clamp(20px, 2.5vw, 32px))",
@@ -195,8 +194,15 @@ function GideonLauncherInner() {
           border: 0,
         }}
       >
-        {!open && (novidade || naoVistos > 0 || convite) && <span className="gideon-pulso" aria-hidden="true" />}
-        <GideonOrb variante="botao" size={56} pensando={chat.enviando} />
+        {/* Só o orbe cresce no hover; o convite ao lado fica parado. */}
+        <motion.span
+          className="relative block rounded-full"
+          variants={{ hover: { scale: 1.12 }, tap: { scale: 0.95 } }}
+          transition={{ type: "spring", stiffness: 380, damping: 22 }}
+        >
+          {!open && (novidade || naoVistos > 0 || convite) && <span className="gideon-pulso" aria-hidden="true" />}
+          <GideonOrb variante="botao" size={56} pensando={chat.enviando} />
+        </motion.span>
         <AnimatePresence>
           {convite && !open && contexto && (
             <motion.span
