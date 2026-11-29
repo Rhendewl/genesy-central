@@ -23,6 +23,8 @@ export interface CrystalizedBallProps {
   dustSpeed?: number;
   interactive?: boolean;
   hoverStrength?: number;
+  /** Genesy: multiplica o tamanho das partículas (padrão 1). Abaixo de 1 deixa o pó mais fino. */
+  particleScale?: number;
   intro?: boolean;
   paused?: boolean;
   className?: string;

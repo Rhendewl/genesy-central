@@ -134,7 +134,7 @@ export function GideonChat({ mensagens, enviando, hoje, onEnviar, onConfirmar, o
         {mensagens.length === 0 ? (
           <div className="flex flex-col gap-3 pt-1">
             <div className="flex justify-center">
-              <GideonOrb variante="destaque" size={200} pensando={enviando} />
+              <GideonOrb variante="destaque" size={240} pensando={enviando} />
             </div>
             <p className="text-sm" style={{ color: "var(--text-title)" }}>Pergunte sobre o CRM, o tráfego ou o caixa, ou peça para eu criar uma tarefa, uma nota ou um lançamento.</p>
             <div className="flex flex-wrap gap-2">

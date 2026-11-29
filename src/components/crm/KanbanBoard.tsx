@@ -125,6 +125,16 @@ export function KanbanBoard() {
     }
   }, [activePipelines, selectedPipelineId]);
 
+  // Links do Gideon (/crm?pipeline=<id>) trocam o pipeline mesmo com o CRM já aberto.
+  useEffect(() => {
+    const abrir = (event: Event) => {
+      const id = (event as CustomEvent<string>).detail;
+      if (activePipelines.some(p => p.id === id)) setSelectedPipelineId(id);
+    };
+    window.addEventListener("crm:abrir-pipeline", abrir);
+    return () => window.removeEventListener("crm:abrir-pipeline", abrir);
+  }, [activePipelines]);
+
   const selectedPipeline = activePipelines.find((p) => p.id === selectedPipelineId) ?? null;
 
   // Etiquetas, responsáveis e formulários mudam de uma pipeline para outra.

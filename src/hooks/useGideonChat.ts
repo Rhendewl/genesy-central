@@ -23,7 +23,8 @@ export interface MensagemGideon {
   erro?: boolean;
 }
 
-const CHAVE = "gideon:chat:v1";
+// A conversa vive só nesta sessão do navegador: fechou o app, ela some.
+const CHAVE = "gideon:chat:sessao";
 const MAX_GUARDADAS = 40;
 
 function novoId() {
@@ -32,7 +33,8 @@ function novoId() {
 
 function ler(): MensagemGideon[] {
   try {
-    const raw = window.localStorage.getItem(CHAVE);
+    window.localStorage.removeItem("gideon:chat:v1"); // histórico antigo, que não guardamos mais
+    const raw = window.sessionStorage.getItem(CHAVE);
     const lista = raw ? JSON.parse(raw) : [];
     return Array.isArray(lista) ? lista.slice(-MAX_GUARDADAS) : [];
   } catch {
@@ -41,10 +43,10 @@ function ler(): MensagemGideon[] {
 }
 
 function gravar(lista: MensagemGideon[]) {
-  try { window.localStorage.setItem(CHAVE, JSON.stringify(lista.slice(-MAX_GUARDADAS))); } catch { /* armazenamento indisponível */ }
+  try { window.sessionStorage.setItem(CHAVE, JSON.stringify(lista.slice(-MAX_GUARDADAS))); } catch { /* armazenamento indisponível */ }
 }
 
-/** Conversa com o Gideon. Guarda as últimas mensagens neste navegador. */
+/** Conversa com o Gideon. Fica só enquanto a sessão do navegador estiver aberta. */
 export function useGideonChat() {
   const [mensagens, setMensagens] = useState<MensagemGideon[]>([]);
   const [enviando, setEnviando] = useState(false);

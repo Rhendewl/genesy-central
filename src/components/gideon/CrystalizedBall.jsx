@@ -825,6 +825,7 @@ const CrystalizedBall = ({
   dustSpeed,
   interactive = true,
   hoverStrength = 0.7,
+  particleScale = 1,
   intro = true,
   paused = false,
   className = '',
@@ -865,7 +866,8 @@ const CrystalizedBall = ({
       interactive,
       hoverStrength,
       intro,
-      paused
+      paused,
+      particleScale
     };
     wakeRef.current?.();
   });
@@ -1313,7 +1315,8 @@ const CrystalizedBall = ({
       dustUniforms.uViewport.value = [width, height];
       dustUniforms.uDepth.value = clamp(s.depth, 0, 1);
       dustUniforms.uTwinkle.value = clamp(s.twinkle, 0, 1);
-      dustUniforms.uPointScale.value = Math.max(1, radius / 491);
+      // Genesy: particleScale permite partículas mais finas que 1 px em orbes pequenos.
+      dustUniforms.uPointScale.value = Math.max(1, radius / 491) * clamp(s.particleScale ?? 1, 0.2, 3);
       dustUniforms.uReveal.value = smooth(0.18, 1, introClock);
       dustUniforms.uTones.value = palette.tones.flat();
       dustUniforms.uRimTone.value = palette.rim;

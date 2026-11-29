@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { FERRAMENTAS_CHAT, ferramentaPorNome } from "@/lib/gideon/chat/ferramentas";
 import { custoUsd, mesAtual } from "@/lib/gideon/chat/uso";
 import { promptGideon } from "@/lib/gideon/chat/prompt";
+import { mensagemDeErro } from "@/lib/gideon/chat/erros";
 
 describe("ferramentas do chat", () => {
   it("lançamentos financeiros sempre pedem confirmação", () => {
@@ -53,5 +54,14 @@ describe("uso e prompt", () => {
     expect(p).toContain("Lancaster");
     expect(p).toContain("29 de novembro");
     expect(p).toContain("cartão de confirmação");
+  });
+});
+
+describe("erros da IA", () => {
+  it("explica falta de crédito, chave recusada e limite", () => {
+    expect(mensagemDeErro(Object.assign(new Error("400 Your credit balance is too low to access the Anthropic API"), { status: 400 }))).toContain("sem créditos");
+    expect(mensagemDeErro(Object.assign(new Error("invalid x-api-key"), { status: 401 }))).toContain("chave da IA foi recusada");
+    expect(mensagemDeErro(Object.assign(new Error("rate"), { status: 429 }))).toContain("limite");
+    expect(mensagemDeErro(new Error("x"))).toContain("não conseguiu responder");
   });
 });

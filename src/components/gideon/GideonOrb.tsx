@@ -39,9 +39,9 @@ const BASE: CrystalizedBallProps = {
 };
 
 const VARIANTES: Record<"botao" | "cabecalho" | "destaque", CrystalizedBallProps> = {
-  botao: { ...BASE, size: 0.86, particleCount: 900, interactive: false, glow: 0.45, sparks: 0.2 },
-  cabecalho: { ...BASE, size: 0.86, particleCount: 600, interactive: false, glow: 0.45, sparks: 0.15 },
-  destaque: { ...BASE, size: 0.67, particleCount: 10000, interactive: true, hoverStrength: 1 },
+  botao: { ...BASE, size: 0.88, particleCount: 1800, particleScale: 0.42, interactive: true, hoverStrength: 1, glow: 0.45, sparks: 0.2 },
+  cabecalho: { ...BASE, size: 0.88, particleCount: 1000, particleScale: 0.4, interactive: false, glow: 0.45, sparks: 0.15 },
+  destaque: { ...BASE, size: 0.82, particleCount: 14000, particleScale: 0.55, interactive: true, hoverStrength: 1 },
 };
 
 let webgl2: boolean | null = null;
@@ -77,11 +77,13 @@ interface Props {
   /** Diâmetro do quadro em px. */
   size: number;
   pensando?: boolean;
+  /** Com false, o orbe fica parado (um quadro só) até voltar a ser ativo. Padrão: true. */
+  ativo?: boolean;
   className?: string;
   style?: CSSProperties;
 }
 
-export function GideonOrb({ variante, size, pensando = false, className, style }: Props) {
+export function GideonOrb({ variante, size, pensando = false, ativo = true, className, style }: Props) {
   const theme = useGlobalStore(s => s.theme);
   const [pronto, setPronto] = useState<boolean | null>(null);
   useEffect(() => setPronto(temWebgl2()), []);
@@ -100,6 +102,7 @@ export function GideonOrb({ variante, size, pensando = false, className, style }
         <CrystalizedBall
           {...props}
           theme={theme === "light" ? "light" : "dark"}
+          paused={!ativo && !pensando}
           speed={pensando ? 2.4 : 1}
           dustSpeed={(props.dustSpeed ?? 0.65) * (pensando ? 2.2 : 1)}
           crackle={pensando ? 0.55 : props.crackle}
