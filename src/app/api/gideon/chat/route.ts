@@ -9,6 +9,7 @@ import { promptGideon } from "@/lib/gideon/chat/prompt";
 import { gastoDoMes, registrarUso, tetoMensalUsd } from "@/lib/gideon/chat/uso";
 import { linkDaAcao, registrarAcao } from "@/lib/gideon/chat/acoes";
 import { mensagemDeErro } from "@/lib/gideon/chat/erros";
+import { historicoCurto, modoGideon } from "@/lib/gideon/agente/ponte";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 90;
@@ -36,11 +37,12 @@ function dataLonga(iso: string) {
   return new Date(`${iso}T12:00:00Z`).toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
 }
 
-// POST /api/gideon/chat  { mensagens: [{ role, content }] } → { texto, propostas, acoes }
+// POST /api/gideon/chat  { mensagens: [{ role, content }] }
+//   modo agente (padrão) → { pedido_id }: a sessão "gideon" no servidor responde; o chat acompanha em /api/gideon/pedidos/:id
+//   modo api             → { texto, propostas, acoes }: responde na hora com a chave da Anthropic
 export async function POST(req: NextRequest) {
   const acesso = await exigirAdminGideon();
   if (!acesso.ok) return NextResponse.json({ error: acesso.error }, { status: acesso.status });
-  if (!process.env.ANTHROPIC_API_KEY) return NextResponse.json({ error: "A chave da IA não está configurada no servidor." }, { status: 503 });
 
   const historico = lerHistorico(await req.json().catch(() => null));
   if (historico.length === 0 || historico[historico.length - 1].role !== "user") {
@@ -48,6 +50,26 @@ export async function POST(req: NextRequest) {
   }
 
   const db = createAdminSupabaseClient();
+
+  if (modoGideon() === "agente") {
+    const { data: vivo } = await db.from("gideon_agente_status").select("visto_em").eq("owner_id", acesso.ownerId).maybeSingle();
+    if (!vivo || Date.now() - new Date(vivo.visto_em as string).getTime() > 3 * 60_000) {
+      return NextResponse.json({ error: "A sessão do Gideon não está ligada no servidor dos agentes. Peça ao Alfred para religar (tmux gideon) e tente de novo." }, { status: 503 });
+    }
+    const { data: perfilAg } = await db.from("user_profiles").select("full_name").eq("auth_user_id", acesso.authUserId).limit(1).maybeSingle();
+    const { data: pedido, error } = await db.from("gideon_pedidos").insert({
+      owner_id: acesso.ownerId,
+      user_id: acesso.authUserId,
+      nome: ((perfilAg?.full_name as string | undefined) ?? "").split(" ")[0] || null,
+      tipo: "chat",
+      historico: historicoCurto(historico.slice(0, -1)),
+      pergunta: historico[historico.length - 1].content,
+    }).select("id").single();
+    if (error || !pedido) return NextResponse.json({ error: "Não consegui enviar a mensagem ao Gideon." }, { status: 500 });
+    return NextResponse.json({ pedido_id: pedido.id });
+  }
+
+  if (!process.env.ANTHROPIC_API_KEY) return NextResponse.json({ error: "A chave da IA não está configurada no servidor." }, { status: 503 });
   const gasto = await gastoDoMes(db, acesso.ownerId);
   if (gasto >= tetoMensalUsd()) {
     return NextResponse.json({

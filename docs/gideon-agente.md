@@ -1,0 +1,50 @@
+# Gideon como agente (sem chave de API)
+
+O chat do Gideon e as leituras de tela são respondidos por uma sessão **"gideon" do Claude Code** no servidor dos agentes, a mesma família do Alfred e do Bruce, com o plano Max. A plataforma não usa a chave da Anthropic. O monitoramento automático (alertas, tarefas, escalonamento) não usa IA e segue igual.
+
+## Como funciona
+
+```
+Chat do Gideon (plataforma)
+  └─ POST /api/gideon/chat → gideon_pedidos (pendente) → { pedido_id }
+       └─ o chat acompanha em GET /api/gideon/pedidos/:id
+
+Servidor dos agentes
+  └─ cron (1 min) → gideon-ponte.sh consulta a cada 3 s
+       └─ gideon.sh pedidos → POST /api/gideon/agente/pedidos (gideon_claim_pedidos: entrega uma vez, marca sinal de vida)
+            └─ grava gideon/pedidos/<id>.json e escreve "[Gideon] Novo pedido …" na sessão tmux "gideon"
+                 └─ a sessão usa o conector genesy (ler_site, ler_trafego, resumo_crm…)
+                      └─ gideon.sh responder <id> respostas/<id>.json → POST /api/gideon/agente/responder
+```
+
+- **Lançamentos financeiros nunca rodam direto.** A sessão manda o conector com o cabeçalho `X-Genesy-Agente: gideon`, e `registrar_receita`, `registrar_despesa` e `marcar_receita_paga` são recusados. A sessão devolve `propostas` e a pessoa confirma no cartão (`/api/gideon/acoes`), como antes.
+- **Tarefas** a sessão cria direto pelo conector e informa em `acoes`, que entram no histórico (`gideon_acoes`).
+- **Sinal de vida:** cada busca da ponte atualiza `gideon_agente_status`. Sem sinal há mais de 3 minutos, o chat avisa na hora que a sessão está desligada.
+- Pedidos sem resposta em 15 minutos expiram.
+
+## Configuração
+
+Na plataforma (Coolify), nada novo: usa `ESTEIRA_AGENT_SECRET` e `ESTEIRA_OWNER_ID`, que já existem. Opcional:
+
+| Variável | O que faz |
+|---|---|
+| `GIDEON_AGENT_SECRET` | segredo próprio da ponte (no lugar do da Esteira) |
+| `GIDEON_MODO=api` | volta a responder pela chave da Anthropic (precisa de `ANTHROPIC_API_KEY`) |
+
+No servidor dos agentes, como usuário `agentes`, com os arquivos de `scripts/gideon-agente/` numa pasta:
+
+```bash
+GENESY_MCP_SECRET='<o mesmo segredo do conector do Alfred>' bash instalar.sh
+tmux attach -t gideon   # só na primeira vez: aceite a pasta e o conector, depois Ctrl+B D
+```
+
+O instalador cria `gideon/` (com `CLAUDE.md`, `.claude/settings.json` e `.mcp.json`), copia `gideon.sh` e `gideon-ponte.sh` para `ferramentas/`, põe a ponte no crontab e liga a sessão tmux. Pode rodar de novo para atualizar.
+
+## Arquivos
+
+- `supabase/migrations/20261129200000_gideon_pedidos.sql`: `gideon_pedidos`, `gideon_agente_status` e `gideon_claim_pedidos`.
+- `src/lib/gideon/agente/ponte.ts`: modo, autenticação da ponte e validação da resposta.
+- `src/app/api/gideon/agente/*`: rotas do servidor dos agentes (públicas no middleware; validam o segredo).
+- `src/app/api/gideon/pedidos/[id]`: o chat acompanha o pedido.
+- `src/lib/mcp/http.ts`: com `X-Genesy-Agente: gideon`, lançamentos viram proposta.
+- `scripts/gideon-agente/`: `CLAUDE.md` da sessão, `settings.json` (permissões), `gideon.sh`, `gideon-ponte.sh` e `instalar.sh`.
