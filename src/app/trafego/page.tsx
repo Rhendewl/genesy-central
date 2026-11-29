@@ -5,7 +5,7 @@ import { useSegmentIndicator } from "@/components/ui/useSegmentIndicator";
 import { useSearchParams } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
 import {
-  LayoutDashboard,
+  LayoutDashboard, Megaphone,
   ChevronLeft, ChevronRight, Plug, Globe, RefreshCw,
 } from "lucide-react";
 import { format, startOfMonth, endOfMonth } from "date-fns";
@@ -13,6 +13,7 @@ import { toast } from "sonner";
 import { Header } from "@/components/layout/Header";
 import { DashboardTrafego } from "@/components/trafego/DashboardTrafego";
 import { IntegracoesTab } from "@/components/trafego/IntegracoesTab";
+import { GerenciadorTrafego } from "@/components/trafego/GerenciadorTrafego";
 import { PortaisList } from "@/components/portais/PortaisList";
 import { AccountSelector } from "@/components/trafego/AccountSelector";
 import { TrafficReportGenerator } from "@/components/trafego/TrafficReportGenerator";
@@ -21,9 +22,10 @@ import { cn } from "@/lib/utils";
 import { FinancialPrivacyButton } from "@/components/ui/FinancialPrivacyButton";
 import { useFinancialPrivacyStore } from "@/store/financial-privacy";
 
-type TabId = "dashboard" | "portais" | "integracoes";
+type TabId = "gerenciador" | "dashboard" | "portais" | "integracoes";
 
 const TABS: { id: TabId; label: string; icon: React.ReactNode; shortLabel?: string }[] = [
+  { id: "gerenciador", label: "Gerenciador", icon: <Megaphone size={15} /> },
   { id: "dashboard",   label: "Dashboard",   icon: <LayoutDashboard size={15} /> },
   { id: "portais",     label: "Portais",     icon: <Globe size={15} /> },
   { id: "integracoes", label: "Integrações", icon: <Plug size={15} />, shortLabel: "APIs" },
@@ -45,7 +47,8 @@ function TrafegoPageInner() {
     const tab = searchParams.get("tab");
     if (tab === "integracoes" || searchParams.get("meta_pending") || searchParams.get("meta_error")) return "integracoes";
     if (tab === "portais") return "portais";
-    return "dashboard";
+    if (tab === "dashboard") return "dashboard";
+    return "gerenciador";
   })();
 
   const now = new Date();
@@ -82,13 +85,14 @@ function TrafegoPageInner() {
     : metaAccounts.filter(account => account.status === "connected");
   const isSyncing = relevantAccounts.some(account => syncing[account.id]);
 
-  const handleSync = async () => {
-    if (!relevantAccounts.length || isSyncing) return;
+  const handleSync = async (onlyAccountId?: string) => {
+    const targets = onlyAccountId ? metaAccounts.filter(account => account.id === onlyAccountId) : relevantAccounts;
+    if (!targets.length || targets.some(account => syncing[account.id])) return;
     const monthDate = new Date(year, month - 1, 1);
     const since = format(startOfMonth(monthDate), "yyyy-MM-dd");
     const until = format(isCurrentMonth ? new Date() : endOfMonth(monthDate), "yyyy-MM-dd");
     const results = await Promise.all(
-      relevantAccounts.map(account => syncAccount(account.id, since, until)),
+      targets.map(account => syncAccount(account.id, since, until)),
     );
     const failures = results.filter(result => result.error);
     if (failures.length === results.length) {
@@ -145,7 +149,7 @@ function TrafegoPageInner() {
                     <ChevronRight size={13} />
                   </button>
                 </div>
-                {metaAccounts.length >= 1 && (
+                {metaAccounts.length >= 1 && activeTab !== "gerenciador" && (
                   <div>
                     <AccountSelector accounts={metaAccounts} selectedAccountId={selectedAccountId} onChange={setSelectedAccountId} compact />
                   </div>
@@ -206,7 +210,7 @@ function TrafegoPageInner() {
                   <ChevronRight size={16} />
                 </button>
               </div>
-              {metaAccounts.length >= 1 && (
+              {metaAccounts.length >= 1 && activeTab !== "gerenciador" && (
                 <AccountSelector accounts={metaAccounts} selectedAccountId={selectedAccountId} onChange={setSelectedAccountId} />
               )}
               <button
@@ -254,6 +258,16 @@ function TrafegoPageInner() {
           transition={{ duration: 0.2 }}
           className="pb-8"
         >
+          {activeTab === "gerenciador" && (
+            <GerenciadorTrafego
+              accounts={metaAccounts}
+              year={year}
+              month={month}
+              revision={dashboardRevision}
+              onSync={id => void handleSync(id)}
+              syncing={syncing}
+            />
+          )}
           {activeTab === "dashboard"   && <DashboardTrafego key={dashboardRevision} year={year} month={month} platformAccountId={selectedAccountId} />}
           {activeTab === "portais"     && <PortaisList />}
           {activeTab === "integracoes" && <IntegracoesTab />}
