@@ -5,7 +5,7 @@ import Link from "next/link";
 import { ArrowUp, Check, Loader2, X } from "lucide-react";
 import type { GideonHoje } from "@/hooks/useGideonSinais";
 import type { MensagemGideon, PropostaUi } from "@/hooks/useGideonChat";
-import { GideonAvatar } from "./GideonAvatar";
+import { GideonOrb, GideonOrbStatic } from "./GideonOrb";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Chat do Gideon: cartão "Hoje", atalhos, conversa e cartões de confirmação.
@@ -132,7 +132,10 @@ export function GideonChat({ mensagens, enviando, hoje, onEnviar, onConfirmar, o
         )}
 
         {mensagens.length === 0 ? (
-          <div className="flex flex-col gap-3 pt-2">
+          <div className="flex flex-col gap-3 pt-1">
+            <div className="flex justify-center">
+              <GideonOrb variante="destaque" size={200} pensando={enviando} />
+            </div>
             <p className="text-sm" style={{ color: "var(--text-title)" }}>Pergunte sobre o CRM, o tráfego ou o caixa, ou peça para eu criar uma tarefa, uma nota ou um lançamento.</p>
             <div className="flex flex-wrap gap-2">
               {ATALHOS.map(a => (
@@ -150,7 +153,7 @@ export function GideonChat({ mensagens, enviando, hoje, onEnviar, onConfirmar, o
                   <p className="max-w-[85%] whitespace-pre-wrap rounded-2xl rounded-br-md px-3 py-2 text-sm" style={{ background: "var(--text-title)", color: "var(--background)" }}>{m.content}</p>
                 ) : (
                   <>
-                    <GideonAvatar size={24} alt="" className="mt-0.5 flex-none" />
+                    <GideonOrbStatic size={22} className="mt-0.5" />
                     <div className="min-w-0 flex-1" style={{ color: m.erro ? "#f87171" : "var(--text-body, var(--text-title))" }}>
                       <TextoGideon texto={m.content} />
                       {m.acoes?.map((a, i) => (
@@ -169,7 +172,7 @@ export function GideonChat({ mensagens, enviando, hoje, onEnviar, onConfirmar, o
             ))}
             {enviando && (
               <li className="flex items-center gap-2 text-xs" style={{ color: "var(--muted-foreground)" }}>
-                <GideonAvatar size={24} alt="" /> <Loader2 size={14} className="animate-spin" /> Olhando os dados…
+                <GideonOrbStatic size={22} /> <Loader2 size={14} className="animate-spin" /> Olhando os dados…
               </li>
             )}
           </ul>
