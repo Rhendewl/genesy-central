@@ -48,3 +48,11 @@ O instalador cria `gideon/` (com `CLAUDE.md`, `.claude/settings.json` e `.mcp.js
 - `src/app/api/gideon/pedidos/[id]`: o chat acompanha o pedido.
 - `src/lib/mcp/http.ts`: com `X-Genesy-Agente: gideon`, lançamentos viram proposta.
 - `scripts/gideon-agente/`: `CLAUDE.md` da sessão, `settings.json` (permissões), `gideon.sh`, `gideon-ponte.sh` e `instalar.sh`.
+
+## Conversa com o Alfred e o Bruce
+
+- **Módulo Agentes → Conversa:** você escreve para o Alfred ou o Bruce. A mensagem fica em `agentes_mensagens` e a ponte entrega na sessão tmux do agente (só se ela estiver ligada), em até ~3 s.
+- **Pelo Gideon:** quando a ação é do Alfred (verba, pausar, criativo) ou do Bruce (conteúdo), o Gideon mostra o cartão "Enviar ao Alfred/Bruce". Só depois da sua confirmação o pedido entra na conversa.
+- **Resposta:** o agente responde com `bash ../ferramentas/agente.sh responder <agente> <id> "texto"`. A resposta aparece na conversa e vira notificação para os administradores ("Alfred respondeu"). Por iniciativa: `agente.sh enviar <agente> "texto"`.
+- A mensagem entregue já traz o comando de resposta, então não é preciso mudar o CLAUDE.md do Alfred nem do Bruce.
+- Tabela e entrega: `supabase/migrations/20261129220000_agentes_mensagens.sql` (`agentes_claim_mensagens`). Rotas do servidor: `/api/agentes/agente/*`, com o segredo da Esteira. Painel: `/api/agentes/mensagens`.

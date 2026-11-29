@@ -19,7 +19,7 @@ export async function POST(req: NextRequest) {
   const db = createAdminSupabaseClient();
   const resumo = f.resumo ? f.resumo(args) : f.name;
   try {
-    const resultado = await f.run(args, { ownerId: acesso.ownerId });
+    const resultado = await f.run(args, { ownerId: acesso.ownerId, actorUserId: acesso.authUserId });
     await registrarAcao(db, { ownerId: acesso.ownerId, actorUserId: acesso.authUserId, tool: f.name, args, resumo, status: "feita", resultado });
     return NextResponse.json({ ok: true, resumo, url: linkDaAcao(f.name, resultado) });
   } catch (error) {

@@ -34,7 +34,7 @@ export function autenticarAgenteGideon(req: NextRequest): AuthAgente {
 }
 
 /** Ferramentas que no Gideon nunca rodam direto: viram cartão de confirmação. */
-export const SO_COM_CONFIRMACAO = new Set(["registrar_receita", "registrar_despesa", "marcar_receita_paga"]);
+export const SO_COM_CONFIRMACAO = new Set(["registrar_receita", "registrar_despesa", "marcar_receita_paga", "pedir_agente"]);
 
 export interface PropostaAgente { tool: string; args: Record<string, unknown> }
 export interface AcaoAgente { tool: string; resumo: string; id?: string }
