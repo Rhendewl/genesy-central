@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { exigirAdminGideon } from "@/lib/gideon/acesso";
-import { fecharTarefas } from "@/lib/gideon/tarefas";
+import { fecharTarefas, inicioDoDia } from "@/lib/gideon/tarefas";
+import { todayInFortaleza } from "@/lib/crm/sale";
 import { createAdminSupabaseClient } from "@/lib/supabase-admin";
 
 export const dynamic = "force-dynamic";
@@ -49,9 +50,24 @@ export async function GET() {
   const sinais = (data ?? [])
     .map(({ task_id, ...s }) => ({ ...s, tarefa: task_id ? tarefas.get(task_id) ?? null : null }))
     .sort((a, b) => SEVERITY_ORDER[a.severity as keyof typeof SEVERITY_ORDER] - SEVERITY_ORDER[b.severity as keyof typeof SEVERITY_ORDER]);
+  // Cartão "Hoje": o que pede você e o que o Gideon fez
+  const admin = createAdminSupabaseClient();
+  const now = new Date();
+  const [criadas, fechadas, vencidas] = await Promise.all([
+    admin.from("workspace_tasks").select("id", { count: "exact", head: true }).eq("user_id", acesso.ownerId).contains("tags", ["gideon"]).gte("created_at", inicioDoDia(now)),
+    admin.from("workspace_tasks").select("id", { count: "exact", head: true }).eq("user_id", acesso.ownerId).contains("tags", ["gideon"]).eq("status", "concluido").gte("completed_at", inicioDoDia(now)),
+    admin.from("workspace_tasks").select("id", { count: "exact", head: true }).eq("user_id", acesso.ownerId).contains("tags", ["gideon"]).neq("status", "concluido").lt("due_date", todayInFortaleza(now)),
+  ]);
+
   return NextResponse.json({
     sinais,
     naoVistos: sinais.filter(s => s.status === "aberto").length,
+    hoje: {
+      urgentes: sinais.filter(s => s.severity === "alta").length,
+      tarefasCriadas: criadas.count ?? 0,
+      tarefasFechadas: fechadas.count ?? 0,
+      tarefasVencidas: vencidas.count ?? 0,
+    },
   });
 }
 

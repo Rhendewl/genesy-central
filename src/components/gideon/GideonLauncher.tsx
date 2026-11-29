@@ -5,12 +5,14 @@ import { createPortal } from "react-dom";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
-import { ArrowUpRight, Check, Loader2, RefreshCw, X } from "lucide-react";
+import { ArrowUpRight, Check, Loader2, RefreshCw, SquarePen, X } from "lucide-react";
 import { toast } from "sonner";
 import { useCurrentMember } from "@/context/CurrentMemberContext";
 import { useGideonSinais, type GideonModulo, type GideonSeveridade, type GideonSinal } from "@/hooks/useGideonSinais";
 import { GideonAvatar } from "./GideonAvatar";
 import { GideonEtapasReview } from "./GideonEtapasReview";
+import { GideonChat } from "./GideonChat";
+import { useGideonChat } from "@/hooks/useGideonChat";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // GideonLauncher
@@ -58,8 +60,10 @@ export function GideonLauncher() {
 }
 
 function GideonLauncherInner() {
-  const { sinais, naoVistos, loading, running, error, markSeen, dismiss, runNow } = useGideonSinais(true);
+  const { sinais, naoVistos, hoje, loading, running, error, markSeen, dismiss, runNow } = useGideonSinais(true);
+  const chat = useGideonChat();
   const [open, setOpen] = useState(false);
+  const [aba, setAba] = useState<"chat" | "notificacoes">("chat");
   const [revisarEtapas, setRevisarEtapas] = useState(false);
   const [filtro, setFiltro] = useState<GideonModulo | "todos">("todos");
   const [novos, setNovos] = useState<Set<string>>(new Set());
@@ -75,19 +79,20 @@ function GideonLauncherInner() {
   useEffect(() => {
     if (!searchParams.get("gideon")) return;
     setOpen(true);
+    setAba("notificacoes");
     const params = new URLSearchParams(searchParams.toString());
     params.delete("gideon");
     router.replace(params.size ? `${pathname}?${params}` : pathname, { scroll: false });
   }, [searchParams, router, pathname]);
 
-  // Ao abrir: guarda quais eram novos (para destacar) e zera o contador.
+  // Ao abrir as notificações: guarda quais eram novas (para destacar) e zera o contador.
   useEffect(() => {
-    if (!open) return;
+    if (!open || aba !== "notificacoes") return;
     const abertos = sinais.filter(s => s.status === "aberto").map(s => s.id);
     if (abertos.length === 0) return;
     setNovos(prev => new Set(Array.from(prev).concat(abertos)));
     void markSeen();
-  }, [open, sinais, markSeen]);
+  }, [open, aba, sinais, markSeen]);
 
   useEffect(() => {
     if (!open) return;
@@ -129,7 +134,7 @@ function GideonLauncherInner() {
       <motion.button
         type="button"
         onClick={() => setOpen(v => !v)}
-        aria-label={naoVistos > 0 ? `Gideon: ${naoVistos} alertas novos` : "Abrir Gideon"}
+        aria-label={naoVistos > 0 ? `Gideon: ${naoVistos} notificações novas` : "Abrir Gideon"}
         aria-expanded={open}
         whileHover={{ scale: 1.04 }}
         whileTap={{ scale: 0.96 }}
@@ -173,7 +178,7 @@ function GideonLauncherInner() {
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={{ opacity: 0, y: 24, scale: 0.98 }}
               transition={{ type: "spring", stiffness: 420, damping: 36 }}
-              className="fixed inset-x-0 bottom-0 z-[97] flex max-h-[82dvh] flex-col overflow-hidden rounded-t-3xl outline-none sm:inset-x-auto sm:bottom-[108px] sm:right-8 sm:max-h-[min(600px,calc(100dvh-140px))] sm:w-[400px] sm:rounded-3xl"
+              className="fixed inset-x-0 bottom-0 z-[97] flex h-[86dvh] flex-col overflow-hidden rounded-t-3xl outline-none sm:inset-x-auto sm:bottom-[108px] sm:right-8 sm:h-[min(660px,calc(100dvh-140px))] sm:w-[420px] sm:rounded-3xl"
               style={{
                 background: "var(--bg-modal)",
                 backdropFilter: "blur(24px) saturate(160%)",
@@ -188,10 +193,22 @@ function GideonLauncherInner() {
                 <div className="min-w-0 flex-1">
                   <p className="text-sm font-semibold" style={{ color: "var(--text-title)" }}>Gideon</p>
                   <p className="truncate text-xs" style={{ color: "var(--muted-foreground)" }}>
-                    {sinais.length === 0 ? "Nenhum alerta agora" : `${sinais.length} ${sinais.length === 1 ? "alerta" : "alertas"}${urgentes ? ` · ${urgentes} ${urgentes === 1 ? "urgente" : "urgentes"}` : ""}`}
+                    {aba === "chat" ? "Assistente de decisões" : sinais.length === 0 ? "Nenhum alerta agora" : `${sinais.length} ${sinais.length === 1 ? "alerta" : "alertas"}${urgentes ? ` · ${urgentes} ${urgentes === 1 ? "urgente" : "urgentes"}` : ""}`}
                   </p>
                 </div>
-                <button
+                {aba === "chat" && chat.mensagens.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={chat.limpar}
+                    aria-label="Nova conversa"
+                    title="Nova conversa"
+                    className="flex h-9 w-9 items-center justify-center rounded-full transition-colors hover:bg-[var(--hover)]"
+                    style={{ color: "var(--muted-foreground)" }}
+                  >
+                    <SquarePen size={16} />
+                  </button>
+                )}
+                {aba === "notificacoes" && <button
                   type="button"
                   onClick={() => void handleRun()}
                   disabled={running}
@@ -200,7 +217,7 @@ function GideonLauncherInner() {
                   style={{ color: "var(--muted-foreground)" }}
                 >
                   {running ? <Loader2 size={16} className="animate-spin" /> : <RefreshCw size={16} />}
-                </button>
+                </button>}
                 <button
                   type="button"
                   onClick={() => setOpen(false)}
@@ -212,6 +229,42 @@ function GideonLauncherInner() {
                 </button>
               </div>
 
+              <div role="tablist" aria-label="Áreas do Gideon" className="mx-5 mb-3 grid grid-cols-2 gap-1 rounded-xl p-1" style={{ background: "var(--hover)" }}>
+                {([["chat", "Chat"], ["notificacoes", "Notificações"]] as const).map(([id, label]) => {
+                  const ativo = aba === id;
+                  return (
+                    <button
+                      key={id}
+                      type="button"
+                      role="tab"
+                      aria-selected={ativo}
+                      onClick={() => setAba(id)}
+                      className="flex min-h-9 items-center justify-center gap-1.5 rounded-lg text-xs font-medium transition-colors"
+                      style={{ background: ativo ? "var(--bg-modal)" : "transparent", color: ativo ? "var(--text-title)" : "var(--muted-foreground)", boxShadow: ativo ? "0 1px 3px rgba(0,0,0,0.25)" : "none" }}
+                    >
+                      {label}
+                      {id === "notificacoes" && naoVistos > 0 && (
+                        <span className="flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[10px] font-semibold text-white" style={{ background: urgentes > 0 ? SEVERIDADE.alta.color : SEVERIDADE.media.color }}>
+                          {naoVistos > 9 ? "9+" : naoVistos}
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+
+              {aba === "chat" ? (
+                <GideonChat
+                  mensagens={chat.mensagens}
+                  enviando={chat.enviando}
+                  hoje={hoje}
+                  onEnviar={(t) => void chat.enviar(t)}
+                  onConfirmar={(id, prop) => void chat.confirmar(id, prop)}
+                  onCancelar={chat.cancelar}
+                  onVerNotificacoes={() => setAba("notificacoes")}
+                />
+              ) : (
+              <>
               {modulos.length > 1 && (
                 <div className="flex gap-2 overflow-x-auto px-5 pb-3" role="tablist" aria-label="Filtrar por módulo">
                   {(["todos", ...modulos] as const).map(m => {
@@ -325,6 +378,8 @@ function GideonLauncherInner() {
                   </ul>
                 )}
               </div>
+              </>
+              )}
             </motion.div>
           </>
         )}
