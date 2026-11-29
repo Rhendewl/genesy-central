@@ -57,13 +57,20 @@ export async function POST(req: NextRequest) {
   if (itens.length === 0) return NextResponse.json({ error: "Nada para salvar" }, { status: 400 });
 
   const db = createAdminSupabaseClient();
+
+  // Etapas de ganho e perda ficam como estão: lê antes e grava só as outras,
+  // filtrando por id (filtro "or" em update quebra no PostgREST self-host).
+  const { data: atuais, error: erroLeitura } = await db.from("crm_stages")
+    .select("id,is_won,is_lost").eq("user_id", acesso.ownerId).in("id", itens.map(i => i.id as string));
+  if (erroLeitura) return NextResponse.json({ error: erroLeitura.message }, { status: 500 });
+  const editaveis = new Set((atuais ?? []).filter(s => !s.is_won && !s.is_lost).map(s => s.id as string));
+
   let salvas = 0;
   for (const tipo of TIPOS) {
-    const ids = itens.filter(i => i.tipo === tipo).map(i => i.id as string);
+    const ids = itens.filter(i => i.tipo === tipo && editaveis.has(i.id as string)).map(i => i.id as string);
     if (ids.length === 0) continue;
     const { data, error } = await db.from("crm_stages").update({ stage_kind: tipo })
-      .eq("user_id", acesso.ownerId).in("id", ids)
-      .or("is_won.is.null,is_won.eq.false").or("is_lost.is.null,is_lost.eq.false").select("id");
+      .eq("user_id", acesso.ownerId).in("id", ids).select("id");
     if (error) return NextResponse.json({ error: error.message }, { status: 500 });
     salvas += data?.length ?? 0;
   }
