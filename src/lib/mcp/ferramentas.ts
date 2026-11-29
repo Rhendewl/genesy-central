@@ -5,6 +5,7 @@ import { registrarAprendizado, registrarEvento, registrarItem } from "@/lib/este
 import { ErroFerramenta, type McpFerramenta } from "./protocol";
 import { conferirDestino, urlPublicaSegura } from "./seguranca";
 import { FERRAMENTAS_FINANCEIRO } from "./financeiro";
+import { FERRAMENTAS_LEITURA } from "./leitura";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Ferramentas do conector MCP da Genesy. Tudo roda com o service role, sempre
@@ -368,4 +369,5 @@ export const FERRAMENTAS_GENESY: McpFerramenta[] = [
     },
   },
   ...FERRAMENTAS_FINANCEIRO,
+  ...FERRAMENTAS_LEITURA,
 ];
