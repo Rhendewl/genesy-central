@@ -64,6 +64,7 @@ function GideonLauncherInner() {
   const chat = useGideonChat();
   const [open, setOpen] = useState(false);
   const [aba, setAba] = useState<"chat" | "notificacoes">("chat");
+  const [sobre, setSobre] = useState(false);
   const [revisarEtapas, setRevisarEtapas] = useState(false);
   const [filtro, setFiltro] = useState<GideonModulo | "todos">("todos");
   const [novos, setNovos] = useState<Set<string>>(new Set());
@@ -134,6 +135,8 @@ function GideonLauncherInner() {
       <motion.button
         type="button"
         onClick={() => setOpen(v => !v)}
+        onPointerEnter={() => setSobre(true)}
+        onPointerLeave={() => setSobre(false)}
         aria-label={naoVistos > 0 ? `Gideon: ${naoVistos} notificações novas` : "Abrir Gideon"}
         aria-expanded={open}
         whileHover={{ scale: 1.04 }}
@@ -145,7 +148,7 @@ function GideonLauncherInner() {
           boxShadow: "0 10px 30px rgba(0,0,0,0.35)",
         }}
       >
-        <GideonOrb variante="botao" size={56} pensando={chat.enviando} />
+        <GideonOrb variante="botao" size={56} pensando={chat.enviando} ativo={sobre || open || naoVistos > 0} />
         {naoVistos > 0 && (
           <span
             className="absolute -right-0.5 -top-0.5 flex h-5 min-w-5 items-center justify-center rounded-full px-1 text-[11px] font-semibold text-white"
@@ -189,7 +192,7 @@ function GideonLauncherInner() {
               }}
             >
               <div className="flex items-center gap-3 px-5 pb-3 pt-4">
-                <GideonOrb variante="cabecalho" size={32} pensando={chat.enviando} />
+                <GideonOrb variante="cabecalho" size={32} pensando={chat.enviando} ativo={false} />
                 <div className="min-w-0 flex-1">
                   <p className="text-sm font-semibold" style={{ color: "var(--text-title)" }}>Gideon</p>
                   <p className="truncate text-xs" style={{ color: "var(--muted-foreground)" }}>

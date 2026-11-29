@@ -77,11 +77,13 @@ interface Props {
   /** Diâmetro do quadro em px. */
   size: number;
   pensando?: boolean;
+  /** Com false, o orbe fica parado (um quadro só) até voltar a ser ativo. Padrão: true. */
+  ativo?: boolean;
   className?: string;
   style?: CSSProperties;
 }
 
-export function GideonOrb({ variante, size, pensando = false, className, style }: Props) {
+export function GideonOrb({ variante, size, pensando = false, ativo = true, className, style }: Props) {
   const theme = useGlobalStore(s => s.theme);
   const [pronto, setPronto] = useState<boolean | null>(null);
   useEffect(() => setPronto(temWebgl2()), []);
@@ -100,6 +102,7 @@ export function GideonOrb({ variante, size, pensando = false, className, style }
         <CrystalizedBall
           {...props}
           theme={theme === "light" ? "light" : "dark"}
+          paused={!ativo && !pensando}
           speed={pensando ? 2.4 : 1}
           dustSpeed={(props.dustSpeed ?? 0.65) * (pensando ? 2.2 : 1)}
           crackle={pensando ? 0.55 : props.crackle}
