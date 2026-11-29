@@ -1,35 +1,34 @@
 "use client";
 
-import { useState, useMemo, Suspense } from "react";
+import { useEffect, useState, useMemo, Suspense } from "react";
 import { useSegmentIndicator } from "@/components/ui/useSegmentIndicator";
 import { useSearchParams } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
 import {
-  LayoutDashboard, Megaphone,
+  Megaphone,
   ChevronLeft, ChevronRight, Plug, Globe, RefreshCw,
 } from "lucide-react";
 import { format, startOfMonth, endOfMonth } from "date-fns";
 import { toast } from "sonner";
 import { Header } from "@/components/layout/Header";
-import { DashboardTrafego } from "@/components/trafego/DashboardTrafego";
 import { IntegracoesTab } from "@/components/trafego/IntegracoesTab";
 import { GerenciadorTrafego } from "@/components/trafego/GerenciadorTrafego";
 import { PortaisList } from "@/components/portais/PortaisList";
-import { AccountSelector } from "@/components/trafego/AccountSelector";
 import { TrafficReportGenerator } from "@/components/trafego/TrafficReportGenerator";
 import { useMetaIntegrations } from "@/hooks/useMetaIntegrations";
 import { cn } from "@/lib/utils";
 import { FinancialPrivacyButton } from "@/components/ui/FinancialPrivacyButton";
 import { useFinancialPrivacyStore } from "@/store/financial-privacy";
 
-type TabId = "gerenciador" | "dashboard" | "portais" | "integracoes";
+type TabId = "contas" | "portais" | "integracoes";
 
 const TABS: { id: TabId; label: string; icon: React.ReactNode; shortLabel?: string }[] = [
-  { id: "gerenciador", label: "Gerenciador", icon: <Megaphone size={15} /> },
-  { id: "dashboard",   label: "Dashboard",   icon: <LayoutDashboard size={15} /> },
+  { id: "contas",      label: "Contas",      icon: <Megaphone size={15} /> },
   { id: "portais",     label: "Portais",     icon: <Globe size={15} /> },
   { id: "integracoes", label: "Integrações", icon: <Plug size={15} />, shortLabel: "APIs" },
 ];
+
+const CONTA_KEY = "trafego:conta";
 
 const MONTH_NAMES = [
   "Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho",
@@ -47,8 +46,7 @@ function TrafegoPageInner() {
     const tab = searchParams.get("tab");
     if (tab === "integracoes" || searchParams.get("meta_pending") || searchParams.get("meta_error")) return "integracoes";
     if (tab === "portais") return "portais";
-    if (tab === "dashboard") return "dashboard";
-    return "gerenciador";
+    return "contas";
   })();
 
   const now = new Date();
@@ -57,7 +55,15 @@ function TrafegoPageInner() {
   const tabSeg = useSegmentIndicator({ background: "var(--segment-active-bg)", boxShadow: "var(--segment-active-shadow)" });
   const [year, setYear]                         = useState(now.getFullYear());
   const [month, setMonth]                       = useState(now.getMonth() + 1);
-  const [selectedAccountId, setSelectedAccountId] = useState<string | null>(null);
+  // Conta aberta em "Contas" (null = todas). Fica salva entre visitas.
+  const [selectedAccountId, setSelectedAccountIdState] = useState<string | null>(null);
+  useEffect(() => {
+    try { setSelectedAccountIdState(window.localStorage.getItem(CONTA_KEY) || null); } catch { /* sem storage */ }
+  }, []);
+  const setSelectedAccountId = (id: string | null) => {
+    setSelectedAccountIdState(id);
+    try { if (id) window.localStorage.setItem(CONTA_KEY, id); else window.localStorage.removeItem(CONTA_KEY); } catch { /* sem storage */ }
+  };
   const [dashboardRevision, setDashboardRevision] = useState(0);
 
   // Fetch connected Meta accounts for the selector
@@ -105,6 +111,10 @@ function TrafegoPageInner() {
       : toast.success("Dados da Meta atualizados");
   };
 
+  const syncTitle = isSyncing
+    ? "Sincronizando dados da Meta…"
+    : selectedAccountId ? "Buscar os dados mais recentes desta conta na Meta" : "Buscar os dados mais recentes de todas as contas na Meta";
+
   const tabSubtitle = useMemo(() => {
     if (activeTab === "integracoes") return "Integração com plataformas de mídia";
     if (activeTab === "portais") return "Dashboards públicos para clientes";
@@ -149,16 +159,11 @@ function TrafegoPageInner() {
                     <ChevronRight size={13} />
                   </button>
                 </div>
-                {metaAccounts.length >= 1 && activeTab !== "gerenciador" && (
-                  <div>
-                    <AccountSelector accounts={metaAccounts} selectedAccountId={selectedAccountId} onChange={setSelectedAccountId} compact />
-                  </div>
-                )}
                 <button
                   onClick={() => void handleSync()}
                   disabled={!relevantAccounts.length || isSyncing}
-                  title={isSyncing ? "Sincronizando dados da Meta…" : "Sincronizar dados da Meta"}
-                  aria-label="Sincronizar dados da Meta"
+                  title={syncTitle}
+                  aria-label={syncTitle}
                   aria-busy={isSyncing}
                   className="flex h-7 w-7 items-center justify-center rounded-lg text-[#4a8fd4] transition-colors hover:bg-[#4a8fd4]/10 disabled:opacity-40"
                 >
@@ -210,18 +215,16 @@ function TrafegoPageInner() {
                   <ChevronRight size={16} />
                 </button>
               </div>
-              {metaAccounts.length >= 1 && activeTab !== "gerenciador" && (
-                <AccountSelector accounts={metaAccounts} selectedAccountId={selectedAccountId} onChange={setSelectedAccountId} />
-              )}
               <button
                 onClick={() => void handleSync()}
                 disabled={!relevantAccounts.length || isSyncing}
-                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-[#4a8fd4] transition-colors hover:bg-[#4a8fd4]/10 disabled:opacity-40"
-                title={isSyncing ? "Sincronizando dados da Meta…" : "Sincronizar dados da Meta"}
-                aria-label="Sincronizar dados da Meta"
+                className="flex h-9 shrink-0 items-center gap-1.5 rounded-xl px-3 text-xs font-medium text-[#4a8fd4] transition-colors hover:bg-[#4a8fd4]/10 disabled:opacity-40"
+                title={syncTitle}
+                aria-label={syncTitle}
                 aria-busy={isSyncing}
               >
                 <RefreshCw size={13} className={isSyncing ? "animate-spin" : ""} />
+                {isSyncing ? "Sincronizando…" : selectedAccountId ? "Sincronizar conta" : "Sincronizar todas"}
               </button>
               <div className="ml-auto"><TrafficReportGenerator accounts={metaAccounts} selectedAccountId={selectedAccountId} year={year} month={month} /></div>
             </div>
@@ -258,17 +261,18 @@ function TrafegoPageInner() {
           transition={{ duration: 0.2 }}
           className="pb-8"
         >
-          {activeTab === "gerenciador" && (
+          {activeTab === "contas" && (
             <GerenciadorTrafego
               accounts={metaAccounts}
+              selectedAccountId={selectedAccountId}
+              onSelectAccount={setSelectedAccountId}
               year={year}
               month={month}
               revision={dashboardRevision}
-              onSync={id => void handleSync(id)}
-              syncing={syncing}
+              onSync={() => void handleSync()}
+              syncing={isSyncing}
             />
           )}
-          {activeTab === "dashboard"   && <DashboardTrafego key={dashboardRevision} year={year} month={month} platformAccountId={selectedAccountId} />}
           {activeTab === "portais"     && <PortaisList />}
           {activeTab === "integracoes" && <IntegracoesTab />}
         </motion.div>
