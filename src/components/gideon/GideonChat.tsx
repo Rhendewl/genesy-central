@@ -127,22 +127,23 @@ function Itens({ linhas, chave, tom, resumo = false }: { linhas: string[]; chave
 
 function CartaoProposta({ proposta, onConfirmar, onCancelar }: { proposta: PropostaUi; onConfirmar: () => void; onCancelar: () => void }) {
   const financeiro = proposta.tool.startsWith("registrar_") || proposta.tool === "marcar_receita_paga";
+  const agente = proposta.tool === "pedir_agente" ? (proposta.args.agente === "bruce" ? "Bruce" : "Alfred") : null;
   return (
     <div className="mt-2 rounded-2xl p-3" style={{ border: "1px solid var(--glass-border)", background: "var(--hover)" }}>
-      <p className="text-[11px] font-medium uppercase tracking-wide" style={{ color: "var(--muted-foreground)" }}>{financeiro ? "Confirme o lançamento" : "Confirme"}</p>
+      <p className="text-[11px] font-medium uppercase tracking-wide" style={{ color: "var(--muted-foreground)" }}>{agente ? `Enviar ao ${agente}` : financeiro ? "Confirme o lançamento" : "Confirme"}</p>
       <p className="mt-1 text-sm font-medium" style={{ color: "var(--text-title)" }}>{proposta.resumo}</p>
       {proposta.estado === "feita" ? (
         <p className="mt-2 flex items-center gap-1.5 text-xs" style={{ color: "#34d399" }}>
-          <Check size={14} /> Lançado{proposta.url ? <> · <Link href={proposta.url} className="underline">abrir</Link></> : null}
+          <Check size={14} /> {agente ? `Enviado ao ${agente}. A resposta aparece no módulo Agentes` : "Lançado"}{proposta.url ? <> · <Link href={proposta.url} className="underline">abrir</Link></> : null}
         </p>
       ) : proposta.estado === "cancelada" ? (
-        <p className="mt-2 text-xs" style={{ color: "var(--muted-foreground)" }}>Cancelado. Nada foi lançado.</p>
+        <p className="mt-2 text-xs" style={{ color: "var(--muted-foreground)" }}>{agente ? "Cancelado. Nada foi enviado." : "Cancelado. Nada foi lançado."}</p>
       ) : (
         <>
           {proposta.estado === "erro" && <p className="mt-2 text-xs" style={{ color: "#f87171" }}>{proposta.erro}</p>}
           <div className="mt-2 flex gap-2">
             <button type="button" onClick={onConfirmar} disabled={proposta.estado === "enviando"} className="flex min-h-9 items-center gap-1.5 rounded-xl px-3 text-xs font-semibold disabled:opacity-60" style={{ background: "var(--text-title)", color: "var(--background)" }}>
-              {proposta.estado === "enviando" && <Loader2 size={12} className="animate-spin" />} Confirmar
+              {proposta.estado === "enviando" && <Loader2 size={12} className="animate-spin" />} {agente ? "Enviar" : "Confirmar"}
             </button>
             <button type="button" onClick={onCancelar} disabled={proposta.estado === "enviando"} className="min-h-9 rounded-xl px-3 text-xs" style={{ color: "var(--muted-foreground)", border: "1px solid var(--glass-border)" }}>
               Cancelar

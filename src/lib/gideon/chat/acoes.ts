@@ -37,6 +37,7 @@ export function linkDaAcao(tool: string, resultado?: unknown, id?: string | null
   if (tool === "criar_tarefa") return tarefa ? `/workspace/kanban?task=${tarefa}` : "/workspace/kanban";
   if (tool === "criar_nota") return nota ? `/workspace/notas/${nota}` : "/workspace/notas";
   if (tool === "registrar_despesa") return "/financeiro?tab=despesas";
+  if (tool === "pedir_agente") return `/agentes?agente=${(resultado as { agente?: string } | null)?.agente ?? "alfred"}`;
   if (tool === "registrar_receita" || tool === "marcar_receita_paga") return "/financeiro?tab=receitas";
   return null;
 }

@@ -15,6 +15,7 @@ import { FERRAMENTAS_FINANCEIRO } from "@/lib/mcp/financeiro";
 import { FERRAMENTAS_LEITURA } from "@/lib/mcp/leitura";
 import type { McpFerramenta } from "@/lib/mcp/protocol";
 import { etiquetaGideon } from "../tarefas";
+import { NOME_AGENTE, enviarParaAgente, lerAgente, lerTextoMensagem } from "@/lib/agentes/mensagens";
 
 export type TipoFerramenta = "leitura" | "direta" | "confirmar";
 
@@ -23,7 +24,7 @@ export interface FerramentaChat {
   description: string;
   input_schema: Record<string, unknown>;
   tipo: TipoFerramenta;
-  run: (args: Record<string, unknown>, ctx: { ownerId: string }) => Promise<unknown>;
+  run: (args: Record<string, unknown>, ctx: { ownerId: string; actorUserId?: string }) => Promise<unknown>;
   /** Frase curta do que a ação faz, para o cartão e o histórico. */
   resumo?: (args: Record<string, unknown>) => string;
 }
@@ -83,6 +84,35 @@ const criarNota: FerramentaChat = {
   },
 };
 
+const pedirAgente: FerramentaChat = {
+  name: "pedir_agente",
+  description: "Pede algo ao Alfred (tráfego e criativos: mudar verba, pausar ou subir anúncio, novo criativo) ou ao Bruce (conteúdo e copy). Vira um cartão: a pessoa confirma e o pedido vai para o agente, que responde no módulo Agentes. Escreva o pedido completo e específico, com conta, campanha, valores e o motivo.",
+  input_schema: {
+    type: "object",
+    properties: {
+      agente: { type: "string", enum: ["alfred", "bruce"] },
+      pedido: { type: "string", description: "O pedido completo, como você mandaria para o agente." },
+    },
+    required: ["agente", "pedido"],
+    additionalProperties: false,
+  },
+  tipo: "confirmar",
+  resumo: (a) => `Pedir ao ${NOME_AGENTE[lerAgente(a.agente) ?? "alfred"]}: ${String(a.pedido ?? "").slice(0, 220)}`,
+  async run(args, ctx) {
+    const agente = lerAgente(args.agente);
+    const pedido = lerTextoMensagem(args.pedido);
+    if (!agente || !pedido) throw new Error("Pedido inválido: informe o agente e o pedido.");
+    const db = createAdminSupabaseClient();
+    let nome: string | null = null;
+    if (ctx.actorUserId) {
+      const { data } = await db.from("user_profiles").select("full_name").eq("auth_user_id", ctx.actorUserId).limit(1).maybeSingle();
+      nome = ((data?.full_name as string | undefined) ?? "").split(" ")[0] || null;
+    }
+    const msg = await enviarParaAgente(db, { ownerId: ctx.ownerId, agente, texto: pedido, origem: "gideon", autorUserId: ctx.actorUserId ?? null, autorNome: nome });
+    return { mensagem: msg, agente };
+  },
+};
+
 export const FERRAMENTAS_CHAT: FerramentaChat[] = [
   ...FERRAMENTAS_LEITURA.map(f => deMcp(f.name, "leitura")),
   deMcp("listar_clientes", "leitura"),
@@ -93,6 +123,7 @@ export const FERRAMENTAS_CHAT: FerramentaChat[] = [
   criarNota,
   deMcp("registrar_receita", "confirmar", (a) => `Entrada de ${brl(Number(a.valor ?? 0))} · ${String(a.descricao ?? "")} · ${dataBr(a.data)}${a.status && a.status !== "pago" ? ` · ${a.status}` : ""}`),
   deMcp("registrar_despesa", "confirmar", (a) => `Saída de ${brl(Number(a.valor ?? 0))} · ${String(a.descricao ?? "")}${a.categoria ? ` · ${a.categoria}` : ""} · ${dataBr(a.data)}`),
+  pedirAgente,
   deMcp("marcar_receita_paga", "confirmar", (a) => `Marcar como paga a receita ${String(a.receita_id ?? a.id ?? "").slice(0, 8)}${a.data_pagamento ? ` em ${dataBr(a.data_pagamento)}` : ""}`),
 ];
 

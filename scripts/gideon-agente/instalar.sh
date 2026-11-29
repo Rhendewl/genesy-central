@@ -13,8 +13,8 @@ URL_APP="${GENESY_URL:-https://dash.genesycompany.com}"
 mkdir -p "$BASE/gideon/pedidos" "$BASE/gideon/respostas" "$BASE/gideon/.claude" "$BASE/ferramentas"
 cp "$AQUI/CLAUDE.md" "$BASE/gideon/CLAUDE.md"
 cp "$AQUI/settings.json" "$BASE/gideon/.claude/settings.json"
-cp "$AQUI/gideon.sh" "$AQUI/gideon-ponte.sh" "$BASE/ferramentas/"
-chmod 700 "$BASE/ferramentas/gideon.sh" "$BASE/ferramentas/gideon-ponte.sh"
+cp "$AQUI/gideon.sh" "$AQUI/gideon-ponte.sh" "$AQUI/agente.sh" "$BASE/ferramentas/"
+chmod 700 "$BASE/ferramentas/gideon.sh" "$BASE/ferramentas/gideon-ponte.sh" "$BASE/ferramentas/agente.sh"
 
 # Conector da Genesy só para esta sessão, marcado como Gideon (lançamentos viram proposta).
 # Sem GENESY_MCP_SECRET, copia a configuração que o Alfred já usa (o segredo não aparece).
@@ -38,8 +38,15 @@ LINHA="* * * * * bash $BASE/ferramentas/gideon-ponte.sh"
 ( crontab -l 2>/dev/null | grep -vF "gideon-ponte.sh"; echo "$LINHA" ) | crontab -
 
 # Sessão tmux "gideon".
+# Sessão já ligada: reinicia para carregar o CLAUDE.md novo (a pasta já foi aceita antes).
 if tmux has-session -t gideon 2>/dev/null; then
-  echo "Sessão gideon já está ligada (para recarregar o CLAUDE.md: tmux kill-session -t gideon e rode de novo)."
+  tmux kill-session -t gideon
+  sleep 1
+  if tmux new-session -d -s gideon -c "$BASE/gideon" "claude"; then
+    echo "Sessão gideon reiniciada com as instruções novas."
+  else
+    echo "Não consegui religar a sessão tmux gideon. Ligue com: tmux new-session -d -s gideon -c $BASE/gideon claude"
+  fi
 else
   if tmux new-session -d -s gideon -c "$BASE/gideon" "claude"; then
     echo "Sessão gideon ligada. Na primeira vez, entre nela (tmux attach -t gideon), aceite a pasta e o conector e saia com Ctrl+B D."

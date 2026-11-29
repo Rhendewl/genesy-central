@@ -10,6 +10,7 @@ import { accentBorderStyle } from "@/components/ui/accent-border";
 import "@/components/workspace/workspace-kanban.css";
 import { AGENTES_INFO, colunasDoAgente, indicadores, tempoRelativo } from "@/lib/esteira/board";
 import type { EsteiraAgente, EsteiraAprendizado, EsteiraEtapa, EsteiraEvento, EsteiraItem } from "@/types/esteira";
+import { ConversaAgentes } from "./ConversaAgentes";
 
 /* ─────────────────────────── Estilo ─────────────────────────── */
 
@@ -116,6 +117,15 @@ export function AgentesBoard() {
   const regras = todasRegras.slice(0, 6);
   const [expandido, setExpandido] = useState<"historico" | "aprendizado" | null>(null);
   const propostas = aprendizados.filter((a) => a.tipo === "proposta" && a.status === "pendente");
+  // ?agente=alfred (link da resposta ou do Gideon) abre a conversa com ele.
+  const [agenteDoLink, setAgenteDoLink] = useState<EsteiraAgente | null>(null);
+  useEffect(() => {
+    const a = new URLSearchParams(window.location.search).get("agente");
+    if (a === "alfred" || a === "bruce") {
+      setAgenteDoLink(a);
+      window.setTimeout(() => document.getElementById("conversa-agentes")?.scrollIntoView({ behavior: "smooth", block: "start" }), 400);
+    }
+  }, []);
 
   if (esteira.isLoading) {
     return (
@@ -151,6 +161,10 @@ export function AgentesBoard() {
       <section aria-label="Agentes" className={`grid gap-4 ${agentes.length > 1 ? "md:grid-cols-2" : ""}`}>
         {agentes.map((agente) => <CartaoAgente key={agente} agente={agente} itens={esteira.itens} agora={esteira.agora} />)}
       </section>
+
+      <div id="conversa-agentes" className="scroll-mt-24">
+        <ConversaAgentes agenteInicial={agenteDoLink ?? (filtro === "todos" ? null : filtro)} />
+      </div>
 
       <section aria-label="Resumo" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Kpi destaque={kpi.esperando > 0} icon={<Hourglass size={16} />} cor={COR.esperando} titulo="Esperando você" valor={String(kpi.esperando)} sub="aprovações paradas" />
