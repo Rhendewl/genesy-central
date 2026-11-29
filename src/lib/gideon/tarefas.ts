@@ -17,7 +17,22 @@ import { shiftDate, type GideonSinalCalculado } from "./regras";
 type Db = SupabaseClient<any, any, any>;
 
 export const LIMITE_DIARIO = 10;
-const TAG = "gideon";
+const NOME_ETIQUETA = "Gideon";
+const COR_ETIQUETA = "#8FEFFF";
+
+/**
+ * Id da etiqueta "Gideon" do Workspace. As tarefas guardam ids de etiqueta
+ * (workspace_tags), não texto: um texto solto é recusado pelo banco.
+ */
+export async function etiquetaGideon(db: Db, ownerId: string, criar = true): Promise<string | null> {
+  const { data } = await db.from("workspace_tags").select("id").eq("user_id", ownerId).eq("name", NOME_ETIQUETA).maybeSingle();
+  if (data?.id) return data.id as string;
+  if (!criar) return null;
+  const { data: nova, error } = await db.from("workspace_tags").insert({ user_id: ownerId, name: NOME_ETIQUETA, color: COR_ETIQUETA }).select("id").single();
+  if (error?.code === "23505") return etiquetaGideon(db, ownerId, false);
+  if (error || !nova) throw new Error(`Erro ao criar a etiqueta Gideon: ${error?.message ?? "sem retorno"}`);
+  return nova.id as string;
+}
 
 interface SinalRow {
   id: string;
@@ -109,8 +124,9 @@ export async function sincronizarTarefas(db: Db, ownerId: string, calculados: Gi
   // 2. Criar tarefas para sinais abertos que ainda não têm
   const semTarefa = sinais.filter(s => (s.status === "aberto" || s.status === "visto") && !s.task_id && comTarefa.has(s.fingerprint));
   if (semTarefa.length > 0) {
+    const tag = (await etiquetaGideon(db, ownerId)) as string;
     const { count, error: countError } = await db.from("workspace_tasks").select("id", { count: "exact", head: true })
-      .eq("user_id", ownerId).contains("tags", [TAG]).gte("created_at", inicioDoDia(now));
+      .eq("user_id", ownerId).contains("tags", [tag]).gte("created_at", inicioDoDia(now));
     if (countError) throw new Error(`Erro ao contar tarefas: ${countError.message}`);
     let restantes = Math.max(0, LIMITE_DIARIO - (count ?? 0));
     const dono = await perfilDoDono(db, ownerId);
@@ -132,7 +148,7 @@ export async function sincronizarTarefas(db: Db, ownerId: string, calculados: Gi
         status: "a_fazer",
         priority: spec.prioridade,
         due_date: shiftDate(today, spec.prazoDias),
-        tags: [TAG],
+        tags: [tag],
         position,
       }).select("id").single();
       if (error || !task) throw new Error(`Erro ao criar tarefa: ${error?.message ?? "sem retorno"}`);
