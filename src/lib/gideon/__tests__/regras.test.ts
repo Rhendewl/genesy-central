@@ -52,6 +52,12 @@ describe("crm.lead_sem_atendimento", () => {
     expect(rodar("crm.lead_sem_atendimento", dados)[0].severity).toBe("alta");
   });
 
+  it("não conta leads atendidos pela nutrição automática do WhatsApp", () => {
+    const dados = base();
+    dados.leads = [lead("l1", "s1", 5 * H, { source: "site_guia_impulsionar" })];
+    expect(rodar("crm.lead_sem_atendimento", dados)).toHaveLength(0);
+  });
+
   it("ignora leads fora da janela", () => {
     const dados = base();
     dados.leads = [lead("l1", "s1", 20 * D)];
