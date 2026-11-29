@@ -9,7 +9,7 @@ import { ArrowUpRight, Check, Loader2, RefreshCw, SquarePen, X } from "lucide-re
 import { toast } from "sonner";
 import { useCurrentMember } from "@/context/CurrentMemberContext";
 import { useGideonSinais, type GideonModulo, type GideonSeveridade, type GideonSinal } from "@/hooks/useGideonSinais";
-import { GideonAvatar } from "./GideonAvatar";
+import { GideonOrb } from "./GideonOrb";
 import { GideonEtapasReview } from "./GideonEtapasReview";
 import { GideonChat } from "./GideonChat";
 import { useGideonChat } from "@/hooks/useGideonChat";
@@ -145,7 +145,7 @@ function GideonLauncherInner() {
           boxShadow: "0 10px 30px rgba(0,0,0,0.35)",
         }}
       >
-        <GideonAvatar size={56} alt="" />
+        <GideonOrb variante="botao" size={56} pensando={chat.enviando} />
         {naoVistos > 0 && (
           <span
             className="absolute -right-0.5 -top-0.5 flex h-5 min-w-5 items-center justify-center rounded-full px-1 text-[11px] font-semibold text-white"
@@ -189,7 +189,7 @@ function GideonLauncherInner() {
               }}
             >
               <div className="flex items-center gap-3 px-5 pb-3 pt-4">
-                <GideonAvatar size={32} alt="" />
+                <GideonOrb variante="cabecalho" size={32} pensando={chat.enviando} />
                 <div className="min-w-0 flex-1">
                   <p className="text-sm font-semibold" style={{ color: "var(--text-title)" }}>Gideon</p>
                   <p className="truncate text-xs" style={{ color: "var(--muted-foreground)" }}>
