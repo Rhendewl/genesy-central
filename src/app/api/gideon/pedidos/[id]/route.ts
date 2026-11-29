@@ -37,6 +37,6 @@ export async function GET(_req: NextRequest, { params }: { params: { id: string 
       const f = ferramentaPorNome(pr.tool);
       return { id: randomUUID(), tool: pr.tool, args: pr.args, resumo: f?.resumo ? f.resumo(pr.args) : pr.tool };
     }),
-    acoes: (r.acoes ?? []).map(a => ({ tool: a.tool, resumo: a.resumo, url: linkDaAcao(a.tool), ok: true })),
+    acoes: (r.acoes ?? []).map(a => ({ tool: a.tool, resumo: a.resumo, url: linkDaAcao(a.tool, null, a.id), ok: true })),
   });
 }

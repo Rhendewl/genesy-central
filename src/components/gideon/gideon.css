@@ -1,0 +1,58 @@
+/* ─────────────────────────────────────────────────────────────────────────────
+   Gideon — borda em gradiente sutil (janela, campo de texto, convite) e o
+   brilho pulsante do orbe quando ele tem algo para você.
+   ───────────────────────────────────────────────────────────────────────────── */
+
+/* Borda em gradiente: um anel de 1px desenhado por cima, sem mexer no fundo glass. */
+.gideon-borda {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1px;
+  pointer-events: none;
+  background: var(--gideon-borda, linear-gradient(155deg,
+    rgba(255, 255, 255, 0.38) 0%,
+    rgba(255, 255, 255, 0.10) 28%,
+    rgba(255, 255, 255, 0.04) 55%,
+    rgba(107, 175, 255, 0.28) 100%));
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+}
+
+.light .gideon-borda {
+  --gideon-borda: linear-gradient(155deg, rgba(15, 23, 42, 0.22) 0%, rgba(15, 23, 42, 0.06) 40%, rgba(37, 120, 220, 0.25) 100%);
+}
+
+/* Campo de digitar: a borda acende um pouco no foco. */
+.gideon-campo { position: relative; }
+.gideon-campo .gideon-borda {
+  --gideon-borda: linear-gradient(120deg, rgba(255, 255, 255, 0.34), rgba(255, 255, 255, 0.08) 45%, rgba(107, 175, 255, 0.30));
+  transition: opacity 0.2s;
+  opacity: 0.85;
+}
+.gideon-campo:focus-within .gideon-borda {
+  --gideon-borda: linear-gradient(120deg, rgba(255, 255, 255, 0.55), rgba(255, 255, 255, 0.14) 45%, rgba(37, 187, 255, 0.55));
+  opacity: 1;
+}
+
+/* Brilho pulsante atrás do orbe: nas cores dele, respirando devagar. */
+.gideon-pulso {
+  position: absolute;
+  inset: -10px;
+  border-radius: 9999px;
+  pointer-events: none;
+  background: radial-gradient(circle, rgba(37, 187, 255, 0.55) 0%, rgba(107, 175, 255, 0.28) 42%, rgba(79, 127, 255, 0) 70%);
+  filter: blur(8px);
+  animation: gideon-pulso 2.6s ease-in-out infinite;
+  z-index: -1;
+}
+
+@keyframes gideon-pulso {
+  0%, 100% { opacity: 0.35; transform: scale(0.88); }
+  50%      { opacity: 0.95; transform: scale(1.12); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gideon-pulso { animation: none; opacity: 0.6; }
+}

@@ -2,7 +2,7 @@
 
 import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
-import { ArrowUp, Check, Loader2, RefreshCw, Sparkles, X } from "lucide-react";
+import { AlertTriangle, ArrowUp, Check, ListChecks, Loader2, RefreshCw, Sparkles, TrendingUp, X, type LucideIcon } from "lucide-react";
 import type { ContextoLeitura } from "@/store/gideon-contexto";
 import type { GideonHoje } from "@/hooks/useGideonSinais";
 import type { MensagemGideon, PropostaUi } from "@/hooks/useGideonChat";
@@ -21,43 +21,108 @@ const ATALHOS = [
   "Lançar uma saída",
 ];
 
-function negrito(linha: string, chave: string): ReactNode[] {
+function negrito(linha: string, chave: string, destaque = "var(--text-title)"): ReactNode[] {
   return linha.split(/(\*\*[^*]+\*\*)/g).map((parte, i) =>
     parte.startsWith("**") && parte.endsWith("**")
-      ? <strong key={`${chave}-${i}`} style={{ color: "var(--text-title)" }}>{parte.slice(2, -2)}</strong>
+      ? <strong key={`${chave}-${i}`} className="font-semibold" style={{ color: destaque }}>{parte.slice(2, -2)}</strong>
       : <Fragment key={`${chave}-${i}`}>{parte}</Fragment>);
 }
 
-/** Texto simples com listas ("- " e "1. ") e **negrito**. */
+type Tom = "atencao" | "acao" | "bom" | "neutro";
+
+const TOM: Record<Tom, { cor: string; fundo: string; borda: string; Icone: LucideIcon | null }> = {
+  atencao: { cor: "#fbbf24", fundo: "rgba(251,191,36,0.08)", borda: "rgba(251,191,36,0.28)", Icone: AlertTriangle },
+  acao: { cor: "#34d399", fundo: "rgba(52,211,153,0.08)", borda: "rgba(52,211,153,0.28)", Icone: ListChecks },
+  bom: { cor: "#25bbff", fundo: "rgba(37,187,255,0.08)", borda: "rgba(37,187,255,0.28)", Icone: TrendingUp },
+  neutro: { cor: "var(--text-title)", fundo: "rgba(255,255,255,0.03)", borda: "var(--glass-border)", Icone: null },
+};
+
+function tomDoTitulo(t: string): Tom {
+  if (/aten[cç]|risco|alerta|cuidado|problema|preocup/i.test(t)) return "atencao";
+  if (/fazer|a[cç][aãoõ]|pr[oó]xim|recomend|sugest|passo/i.test(t)) return "acao";
+  if (/oportun|positiv|funcion|destaque|bom|melhor/i.test(t)) return "bom";
+  return "neutro";
+}
+
+/** Título de seção: linha só em negrito ("**Merece atenção**") ou curta terminando em ":". */
+function tituloDaLinha(linha: string): string | null {
+  const m = linha.match(/^\*\*([^*]{2,60})\*\*:?$/) ?? linha.match(/^#{1,4}\s+(.{2,60})$/) ?? linha.match(/^([^-•*\d][^.!?]{1,40}):$/);
+  return m ? m[1].replace(/:$/, "").trim() : null;
+}
+
+interface Secao { titulo: string | null; linhas: string[] }
+
+/** Resposta do Gideon em blocos: resumo em destaque, depois cada seção (atenção, o que fazer…) num cartão. */
 function TextoGideon({ texto }: { texto: string }) {
-  const blocos: ReactNode[] = [];
-  let lista: { tipo: "ul" | "ol"; itens: string[] } | null = null;
-  const fechar = () => {
-    if (!lista) return;
-    const Tag = lista.tipo;
-    blocos.push(
-      <Tag key={`l${blocos.length}`} className={`${Tag === "ul" ? "list-disc" : "list-decimal"} flex flex-col gap-1 pl-5`}>
-        {lista.itens.map((it, i) => <li key={i}>{negrito(it, `li${blocos.length}-${i}`)}</li>)}
-      </Tag>,
-    );
-    lista = null;
-  };
-  texto.split("\n").forEach((bruta, i) => {
+  const secoes: Secao[] = [{ titulo: null, linhas: [] }];
+  for (const bruta of texto.split("\n")) {
     const linha = bruta.trim();
-    const ul = linha.match(/^[-•]\s+(.*)$/);
+    const titulo = tituloDaLinha(linha);
+    if (titulo) secoes.push({ titulo, linhas: [] });
+    else if (linha) secoes[secoes.length - 1].linhas.push(linha);
+  }
+  const [abertura, ...resto] = secoes;
+  const temSecoes = resto.length > 0;
+
+  return (
+    <div className="flex flex-col gap-2.5 text-sm leading-relaxed" style={{ color: "var(--text-title)" }}>
+      {abertura.linhas.length > 0 && (
+        <Itens linhas={abertura.linhas} chave="a" tom="neutro" resumo={temSecoes} />
+      )}
+      {resto.map((sec, i) => {
+        const tom = tomDoTitulo(sec.titulo ?? "");
+        const t = TOM[tom];
+        return (
+          <div key={i} className="rounded-xl px-3 py-2.5" style={{ background: t.fundo, border: `1px solid ${t.borda}` }}>
+            <p className="mb-1.5 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide" style={{ color: t.cor }}>
+              {t.Icone && <t.Icone size={13} />} {sec.titulo}
+            </p>
+            <Itens linhas={sec.linhas} chave={`s${i}`} tom={tom} />
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+function Itens({ linhas, chave, tom, resumo = false }: { linhas: string[]; chave: string; tom: Tom; resumo?: boolean }) {
+  const destaque = tom === "neutro" ? "#8fd8ff" : TOM[tom].cor;
+  const blocos: ReactNode[] = [];
+  let lista: string[] = [];
+  let numerada = false;
+  const fechar = () => {
+    if (!lista.length) return;
+    blocos.push(
+      <ul key={`${chave}l${blocos.length}`} className="flex flex-col gap-1.5">
+        {lista.map((it, i) => (
+          <li key={i} className="flex gap-2">
+            {tom === "acao" || numerada ? (
+              <span className="mt-0.5 flex h-[18px] w-[18px] flex-none items-center justify-center rounded-full text-[10px] font-bold" style={{ background: tom === "acao" ? "rgba(52,211,153,0.18)" : "rgba(255,255,255,0.08)", color: tom === "acao" ? "#34d399" : "var(--text-title)" }}>{i + 1}</span>
+            ) : (
+              <span className="mt-[7px] h-1.5 w-1.5 flex-none rounded-full" style={{ background: tom === "neutro" ? "rgba(255,255,255,0.5)" : TOM[tom].cor }} />
+            )}
+            <span className="min-w-0">{negrito(it, `${chave}-${i}`, destaque)}</span>
+          </li>
+        ))}
+      </ul>,
+    );
+    lista = [];
+    numerada = false;
+  };
+  linhas.forEach((linha, i) => {
+    const ul = linha.match(/^[-•*]\s+(.*)$/);
     const ol = linha.match(/^\d+[.)]\s+(.*)$/);
     if (ul || ol) {
-      const tipo = ul ? "ul" : "ol";
-      if (lista && lista.tipo !== tipo) fechar();
-      if (!lista) lista = { tipo, itens: [] };
-      lista.itens.push((ul ?? ol)![1]);
+      if (ol) numerada = true;
+      lista.push((ul ?? ol)![1]);
       return;
     }
     fechar();
-    if (linha) blocos.push(<p key={`p${i}`}>{negrito(linha, `p${i}`)}</p>);
+    const primeira = resumo && blocos.length === 0;
+    blocos.push(<p key={`${chave}p${i}`} className={primeira ? "text-[15px] font-medium leading-snug" : ""}>{negrito(linha, `${chave}p${i}`, destaque)}</p>);
   });
   fechar();
-  return <div className="flex flex-col gap-2 text-sm leading-relaxed">{blocos}</div>;
+  return <div className="flex flex-col gap-2">{blocos}</div>;
 }
 
 function CartaoProposta({ proposta, onConfirmar, onCancelar }: { proposta: PropostaUi; onConfirmar: () => void; onCancelar: () => void }) {
@@ -183,7 +248,7 @@ export function GideonChat({ mensagens, enviando, hoje, onEnviar, onConfirmar, o
                 ) : (
                   <>
                     <span className="px-1 text-[11px] font-medium" style={{ color: "var(--muted-foreground)" }}>Gideon</span>
-                    <div className="min-w-0 max-w-[92%] rounded-2xl rounded-tl-md px-3 py-2.5" style={{ background: "var(--hover)", border: "1px solid var(--glass-border)", color: m.erro ? "#f87171" : "var(--text-body, var(--text-title))" }}>
+                    <div className="min-w-0 max-w-[92%] rounded-2xl rounded-tl-md px-3 py-2.5" style={{ background: "var(--hover)", border: "1px solid var(--glass-border)", color: m.erro ? "#f87171" : "var(--text-title)" }}>
                       <TextoGideon texto={m.content} />
                       {m.acoes?.map((a, i) => (
                         <p key={i} className="mt-2 flex items-center gap-1.5 text-xs" style={{ color: a.ok ? "#34d399" : "#f87171" }}>
@@ -228,6 +293,8 @@ export function GideonChat({ mensagens, enviando, hoje, onEnviar, onConfirmar, o
         style={{ borderTop: contexto && onLerDados && mensagens.length > 0 ? "none" : "1px solid var(--glass-border)" }}
       >
         <label htmlFor="gideon-campo" className="sr-only">Mensagem para o Gideon</label>
+        <div className="gideon-campo flex min-w-0 flex-1 rounded-2xl">
+        <span className="gideon-borda" aria-hidden="true" />
         <textarea
           id="gideon-campo"
           ref={campoRef}
@@ -236,9 +303,10 @@ export function GideonChat({ mensagens, enviando, hoje, onEnviar, onConfirmar, o
           onChange={e => setTexto(e.target.value)}
           onKeyDown={e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); enviar(); } }}
           placeholder="Pergunte ou peça algo"
-          className="max-h-32 min-h-11 flex-1 resize-none rounded-2xl px-3 py-2.5 text-sm outline-none"
-          style={{ background: "var(--hover)", border: "1px solid var(--glass-border)", color: "var(--text-title)" }}
+          className="max-h-32 min-h-11 flex-1 resize-none rounded-2xl bg-transparent px-3 py-2.5 text-sm outline-none"
+          style={{ background: "rgba(255,255,255,0.04)", color: "var(--text-title)" }}
         />
+        </div>
         <button type="submit" disabled={!texto.trim() || enviando} aria-label="Enviar" className="flex h-11 w-11 flex-none items-center justify-center rounded-full disabled:opacity-40" style={{ background: "var(--text-title)", color: "var(--background)" }}>
           <ArrowUp size={18} />
         </button>

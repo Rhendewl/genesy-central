@@ -5,7 +5,9 @@ import { createPortal } from "react-dom";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
-import { ArrowUpRight, Check, Loader2, RefreshCw, SquarePen, X } from "lucide-react";
+import { ArrowUpRight, Check, Loader2, RefreshCw, Sparkles, SquarePen, X } from "lucide-react";
+import { useGlobalStore } from "@/store";
+import "./gideon.css";
 import { toast } from "sonner";
 import { useCurrentMember } from "@/context/CurrentMemberContext";
 import { useGideonSinais, type GideonModulo, type GideonSeveridade, type GideonSinal } from "@/hooks/useGideonSinais";
@@ -85,6 +87,9 @@ function GideonLauncherInner() {
   const contexto = useGideonContextoStore(s => s.contexto);
   const [convite, setConvite] = useState(false);
   const [open, setOpen] = useState(false);
+  const [novidade, setNovidade] = useState(false);
+  const tema = useGlobalStore(st => st.theme);
+  const escuro = tema !== "light";
   const [aba, setAba] = useState<"chat" | "notificacoes">("chat");
   const [revisarEtapas, setRevisarEtapas] = useState(false);
   const [filtro, setFiltro] = useState<GideonModulo | "todos">("todos");
@@ -96,6 +101,15 @@ function GideonLauncherInner() {
   const pathname = usePathname();
 
   useEffect(() => setMounted(true), []);
+
+  // Resposta nova do Gideon com o painel fechado: o orbe pulsa até você abrir.
+  const totalMensagens = chat.mensagens.length;
+  const ultimaDoGideon = chat.mensagens[totalMensagens - 1]?.role === "assistant";
+  const vistoAte = useRef(0);
+  useEffect(() => {
+    if (open) { vistoAte.current = totalMensagens; setNovidade(false); return; }
+    if (ultimaDoGideon && totalMensagens > vistoAte.current) setNovidade(true);
+  }, [open, totalMensagens, ultimaDoGideon]);
 
   // Convite "Posso ler esses dados para você": aparece ao entrar numa tela com dados,
   // uma vez por dia por tela, e some sozinho depois de alguns segundos.
@@ -169,8 +183,9 @@ function GideonLauncherInner() {
         onClick={() => { setOpen(v => !v); if (convite) { setAba("chat"); setConvite(false); } }}
         aria-label={naoVistos > 0 ? `Gideon: ${naoVistos} notificações novas` : "Abrir Gideon"}
         aria-expanded={open}
-        whileHover={{ scale: 1.04 }}
-        whileTap={{ scale: 0.96 }}
+        whileHover={{ scale: 1.12 }}
+        whileTap={{ scale: 0.95 }}
+        transition={{ type: "spring", stiffness: 380, damping: 22 }}
         className="fixed z-[95] rounded-full"
         style={{
           right: "calc(env(safe-area-inset-right, 0px) + clamp(20px, 2.5vw, 32px))",
@@ -180,6 +195,7 @@ function GideonLauncherInner() {
           border: 0,
         }}
       >
+        {!open && (novidade || naoVistos > 0 || convite) && <span className="gideon-pulso" aria-hidden="true" />}
         <GideonOrb variante="botao" size={56} pensando={chat.enviando} />
         <AnimatePresence>
           {convite && !open && contexto && (
@@ -189,9 +205,16 @@ function GideonLauncherInner() {
               animate={{ opacity: 1, x: 0, scale: 1 }}
               exit={{ opacity: 0, x: 8, scale: 0.96 }}
               transition={{ duration: 0.2 }}
-              className="absolute bottom-2 right-[64px] flex w-max max-w-[240px] items-center gap-2 rounded-2xl rounded-br-md px-3 py-2 text-left text-xs"
-              style={{ background: "var(--bg-modal)", border: "1px solid var(--border-modal)", color: "var(--text-title)", boxShadow: "0 8px 24px rgba(0,0,0,0.25)", backdropFilter: "blur(16px)" }}
+              className="absolute bottom-1 right-[66px] flex w-max max-w-[260px] items-center gap-2 rounded-2xl rounded-br-md py-2.5 pl-3 pr-2 text-left text-[13px] font-medium leading-snug"
+              style={{
+                background: escuro ? "linear-gradient(135deg, rgba(14,22,38,0.96), rgba(8,12,22,0.96))" : "rgba(255,255,255,0.97)",
+                color: escuro ? "#ffffff" : "var(--text-title)",
+                boxShadow: escuro ? "0 10px 30px rgba(0,0,0,0.45), 0 0 24px rgba(37,187,255,0.22)" : "0 10px 30px rgba(15,23,42,0.18)",
+                backdropFilter: "blur(16px)",
+              }}
             >
+              <span className="gideon-borda" style={{ ["--gideon-borda" as string]: "linear-gradient(135deg, rgba(37,187,255,0.75), rgba(255,255,255,0.25) 50%, rgba(107,175,255,0.6))" }} />
+              <Sparkles size={15} className="flex-none" style={{ color: "#25bbff" }} />
               <span>Posso ler esses dados para você{primeiroNome ? `, ${primeiroNome}` : ""}.</span>
               <span
                 role="button"
@@ -239,16 +262,15 @@ function GideonLauncherInner() {
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={{ opacity: 0, y: 24, scale: 0.98 }}
               transition={{ type: "spring", stiffness: 420, damping: 36 }}
-              className="fixed inset-x-0 bottom-0 z-[97] flex h-[86dvh] flex-col overflow-hidden rounded-t-3xl outline-none sm:inset-x-auto sm:bottom-[108px] sm:right-8 sm:h-[min(660px,calc(100dvh-140px))] sm:w-[420px] sm:rounded-3xl"
+              className="fixed inset-x-3 bottom-[calc(env(safe-area-inset-bottom,0px)+12px)] z-[97] mx-auto flex h-[min(82dvh,720px)] max-w-[480px] flex-col overflow-hidden rounded-3xl outline-none sm:inset-x-auto sm:bottom-[108px] sm:right-8 sm:mx-0 sm:h-[min(660px,calc(100dvh-140px))] sm:w-[420px]"
               style={{
-                background: "var(--bg-modal)",
-                backdropFilter: "blur(24px) saturate(160%)",
-                WebkitBackdropFilter: "blur(24px) saturate(160%)",
-                border: "1px solid var(--border-modal)",
-                boxShadow: "0 24px 64px var(--shadow-modal)",
-                paddingBottom: "env(safe-area-inset-bottom)",
+                background: escuro ? "linear-gradient(180deg, rgba(10,13,22,0.86), rgba(6,8,14,0.9))" : "var(--bg-modal)",
+                backdropFilter: "blur(28px) saturate(170%)",
+                WebkitBackdropFilter: "blur(28px) saturate(170%)",
+                boxShadow: escuro ? "0 24px 64px rgba(0,0,0,0.55)" : "0 24px 64px var(--shadow-modal)",
               }}
             >
+              <span className="gideon-borda" aria-hidden="true" />
               <div className="flex items-center gap-3 px-5 pb-3 pt-4">
                 <GideonOrb variante="cabecalho" size={32} pensando={chat.enviando} />
                 <div className="min-w-0 flex-1">
