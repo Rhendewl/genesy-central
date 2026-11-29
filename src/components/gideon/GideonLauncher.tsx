@@ -1,0 +1,311 @@
+"use client";
+
+import { useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import Link from "next/link";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { AnimatePresence, motion } from "framer-motion";
+import { ArrowUpRight, Check, Loader2, RefreshCw, X } from "lucide-react";
+import { toast } from "sonner";
+import { useCurrentMember } from "@/context/CurrentMemberContext";
+import { useGideonSinais, type GideonModulo, type GideonSeveridade, type GideonSinal } from "@/hooks/useGideonSinais";
+import { GideonAvatar } from "./GideonAvatar";
+
+// ─────────────────────────────────────────────────────────────────────────────
+// GideonLauncher
+//
+// Botão flutuante no canto inferior direito, só para administradores. Mostra
+// quantos alertas novos existem e abre um painel com os sinais da operação.
+// No celular o painel vira uma folha que sobe da base da tela.
+// ─────────────────────────────────────────────────────────────────────────────
+
+const MODULO_LABEL: Record<GideonModulo, string> = {
+  crm: "CRM",
+  trafego: "Tráfego",
+  financeiro: "Financeiro",
+  atribuicao: "Atribuição",
+};
+
+const SEVERIDADE: Record<GideonSeveridade, { label: string; color: string }> = {
+  alta: { label: "Urgente", color: "#ef4444" },
+  media: { label: "Atenção", color: "#f59e0b" },
+  baixa: { label: "Observação", color: "#94a3b8" },
+};
+
+function tempoDesde(iso: string, now: number) {
+  const min = Math.max(1, Math.round((now - new Date(iso).getTime()) / 60_000));
+  if (min < 60) return `há ${min} min`;
+  const h = Math.round(min / 60);
+  if (h < 24) return `há ${h} h`;
+  const d = Math.round(h / 24);
+  return `há ${d} ${d === 1 ? "dia" : "dias"}`;
+}
+
+export function GideonLauncher() {
+  const { member, isOwner, isLoading } = useCurrentMember();
+  const isAdmin = !isLoading && (isOwner === true || member?.role === "admin");
+  if (!isAdmin) return null;
+  return <GideonLauncherInner />;
+}
+
+function GideonLauncherInner() {
+  const { sinais, naoVistos, loading, running, error, markSeen, dismiss, runNow } = useGideonSinais(true);
+  const [open, setOpen] = useState(false);
+  const [filtro, setFiltro] = useState<GideonModulo | "todos">("todos");
+  const [novos, setNovos] = useState<Set<string>>(new Set());
+  const [mounted, setMounted] = useState(false);
+  const panelRef = useRef<HTMLDivElement>(null);
+  const searchParams = useSearchParams();
+  const router = useRouter();
+  const pathname = usePathname();
+
+  useEffect(() => setMounted(true), []);
+
+  // Link de notificação push (…?gideon=<id>) abre o painel direto.
+  useEffect(() => {
+    if (!searchParams.get("gideon")) return;
+    setOpen(true);
+    const params = new URLSearchParams(searchParams.toString());
+    params.delete("gideon");
+    router.replace(params.size ? `${pathname}?${params}` : pathname, { scroll: false });
+  }, [searchParams, router, pathname]);
+
+  // Ao abrir: guarda quais eram novos (para destacar) e zera o contador.
+  useEffect(() => {
+    if (!open) return;
+    const abertos = sinais.filter(s => s.status === "aberto").map(s => s.id);
+    if (abertos.length === 0) return;
+    setNovos(prev => new Set(Array.from(prev).concat(abertos)));
+    void markSeen();
+  }, [open, sinais, markSeen]);
+
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (event: KeyboardEvent) => { if (event.key === "Escape") setOpen(false); };
+    window.addEventListener("keydown", onKey);
+    panelRef.current?.focus();
+    return () => window.removeEventListener("keydown", onKey);
+  }, [open]);
+
+  const modulos = useMemo(() => {
+    const presentes = new Set(sinais.map(s => s.module));
+    return (Object.keys(MODULO_LABEL) as GideonModulo[]).filter(m => presentes.has(m));
+  }, [sinais]);
+  const visiveis = filtro === "todos" ? sinais : sinais.filter(s => s.module === filtro);
+  const urgentes = sinais.filter(s => s.severity === "alta").length;
+
+  async function handleDismiss(sinal: GideonSinal) {
+    try {
+      await dismiss(sinal.id);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Não foi possível descartar o alerta");
+    }
+  }
+
+  async function handleRun() {
+    try {
+      await runNow();
+      toast.success("Alertas atualizados");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Não foi possível atualizar");
+    }
+  }
+
+  if (!mounted) return null;
+  const now = Date.now();
+
+  return createPortal(
+    <>
+      <motion.button
+        type="button"
+        onClick={() => setOpen(v => !v)}
+        aria-label={naoVistos > 0 ? `Gideon: ${naoVistos} alertas novos` : "Abrir Gideon"}
+        aria-expanded={open}
+        whileHover={{ scale: 1.04 }}
+        whileTap={{ scale: 0.96 }}
+        className="fixed z-[95] rounded-full"
+        style={{
+          right: "max(16px, env(safe-area-inset-right, 0px))",
+          bottom: "calc(env(safe-area-inset-bottom, 0px) + 16px)",
+          boxShadow: "0 10px 30px rgba(0,0,0,0.35)",
+        }}
+      >
+        <GideonAvatar size={56} alt="" />
+        {naoVistos > 0 && (
+          <span
+            className="absolute -right-0.5 -top-0.5 flex h-5 min-w-5 items-center justify-center rounded-full px-1 text-[11px] font-semibold text-white"
+            style={{ background: urgentes > 0 ? SEVERIDADE.alta.color : SEVERIDADE.media.color, border: "2px solid var(--bg-modal, #111)" }}
+          >
+            {naoVistos > 9 ? "9+" : naoVistos}
+          </span>
+        )}
+      </motion.button>
+
+      <AnimatePresence>
+        {open && (
+          <>
+            <motion.div
+              key="gideon-backdrop"
+              className="fixed inset-0 z-[96] sm:hidden"
+              style={{ background: "rgba(0,0,0,0.35)" }}
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              onClick={() => setOpen(false)}
+            />
+            <motion.div
+              key="gideon-panel"
+              ref={panelRef}
+              tabIndex={-1}
+              role="dialog"
+              aria-label="Gideon"
+              initial={{ opacity: 0, y: 24, scale: 0.98 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: 24, scale: 0.98 }}
+              transition={{ type: "spring", stiffness: 420, damping: 36 }}
+              className="fixed inset-x-0 bottom-0 z-[97] flex max-h-[82dvh] flex-col overflow-hidden rounded-t-3xl outline-none sm:inset-x-auto sm:bottom-[88px] sm:right-4 sm:max-h-[min(600px,calc(100dvh-120px))] sm:w-[400px] sm:rounded-3xl"
+              style={{
+                background: "var(--bg-modal)",
+                backdropFilter: "blur(24px) saturate(160%)",
+                WebkitBackdropFilter: "blur(24px) saturate(160%)",
+                border: "1px solid var(--border-modal)",
+                boxShadow: "0 24px 64px var(--shadow-modal)",
+                paddingBottom: "env(safe-area-inset-bottom)",
+              }}
+            >
+              <div className="flex items-center gap-3 px-5 pb-3 pt-4">
+                <GideonAvatar size={32} alt="" />
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm font-semibold" style={{ color: "var(--text-title)" }}>Gideon</p>
+                  <p className="truncate text-xs" style={{ color: "var(--muted-foreground)" }}>
+                    {sinais.length === 0 ? "Nenhum alerta agora" : `${sinais.length} ${sinais.length === 1 ? "alerta" : "alertas"}${urgentes ? ` · ${urgentes} ${urgentes === 1 ? "urgente" : "urgentes"}` : ""}`}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => void handleRun()}
+                  disabled={running}
+                  aria-label="Atualizar alertas"
+                  className="flex h-9 w-9 items-center justify-center rounded-full transition-colors hover:bg-[var(--hover)] disabled:opacity-60"
+                  style={{ color: "var(--muted-foreground)" }}
+                >
+                  {running ? <Loader2 size={16} className="animate-spin" /> : <RefreshCw size={16} />}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setOpen(false)}
+                  aria-label="Fechar"
+                  className="flex h-9 w-9 items-center justify-center rounded-full transition-colors hover:bg-[var(--hover)]"
+                  style={{ color: "var(--muted-foreground)" }}
+                >
+                  <X size={16} />
+                </button>
+              </div>
+
+              {modulos.length > 1 && (
+                <div className="flex gap-2 overflow-x-auto px-5 pb-3" role="tablist" aria-label="Filtrar por módulo">
+                  {(["todos", ...modulos] as const).map(m => {
+                    const active = filtro === m;
+                    return (
+                      <button
+                        key={m}
+                        type="button"
+                        role="tab"
+                        aria-selected={active}
+                        onClick={() => setFiltro(m)}
+                        className="shrink-0 rounded-full px-3 py-1.5 text-xs font-medium transition-colors"
+                        style={{
+                          background: active ? "var(--hover)" : "transparent",
+                          border: `1px solid ${active ? "var(--text-title)" : "var(--glass-border)"}`,
+                          color: active ? "var(--text-title)" : "var(--muted-foreground)",
+                        }}
+                      >
+                        {m === "todos" ? "Todos" : MODULO_LABEL[m]}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+
+              <div className="flex-1 overflow-y-auto overscroll-contain px-3 pb-4">
+                {loading && sinais.length === 0 ? (
+                  <div className="flex items-center justify-center py-12" style={{ color: "var(--muted-foreground)" }}>
+                    <Loader2 size={18} className="animate-spin" />
+                  </div>
+                ) : error && sinais.length === 0 ? (
+                  <p className="px-2 py-10 text-center text-sm" style={{ color: "var(--muted-foreground)" }}>{error}</p>
+                ) : visiveis.length === 0 ? (
+                  <div className="flex flex-col items-center gap-2 px-6 py-12 text-center">
+                    <span className="flex h-10 w-10 items-center justify-center rounded-full" style={{ background: "var(--hover)", color: "var(--text-title)" }}>
+                      <Check size={18} />
+                    </span>
+                    <p className="text-sm font-medium" style={{ color: "var(--text-title)" }}>Tudo certo por aqui</p>
+                    <p className="text-xs" style={{ color: "var(--muted-foreground)" }}>
+                      Eu reviso CRM, tráfego e financeiro a cada hora e aviso quando algo precisar de você.
+                    </p>
+                  </div>
+                ) : (
+                  <ul className="flex flex-col gap-2">
+                    <AnimatePresence initial={false}>
+                      {visiveis.map(sinal => (
+                        <motion.li
+                          key={sinal.id}
+                          layout
+                          initial={{ opacity: 0, y: 6 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          exit={{ opacity: 0, x: 24, transition: { duration: 0.15 } }}
+                          className="rounded-2xl p-3"
+                          style={{ background: "var(--hover)", border: "1px solid var(--glass-border)" }}
+                        >
+                          <div className="flex items-start gap-2.5">
+                            <span
+                              className="mt-1.5 h-2 w-2 shrink-0 rounded-full"
+                              style={{ background: SEVERIDADE[sinal.severity].color }}
+                              aria-label={SEVERIDADE[sinal.severity].label}
+                            />
+                            <div className="min-w-0 flex-1">
+                              <p className="text-[11px] font-medium uppercase tracking-wide" style={{ color: "var(--muted-foreground)" }}>
+                                {MODULO_LABEL[sinal.module]} · {SEVERIDADE[sinal.severity].label}
+                                {novos.has(sinal.id) && <span style={{ color: "var(--text-title)" }}> · novo</span>}
+                              </p>
+                              <p className="mt-0.5 text-sm font-semibold leading-snug" style={{ color: "var(--text-title)" }}>{sinal.title}</p>
+                              <p className="mt-1 text-xs leading-relaxed" style={{ color: "var(--muted-foreground)" }}>{sinal.detail}</p>
+                              <div className="mt-2 flex items-center gap-1">
+                                <span className="mr-auto text-[11px]" style={{ color: "var(--muted-foreground)" }}>
+                                  {tempoDesde(sinal.first_seen_at, now)}
+                                </span>
+                                <button
+                                  type="button"
+                                  onClick={() => void handleDismiss(sinal)}
+                                  className="rounded-full px-2.5 py-1 text-xs transition-colors hover:bg-[var(--hover)]"
+                                  style={{ color: "var(--muted-foreground)" }}
+                                >
+                                  Descartar
+                                </button>
+                                {sinal.action_url && (
+                                  <Link
+                                    href={sinal.action_url}
+                                    onClick={() => setOpen(false)}
+                                    className="flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium transition-colors hover:bg-[var(--hover)]"
+                                    style={{ color: "var(--text-title)" }}
+                                  >
+                                    Abrir <ArrowUpRight size={12} />
+                                  </Link>
+                                )}
+                              </div>
+                            </div>
+                          </div>
+                        </motion.li>
+                      ))}
+                    </AnimatePresence>
+                  </ul>
+                )}
+              </div>
+            </motion.div>
+          </>
+        )}
+      </AnimatePresence>
+    </>,
+    document.body,
+  );
+}

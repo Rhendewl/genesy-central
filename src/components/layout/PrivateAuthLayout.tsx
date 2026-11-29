@@ -1,12 +1,13 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
 import type { Session } from "@supabase/supabase-js";
 import { getSupabaseClient } from "@/lib/supabase";
 import { useGlobalStore } from "@/store";
 import { Dock }             from "./Dock";
 import { MobileNavigation } from "./MobileNavigation";
+import { GideonLauncher } from "@/components/gideon/GideonLauncher";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // AuthLayout
@@ -90,6 +91,11 @@ export function PrivateAuthLayout({ children }: { children: React.ReactNode }) {
 
       {showDock && <Dock />}
       {showDock && <MobileNavigation />}
+      {showDock && !canvasMode && (
+        <Suspense fallback={null}>
+          <GideonLauncher />
+        </Suspense>
+      )}
     </>
   );
 }
