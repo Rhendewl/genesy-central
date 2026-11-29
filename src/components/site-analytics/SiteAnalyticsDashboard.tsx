@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useGideonContexto } from "@/store/gideon-contexto";
 import {
   ArrowDownRight, ArrowUpRight, Ban, Check, Clock3, Copy, ExternalLink, Eye, Globe2, Image as ImageIcon, Monitor, MousePointerClick, Pencil, Plus, Power, Radio,
   RefreshCw, Server, Settings2, Smartphone, Tablet, Trash2, TrendingUp, Upload, UserRound, Users, X,
@@ -585,6 +586,7 @@ export function SiteAnalyticsDashboard() {
   const sitePath = (current?.domain ?? "").replace(/^https?:\/\//, "").split("/").slice(1).join("/");
   const canManage = Boolean(config?.canManage);
   const isActive = current?.is_active !== false;
+  useGideonContexto(current ? { tela: "site", site, nome: current.name, dias: days } : null);
 
   async function copyLink() {
     try { await navigator.clipboard.writeText(siteUrl); toast.success("Link copiado"); }

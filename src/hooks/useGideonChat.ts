@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import type { ContextoLeitura } from "@/store/gideon-contexto";
 
 export interface PropostaUi {
   id: string;
@@ -21,6 +22,10 @@ export interface MensagemGideon {
   propostas?: PropostaUi[];
   acoes?: AcaoUi[];
   erro?: boolean;
+  /** resposta a um "Ler dados": permite atualizar a leitura */
+  leitura?: ContextoLeitura;
+  /** a leitura veio guardada de hoje */
+  guardada?: boolean;
 }
 
 // A conversa vive só nesta sessão do navegador: fechou o app, ela some.
@@ -31,7 +36,7 @@ const ESPERA_MAX_MS = 4 * 60_000;
 const espera = (ms: number) => new Promise(r => setTimeout(r, ms));
 
 /** No modo agente, a resposta vem da sessão "gideon" no servidor: acompanha até chegar. */
-async function aguardarPedido(id: string): Promise<{ texto?: string; propostas?: unknown[]; acoes?: unknown[] }> {
+async function aguardarPedido(id: string): Promise<{ texto?: string; propostas?: unknown[]; acoes?: unknown[]; guardada?: boolean }> {
   const inicio = Date.now();
   let intervalo = 1500;
   while (Date.now() - inicio < ESPERA_MAX_MS) {
@@ -80,35 +85,49 @@ export function useGideonChat() {
     if (carregado.current) gravar(mensagens);
   }, [mensagens]);
 
-  const enviar = useCallback(async (texto: string) => {
-    const limpo = texto.trim();
-    if (!limpo || enviando) return;
-    const minha: MensagemGideon = { id: novoId(), role: "user", content: limpo };
-    const historico = [...mensagens.filter(m => !m.erro), minha];
+  const pedir = useCallback(async (minha: MensagemGideon, corpo: Record<string, unknown>, leitura?: ContextoLeitura) => {
     setMensagens(prev => [...prev, minha]);
     setEnviando(true);
     try {
       const res = await fetch("/api/gideon/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ mensagens: historico.map(m => ({ role: m.role, content: m.content })) }),
+        body: JSON.stringify(corpo),
       });
       let json = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(json.error ?? "O Gideon não conseguiu responder agora.");
+      const guardada = Boolean(json.guardada);
       if (json.pedido_id) json = await aguardarPedido(json.pedido_id);
       setMensagens(prev => [...prev, {
         id: novoId(),
         role: "assistant",
         content: json.texto ?? "",
         propostas: (json.propostas ?? []).map((p: Omit<PropostaUi, "estado">) => ({ ...p, estado: "pendente" as const })),
-        acoes: json.acoes ?? [],
+        acoes: (json.acoes ?? []) as AcaoUi[],
+        leitura,
+        guardada,
       }]);
     } catch (err) {
       setMensagens(prev => [...prev, { id: novoId(), role: "assistant", content: err instanceof Error ? err.message : "O Gideon não conseguiu responder agora.", erro: true }]);
     } finally {
       setEnviando(false);
     }
-  }, [mensagens, enviando]);
+  }, []);
+
+  const enviar = useCallback(async (texto: string) => {
+    const limpo = texto.trim();
+    if (!limpo || enviando) return;
+    const minha: MensagemGideon = { id: novoId(), role: "user", content: limpo };
+    const historico = [...mensagens.filter(m => !m.erro && !m.leitura), minha];
+    await pedir(minha, { mensagens: historico.map(m => ({ role: m.role, content: m.content })) });
+  }, [mensagens, enviando, pedir]);
+
+  /** "Ler dados" da tela aberta. atualizar = ignora a leitura guardada de hoje. */
+  const lerDados = useCallback(async (contexto: ContextoLeitura, atualizar = false) => {
+    if (enviando) return;
+    const minha: MensagemGideon = { id: novoId(), role: "user", content: `${atualizar ? "Atualizar leitura" : "Ler dados"} · ${contexto.nome}` };
+    await pedir(minha, { mensagens: [], leitura: contexto, atualizar }, contexto);
+  }, [enviando, pedir]);
 
   const mudarProposta = useCallback((msgId: string, propId: string, patch: Partial<PropostaUi>) => {
     setMensagens(prev => prev.map(m => m.id !== msgId ? m : { ...m, propostas: m.propostas?.map(p => p.id === propId ? { ...p, ...patch } : p) }));
@@ -134,5 +153,5 @@ export function useGideonChat() {
 
   const limpar = useCallback(() => setMensagens([]), []);
 
-  return { mensagens, enviando, enviar, confirmar, cancelar, limpar };
+  return { mensagens, enviando, enviar, lerDados, confirmar, cancelar, limpar };
 }

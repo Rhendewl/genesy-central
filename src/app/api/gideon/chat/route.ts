@@ -9,7 +9,7 @@ import { promptGideon } from "@/lib/gideon/chat/prompt";
 import { gastoDoMes, registrarUso, tetoMensalUsd } from "@/lib/gideon/chat/uso";
 import { linkDaAcao, registrarAcao } from "@/lib/gideon/chat/acoes";
 import { mensagemDeErro } from "@/lib/gideon/chat/erros";
-import { historicoCurto, modoGideon } from "@/lib/gideon/agente/ponte";
+import { historicoCurto, lerContextoLeitura, modoGideon, perguntaDaLeitura } from "@/lib/gideon/agente/ponte";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 90;
@@ -44,7 +44,11 @@ export async function POST(req: NextRequest) {
   const acesso = await exigirAdminGideon();
   if (!acesso.ok) return NextResponse.json({ error: acesso.error }, { status: acesso.status });
 
-  const historico = lerHistorico(await req.json().catch(() => null));
+  const corpo = await req.json().catch(() => null) as { leitura?: unknown; atualizar?: unknown } | null;
+  const leitura = lerContextoLeitura(corpo?.leitura);
+  const historico = lerHistorico(corpo);
+  // "Ler dados" de uma tela vira a última pergunta da conversa.
+  if (leitura) historico.push({ role: "user", content: perguntaDaLeitura(leitura) });
   if (historico.length === 0 || historico[historico.length - 1].role !== "user") {
     return NextResponse.json({ error: "Envie uma mensagem." }, { status: 400 });
   }
@@ -56,13 +60,32 @@ export async function POST(req: NextRequest) {
     if (!vivo || Date.now() - new Date(vivo.visto_em as string).getTime() > 3 * 60_000) {
       return NextResponse.json({ error: "A sessão do Gideon não está ligada no servidor dos agentes. Peça ao Alfred para religar (tmux gideon) e tente de novo." }, { status: 503 });
     }
+    // A leitura de uma tela fica guardada no dia: reabrir é instantâneo e não gasta o agente de novo.
+    const hojeFtz = todayInFortaleza();
+    const chave = leitura ? `${leitura.tela}:${leitura.tela === "site" ? leitura.site : `${leitura.conta}:${leitura.campanha ?? "-"}`}:${leitura.dias}:${hojeFtz}` : null;
+    if (chave && corpo?.atualizar !== true) {
+      const { data: guardada } = await db.from("gideon_pedidos").select("id")
+        .eq("owner_id", acesso.ownerId).eq("chave_cache", chave).eq("status", "respondido")
+        .order("respondido_at", { ascending: false }).limit(1).maybeSingle();
+      if (guardada) {
+        // Copia para quem está pedindo agora (o pedido é lido só por quem pediu).
+        const { data: original } = await db.from("gideon_pedidos").select("resposta,respondido_at").eq("id", guardada.id).single();
+        const { data: copia } = await db.from("gideon_pedidos").insert({
+          owner_id: acesso.ownerId, user_id: acesso.authUserId, tipo: "leitura", contexto: leitura,
+          pergunta: perguntaDaLeitura(leitura!), status: "respondido", resposta: original?.resposta, respondido_at: original?.respondido_at,
+        }).select("id").single();
+        if (copia) return NextResponse.json({ pedido_id: copia.id, guardada: true });
+      }
+    }
     const { data: perfilAg } = await db.from("user_profiles").select("full_name").eq("auth_user_id", acesso.authUserId).limit(1).maybeSingle();
     const { data: pedido, error } = await db.from("gideon_pedidos").insert({
       owner_id: acesso.ownerId,
       user_id: acesso.authUserId,
       nome: ((perfilAg?.full_name as string | undefined) ?? "").split(" ")[0] || null,
-      tipo: "chat",
-      historico: historicoCurto(historico.slice(0, -1)),
+      tipo: leitura ? "leitura" : "chat",
+      contexto: leitura,
+      chave_cache: chave,
+      historico: leitura ? [] : historicoCurto(historico.slice(0, -1)),
       pergunta: historico[historico.length - 1].content,
     }).select("id").single();
     if (error || !pedido) return NextResponse.json({ error: "Não consegui enviar a mensagem ao Gideon." }, { status: 500 });

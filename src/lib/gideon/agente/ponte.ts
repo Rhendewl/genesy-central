@@ -79,3 +79,32 @@ export interface Turno { role: "user" | "assistant"; content: string }
 export function historicoCurto(turnos: Turno[], max = 10): Turno[] {
   return turnos.slice(-max).map(t => ({ role: t.role, content: t.content.slice(0, 1500) }));
 }
+
+// ── Leitura de tela ("Ler dados") ────────────────────────────────────────────
+
+export type ContextoLeituraServidor =
+  | { tela: "site"; site: string; nome: string; dias: number }
+  | { tela: "trafego"; conta: string; campanha?: string; nome: string; dias: number };
+
+/** Valida o contexto que a tela mandou. */
+export function lerContextoLeitura(v: unknown): ContextoLeituraServidor | null {
+  if (!v || typeof v !== "object") return null;
+  const c = v as Record<string, unknown>;
+  const nome = typeof c.nome === "string" ? c.nome.trim().slice(0, 120) : "";
+  const dias = Number(c.dias);
+  if (!nome || !Number.isInteger(dias) || dias < 1 || dias > 90) return null;
+  if (c.tela === "site" && typeof c.site === "string" && /^[a-z0-9-]{1,80}$/.test(c.site)) return { tela: "site", site: c.site, nome, dias };
+  if (c.tela === "trafego" && typeof c.conta === "string" && UUID.test(c.conta)) {
+    const campanha = typeof c.campanha === "string" && UUID.test(c.campanha) ? c.campanha : undefined;
+    return { tela: "trafego", conta: c.conta, ...(campanha ? { campanha } : {}), nome, dias };
+  }
+  return null;
+}
+
+/** A pergunta que vai para o Gideon (e aparece no chat) quando a pessoa clica em "Ler dados". */
+export function perguntaDaLeitura(c: ContextoLeituraServidor): string {
+  const periodo = `últimos ${c.dias} dias`;
+  return c.tela === "site"
+    ? `Ler dados do site "${c.nome}" (${periodo}). Use ler_site com site="${c.site}" e dias=${c.dias} e responda no formato da leitura.`
+    : `Ler dados do tráfego de "${c.nome}" (${periodo}). Use ler_trafego com conta="${c.conta}"${c.campanha ? ` e campanha="${c.campanha}"` : ""} e dias=${c.dias} e responda no formato da leitura.`;
+}

@@ -2,7 +2,8 @@
 
 import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
-import { ArrowUp, Check, Loader2, X } from "lucide-react";
+import { ArrowUp, Check, Loader2, RefreshCw, Sparkles, X } from "lucide-react";
+import type { ContextoLeitura } from "@/store/gideon-contexto";
 import type { GideonHoje } from "@/hooks/useGideonSinais";
 import type { MensagemGideon, PropostaUi } from "@/hooks/useGideonChat";
 import { GideonOrb } from "./GideonOrb";
@@ -96,14 +97,34 @@ interface Props {
   onConfirmar: (msgId: string, p: PropostaUi) => void;
   onCancelar: (msgId: string, propId: string) => void;
   onVerNotificacoes: () => void;
+  /** tela aberta com dados que o Gideon sabe ler */
+  contexto?: ContextoLeitura | null;
+  onLerDados?: (c: ContextoLeitura, atualizar?: boolean) => void;
 }
 
-export function GideonChat({ mensagens, enviando, hoje, onEnviar, onConfirmar, onCancelar, onVerNotificacoes }: Props) {
+function BotaoLerDados({ contexto, enviando, onLerDados, compacto = false }: { contexto: ContextoLeitura; enviando: boolean; onLerDados: (c: ContextoLeitura) => void; compacto?: boolean }) {
+  return (
+    <button
+      type="button"
+      disabled={enviando}
+      onClick={() => onLerDados(contexto)}
+      className={`flex min-w-0 items-center gap-1.5 rounded-full font-medium transition-colors disabled:opacity-50 ${compacto ? "px-3 py-1.5 text-xs" : "px-3.5 py-2 text-sm"}`}
+      style={{ background: "rgba(37,187,255,0.14)", border: "1px solid rgba(37,187,255,0.45)", color: "var(--text-title)" }}
+    >
+      <Sparkles size={compacto ? 13 : 15} style={{ color: "#25bbff" }} className="flex-none" />
+      <span className="truncate">Ler dados · {contexto.nome}</span>
+    </button>
+  );
+}
+
+export function GideonChat({ mensagens, enviando, hoje, onEnviar, onConfirmar, onCancelar, onVerNotificacoes, contexto, onLerDados }: Props) {
   const [texto, setTexto] = useState("");
   const fimRef = useRef<HTMLDivElement>(null);
   const campoRef = useRef<HTMLTextAreaElement>(null);
 
-  useEffect(() => { fimRef.current?.scrollIntoView({ block: "end" }); }, [mensagens.length, enviando]);
+  useEffect(() => {
+    if (mensagens.length > 0 || enviando) fimRef.current?.scrollIntoView({ block: "end" });
+  }, [mensagens.length, enviando]);
 
   function enviar(valor = texto) {
     if (!valor.trim() || enviando) return;
@@ -136,6 +157,14 @@ export function GideonChat({ mensagens, enviando, hoje, onEnviar, onConfirmar, o
             <div className="flex justify-center">
               <GideonOrb variante="destaque" size={240} pensando={enviando} />
             </div>
+            {contexto && onLerDados && (
+              <div className="flex flex-col items-start gap-2 rounded-2xl p-3" style={{ border: "1px solid var(--glass-border)", background: "var(--hover)" }}>
+                <p className="text-xs" style={{ color: "var(--muted-foreground)" }}>
+                  Você está em <span style={{ color: "var(--text-title)" }}>{contexto.nome}</span>, últimos {contexto.dias} dias.
+                </p>
+                <BotaoLerDados contexto={contexto} enviando={enviando} onLerDados={onLerDados} />
+              </div>
+            )}
             <p className="text-sm" style={{ color: "var(--text-title)" }}>Pergunte sobre o CRM, o tráfego ou o caixa, ou peça para eu criar uma tarefa, uma nota ou um lançamento.</p>
             <div className="flex flex-wrap gap-2">
               {ATALHOS.map(a => (
@@ -166,6 +195,11 @@ export function GideonChat({ mensagens, enviando, hoje, onEnviar, onConfirmar, o
                         <CartaoProposta key={p.id} proposta={p} onConfirmar={() => onConfirmar(m.id, p)} onCancelar={() => onCancelar(m.id, p.id)} />
                       ))}
                     </div>
+                    {m.leitura && !m.erro && onLerDados && (
+                      <button type="button" disabled={enviando} onClick={() => onLerDados(m.leitura!, true)} className="flex items-center gap-1 px-1 text-[11px] disabled:opacity-50" style={{ color: "var(--muted-foreground)" }}>
+                        <RefreshCw size={11} /> {m.guardada ? "Leitura guardada de hoje · atualizar" : "Atualizar leitura"}
+                      </button>
+                    )}
                   </>
                 )}
               </li>
@@ -183,10 +217,15 @@ export function GideonChat({ mensagens, enviando, hoje, onEnviar, onConfirmar, o
         <div ref={fimRef} />
       </div>
 
+      {contexto && onLerDados && mensagens.length > 0 && (
+        <div className="px-4 pt-2" style={{ borderTop: "1px solid var(--glass-border)" }}>
+          <BotaoLerDados contexto={contexto} enviando={enviando} onLerDados={onLerDados} compacto />
+        </div>
+      )}
       <form
         onSubmit={e => { e.preventDefault(); enviar(); }}
         className="flex items-end gap-2 px-4 pb-4 pt-2"
-        style={{ borderTop: "1px solid var(--glass-border)" }}
+        style={{ borderTop: contexto && onLerDados && mensagens.length > 0 ? "none" : "1px solid var(--glass-border)" }}
       >
         <label htmlFor="gideon-campo" className="sr-only">Mensagem para o Gideon</label>
         <textarea

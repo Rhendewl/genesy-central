@@ -13,6 +13,7 @@ import { GideonOrb } from "./GideonOrb";
 import { GideonEtapasReview } from "./GideonEtapasReview";
 import { GideonChat } from "./GideonChat";
 import { useGideonChat } from "@/hooks/useGideonChat";
+import { chaveContexto, useGideonContextoStore } from "@/store/gideon-contexto";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // GideonLauncher
@@ -65,9 +66,24 @@ export function GideonLauncher() {
   return <GideonLauncherInner />;
 }
 
+/** Mostra o convite uma vez por dia para cada tela/período. */
+function conviteJaVisto(chave: string) {
+  const dia = new Date().toLocaleDateString("en-CA", { timeZone: "America/Fortaleza" });
+  try {
+    const k = `gideon:convite:${dia}:${chave}`;
+    if (window.localStorage.getItem(k)) return true;
+    window.localStorage.setItem(k, "1");
+  } catch { /* sem armazenamento: mostra */ }
+  return false;
+}
+
 function GideonLauncherInner() {
   const { sinais, naoVistos, hoje, loading, running, error, markSeen, dismiss, runNow } = useGideonSinais(true);
   const chat = useGideonChat();
+  const { member } = useCurrentMember();
+  const primeiroNome = (member?.full_name ?? "").trim().split(/\s+/)[0] ?? "";
+  const contexto = useGideonContextoStore(s => s.contexto);
+  const [convite, setConvite] = useState(false);
   const [open, setOpen] = useState(false);
   const [aba, setAba] = useState<"chat" | "notificacoes">("chat");
   const [revisarEtapas, setRevisarEtapas] = useState(false);
@@ -80,6 +96,17 @@ function GideonLauncherInner() {
   const pathname = usePathname();
 
   useEffect(() => setMounted(true), []);
+
+  // Convite "Posso ler esses dados para você": aparece ao entrar numa tela com dados,
+  // uma vez por dia por tela, e some sozinho depois de alguns segundos.
+  const chaveAtual = contexto ? chaveContexto(contexto) : null;
+  useEffect(() => {
+    if (!chaveAtual || open) { setConvite(false); return; }
+    if (conviteJaVisto(chaveAtual)) return;
+    const mostrar = window.setTimeout(() => setConvite(true), 1200);
+    const esconder = window.setTimeout(() => setConvite(false), 14_000);
+    return () => { window.clearTimeout(mostrar); window.clearTimeout(esconder); };
+  }, [chaveAtual, open]);
 
   // Link de notificação push (…?gideon=<id>) abre o painel direto.
   useEffect(() => {
@@ -139,7 +166,7 @@ function GideonLauncherInner() {
     <>
       <motion.button
         type="button"
-        onClick={() => setOpen(v => !v)}
+        onClick={() => { setOpen(v => !v); if (convite) { setAba("chat"); setConvite(false); } }}
         aria-label={naoVistos > 0 ? `Gideon: ${naoVistos} notificações novas` : "Abrir Gideon"}
         aria-expanded={open}
         whileHover={{ scale: 1.04 }}
@@ -154,6 +181,32 @@ function GideonLauncherInner() {
         }}
       >
         <GideonOrb variante="botao" size={56} pensando={chat.enviando} />
+        <AnimatePresence>
+          {convite && !open && contexto && (
+            <motion.span
+              key="gideon-convite"
+              initial={{ opacity: 0, x: 8, scale: 0.96 }}
+              animate={{ opacity: 1, x: 0, scale: 1 }}
+              exit={{ opacity: 0, x: 8, scale: 0.96 }}
+              transition={{ duration: 0.2 }}
+              className="absolute bottom-2 right-[64px] flex w-max max-w-[240px] items-center gap-2 rounded-2xl rounded-br-md px-3 py-2 text-left text-xs"
+              style={{ background: "var(--bg-modal)", border: "1px solid var(--border-modal)", color: "var(--text-title)", boxShadow: "0 8px 24px rgba(0,0,0,0.25)", backdropFilter: "blur(16px)" }}
+            >
+              <span>Posso ler esses dados para você{primeiroNome ? `, ${primeiroNome}` : ""}.</span>
+              <span
+                role="button"
+                tabIndex={0}
+                aria-label="Dispensar"
+                onClick={e => { e.stopPropagation(); setConvite(false); }}
+                onKeyDown={e => { if (e.key === "Enter") { e.stopPropagation(); setConvite(false); } }}
+                className="flex h-5 w-5 flex-none items-center justify-center rounded-full"
+                style={{ color: "var(--muted-foreground)" }}
+              >
+                <X size={12} />
+              </span>
+            </motion.span>
+          )}
+        </AnimatePresence>
         {naoVistos > 0 && (
           <span
             className="absolute -right-0.5 -top-0.5 flex h-5 min-w-5 items-center justify-center rounded-full px-1 text-[11px] font-semibold text-white"
@@ -270,6 +323,8 @@ function GideonLauncherInner() {
                   onConfirmar={(id, prop) => void chat.confirmar(id, prop)}
                   onCancelar={chat.cancelar}
                   onVerNotificacoes={() => setAba("notificacoes")}
+                  contexto={contexto}
+                  onLerDados={(c, atualizar) => void chat.lerDados(c, atualizar)}
                 />
               ) : (
               <>
