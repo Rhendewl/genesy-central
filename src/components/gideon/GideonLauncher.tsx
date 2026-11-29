@@ -10,6 +10,7 @@ import { toast } from "sonner";
 import { useCurrentMember } from "@/context/CurrentMemberContext";
 import { useGideonSinais, type GideonModulo, type GideonSeveridade, type GideonSinal } from "@/hooks/useGideonSinais";
 import { GideonAvatar } from "./GideonAvatar";
+import { GideonEtapasReview } from "./GideonEtapasReview";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // GideonLauncher
@@ -32,6 +33,14 @@ const SEVERIDADE: Record<GideonSeveridade, { label: string; color: string }> = {
   baixa: { label: "Observação", color: "#94a3b8" },
 };
 
+function prazoLegivel(iso: string) {
+  const hoje = new Date().toLocaleDateString("en-CA", { timeZone: "America/Fortaleza" });
+  if (iso === hoje) return "hoje";
+  if (iso < hoje) return "vencido";
+  const [, m, d] = iso.split("-");
+  return `${d}/${m}`;
+}
+
 function tempoDesde(iso: string, now: number) {
   const min = Math.max(1, Math.round((now - new Date(iso).getTime()) / 60_000));
   if (min < 60) return `há ${min} min`;
@@ -51,6 +60,7 @@ export function GideonLauncher() {
 function GideonLauncherInner() {
   const { sinais, naoVistos, loading, running, error, markSeen, dismiss, runNow } = useGideonSinais(true);
   const [open, setOpen] = useState(false);
+  const [revisarEtapas, setRevisarEtapas] = useState(false);
   const [filtro, setFiltro] = useState<GideonModulo | "todos">("todos");
   const [novos, setNovos] = useState<Set<string>>(new Set());
   const [mounted, setMounted] = useState(false);
@@ -270,6 +280,11 @@ function GideonLauncherInner() {
                               </p>
                               <p className="mt-0.5 text-sm font-semibold leading-snug" style={{ color: "var(--text-title)" }}>{sinal.title}</p>
                               <p className="mt-1 text-xs leading-relaxed" style={{ color: "var(--muted-foreground)" }}>{sinal.detail}</p>
+                              {sinal.tarefa && (
+                                <p className="mt-1.5 text-[11px]" style={{ color: "var(--text-title)" }}>
+                                  Tarefa {sinal.tarefa.status}{sinal.tarefa.responsavel ? ` · ${sinal.tarefa.responsavel}` : ""}{sinal.tarefa.due_date ? ` · prazo ${prazoLegivel(sinal.tarefa.due_date)}` : ""}
+                                </p>
+                              )}
                               <div className="mt-2 flex items-center gap-1">
                                 <span className="mr-auto text-[11px]" style={{ color: "var(--muted-foreground)" }}>
                                   {tempoDesde(sinal.first_seen_at, now)}
@@ -282,7 +297,16 @@ function GideonLauncherInner() {
                                 >
                                   Descartar
                                 </button>
-                                {sinal.action_url && (
+                                {sinal.action_url === "gideon:etapas" ? (
+                                  <button
+                                    type="button"
+                                    onClick={() => setRevisarEtapas(true)}
+                                    className="flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium transition-colors hover:bg-[var(--hover)]"
+                                    style={{ color: "var(--text-title)" }}
+                                  >
+                                    Revisar etapas <ArrowUpRight size={12} />
+                                  </button>
+                                ) : sinal.action_url && (
                                   <Link
                                     href={sinal.action_url}
                                     onClick={() => setOpen(false)}
@@ -305,6 +329,7 @@ function GideonLauncherInner() {
           </>
         )}
       </AnimatePresence>
+      <GideonEtapasReview open={revisarEtapas} onClose={() => setRevisarEtapas(false)} onSaved={() => void runNow().catch(() => undefined)} />
     </>,
     document.body,
   );

@@ -15,6 +15,7 @@ export interface GideonSinal {
   action_url: string | null;
   metrics: Record<string, unknown>;
   status: "aberto" | "visto";
+  tarefa: { status: string; due_date: string | null; responsavel: string | null } | null;
   first_seen_at: string;
   last_seen_at: string;
 }

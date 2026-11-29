@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import {createPortal} from "react-dom";
 import {useModalOpen} from "@/hooks/useModalOpen";
 import { X, Loader2 } from "lucide-react";
-import type { CrmStage, CrmStageMetricType, UpdateCrmStage } from "@/types/crm";
+import type { CrmStage, CrmStageMetricType, CrmStageKind, UpdateCrmStage } from "@/types/crm";
 
 // ── Color palette ──────────────────────────────────────────────────────────────
 
@@ -70,6 +70,7 @@ export function StageFormModal({ open, stage, onClose, onSave }: Props) {
   const [isWon,              setIsWon]              = useState(false);
   const [isLost,             setIsLost]             = useState(false);
   const [metricType,         setMetricType]         = useState<CrmStageMetricType | "">("");
+  const [stageKind,          setStageKind]          = useState<CrmStageKind | "">("");
   const [saving,             setSaving]             = useState(false);
 
   useEffect(() => {
@@ -85,6 +86,7 @@ export function StageFormModal({ open, stage, onClose, onSave }: Props) {
     setIsWon(stage?.is_won ?? false);
     setIsLost(stage?.is_lost ?? false);
     setMetricType(stage?.metric_type ?? "");
+    setStageKind(stage?.stage_kind ?? "");
   }, [open, stage]);
 
   useModalOpen(open);
@@ -108,6 +110,7 @@ export function StageFormModal({ open, stage, onClose, onSave }: Props) {
         is_won:             isWon,
         is_lost:            isLost,
         metric_type:        metricType || null,
+        stage_kind:         stageKind || null,
       });
       if (ok) onClose();
     } finally {
@@ -284,6 +287,32 @@ export function StageFormModal({ open, stage, onClose, onSave }: Props) {
                 </select>
                 <p className="mt-2 text-[11px] leading-4" style={{ color: "var(--muted-foreground)" }}>
                   A métrica é contada quando o lead entra nesta etapa. O nome da etapa pode continuar personalizado.
+                </p>
+              </div>
+            </div>
+
+            {/* Como o Gideon lê a etapa — não dispara automações */}
+            <div>
+              <p className="text-xs font-semibold mb-1" style={{ color: "var(--muted-foreground)" }}>
+                GIDEON
+              </p>
+              <div className="rounded-xl p-4" style={{ border: "1px solid var(--border)" }}>
+                <label className="block text-xs font-medium mb-1.5" style={{ color: "var(--text-title)" }}>
+                  Lead nesta etapa está…
+                </label>
+                <select
+                  value={stageKind}
+                  onChange={(event) => setStageKind(event.target.value as CrmStageKind | "")}
+                  className="w-full rounded-lg px-3 py-2 text-sm outline-none"
+                  style={{ background: "var(--hover)", border: "1px solid var(--border)", color: "var(--text-title)" }}
+                >
+                  <option value="">Deixar o Gideon deduzir pelo nome</option>
+                  <option value="andamento">Em andamento (o Gideon cobra se parar)</option>
+                  <option value="espera">Em espera de propósito (contato futuro, nutrição)</option>
+                  <option value="encerrada">Encerrado (perdido, desqualificado, sem perfil)</option>
+                </select>
+                <p className="mt-2 text-[11px] leading-4" style={{ color: "var(--muted-foreground)" }}>
+                  Só muda os alertas e tarefas do Gideon. Etapas de venda ganha ou perdida já contam como encerradas.
                 </p>
               </div>
             </div>

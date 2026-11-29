@@ -42,7 +42,7 @@ export async function POST(req: NextRequest, { params }: Params) {
   const configurable = [
     "description", "color", "icon", "order_index",
     "is_active", "allow_free_move", "require_note", "require_attachment", "allow_edit",
-    "is_won", "is_lost", "metric_type",
+    "is_won", "is_lost", "metric_type", "stage_kind",
   ] as const;
 
   const insert: Record<string, unknown> = {

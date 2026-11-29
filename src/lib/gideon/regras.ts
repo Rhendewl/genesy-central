@@ -26,6 +26,17 @@ export interface GideonSinalCalculado {
   entityType?: string;
   entityId?: string;
   metrics: Record<string, number | string | null>;
+  /** Tarefa que o Gideon cria no Workspace quando o sinal abre. Sem isto, só alerta. */
+  tarefa?: GideonTarefa;
+}
+
+export interface GideonTarefa {
+  titulo: string;
+  /** Dias até o prazo (0 = hoje). */
+  prazoDias: number;
+  prioridade: "baixa" | "media" | "alta" | "urgente";
+  /** pipeline = responsável padrão do pipeline (entityId); dono = dono da conta. */
+  para: "pipeline" | "dono";
 }
 
 // ─── Dados de entrada ────────────────────────────────────────────────────────
@@ -39,6 +50,7 @@ export interface StageRow {
   is_active: boolean | null;
   is_won: boolean | null;
   is_lost: boolean | null;
+  stage_kind?: "andamento" | "espera" | "encerrada" | null;
 }
 export interface LeadRow {
   id: string;
@@ -130,14 +142,29 @@ export function messagingTotal(value: unknown): number {
 const ETAPA_ENCERRADA = /perdid|desqualific|descartad|cancelad|reprovad|nome sujo|arquivad|sem interesse|inativ/i;
 const ETAPA_ESPERA = /futuro|nutri|stand ?by|pausad|aguardando retorno|geladeira/i;
 
-/** Etapa que encerra o lead: ganho, perda ou nome de perda. */
+export type TipoEtapa = "andamento" | "espera" | "encerrada";
+
+/** Tipo deduzido quando a etapa ainda não foi revisada. */
+export function sugerirTipoEtapa(stage: Pick<StageRow, "name" | "is_won" | "is_lost">): TipoEtapa {
+  if (stage.is_won || stage.is_lost || ETAPA_ENCERRADA.test(stage.name)) return "encerrada";
+  if (ETAPA_ESPERA.test(stage.name)) return "espera";
+  return "andamento";
+}
+
+/** Tipo que vale: o revisado, ou o deduzido. Ganho e perda sempre encerram. */
+export function tipoEtapa(stage: StageRow): TipoEtapa {
+  if (stage.is_won || stage.is_lost) return "encerrada";
+  return stage.stage_kind ?? sugerirTipoEtapa(stage);
+}
+
+/** Etapa que encerra o lead: ganho, perda ou marcada como encerrada. */
 export function etapaEncerrada(stage: StageRow): boolean {
-  return !!(stage.is_won || stage.is_lost || ETAPA_ENCERRADA.test(stage.name));
+  return tipoEtapa(stage) === "encerrada";
 }
 
 /** Etapa onde o lead espera de propósito (contato futuro, nutrição). */
 export function etapaEspera(stage: StageRow): boolean {
-  return ETAPA_ESPERA.test(stage.name);
+  return tipoEtapa(stage) === "espera";
 }
 
 /** Primeira etapa aberta de cada pipeline (menor order_index que não encerra o lead). */
@@ -192,6 +219,12 @@ const leadSemAtendimento: GideonRegra = {
       entityType: "pipeline",
       entityId: pipelineId,
       metrics: { leads: count, horas_mais_antigo: Math.round(oldest / HOUR) },
+      tarefa: {
+        titulo: `Atender hoje ${plural(count, "lead novo", "leads novos")} em ${pipelineName(dados, pipelineId)}`,
+        prazoDias: 0,
+        prioridade: "alta",
+        para: "pipeline",
+      },
     }));
   },
 };
@@ -238,6 +271,12 @@ const leadsParados: GideonRegra = {
         entityType: "pipeline",
         entityId: pipelineId,
         metrics: { leads: count, etapa_principal: topStage },
+        tarefa: {
+          titulo: `Dar andamento a ${plural(count, "lead parado", "leads parados")} em ${pipelineName(dados, pipelineId)}`,
+          prazoDias: 2,
+          prioridade: "media",
+          para: "pipeline",
+        },
       });
     }
     return sinais;
@@ -272,6 +311,7 @@ const quedaVolume: GideonRegra = {
       detail: `Foram ${atual} leads nos últimos 7 dias, contra ${anterior} nos 7 dias anteriores.`,
       actionUrl: "/crm",
       metrics: { atual, anterior, queda_pct: queda },
+      tarefa: { titulo: `Entender a queda de ${queda}% nos leads da semana`, prazoDias: 1, prioridade: "media", para: "dono" },
     }];
   },
 };
@@ -320,6 +360,7 @@ const gastoSemResultado: GideonRegra = {
         entityType: "campaign",
         entityId: campaign.id,
         metrics: { gasto: Math.round(w.spend * 100) / 100, dias: p.dias },
+        tarefa: { titulo: `Revisar criativo e formulário de ${campaign.name}`, prazoDias: 0, prioridade: "alta", para: "dono" },
       }];
     });
   },
@@ -356,6 +397,7 @@ const cplSubiu: GideonRegra = {
         entityType: "campaign",
         entityId: campaign.id,
         metrics: { cpl_atual: Math.round(cplAtual * 100) / 100, cpl_base: Math.round(cplBase * 100) / 100, variacao_pct: pct },
+        tarefa: { titulo: `Revisar ${campaign.name}: CPL subiu ${pct}%`, prazoDias: 2, prioridade: "media", para: "dono" },
       }];
     });
   },
@@ -386,6 +428,7 @@ const contaDesatualizada: GideonRegra = {
         entityType: "ad_account",
         entityId: account.id,
         metrics: { horas_sem_sync: last ? Math.round(age / HOUR) : null },
+        tarefa: { titulo: `Reconectar a conta ${account.account_name} no Tráfego`, prazoDias: 0, prioridade: "alta", para: "dono" },
       }];
     });
   },
@@ -416,6 +459,7 @@ const receitasVencidas: GideonRegra = {
       detail: `A mais antiga venceu há ${plural(dias, "dia", "dias")}.`,
       actionUrl: "/financeiro",
       metrics: { quantidade: vencidas.length, total: Math.round(total * 100) / 100, dias_mais_antiga: dias },
+      tarefa: { titulo: `Cobrar ${plural(vencidas.length, "receita vencida", "receitas vencidas")} (${brl(total)})`, prazoDias: 0, prioridade: "alta", para: "dono" },
     }];
   },
 };
@@ -449,6 +493,32 @@ const metaSemCampanha: GideonRegra = {
   },
 };
 
+const etapasSemTipo: GideonRegra = {
+  code: "crm.etapas_sem_tipo",
+  module: "crm",
+  nome: "Etapas para revisar",
+  descricao: "Etapas com leads que ainda não dizem ao Gideon se estão em andamento, em espera ou encerradas.",
+  push: false,
+  defaults: { minimo: 1 },
+  avaliar(dados, p) {
+    const comLeads = new Set(dados.leads.map(l => l.stage_id));
+    const pipelines = new Set(dados.pipelines.map(x => x.id));
+    const pendentes = dados.stages.filter(s =>
+      s.is_active !== false && !s.stage_kind && !s.is_won && !s.is_lost && pipelines.has(s.pipeline_id) && comLeads.has(s.id));
+    if (pendentes.length < p.minimo) return [];
+    return [{
+      ruleCode: this.code,
+      module: this.module,
+      severity: "baixa",
+      fingerprint: this.code,
+      title: `Revise ${plural(pendentes.length, "etapa", "etapas")} do CRM`,
+      detail: "Diga quais estão em andamento, em espera ou encerradas. Assim eu só cobro o que precisa andar. Já deixei uma sugestão para cada uma.",
+      actionUrl: "gideon:etapas",
+      metrics: { etapas: pendentes.length },
+    }];
+  },
+};
+
 export const GIDEON_REGRAS: readonly GideonRegra[] = [
   leadSemAtendimento,
   leadsParados,
@@ -458,6 +528,7 @@ export const GIDEON_REGRAS: readonly GideonRegra[] = [
   contaDesatualizada,
   receitasVencidas,
   metaSemCampanha,
+  etapasSemTipo,
 ];
 
 export interface RegraOverride { code: string; enabled: boolean; params: Record<string, unknown> | null }

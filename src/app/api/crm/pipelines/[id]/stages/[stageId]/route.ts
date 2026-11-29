@@ -29,13 +29,16 @@ export async function PUT(req: NextRequest, { params }: Params) {
   const allowed = [
     "name", "description", "color", "icon", "order_index",
     "is_active", "allow_free_move", "require_note", "require_attachment", "allow_edit",
-    "is_won", "is_lost", "metric_type",
+    "is_won", "is_lost", "metric_type", "stage_kind",
   ] as const;
   const update: Record<string, unknown> = {};
   for (const key of allowed) {
     if (key in body) update[key] = body[key];
   }
   if (typeof update.name === "string") update.name = (update.name as string).trim();
+  if ("stage_kind" in update && !["andamento", "espera", "encerrada", null].includes(update.stage_kind as string | null)) {
+    return NextResponse.json({ error: "Tipo de etapa inválido" }, { status: 400 });
+  }
   if (update.metric_type === "sale") { update.is_won = true; update.is_lost = false; }
   if (update.metric_type === "lost") { update.is_lost = true; update.is_won = false; }
   if (update.is_won === true && !("metric_type" in update)) update.metric_type = "sale";
