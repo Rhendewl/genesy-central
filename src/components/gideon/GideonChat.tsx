@@ -5,7 +5,7 @@ import Link from "next/link";
 import { ArrowUp, Check, Loader2, X } from "lucide-react";
 import type { GideonHoje } from "@/hooks/useGideonSinais";
 import type { MensagemGideon, PropostaUi } from "@/hooks/useGideonChat";
-import { GideonOrb, GideonOrbStatic } from "./GideonOrb";
+import { GideonOrb } from "./GideonOrb";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Chat do Gideon: cartão "Hoje", atalhos, conversa e cartões de confirmação.
@@ -148,13 +148,13 @@ export function GideonChat({ mensagens, enviando, hoje, onEnviar, onConfirmar, o
         ) : (
           <ul className="flex flex-col gap-3" aria-live="polite">
             {mensagens.map(m => (
-              <li key={m.id} className={m.role === "user" ? "flex justify-end" : "flex gap-2"}>
+              <li key={m.id} className={m.role === "user" ? "flex justify-end" : "flex flex-col items-start gap-1"}>
                 {m.role === "user" ? (
                   <p className="max-w-[85%] whitespace-pre-wrap rounded-2xl rounded-br-md px-3 py-2 text-sm" style={{ background: "var(--text-title)", color: "var(--background)" }}>{m.content}</p>
                 ) : (
                   <>
-                    <GideonOrbStatic size={22} className="mt-0.5" />
-                    <div className="min-w-0 flex-1" style={{ color: m.erro ? "#f87171" : "var(--text-body, var(--text-title))" }}>
+                    <span className="px-1 text-[11px] font-medium" style={{ color: "var(--muted-foreground)" }}>Gideon</span>
+                    <div className="min-w-0 max-w-[92%] rounded-2xl rounded-tl-md px-3 py-2.5" style={{ background: "var(--hover)", border: "1px solid var(--glass-border)", color: m.erro ? "#f87171" : "var(--text-body, var(--text-title))" }}>
                       <TextoGideon texto={m.content} />
                       {m.acoes?.map((a, i) => (
                         <p key={i} className="mt-2 flex items-center gap-1.5 text-xs" style={{ color: a.ok ? "#34d399" : "#f87171" }}>
@@ -171,8 +171,11 @@ export function GideonChat({ mensagens, enviando, hoje, onEnviar, onConfirmar, o
               </li>
             ))}
             {enviando && (
-              <li className="flex items-center gap-2 text-xs" style={{ color: "var(--muted-foreground)" }}>
-                <GideonOrbStatic size={22} /> <Loader2 size={14} className="animate-spin" /> Olhando os dados…
+              <li className="flex flex-col items-start gap-1">
+                <span className="px-1 text-[11px] font-medium" style={{ color: "var(--muted-foreground)" }}>Gideon</span>
+                <span className="flex items-center gap-2 rounded-2xl rounded-tl-md px-3 py-2.5 text-xs" style={{ background: "var(--hover)", border: "1px solid var(--glass-border)", color: "var(--muted-foreground)" }}>
+                  <Loader2 size={14} className="animate-spin" /> Olhando os dados…
+                </span>
               </li>
             )}
           </ul>
