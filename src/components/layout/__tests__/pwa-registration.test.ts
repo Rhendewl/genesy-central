@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { PwaRegistration } from "../PwaRegistration";
 import { ensurePushSubscription } from "@/lib/notifications/push-client";
 const state = vi.hoisted(() => ({ pathname: "/auth" }));
-vi.mock("next/navigation", () => ({ usePathname: () => state.pathname }));
+vi.mock("next/navigation", () => ({ usePathname: () => state.pathname, useSelectedLayoutSegments: () => [] }));
 vi.mock("@/lib/notifications/push-client", () => ({ ensurePushSubscription: vi.fn() }));
 let root: Root;
 const register = vi.fn();

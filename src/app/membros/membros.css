@@ -1,0 +1,342 @@
+/* ─────────────────────────────────────────────────────────────────────────────
+   Área de membros Genesy — dark, aço/prata, vidro.
+   Escopo: tudo fica dentro de .mb-root para não vazar no dashboard.
+   ───────────────────────────────────────────────────────────────────────────── */
+
+@font-face {
+  font-family: "TT Firs Neue";
+  src: url("/brand/tt-firs-neue-light.ttf") format("truetype");
+  font-weight: 300;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "TT Firs Neue";
+  src: url("/brand/tt-firs-neue-medium.ttf") format("truetype");
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+}
+
+.mb-root {
+  --mb-bg: #050607;
+  --mb-ink: #f3f5f6;
+  --mb-soft: #b0b8c1;
+  --mb-steel: #7c878e;
+  --mb-muted: #5d666c;
+  --mb-line: rgba(255, 255, 255, 0.075);
+  --mb-line-strong: rgba(255, 255, 255, 0.14);
+  --mb-card: rgba(255, 255, 255, 0.025);
+  --mb-card-hover: rgba(255, 255, 255, 0.045);
+  --mb-accent: #8fb6cf;
+  --mb-silver: linear-gradient(130deg, #f7f8f9 0%, #c9ced4 48%, #8e979e 100%);
+  --mb-progress: linear-gradient(90deg, #5f7d90 0%, #b0c4d1 55%, #ffffff 100%);
+
+  position: relative;
+  min-height: 100dvh;
+  background: var(--mb-bg);
+  color: var(--mb-ink);
+  color-scheme: dark;
+  overflow-x: clip;
+  isolation: isolate;
+}
+
+.mb-root ::selection {
+  background: #7c878e;
+  color: #fff;
+}
+
+/* Fundo: grade fina + brilhos de aço, igual ao site */
+.mb-bg {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(60rem 40rem at 85% -10%, rgba(176, 184, 193, 0.13), transparent 65%),
+    radial-gradient(40rem 32rem at -10% 60%, rgba(95, 125, 144, 0.10), transparent 70%),
+    radial-gradient(50rem 30rem at 50% 120%, rgba(124, 135, 142, 0.08), transparent 70%),
+    var(--mb-bg);
+}
+
+.mb-bg::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(rgba(255, 255, 255, 0.035) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.035) 1px, transparent 1px);
+  background-size: 68px 68px;
+  mask-image: radial-gradient(ellipse 80% 60% at 50% 0%, #000 30%, transparent 80%);
+  -webkit-mask-image: radial-gradient(ellipse 80% 60% at 50% 0%, #000 30%, transparent 80%);
+}
+
+.mb-display {
+  font-family: "TT Firs Neue", var(--font-sans), system-ui, sans-serif;
+  font-weight: 300;
+  letter-spacing: -0.035em;
+}
+
+.mb-display-medium {
+  font-family: "TT Firs Neue", var(--font-sans), system-ui, sans-serif;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+}
+
+.mb-eyebrow {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--mb-steel);
+}
+
+.mb-card {
+  background: var(--mb-card);
+  border: 1px solid var(--mb-line);
+  border-radius: 22px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 24px 60px rgba(0, 0, 0, 0.35);
+  -webkit-backdrop-filter: blur(18px);
+  backdrop-filter: blur(18px);
+}
+
+.mb-card-glow {
+  position: relative;
+  overflow: hidden;
+  background:
+    radial-gradient(28rem 16rem at 100% 0%, rgba(176, 184, 193, 0.12), transparent 70%),
+    linear-gradient(160deg, rgba(255, 255, 255, 0.05), rgba(255, 255, 255, 0.015));
+}
+
+.mb-btn-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6rem;
+  border-radius: 14px;
+  padding: 0.95rem 1.5rem;
+  font-weight: 700;
+  font-size: 0.95rem;
+  color: #08090a;
+  background: var(--mb-silver);
+  border: 1px solid rgba(255, 255, 255, 0.7);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 12px 40px rgba(176, 184, 193, 0.22);
+  transition: transform 0.2s ease, box-shadow 0.2s ease, filter 0.2s ease;
+}
+
+.mb-btn-primary:hover {
+  transform: translateY(-2px);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.95), 0 18px 50px rgba(176, 184, 193, 0.32);
+  filter: brightness(1.04);
+}
+
+.mb-btn-primary:disabled {
+  opacity: 0.55;
+  transform: none;
+  cursor: not-allowed;
+}
+
+.mb-btn-ghost {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  border-radius: 12px;
+  padding: 0.6rem 1rem;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--mb-ink);
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--mb-line-strong);
+  transition: background 0.2s ease, border-color 0.2s ease;
+}
+
+.mb-btn-ghost:hover {
+  background: rgba(255, 255, 255, 0.08);
+  border-color: rgba(255, 255, 255, 0.24);
+}
+
+.mb-btn-ghost:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.mb-input {
+  width: 100%;
+  height: 3rem;
+  border-radius: 14px;
+  padding: 0 1rem;
+  font-size: 0.9rem;
+  color: var(--mb-ink);
+  background: rgba(255, 255, 255, 0.035);
+  border: 1px solid var(--mb-line-strong);
+  outline: none;
+  transition: border-color 0.2s ease, background 0.2s ease;
+}
+
+.mb-input::placeholder {
+  color: var(--mb-muted);
+}
+
+.mb-input:focus {
+  border-color: rgba(176, 196, 209, 0.6);
+  background: rgba(255, 255, 255, 0.055);
+}
+
+.mb-progress {
+  position: relative;
+  height: 3px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.09);
+  overflow: hidden;
+}
+
+.mb-progress > span {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: inherit;
+  background: var(--mb-progress);
+  box-shadow: 0 0 12px rgba(176, 196, 209, 0.6);
+}
+
+.mb-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  border-radius: 999px;
+  padding: 0.4rem 0.8rem;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--mb-soft);
+  background: rgba(255, 255, 255, 0.035);
+  border: 1px solid var(--mb-line-strong);
+  transition: color 0.2s ease, background 0.2s ease;
+}
+
+.mb-pill:hover {
+  color: #fff;
+  background: rgba(255, 255, 255, 0.07);
+}
+
+.mb-nav-link {
+  border-radius: 10px;
+  padding: 0.45rem 0.8rem;
+  font-size: 0.875rem;
+  color: var(--mb-soft);
+  transition: color 0.2s ease, background 0.2s ease;
+}
+
+.mb-nav-link:hover {
+  color: #fff;
+}
+
+.mb-nav-link[data-active="true"] {
+  color: #fff;
+  background: rgba(255, 255, 255, 0.07);
+  box-shadow: inset 0 0 0 1px var(--mb-line-strong);
+}
+
+/* Pôster vertical (formação/módulo) */
+.mb-poster {
+  position: relative;
+  container-type: inline-size;
+  aspect-ratio: 3 / 4;
+  overflow: hidden;
+  border-radius: 18px;
+  border: 1px solid var(--mb-line);
+  background: #0b0d0f;
+  transition: transform 0.35s cubic-bezier(0.2, 0.8, 0.2, 1), border-color 0.3s ease, box-shadow 0.35s ease;
+}
+
+.mb-poster-link:hover .mb-poster {
+  transform: translateY(-6px);
+  border-color: rgba(255, 255, 255, 0.22);
+  box-shadow: 0 30px 60px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(176, 184, 193, 0.08);
+}
+
+.mb-poster img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 0.6s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.mb-poster-link:hover .mb-poster img {
+  transform: scale(1.04);
+}
+
+.mb-poster-fallback {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  padding: 1.1rem;
+  background:
+    radial-gradient(18rem 14rem at 70% 20%, rgba(176, 184, 193, 0.22), transparent 70%),
+    radial-gradient(14rem 12rem at 10% 90%, rgba(95, 125, 144, 0.25), transparent 70%),
+    linear-gradient(180deg, #101315, #07090a);
+}
+
+.mb-poster-fallback::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(rgba(255, 255, 255, 0.05) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.05) 1px, transparent 1px);
+  background-size: 28px 28px;
+  mask-image: linear-gradient(180deg, #000, transparent 75%);
+  -webkit-mask-image: linear-gradient(180deg, #000, transparent 75%);
+}
+
+.mb-poster-title {
+  font-size: min(1.35rem, 10.5cqw);
+  overflow-wrap: anywhere;
+  hyphens: auto;
+}
+
+.mb-locked {
+  filter: grayscale(1) brightness(0.55);
+}
+
+.mb-scroll-x {
+  scrollbar-width: none;
+  scroll-snap-type: x mandatory;
+}
+
+.mb-scroll-x::-webkit-scrollbar {
+  display: none;
+}
+
+.mb-scroll-x > * {
+  scroll-snap-align: start;
+}
+
+.mb-hero-media {
+  -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 35%, #000 85%, transparent 100%), linear-gradient(180deg, transparent 0%, #000 14%, #000 58%, transparent 100%);
+  -webkit-mask-composite: source-in;
+  mask-image: linear-gradient(90deg, transparent 0%, #000 35%, #000 85%, transparent 100%), linear-gradient(180deg, transparent 0%, #000 14%, #000 58%, transparent 100%);
+  mask-composite: intersect;
+}
+
+.mb-prose a {
+  color: #d5e3ec;
+  text-decoration: underline;
+  text-decoration-color: rgba(213, 227, 236, 0.35);
+  text-underline-offset: 3px;
+}
+
+.mb-prose a:hover {
+  text-decoration-color: #d5e3ec;
+}
+
+.mb-rise {
+  animation: mb-rise 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+@keyframes mb-rise {
+  from { opacity: 0; transform: translateY(14px); }
+  to { opacity: 1; transform: translateY(0); }
+}

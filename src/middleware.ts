@@ -1,4 +1,5 @@
 import { crmNotificationAfterLogin } from "@/lib/crm/notification-url";
+import { isMembrosHost, MEMBROS_PATH_PREFIX } from "@/lib/membros/host";
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
@@ -62,8 +63,62 @@ const AUTH_REDIRECT_ROUTES = ["/auth"];
 const PUBLIC_SHARE_ROUTES = ["/assinar/", "/simular/", "/portal/", "/form/", "/analise-comercial/", "/coleta/", "/agendar/", "/venda/"];
 const PUBLIC_SHARE_API_ROUTES = ["/api/public/assinaturas/", "/api/public/calculadora/", "/api/portal/", "/api/form/", "/api/commercial-collections/", "/api/agendar/", "/api/public/vgv/"];
 
+// ─────────────────────────────────────────────────────────────────────────────
+// Área de membros (membros.genesycompany.com)
+// As páginas vivem em /membros; no subdomínio elas aparecem sem o prefixo.
+// O login do aluno é separado da equipe: aqui só renovamos a sessão, e cada
+// página/rota confere se o usuário é aluno ativo (src/lib/membros/server.ts).
+// ─────────────────────────────────────────────────────────────────────────────
+async function membrosHostMiddleware(request: NextRequest) {
+  const pathname = request.nextUrl.pathname;
+
+  // Arquivos estáticos da pasta public (manifest, sw.js, imagens).
+  if (/\.[a-z0-9]+$/i.test(pathname) && !pathname.startsWith("/api/")) {
+    return NextResponse.next();
+  }
+
+  if (pathname.startsWith("/api/") && !pathname.startsWith("/api/membros/aluno/")) {
+    return NextResponse.json({ error: "Não encontrado" }, { status: 404 });
+  }
+
+  // Endereço canônico sem o prefixo /membros.
+  if (pathname === MEMBROS_PATH_PREFIX || pathname.startsWith(`${MEMBROS_PATH_PREFIX}/`)) {
+    const url = request.nextUrl.clone();
+    url.pathname = pathname.slice(MEMBROS_PATH_PREFIX.length) || "/";
+    return NextResponse.redirect(url, 308);
+  }
+
+  const target = pathname.startsWith("/api/") ? null : request.nextUrl.clone();
+  if (target) target.pathname = pathname === "/" ? MEMBROS_PATH_PREFIX : `${MEMBROS_PATH_PREFIX}${pathname}`;
+
+  const build = () => (target ? NextResponse.rewrite(target, { request }) : NextResponse.next({ request }));
+  let response = build();
+
+  const supabase = createServerClient(
+    process.env.NEXT_PUBLIC_SUPABASE_URL!,
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+    {
+      cookies: {
+        getAll() {
+          return request.cookies.getAll();
+        },
+        setAll(cookiesToSet) {
+          cookiesToSet.forEach(({ name, value }) => request.cookies.set(name, value));
+          response = build();
+          cookiesToSet.forEach(({ name, value, options }) => response.cookies.set(name, value, options));
+        },
+      },
+    },
+  );
+  await supabase.auth.getUser();
+  return response;
+}
+
 export async function middleware(request: NextRequest) {
   const pathname = request.nextUrl.pathname;
+  if (isMembrosHost(request.headers.get("x-forwarded-host") ?? request.nextUrl.hostname)) {
+    return membrosHostMiddleware(request);
+  }
   const isPublicRoute = PUBLIC_ROUTES.some((r) => pathname.startsWith(r));
   const isAuthRedirectRoute = AUTH_REDIRECT_ROUTES.some((r) => pathname.startsWith(r));
   const isPublicShareHost = request.nextUrl.hostname === "go.genesycompany.com";
