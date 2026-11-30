@@ -99,3 +99,27 @@ it("keeps a successfully registered profile when the first official collection f
  m.sync.mockRejectedValue(Object.assign(new Error("Perfil indisponível"),{status:404}));const r=await POST(request({action:"add",username:"test",collect:true}));expect(r.status).toBe(201);expect(await r.json()).toMatchObject({profile:{id},collection:{success:false,error:"Perfil indisponível"}});
 });
 it("does not collect without the explicit add-and-collect action",async()=>{expect((await POST(request({action:"add",username:"test"}))).status).toBe(201);expect(m.sync).not.toHaveBeenCalled();});
+describe("Discovery account disconnection", () => {
+  it("removes every account of the same login, scoped to the organization", async () => {
+    const del = { delete: vi.fn(), eq: vi.fn() };
+    del.delete.mockReturnValue(del);
+    del.eq.mockReturnValueOnce(del).mockResolvedValueOnce({ error: null });
+    chain.maybeSingle.mockResolvedValueOnce({ data: { encrypted_access_token: "enc" }, error: null });
+    m.from.mockReturnValueOnce(chain).mockReturnValueOnce(del);
+    const r = await POST(request({ action: "disconnect", id }));
+    expect(r.status).toBe(200);
+    expect(m.from).toHaveBeenCalledWith("marketing_discovery_connections");
+    expect(chain.eq).toHaveBeenCalledWith("organization_id", "org");
+    expect(del.eq).toHaveBeenCalledWith("organization_id", "org");
+    expect(del.eq).toHaveBeenCalledWith("encrypted_access_token", "enc");
+  });
+  it("rejects disconnection by members", async () => {
+    m.context.mockResolvedValue({ isAdmin: false, organizationId: "org" });
+    expect((await POST(request({ action: "disconnect", id }))).status).toBe(403);
+    expect(m.admin).not.toHaveBeenCalled();
+  });
+  it("returns 404 for a connection from another organization", async () => {
+    chain.maybeSingle.mockResolvedValueOnce({ data: null, error: null });
+    expect((await POST(request({ action: "disconnect", id }))).status).toBe(404);
+  });
+});

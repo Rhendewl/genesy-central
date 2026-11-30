@@ -1,5 +1,28 @@
 # Inteligência de concorrentes — Marketing
 
+## Conexão pelo Unified Login (30/11/2026)
+
+A origem das consultas agora é uma conta conectada pela própria página, sem variáveis por conta e sem Página do Facebook.
+
+- **Fluxo:** botão **Conectar conta** no topo de `/marketing/concorrentes` (só administradores) → `GET /api/marketing/competitors/connect` → `facebook.com/{versão}/dialog/oauth` com `config_id` → `GET /api/marketing/competitors/callback`. O código vira token em `graph.facebook.com/{versão}/oauth/access_token`; as contas compartilhadas vêm de `/me/assigned_instagram_accounts` (reserva: `/me/accounts` → `instagram_business_account`).
+- **Armazenamento:** `marketing_discovery_connections` (migração `20261130190000_instagram_discovery_connections.sql`), token criptografado com `TOKEN_ENCRYPTION_KEY`, sem acesso de `authenticated` (somente service role após validar sessão, papel e organização).
+- **Escolha da conta:** a conexão `connected` mais recente da organização. As variáveis `META_DISCOVERY_*` continuam funcionando como reserva, mas não são mais necessárias.
+- **Token:** com configuração de token de usuário do sistema, não expira. Com token de usuário, troca automática pelo de longa duração e `token_expires_at` gravado. Código 190/102 ou permissão recusada marca a conexão como `error` e a página pede **Reconectar**.
+- **Agendamento:** o cron percorre todas as organizações com conta conectada (mais a legada), mantendo o limite de 2 perfis por chamada. `?diagnose=<id>` usa a organização do próprio perfil.
+- **Independente do Instagram Login:** relatórios, automações de Direct, agendamento e webhooks continuam em `marketing_instagram_connections` (graph.instagram.com), sem alteração.
+
+### Ativação
+
+1. Aplicar `20261130190000_instagram_discovery_connections.sql`.
+2. No app Meta (Genesy Dashboard, portfólio BM Lancaster 01): Casos de uso → API do Instagram → **API setup with Unified login** → criar a configuração (variação Geral, token de usuário do sistema, expiração Nunca, ativo: contas do Instagram; permissões `instagram_basic` e `instagram_manage_insights`). Registrar `https://dash.genesycompany.com/api/marketing/competitors/callback` como URL de redirecionamento do Login do Facebook para Empresas.
+3. No Coolify (app Painel do Genesy): `FACEBOOK_APP_ID` (ID do app no topo do painel da Meta), `FACEBOOK_APP_SECRET` (Configurações do app → Básico), `META_LOGIN_CONFIG_ID` (ID da configuração do passo 2) e, opcional, `META_GRAPH_VERSION` (padrão `v25.0`). Reimplantar.
+4. Em Concorrentes, clicar **Conectar conta** e escolher a conta profissional na tela da Meta.
+
+Sem Advanced Access (App Review), só pessoas com função no app conseguem concluir o login, igual ao Instagram Login atual.
+
+---
+
+
 Implementado em `/marketing/concorrentes`, dentro do layout, controle de acesso e navegação existentes (Next.js 14, React, Supabase, Tailwind). Não modifica a integração de relatórios/Instagram Login.
 
 ## Ativação

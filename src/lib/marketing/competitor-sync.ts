@@ -1,12 +1,12 @@
 import {DiscoveryError} from "./discovery-error";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { discover, discoveryConfig } from "./competitor-discovery";
+import { discover, resolveDiscoveryCredentials, type DiscoveryCredentials } from "./competitor-discovery";
 export async function syncCompetitor(
   db: SupabaseClient,
   organizationId: string,
   id: string,
 ) {
-  discoveryConfig(organizationId);
+  const credentials = await resolveDiscoveryCredentials(db, organizationId);
   const now = new Date().toISOString();
   // Atomic claim prevents concurrent manual/cron requests and enforces daily pacing even on failure.
   const { data: profile, error } = await db
@@ -25,7 +25,7 @@ export async function syncCompetitor(
       { status: 409 },
     );
   try {
-    const observation = await discover(organizationId, profile.username);
+    const observation = await discover(organizationId, profile.username, credentials);
     if (
       profile.instagram_id &&
       profile.instagram_id !== observation.instagram_id
@@ -45,6 +45,7 @@ export async function syncCompetitor(
       throw new Error(
         "Não foi possível salvar a coleta. O histórico anterior foi preservado.",
       );
+    await markConnection(db, credentials, null);
     return { collected: observation.posts.length };
   } catch (error) {
     if (
@@ -60,6 +61,8 @@ export async function syncCompetitor(
       if (deferred.error)
         throw new Error("Falha ao adiar as coletas após limite da Meta.");
     }
+    if (error instanceof DiscoveryError && (error.kind === "credentials" || error.kind === "permission"))
+      await markConnection(db, credentials, error.message);
     if(error instanceof DiscoveryError) console.warn("instagram_discovery_failed",{profileId:id,kind:error.kind,code:error.metaCode,subcode:error.metaSubcode,detail:error.diagnostic});
     const message =
       error instanceof Error && "status" in error
@@ -79,5 +82,31 @@ export async function syncCompetitor(
           ? error.status
           : 502,
     });
+  }
+}
+
+/**
+ * Registra o uso da conta conectada. Uma credencial recusada pela Meta fica com
+ * status "error" para a página pedir a reconexão em vez de repetir a falha.
+ * Falhas aqui não interrompem a coleta.
+ */
+async function markConnection(
+  db: SupabaseClient,
+  credentials: DiscoveryCredentials,
+  failure: string | null,
+) {
+  if (credentials.source !== "connection" || !credentials.connectionId) return;
+  const now = new Date().toISOString();
+  try {
+    await db
+      .from("marketing_discovery_connections")
+      .update(
+        failure
+          ? { status: "error", last_error: failure.slice(0, 500), updated_at: now }
+          : { last_used_at: now, last_error: null },
+      )
+      .eq("id", credentials.connectionId);
+  } catch {
+    /* Estado da conexão é informativo; a coleta já foi tratada. */
   }
 }
