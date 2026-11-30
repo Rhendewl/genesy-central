@@ -203,7 +203,7 @@ function GideonLauncherInner() {
           transition={{ type: "spring", stiffness: 380, damping: 22 }}
         >
           {!open && (novidade || naoVistos > 0 || convite) && <span className="gideon-pulso" aria-hidden="true" />}
-          <GideonOrb variante="botao" size={56} pensando={chat.enviando} />
+          <GideonOrb variante="botao" size={67} pensando={chat.enviando} />
         </motion.span>
         <AnimatePresence>
           {convite && !open && contexto && (
@@ -213,7 +213,7 @@ function GideonLauncherInner() {
               animate={{ opacity: 1, x: 0, scale: 1 }}
               exit={{ opacity: 0, x: 8, scale: 0.96 }}
               transition={{ duration: 0.2 }}
-              className="absolute bottom-1 right-[66px] flex w-max max-w-[260px] items-center gap-2 rounded-2xl rounded-br-md py-2.5 pl-3 pr-2 text-left text-[13px] font-medium leading-snug"
+              className="absolute bottom-2 right-[78px] flex w-max max-w-[260px] items-center gap-2 rounded-2xl rounded-br-md py-2.5 pl-3 pr-2 text-left text-[13px] font-medium leading-snug"
               style={{
                 background: escuro ? "linear-gradient(135deg, rgba(14,22,38,0.96), rgba(8,12,22,0.96))" : "rgba(255,255,255,0.97)",
                 color: escuro ? "#ffffff" : "var(--text-title)",
@@ -270,7 +270,7 @@ function GideonLauncherInner() {
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={{ opacity: 0, y: 24, scale: 0.98 }}
               transition={{ type: "spring", stiffness: 420, damping: 36 }}
-              className="fixed inset-x-3 bottom-[calc(env(safe-area-inset-bottom,0px)+12px)] z-[97] mx-auto flex h-[min(82dvh,720px)] max-w-[480px] flex-col overflow-hidden rounded-3xl outline-none sm:inset-x-auto sm:bottom-[108px] sm:right-8 sm:mx-0 sm:h-[min(660px,calc(100dvh-140px))] sm:w-[420px]"
+              className="fixed inset-x-3 bottom-[calc(env(safe-area-inset-bottom,0px)+12px)] z-[97] mx-auto flex h-[min(82dvh,720px)] max-w-[480px] flex-col overflow-hidden rounded-3xl outline-none sm:inset-x-auto sm:bottom-[120px] sm:right-8 sm:mx-0 sm:h-[min(660px,calc(100dvh-152px))] sm:w-[420px]"
               style={{
                 background: escuro ? "linear-gradient(155deg, rgba(42,42,44,0.70) 0%, rgba(20,20,21,0.73) 45%, rgba(4,4,4,0.75) 100%)" : "var(--bg-modal)",
                 backdropFilter: "blur(32px) saturate(170%)",
