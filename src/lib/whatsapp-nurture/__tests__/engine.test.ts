@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { FakeSupabase } from "@/lib/instagram-automation/__tests__/helpers/fake-supabase";
-import type { AstraCallsClient } from "../astracalls";
+import { AstraCallsError, type AstraCallsClient } from "../astracalls";
 import { enqueueSiteLeadNurture, handleAstraCallsWebhook, runWhatsappNurture } from "../engine";
 
 const MONDAY_NOON = new Date("2026-11-30T15:00:00Z"); // segunda, 12h em Fortaleza
@@ -169,6 +169,54 @@ describe("sequência de WhatsApp do Guia do Impulsionar", () => {
     const { client } = fakeClient({ restriction: async () => ({ active: true, secondsRemaining: 3600 }) });
     expect((await tick(db, client)).released).toBe(0);
     expect(db.rows("whatsapp_lead_sequences")[0].status).toBe("queued");
+  });
+
+  it("número desconectado: adia sem gastar tentativa e para a rodada", async () => {
+    const db = new FakeSupabase();
+    for (const phone of ["85977776666", "85988885555"]) {
+      await enqueueSiteLeadNurture(db as never, { siteKey: "guia-impulsionar", userId: "owner", crmLeadId: null, siteLeadId: null, name: "Ana", phone });
+    }
+    const { client, calls } = fakeClient({
+      sendDocument: async () => { throw new AstraCallsError("not paired", 503); },
+    });
+    const result = await runWhatsappNurture(db as never, { client, now: new Date(), typingPause: false, maxSends: 5 });
+    expect(result).toMatchObject({ sessionDown: true, failed: 0 });
+    // Só tentou um: parou a rodada na primeira falha de sessão.
+    expect(calls.filter(call => call.method === "checkContact")).toHaveLength(1);
+    const rows = db.rows("whatsapp_lead_sequences");
+    expect(rows.every(row => row.status === "active" && !row.attempts)).toBe(true);
+  });
+
+  it("volta para a fila quem falhou só porque o número caiu", async () => {
+    const db = new FakeSupabase();
+    db.seed("whatsapp_lead_sequences", {
+      id: "f1", user_id: "owner", sequence_key: "guia_impulsionar", origin: "novo", lead_id: null, name: "Bia", phone: "5585977776666",
+      match_key: "8577776666", status: "failed", step: 0, attempts: 5, next_run_at: null, started_at: null, jid: null, lid: null,
+      processing_until: null, replied_at: null, last_error: "AstraCalls 503: not paired",
+    });
+    db.seed("whatsapp_lead_sequences", {
+      id: "f2", user_id: "owner", sequence_key: "guia_impulsionar", origin: "novo", lead_id: null, name: "Caio", phone: "5585966665555",
+      match_key: "8566665555", status: "failed", step: 0, attempts: 5, next_run_at: null, started_at: null, jid: null, lid: null,
+      processing_until: null, replied_at: null, last_error: "AstraCalls 400: número bloqueado",
+    });
+    const { client } = fakeClient();
+    const result = await tick(db, client);
+    expect(result).toMatchObject({ recovered: 1, sent: 1 });
+    expect(db.rows("whatsapp_lead_sequences").find(row => row.id === "f1")).toMatchObject({ status: "active", step: 1 });
+    expect(db.rows("whatsapp_lead_sequences").find(row => row.id === "f2")).toMatchObject({ status: "failed" });
+  });
+
+  it("manda uma mensagem por rodada, primeiro PDFs e depois acompanhamentos", async () => {
+    const db = new FakeSupabase();
+    const base = { user_id: "owner", sequence_key: "guia_impulsionar", lead_id: null, jid: "x@s.whatsapp.net", lid: null, processing_until: null, replied_at: null, attempts: 0, started_at: null };
+    db.seed("whatsapp_lead_sequences", { ...base, id: "follow", origin: "antigo", name: "Duda", phone: "5585911112222", match_key: "8511112222", status: "active", step: 2, next_run_at: "2026-11-30T12:00:00.000Z" });
+    db.seed("whatsapp_lead_sequences", { ...base, id: "pdf", origin: "novo", name: "Edu", phone: "5585933334444", match_key: "8533334444", status: "active", step: 0, next_run_at: "2026-11-30T14:00:00.000Z" });
+    const { client, calls } = fakeClient();
+    expect((await tick(db, client)).sent).toBe(1);
+    expect(calls.map(call => call.method)).toContain("sendDocument");
+    expect(calls.some(call => call.method === "sendText")).toBe(false);
+    expect((await tick(db, client)).sent).toBe(1);
+    expect(calls.filter(call => call.method === "sendText")).toHaveLength(1);
   });
 
   it("não faz nada desligado", async () => {

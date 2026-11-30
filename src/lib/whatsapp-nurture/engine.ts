@@ -81,6 +81,10 @@ export interface NurtureRunResult {
   failed: number;
   invalid: number;
   postponed: number;
+  /** Sequências que tinham falhado só por o número estar desconectado e voltaram para a fila. */
+  recovered?: number;
+  /** true quando o AstraCalls respondeu que a sessão está desconectada: a rodada para sem gastar tentativas. */
+  sessionDown?: boolean;
   webhook?: string;
 }
 
@@ -224,7 +228,47 @@ async function claimSequence(db: Db, id: string) {
   return Boolean(stale.data);
 }
 
-export async function runWhatsappNurture(db: Db, options: { now?: Date; limit?: number; client?: AstraCallsClient; typingPause?: boolean } = {}): Promise<NurtureRunResult> {
+/** Quantos leads recebem mensagem por rodada (1 rodada por minuto). Padrão 1. */
+function maxSendsPerTick() {
+  const value = Number(process.env.WHATSAPP_MAX_PER_MINUTE ?? 1);
+  return Number.isFinite(value) && value >= 1 ? Math.floor(value) : 1;
+}
+
+/** Erro de sessão do AstraCalls (número desconectado/não pareado): não é culpa do lead. */
+export function isSessionDownError(error: unknown) {
+  if (!(error instanceof AstraCallsError)) return false;
+  return error.status === 503 || /not paired|not connected|disconnected|não pareado|desconectad/i.test(error.message);
+}
+
+const SESSION_DOWN_PREFIX = "AstraCalls 503";
+
+/**
+ * Sequências marcadas como "failed" porque o número caiu (erro 503 / não pareado) voltam para a fila,
+ * no passo em que pararam. Se o número ainda estiver fora, a primeira tentativa da rodada detecta e
+ * adia todo mundo sem gastar tentativas.
+ */
+async function recoverSessionFailures(db: Db, now: Date) {
+  const { data } = await db.from(TABLE)
+    .update({ status: "active", attempts: 0, last_error: null, next_run_at: now.toISOString(), processing_until: null, updated_at: now.toISOString() })
+    .eq("status", "failed").like("last_error", `${SESSION_DOWN_PREFIX}%`)
+    .select("id");
+  return data?.length ?? 0;
+}
+
+async function alertSessionDown(db: Db, userId: string, now: Date) {
+  const day = startOfLocalDay(now).toISOString().slice(0, 10);
+  await persistOperationalAlert(db, {
+    ownerUserId: userId,
+    roles: ["admin"],
+    eventId: `whatsapp-session-down:${day}`,
+    source: "whatsapp_nurture",
+    title: "WhatsApp desconectado no AstraCalls",
+    body: "As mensagens do Guia do Impulsionar estão paradas até o número ser reconectado (Reativar + QR no AstraCalls).",
+    actionUrl: "/crm",
+  }).catch(() => undefined);
+}
+
+export async function runWhatsappNurture(db: Db, options: { now?: Date; limit?: number; maxSends?: number; client?: AstraCallsClient; typingPause?: boolean } = {}): Promise<NurtureRunResult> {
   const now = options.now ?? new Date();
   const result: NurtureRunResult = { enabled: nurtureEnabled(), released: 0, processed: 0, sent: 0, failed: 0, invalid: 0, postponed: 0 };
   if (!result.enabled) return result;
@@ -242,21 +286,41 @@ export async function runWhatsappNurture(db: Db, options: { now?: Date; limit?: 
 
   result.released = await releaseBacklog(db, now, restricted);
 
+  result.recovered = await recoverSessionFailures(db, now);
+
+  // Prioridade: PDF de quem acabou de chegar (passo 0), depois a pergunta (1), por último o acompanhamento (2).
   const { data: due, error } = await db.from(TABLE)
     .select("id,user_id,sequence_key,origin,lead_id,name,phone,jid,lid,status,step,attempts,started_at")
     .eq("status", "active").lte("next_run_at", now.toISOString())
-    .order("next_run_at").limit(options.limit ?? 8);
+    .order("step").order("next_run_at").limit(options.limit ?? 20);
   if (error) throw new Error(error.message);
 
+  const maxSends = options.maxSends ?? maxSendsPerTick();
+  let sends = 0;
   for (const row of (due ?? []) as SequenceRow[]) {
+    if (sends >= maxSends) break;
     if (!(await claimSequence(db, row.id))) continue;
     result.processed += 1;
     try {
       const outcome = await processSequence(db, client, row, now, restricted, options.typingPause !== false);
       result[outcome] += 1;
+      if (outcome !== "postponed") sends += 1;
     } catch (failure) {
-      const attempts = (Number(row.attempts) || 0) + 1;
       const message = failure instanceof AstraCallsError ? `AstraCalls ${failure.status}: ${failure.message}` : failure instanceof Error ? failure.message : "Falha no envio";
+      if (isSessionDownError(failure)) {
+        // Número fora do ar: adia sem contar tentativa e encerra a rodada.
+        await db.from(TABLE).update({
+          last_error: message.slice(0, 500),
+          next_run_at: new Date(Date.now() + 5 * 60_000).toISOString(),
+          processing_until: null,
+          updated_at: new Date().toISOString(),
+        }).eq("id", row.id);
+        result.sessionDown = true;
+        result.postponed += 1;
+        await alertSessionDown(db, row.user_id, now);
+        break;
+      }
+      const attempts = (Number(row.attempts) || 0) + 1;
       await db.from("whatsapp_lead_messages").update({ error: message.slice(0, 500) }).eq("sequence_id", row.id).eq("step", row.step);
       await db.from(TABLE).update({
         attempts,
@@ -267,6 +331,7 @@ export async function runWhatsappNurture(db: Db, options: { now?: Date; limit?: 
         updated_at: new Date().toISOString(),
       }).eq("id", row.id);
       result.failed += 1;
+      sends += 1;
     }
   }
 

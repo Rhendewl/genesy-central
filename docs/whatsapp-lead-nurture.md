@@ -15,6 +15,8 @@ Lead que preenche o formulário do **Guia do Impulsionar** (`genesycompany.com/i
 - Horário de envio: todos os dias, inclusive domingo, 9h às 19h (Fortaleza). O PDF do lead novo sai a qualquer hora, porque é resposta ao formulário.
 - Um número recebe a sequência uma vez só por material (`user_id + sequence_key + DDD + 8 últimos dígitos`).
 - Antes do primeiro envio o número é conferido em `/contacts/check`; número fora do WhatsApp vira `invalid`.
+- Ritmo: no máximo `WHATSAPP_MAX_PER_MINUTE` leads por minuto (padrão 1), com prioridade para o PDF (passo 0), depois a pergunta (1) e por último o acompanhamento (2).
+- Número desconectado (AstraCalls `503` / "not paired"): a rodada para na primeira falha, adia 5 min sem gastar tentativa e avisa os admins (uma vez por dia). Sequências que tinham virado `failed` por esse erro voltam sozinhas para a fila.
 - Envio idempotente: o id da mensagem (`X-Message-ID`) é gerado e gravado antes do envio, então uma nova tentativa não duplica. Até 5 tentativas (2, 4, 8, 16 min), depois `failed`.
 
 ## Leads antigos
@@ -61,6 +63,7 @@ Para pausar os antigos: `WHATSAPP_BACKLOG_DAILY_LIMIT=0`. Para tirar alguém da 
 | `ASTRACALLS_WEBHOOK_SECRET` | segredo aleatório (assina o webhook) |
 | `WHATSAPP_NURTURE_ENABLED` | `true` liga; qualquer outro valor desliga tudo |
 | `WHATSAPP_BACKLOG_DAILY_LIMIT` | opcional, padrão 25 |
+| `WHATSAPP_MAX_PER_MINUTE` | opcional, quantos leads recebem mensagem por rodada (1 rodada por minuto), padrão 1 |
 | `WHATSAPP_BACKLOG_GAP_MINUTES` | opcional, intervalo entre leads antigos em minutos, padrão `9-16` |
 
 - Migration: `supabase/migrations/20261128160000_whatsapp_lead_nurture.sql` (tabelas, funções de telefone e cron `whatsapp-nurture-tick` a cada minuto via `pg_cron`/`pg_net`, mesmo segredo do Vault dos outros workers).
