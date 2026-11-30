@@ -53,6 +53,11 @@ class Query implements PromiseLike<{ data: any; error: any; count?: number | nul
   lte(column: string, value: any) { this.filters.push(row => read(row, column) !== null && read(row, column) <= value); return this; }
   gt(column: string, value: any) { this.filters.push(row => read(row, column) !== null && read(row, column) > value); return this; }
   gte(column: string, value: any) { this.filters.push(row => read(row, column) !== null && read(row, column) >= value); return this; }
+  like(column: string, pattern: string) {
+    const regex = new RegExp(`^${pattern.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/%/g, ".*").replace(/_/g, ".")}$`);
+    this.filters.push(row => typeof read(row, column) === "string" && regex.test(read(row, column) as string));
+    return this;
+  }
   is(column: string, value: unknown) { this.filters.push(row => (read(row, column) ?? null) === value); return this; }
   not(column: string, operator: string, value: unknown) {
     if (operator === "is") this.filters.push(row => (read(row, column) ?? null) !== value);
