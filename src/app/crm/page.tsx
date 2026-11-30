@@ -4,7 +4,7 @@ import { LeadRoulettes } from "@/components/crm/admin/LeadRoulettes";
 import { useSegmentIndicator } from "@/components/ui/useSegmentIndicator";
 import { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { ClipboardList, LayoutGrid, BarChart2, Settings2, Bell, Zap, FileBarChart, Target } from "lucide-react";
+import { ClipboardList, LayoutGrid, BarChart2, Settings2, Bell, Zap, FileBarChart, Target, FerrisWheel } from "lucide-react";
 import { MetaLeadForms } from "@/components/marketing/MetaLeadForms";
 import "@/components/crm/crm-mobile.css";
 import { CrmMobileNavigation } from "@/components/crm/CrmMobileNavigation";
@@ -36,7 +36,7 @@ const TABS: { id: TabId; label: string; icon: React.ReactNode }[] = [
   { id: "pipelines",     label: "Pipelines",    icon: <Settings2  size={15} /> },
   { id: "notificacoes",  label: "Notificações", icon: <Bell       size={15} /> },
   { id: "formularios-meta", label: "Formulários Meta", icon: <ClipboardList size={15} /> },
-  { id: "roletas", label: "Roletas", icon: <Settings2 size={15} /> },
+  { id: "roletas", label: "Roletas", icon: <FerrisWheel size={15} /> },
   { id: "automacoes",    label: "Automações",   icon: <Zap        size={15} /> },
 ];
 
