@@ -3,10 +3,14 @@
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useGideonContexto } from "@/store/gideon-contexto";
 import {
-  ArrowDownRight, ArrowUpRight, Ban, Check, Clock3, Copy, ExternalLink, Eye, Globe2, Image as ImageIcon, Monitor, MousePointerClick, Pencil, Plus, Power, Radio,
+  ArrowDownRight, ArrowUpRight, Ban, CalendarDays, Check, Clock3, Copy, ExternalLink, Eye, Globe2, Image as ImageIcon, Monitor, MousePointerClick, Pencil, Plus, Power, Radio,
   RefreshCw, Server, Settings2, Smartphone, Tablet, Trash2, TrendingUp, Upload, UserRound, Users, X,
 } from "lucide-react";
 import { toast } from "sonner";
+import { Popover } from "@base-ui/react/popover";
+import { PeriodCalendarPanel } from "@/components/financeiro/FinancialPeriodPicker";
+import { periodDays, periodLabel } from "@/lib/financeiro/period";
+import "@/components/financeiro/financial-workspace.css";
 
 /* ─────────────────────────── Tipos ─────────────────────────── */
 
@@ -537,22 +541,47 @@ function OgImageDialog({ site, name, domain, current, onClose, onSaved }: { site
 
 const PERIODS = [{ days: 7, text: "7 dias" }, { days: 30, text: "30 dias" }, { days: 90, text: "90 dias" }];
 
-function PeriodSwitch({ value, onChange }: { value: number; onChange: (days: number) => void }) {
-  const buttons = useRef<Array<HTMLButtonElement | null>>([]);
+/** Período do painel: atalho (últimos N dias) ou dias exatos escolhidos no calendário. */
+type SitePeriod = { days: number } | { from: string; to: string };
+const isRange = (period: SitePeriod): period is { from: string; to: string } => "from" in period;
+const periodDaysOf = (period: SitePeriod) => isRange(period) ? periodDays({ start: period.from, end: period.to }) : period.days;
+
+function PeriodSwitch({ value, onChange }: { value: SitePeriod; onChange: (period: SitePeriod) => void }) {
+  const buttons = useRef<Array<HTMLElement | null>>([]);
   const [pill, setPill] = useState<{ left: number; width: number } | null>(null);
+  const [open, setOpen] = useState(false);
+  const custom = isRange(value);
+  const label = custom ? periodLabel({ preset: "custom", start: value.from, end: value.to }) : "";
+  const activeIndex = custom ? PERIODS.length : PERIODS.findIndex(period => period.days === value.days);
   useLayoutEffect(() => {
     const measure = () => {
-      const element = buttons.current[PERIODS.findIndex(period => period.days === value)];
+      const element = buttons.current[activeIndex];
       if (element) setPill({ left: element.offsetLeft, width: element.offsetWidth });
     };
     measure();
     window.addEventListener("resize", measure);
     return () => window.removeEventListener("resize", measure);
-  }, [value]);
+  }, [activeIndex, label]);
+  const textColor = (active: boolean) => ({ color: active ? "#0b0b0c" : "var(--text-subtitle)" });
   return <div className="relative flex h-11 shrink-0 items-center rounded-xl border p-1" style={{ borderColor: "var(--border-card-hover)", background: "var(--hover)" }} role="group" aria-label="Período">
     {pill && <span aria-hidden className="absolute bottom-1 top-1 rounded-lg transition-all duration-300 ease-out" style={{ left: pill.left, width: pill.width, background: "linear-gradient(180deg,#ffffff,#e6e9ed)", boxShadow: "0 4px 16px rgba(0,0,0,.22), inset 0 1px 0 rgba(255,255,255,.9)" }} />}
-    {PERIODS.map((period, index) => <button key={period.days} ref={element => { buttons.current[index] = element; }} type="button" aria-pressed={value === period.days} onClick={() => onChange(period.days)}
-      className="relative z-10 h-full rounded-lg px-3.5 text-xs font-semibold transition-colors duration-300" style={{ color: value === period.days ? "#0b0b0c" : "var(--text-subtitle)" }}>{period.text}</button>)}
+    {PERIODS.map((period, index) => <button key={period.days} ref={element => { buttons.current[index] = element; }} type="button" aria-pressed={!custom && value.days === period.days} onClick={() => onChange({ days: period.days })}
+      className="relative z-10 h-full rounded-lg px-3.5 text-xs font-semibold transition-colors duration-300" style={textColor(!custom && value.days === period.days)}>{period.text}</button>)}
+    <Popover.Root open={open} onOpenChange={setOpen}>
+      <Popover.Trigger ref={(element: HTMLElement | null) => { buttons.current[PERIODS.length] = element; }} aria-pressed={custom}
+        aria-label={custom ? `Período personalizado: ${label}` : "Escolher dias exatos"} title="Escolher mês ou dias exatos"
+        className="relative z-10 flex h-full items-center gap-1.5 rounded-lg px-3 text-xs font-semibold transition-colors duration-300" style={textColor(custom)}>
+        <CalendarDays size={15} aria-hidden="true" />
+        {custom && <span className="max-w-[150px] truncate sm:max-w-[190px]">{label}</span>}
+      </Popover.Trigger>
+      <Popover.Portal>
+        <Popover.Positioner sideOffset={10} align="end" className="app-date-positioner">
+          <Popover.Popup className="fin-period-popup" aria-label="Escolher período">
+            <PeriodCalendarPanel start={custom ? value.from : null} end={custom ? value.to : null} onPick={(from, to) => { onChange({ from, to }); setOpen(false); }} />
+          </Popover.Popup>
+        </Popover.Positioner>
+      </Popover.Portal>
+    </Popover.Root>
   </div>;
 }
 
@@ -563,7 +592,8 @@ export function SiteAnalyticsDashboard() {
   const [site, setSite] = useState("genesycompany");
   const [canManageSites, setCanManageSites] = useState(false);
   const [creating, setCreating] = useState(false);
-  const [days, setDays] = useState(30);
+  const [period, setPeriod] = useState<SitePeriod>({ days: 30 });
+  const days = periodDaysOf(period);
   const [data, setData] = useState<Overview | null>(null);
   const [config, setConfig] = useState<SettingsPayload | null>(null);
   const [pipelineId, setPipelineId] = useState("");
@@ -603,13 +633,14 @@ export function SiteAnalyticsDashboard() {
   async function load() {
     setLoading(true);
     const query = `site=${encodeURIComponent(site)}`;
-    const [overviewRes, settingsRes] = await Promise.all([fetch(`/api/site-analytics/overview?days=${days}&${query}`), fetch(`/api/site-analytics/settings?${query}`)]);
+    const [overviewRes, settingsRes] = await Promise.all([fetch(`/api/site-analytics/overview?${isRange(period) ? `from=${period.from}&to=${period.to}` : `days=${period.days}`}&${query}`), fetch(`/api/site-analytics/settings?${query}`)]);
     const overview = await overviewRes.json(); const settings = await settingsRes.json();
     if (!overviewRes.ok || !settingsRes.ok) toast.error(overview.error ?? settings.error ?? "Não foi possível carregar os dados");
     else { setData(overview); setConfig(settings); setPipelineId(settings.settings?.crm_pipeline_id ?? ""); setStageId(settings.settings?.crm_stage_id ?? ""); setDealValue(String(Number(settings.settings?.deal_value ?? 0) || "")); }
     setLoading(false);
   }
-  useEffect(() => { void load(); }, [days, site]); // eslint-disable-line react-hooks/exhaustive-deps
+  const periodKey = isRange(period) ? `${period.from}:${period.to}` : String(period.days);
+  useEffect(() => { void load(); }, [periodKey, site]); // eslint-disable-line react-hooks/exhaustive-deps
 
   async function saveSettings() {
     setSaving(true);
@@ -704,7 +735,7 @@ export function SiteAnalyticsDashboard() {
             className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl border transition ${isActive ? "hover:bg-rose-500/10 hover:text-rose-400" : "border-emerald-500/40 bg-emerald-500/10 text-emerald-400"}`} style={isActive ? { borderColor: "var(--border-card-hover)", color: "var(--text-subtitle)" } : undefined}><Power size={16} /></button>}
         </div>}
       </div>
-      <div className="flex items-center"><PeriodSwitch value={days} onChange={setDays} /></div>
+      <div className="flex items-center"><PeriodSwitch value={period} onChange={setPeriod} /></div>
     </div>
 
     <div className="grid grid-cols-2 gap-3 xl:grid-cols-3">
@@ -716,7 +747,7 @@ export function SiteAnalyticsDashboard() {
       <Kpi icon={<RefreshCw size={16} />} name="No CRM" value={`${nf(synced)}/${nf(data.leads.length)}`} detail="leads sincronizados" color="#34d399"
         delta={data.leads.length ? <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${synced === data.leads.length ? "bg-emerald-500/10 text-emerald-400" : "bg-amber-500/10 text-amber-400"}`}>{synced === data.leads.length ? "tudo sincronizado" : `${data.leads.length - synced} pendente(s)`}</span> : undefined} />
     </div>
-    <p className="-mt-2 text-[11px]" style={{ color: "var(--text-muted)" }}>Variação comparada aos {days} dias anteriores.</p>
+    <p className="-mt-2 text-[11px]" style={{ color: "var(--text-muted)" }}>{isRange(period) ? `Variação comparada aos ${days} ${days === 1 ? "dia anterior" : "dias anteriores"} ao período escolhido.` : `Variação comparada aos ${days} dias anteriores.`}</p>
 
     <div className="grid gap-4 xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
       <Card heading="Evolução dos acessos" subtitle="Toque nas legendas para mostrar ou esconder cada linha; passe o mouse para ver o dia." icon={<TrendingUp size={16} />}><TimelineChart rows={timeline} /></Card>
