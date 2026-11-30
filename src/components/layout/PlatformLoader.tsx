@@ -2,6 +2,7 @@
 
 import dynamic from "next/dynamic";
 import { usePathname } from "next/navigation";
+import { useIsMembrosSurface } from "@/components/membros/useIsMembrosSurface";
 
 const PlatformLoaderVisual = dynamic(
   () => import("./PlatformLoaderVisual").then(module => module.PlatformLoaderVisual),
@@ -10,7 +11,8 @@ const PlatformLoaderVisual = dynamic(
 
 export function PlatformLoader() {
   const pathname = usePathname();
-  const isPublicPage = ["/simular/", "/form/", "/agendar/", "/analise-comercial/", "/coleta/"].some((prefix) => pathname?.startsWith(prefix));
+  const isMembros = useIsMembrosSurface();
+  const isPublicPage = isMembros || ["/simular/", "/form/", "/agendar/", "/analise-comercial/", "/coleta/"].some((prefix) => pathname?.startsWith(prefix));
   if (isPublicPage) return null;
   return <PlatformLoaderVisual />;
 }

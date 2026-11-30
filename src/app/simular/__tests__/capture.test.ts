@@ -6,7 +6,7 @@ import PublicCalculator from '../[slug]/page';
 import { AuthLayout } from '@/components/layout/AuthLayout';
 import { Providers } from '@/components/layout/Providers';
 const mocks=vi.hoisted(()=>({fetch:vi.fn(),path:'/simular/public-link'}));
-vi.mock('next/navigation',()=>({useParams:()=>({slug:'public-link'}),usePathname:()=>mocks.path}));
+vi.mock('next/navigation',()=>({useParams:()=>({slug:'public-link'}),usePathname:()=>mocks.path,useSelectedLayoutSegments:()=>[]}));
 vi.mock('next/dynamic',()=>({default:()=>({children,publicMode}:{children?:React.ReactNode;publicMode?:boolean})=>React.createElement('div',{'data-testid':publicMode?'public-calculator':'internal-provider'},children)}));
 vi.mock('next/image',()=>({default:(props:React.ImgHTMLAttributes<HTMLImageElement>)=>React.createElement('img',props)}));
 vi.mock('sonner',()=>({Toaster:()=>null}));
