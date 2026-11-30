@@ -128,8 +128,9 @@ export function LeadRoulettes() {
       const pending = queues.reduce((sum, q) => sum + pendingOf(q.id), 0);
       const active = queues.filter(q => q.enabled).length;
       return <button key={g.id} type="button" onClick={() => { setOpenGroup(g.id); setError(""); setMessage(""); }}
-        className="group relative overflow-hidden rounded-2xl border border-[var(--glass-border)] bg-[var(--glass-bg-soft)] p-5 text-left transition-all hover:-translate-y-0.5 hover:border-[var(--primary)] hover:shadow-lg">
-        <span className="pointer-events-none absolute -right-10 -top-10 h-32 w-32 rounded-full opacity-20 blur-2xl" style={{ background: colorOf(g.name) }} />
+        className="group relative isolate overflow-hidden rounded-2xl border border-[var(--glass-border)] bg-[var(--glass-bg-soft)] p-5 text-left transition-all hover:-translate-y-0.5 hover:border-[var(--primary)] hover:shadow-lg">
+        {/* Brilho do canto em degradê (sem filter: blur, que vazava a quina arredondada) */}
+        <span className="pointer-events-none absolute -right-16 -top-16 -z-10 h-48 w-48 opacity-25" style={{ background: `radial-gradient(circle at center, ${colorOf(g.name)} 0%, transparent 65%)` }} />
         <div className="flex items-start justify-between gap-3">
           <span className="grid h-11 w-11 place-items-center rounded-2xl text-white" style={{ background: colorOf(g.name) }}><Shuffle size={20} /></span>
           <span className={`rounded-full px-2.5 py-1 text-[10px] font-semibold ${active ? "bg-emerald-500/15 text-emerald-400" : "bg-[var(--hover)] text-[var(--muted-foreground)]"}`}>{active ? `${active} fila${active > 1 ? "s" : ""} ativa${active > 1 ? "s" : ""}` : "Sem filas ativas"}</span>
