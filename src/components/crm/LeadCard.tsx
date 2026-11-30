@@ -75,19 +75,21 @@ export function LeadCard({ lead, isDragOverlay = false, onEdit, activity }: Lead
         touchAction: isDragOverlay ? "none" : "pan-x pan-y",
       }}
     >
-      {/* Header: nome + origem */}
-      <div className="flex items-start justify-between gap-2">
-        <p className="text-sm font-semibold leading-snug" style={{ color: "var(--text-card-primary)" }}>
-          {lead.name}
-        </p>
+      {/* Header: origem em cima (uma linha, cortada se for longa) e o nome com a largura toda do card.
+          Lado a lado, uma origem longa espremia o nome numa coluna de poucas letras. */}
+      <div className="flex min-w-0 flex-col items-start gap-1">
         {(origin || lead.source) && (
           <span
-            className="shrink-0 rounded-full px-1.5 py-0.5 text-[9px] font-bold leading-none uppercase tracking-wide"
+            className="inline-block max-w-full truncate rounded-full px-1.5 py-0.5 text-[9px] font-bold leading-none uppercase tracking-wide"
             style={origin ? semanticChipStyle(origin.color) : { background: "var(--hover)", color: "var(--text-card-subtle)", border: "1px solid var(--border)" }}
+            title={origin?.name ?? lead.source.replaceAll("_", " ")}
           >
             {origin?.name ?? lead.source.replaceAll("_", " ")}
           </span>
         )}
+        <p className="w-full min-w-0 break-words text-sm font-semibold leading-snug" style={{ color: "var(--text-card-primary)" }}>
+          {lead.name}
+        </p>
       </div>
 
       {/* Badge: IG (Índice Genesy) — média de IQ/IE, resumo pro card.
