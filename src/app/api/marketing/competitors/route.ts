@@ -4,7 +4,7 @@ import { createAdminSupabaseClient } from "@/lib/supabase-admin";
 import { getMarketingServerContext, apiError } from "@/lib/marketing/server";
 import { assertMarketingAccess } from "@/lib/marketing/instagram-access";
 import { discoveryIssue } from "@/lib/marketing/discovery-error";
-import { discoveryReady } from "@/lib/marketing/competitor-discovery";
+import { discoveryStatus } from "@/lib/marketing/competitor-discovery";
 import {
   competitorUsernameInput,
   rankPosts,
@@ -36,7 +36,7 @@ export async function GET(req: NextRequest) {
     if (![30, 60, 90].includes(days))
       throw Object.assign(new Error("Período inválido"), { status: 400 });
     const since = new Date(Date.now() - days * 86400000).toISOString();
-    const [profiles, posts] = await Promise.all([
+    const [profiles, posts, discovery] = await Promise.all([
       db
         .from("marketing_competitors")
         .select("*")
@@ -49,6 +49,8 @@ export async function GET(req: NextRequest) {
         .gte("published_at", since)
         .order("published_at", { ascending: false })
         .limit(1000),
+      // Tabela de conexões é só do servidor: lida com service_role após validar a sessão.
+      discoveryStatus(createAdminSupabaseClient(), ctx.organizationId),
     ]);
     for (const r of [profiles, posts])
       if (r.error) throw new Error(r.error.message);
@@ -88,7 +90,8 @@ export async function GET(req: NextRequest) {
         history,
         truncated: posts.data?.length === 1000,
         isAdmin: ctx.isAdmin,
-        configured: discoveryReady(ctx.organizationId),
+        configured: discovery.configured,
+        discovery,
       },
       { headers: { "Cache-Control": "private, no-store" } },
     );
@@ -111,9 +114,30 @@ export async function POST(req: NextRequest) {
         status: 413,
       });
     const body = await req.json().catch(() => null);
-    if (!body || !["add", "sync", "toggle", "delete"].includes(body.action))
+    if (!body || !["add", "sync", "toggle", "delete", "disconnect"].includes(body.action))
       throw Object.assign(new Error("Ação inválida"), { status: 400 });
     const db = createAdminSupabaseClient();
+    if (body.action === "disconnect") {
+      if (typeof body.id !== "string" || !/^[0-9a-f-]{36}$/i.test(body.id))
+        throw Object.assign(new Error("Conexão inválida"), { status: 400 });
+      // Remove todas as contas que compartilham o mesmo login, para não sobrar token órfão.
+      const { data: target, error: findError } = await db
+        .from("marketing_discovery_connections")
+        .select("encrypted_access_token")
+        .eq("organization_id", ctx.organizationId)
+        .eq("id", body.id)
+        .maybeSingle();
+      if (findError) throw new Error("Não foi possível desconectar a conta.");
+      if (!target)
+        throw Object.assign(new Error("Conexão não encontrada"), { status: 404 });
+      const removed = await db
+        .from("marketing_discovery_connections")
+        .delete()
+        .eq("organization_id", ctx.organizationId)
+        .eq("encrypted_access_token", target.encrypted_access_token);
+      if (removed.error) throw new Error("Não foi possível desconectar a conta.");
+      return NextResponse.json({ success: true });
+    }
     if (body.action === "add") {
       const username = competitorUsernameInput(body.username);
       const { data:created,error } = await db.from("marketing_competitors")

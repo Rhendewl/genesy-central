@@ -4,7 +4,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 const m = vi.hoisted(() => ({ discover: vi.fn(), config: vi.fn() }));
 vi.mock("../competitor-discovery", () => ({
   discover: m.discover,
-  discoveryConfig: m.config,
+  resolveDiscoveryCredentials: m.config,
 }));
 import { syncCompetitor } from "../competitor-sync";
 function database(
@@ -30,6 +30,7 @@ function database(
 beforeEach(() => {
   vi.clearAllMocks();
   m.discover.mockResolvedValue({ instagram_id: "9", posts: [{ id: "1" }] });
+  m.config.mockResolvedValue({ token: "secret", userId: "1", version: "v25.0", source: "server" });
 });
 describe("Daily synchronization", () => {
   it("does not call Meta when an atomic claim fails", async () => {
@@ -83,5 +84,28 @@ describe("Daily synchronization", () => {
     expect(chain.update).toHaveBeenLastCalledWith({
       sync_error: expect.not.stringContaining("secret"),
     });
+  });
+  it("uses the connected account and records its use without touching legacy credentials", async () => {
+    const { db, chain } = database();
+    const credentials = { token: "t", userId: "77", version: "v25.0", source: "connection", connectionId: "conn" };
+    m.config.mockResolvedValue(credentials);
+    await syncCompetitor(db as unknown as SupabaseClient, "org", "id");
+    expect(m.discover).toHaveBeenCalledWith("org", "target", credentials);
+    expect(db.from).toHaveBeenCalledWith("marketing_discovery_connections");
+    expect(chain.update).toHaveBeenLastCalledWith({ last_used_at: expect.any(String), last_error: null });
+  });
+  it("flags a refused connection so the page asks for reconnection", async () => {
+    const { db, chain } = database();
+    const { DiscoveryError } = await import("../discovery-error");
+    m.config.mockResolvedValue({ token: "t", userId: "77", version: "v25.0", source: "connection", connectionId: "conn" });
+    m.discover.mockRejectedValue(new DiscoveryError("Reconecte a conta", 503, "credentials", 190));
+    await expect(syncCompetitor(db as unknown as SupabaseClient, "org", "id")).rejects.toMatchObject({ kind: "credentials" });
+    expect(chain.update).toHaveBeenCalledWith(expect.objectContaining({ status: "error", last_error: "Reconecte a conta" }));
+  });
+  it("does not call Meta when no credential is available", async () => {
+    const { db } = database();
+    m.config.mockRejectedValue(Object.assign(new Error("Conecte uma conta"), { status: 503 }));
+    await expect(syncCompetitor(db as unknown as SupabaseClient, "org", "id")).rejects.toMatchObject({ status: 503 });
+    expect(m.discover).not.toHaveBeenCalled();
   });
 });

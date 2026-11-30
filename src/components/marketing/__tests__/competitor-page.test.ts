@@ -31,7 +31,7 @@ it("shows honest configuration and empty states without fictitious data", async 
     vi.fn().mockResolvedValue(new Response(JSON.stringify(empty))),
   );
   await act(async () => root.render(createElement(Page)));
-  expect(host.textContent).toContain("Conexão Business Discovery pendente");
+  expect(host.textContent).toContain("Conecte uma conta do Instagram para consultar concorrentes");
   expect(host.textContent).toContain("Seu radar começa com um perfil");
   expect(host.querySelector("table")).toBeNull();
   expect(host.textContent).not.toContain("Análise com IA");
@@ -136,4 +136,32 @@ it("keeps registration and first collection explicit and preserves the new profi
  const input=document.querySelector<HTMLInputElement>('#competitor-username')!;await act(async()=>{Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,"value")!.set!.call(input,"https://www.instagram.com/perfil_novo/");input.dispatchEvent(new Event("input",{bubbles:true}));});
  expect(document.body.textContent).toContain("@perfil_novo");const submit=document.querySelector<HTMLButtonElement>('.radar-add-dialog button[type=submit]')!;expect(submit.textContent).toContain("Adicionar e coletar");await act(async()=>submit.click());
  const call=fetcher.mock.calls.find(c=>c[1]?.method==="POST")!;expect(JSON.parse(call[1].body)).toMatchObject({action:"add",collect:true,username:"https://www.instagram.com/perfil_novo/"});expect(host.textContent).toContain("Perfil cadastrado. Perfil indisponível");expect(host.textContent).toContain("Analisando @perfil_novo");expect(host.querySelector<HTMLButtonElement>('.radar-collect')?.disabled).toBe(true);
+});
+const account={id:"11111111-1111-1111-1111-111111111111",username:"lancastermatos",name:null,profile_picture_url:null,status:"connected",last_error:null,expired:false,last_used_at:null};
+it("offers the Meta login to admins when the server supports it", async () => {
+  vi.stubGlobal("fetch",vi.fn().mockResolvedValue(new Response(JSON.stringify({...empty,discovery:{configured:false,source:null,loginAvailable:true,account:null}}))));
+  await act(async () => root.render(createElement(Page)));
+  const link=host.querySelector('a[href="/api/marketing/competitors/connect"]');
+  expect(link?.textContent).toContain("Conectar conta");
+  expect(host.textContent).toContain("não precisa de Página");
+});
+it("shows the connected account with switch and disconnect actions", async () => {
+  vi.stubGlobal("fetch",vi.fn().mockResolvedValue(new Response(JSON.stringify({...empty,configured:true,discovery:{configured:true,source:"connection",loginAvailable:true,account}}))));
+  await act(async () => root.render(createElement(Page)));
+  expect(host.textContent).toContain("consultas via @lancastermatos");
+  expect(host.textContent).toContain("Trocar conta");
+  expect(host.textContent).toContain("Desconectar");
+});
+it("asks to reconnect when the saved access was refused", async () => {
+  vi.stubGlobal("fetch",vi.fn().mockResolvedValue(new Response(JSON.stringify({...empty,discovery:{configured:false,source:null,loginAvailable:true,account:{...account,status:"error",last_error:"A credencial expirou."}}}))));
+  await act(async () => root.render(createElement(Page)));
+  expect(host.textContent).toContain("Reconecte @lancastermatos");
+  expect(host.textContent).toContain("A credencial expirou.");
+  expect(host.querySelector('a[href="/api/marketing/competitors/connect"]')?.textContent).toContain("Reconectar");
+});
+it("does not offer the Meta login to read-only members", async () => {
+  vi.stubGlobal("fetch",vi.fn().mockResolvedValue(new Response(JSON.stringify({...empty,isAdmin:false,discovery:{configured:false,source:null,loginAvailable:true,account:null}}))));
+  await act(async () => root.render(createElement(Page)));
+  expect(host.querySelector('a[href="/api/marketing/competitors/connect"]')).toBeNull();
+  expect(host.textContent).toContain("Peça a um administrador");
 });
