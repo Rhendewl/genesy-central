@@ -15,7 +15,7 @@ import { GideonOrb } from "./GideonOrb";
 import { GideonEtapasReview } from "./GideonEtapasReview";
 import { GideonChat } from "./GideonChat";
 import { useGideonChat } from "@/hooks/useGideonChat";
-import { chaveContexto, useGideonContextoStore } from "@/store/gideon-contexto";
+import { chaveConvite, useGideonContextoStore } from "@/store/gideon-contexto";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // GideonLauncher
@@ -68,15 +68,17 @@ export function GideonLauncher() {
   return <GideonLauncherInner />;
 }
 
-/** Mostra o convite uma vez por dia para cada tela/período. */
-function conviteJaVisto(chave: string) {
+// Convite "Posso ler esses dados": aparece toda vez que a pessoa entra numa tela com dados.
+// Só deixa de aparecer naquela tela, até o dia seguinte, se ela fechar no X.
+function chaveDispensa(chave: string) {
   const dia = new Date().toLocaleDateString("en-CA", { timeZone: "America/Fortaleza" });
-  try {
-    const k = `gideon:convite:${dia}:${chave}`;
-    if (window.localStorage.getItem(k)) return true;
-    window.localStorage.setItem(k, "1");
-  } catch { /* sem armazenamento: mostra */ }
-  return false;
+  return `gideon:convite-dispensado:${dia}:${chave}`;
+}
+function conviteDispensado(chave: string) {
+  try { return !!window.localStorage.getItem(chaveDispensa(chave)); } catch { return false; }
+}
+function dispensarConvite(chave: string) {
+  try { window.localStorage.setItem(chaveDispensa(chave), "1"); } catch { /* sem armazenamento: só fecha */ }
 }
 
 function GideonLauncherInner() {
@@ -111,14 +113,14 @@ function GideonLauncherInner() {
     if (ultimaDoGideon && totalMensagens > vistoAte.current) setNovidade(true);
   }, [open, totalMensagens, ultimaDoGideon]);
 
-  // Convite "Posso ler esses dados para você": aparece ao entrar numa tela com dados,
-  // uma vez por dia por tela, e some sozinho depois de alguns segundos.
-  const chaveAtual = contexto ? chaveContexto(contexto) : null;
+  // Convite "Posso ler esses dados para você": aparece ao entrar numa tela com dados
+  // (ou trocar de site/conta/pipeline) e some sozinho depois de alguns segundos.
+  const chaveAtual = contexto ? chaveConvite(contexto) : null;
   useEffect(() => {
-    if (!chaveAtual || open) { setConvite(false); return; }
-    if (conviteJaVisto(chaveAtual)) return;
+    setConvite(false);
+    if (!chaveAtual || open || conviteDispensado(chaveAtual)) return;
     const mostrar = window.setTimeout(() => setConvite(true), 1200);
-    const esconder = window.setTimeout(() => setConvite(false), 14_000);
+    const esconder = window.setTimeout(() => setConvite(false), 16_000);
     return () => { window.clearTimeout(mostrar); window.clearTimeout(esconder); };
   }, [chaveAtual, open]);
 
@@ -226,8 +228,8 @@ function GideonLauncherInner() {
                 role="button"
                 tabIndex={0}
                 aria-label="Dispensar"
-                onClick={e => { e.stopPropagation(); setConvite(false); }}
-                onKeyDown={e => { if (e.key === "Enter") { e.stopPropagation(); setConvite(false); } }}
+                onClick={e => { e.stopPropagation(); setConvite(false); if (chaveAtual) dispensarConvite(chaveAtual); }}
+                onKeyDown={e => { if (e.key === "Enter") { e.stopPropagation(); setConvite(false); if (chaveAtual) dispensarConvite(chaveAtual); } }}
                 className="flex h-5 w-5 flex-none items-center justify-center rounded-full"
                 style={{ color: "var(--muted-foreground)" }}
               >
@@ -270,8 +272,8 @@ function GideonLauncherInner() {
               transition={{ type: "spring", stiffness: 420, damping: 36 }}
               className="fixed inset-x-3 bottom-[calc(env(safe-area-inset-bottom,0px)+12px)] z-[97] mx-auto flex h-[min(82dvh,720px)] max-w-[480px] flex-col overflow-hidden rounded-3xl outline-none sm:inset-x-auto sm:bottom-[108px] sm:right-8 sm:mx-0 sm:h-[min(660px,calc(100dvh-140px))] sm:w-[420px]"
               style={{
-                background: escuro ? "linear-gradient(155deg, rgba(42,42,44,0.88) 0%, rgba(20,20,21,0.91) 45%, rgba(4,4,4,0.94) 100%)" : "var(--bg-modal)",
-                backdropFilter: "blur(28px) saturate(170%)",
+                background: escuro ? "linear-gradient(155deg, rgba(42,42,44,0.70) 0%, rgba(20,20,21,0.73) 45%, rgba(4,4,4,0.75) 100%)" : "var(--bg-modal)",
+                backdropFilter: "blur(32px) saturate(170%)",
                 WebkitBackdropFilter: "blur(28px) saturate(170%)",
                 boxShadow: escuro ? "0 24px 64px rgba(0,0,0,0.55)" : "0 24px 64px var(--shadow-modal)",
               }}

@@ -31,6 +31,13 @@ export function chaveContexto(c: ContextoLeitura): string {
   return `trafego:${c.conta}:${c.campanha ?? "-"}:${c.dias}`;
 }
 
+/** Chave da tela sem o período: o convite reaparece ao entrar na tela ou trocar de item, não ao mudar o período. */
+export function chaveConvite(c: ContextoLeitura): string {
+  if (c.tela === "site") return `site:${c.site}`;
+  if (c.tela === "crm") return `crm:${[...c.pipelines].sort().join(",") || "todas"}`;
+  return `trafego:${c.conta}:${c.campanha ?? "-"}`;
+}
+
 /** A tela informa o contexto enquanto estiver aberta. Passe null quando ainda não houver dados. */
 export function useGideonContexto(c: ContextoLeitura | null) {
   const definir = useGideonContextoStore(s => s.definir);
