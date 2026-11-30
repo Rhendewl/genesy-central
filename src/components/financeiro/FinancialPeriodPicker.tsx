@@ -16,16 +16,9 @@ const PRESETS = [
 /** Este mês · 7 dias · 15 dias · calendário (mês inteiro ou dias escolhidos), com fundo deslizante. */
 export function FinancialPeriodPicker({ value, onChange }: { value: FinancialPeriod; onChange: (period: FinancialPeriod) => void }) {
   const [open, setOpen] = useState(false);
-  const [mode, setMode] = useState<"mes" | "dias">("mes");
   const seg = useSegmentIndicator({ background: "var(--segment-active-bg)", boxShadow: "var(--segment-active-shadow)" }, { activeSelector: '[aria-pressed="true"]' });
-  const modeSeg = useSegmentIndicator({ background: "var(--segment-active-bg)", boxShadow: "var(--segment-active-shadow)" }, { activeSelector: '[aria-pressed="true"]' });
   const custom = value.preset === "custom";
-  const today = localDate(new Date());
-
-  function openChange(next: boolean) {
-    if (next) setMode(custom && !isFullMonth(value) ? "dias" : "mes");
-    setOpen(next);
-  }
+  function openChange(next: boolean) { setOpen(next); }
   function pick(period: FinancialPeriod) { onChange(period); setOpen(false); }
 
   return (
@@ -44,33 +37,55 @@ export function FinancialPeriodPicker({ value, onChange }: { value: FinancialPer
         <Popover.Portal>
           <Popover.Positioner sideOffset={10} align="end" className="app-date-positioner">
             <Popover.Popup className="fin-period-popup" aria-label="Escolher período">
-              <div ref={modeSeg.trackRef} className="fin-period-mode" role="group" aria-label="Tipo de período">
-                {modeSeg.indicator}
-                <button type="button" aria-pressed={mode === "mes"} onClick={() => setMode("mes")}>Mês inteiro</button>
-                <button type="button" aria-pressed={mode === "dias"} onClick={() => setMode("dias")}>Escolher dias</button>
-              </div>
-              {mode === "mes" ? (
-                <DateCalendar
-                  monthOnly
-                  value={isFullMonth(value) ? value.start.slice(0, 7) : ""}
-                  max={today.slice(0, 7)}
-                  onChange={(month) => pick(monthPeriod(Number(month.slice(0, 4)), Number(month.slice(5, 7))))}
-                />
-              ) : (
-                <>
-                  <DateRangeCalendar
-                    immediate
-                    from={custom ? parseDay(value.start) : null}
-                    to={custom ? parseDay(value.end) : null}
-                    onApply={(from, to) => pick(customPeriod(localDate(from), localDate(to)))}
-                  />
-                  <p className="fin-period-help">Clique no primeiro e no último dia. Todos os dias entre eles entram no período.</p>
-                </>
-              )}
+              <PeriodCalendarPanel
+                key={String(open)}
+                start={custom ? value.start : null}
+                end={custom ? value.end : null}
+                onPick={(first, last) => pick(customPeriod(first, last))}
+              />
             </Popover.Popup>
           </Popover.Positioner>
         </Popover.Portal>
       </Popover.Root>
     </div>
+  );
+}
+
+/**
+ * Calendário de período no padrão da plataforma: "Mês inteiro" (escolhe um mês) ou
+ * "Escolher dias" (clique no primeiro e no último dia; os dias entre eles entram no período).
+ * Devolve sempre o primeiro e o último dia (yyyy-MM-dd).
+ */
+export function PeriodCalendarPanel({ start, end, onPick, maxMonth }: { start: string | null; end: string | null; onPick: (start: string, end: string) => void; maxMonth?: string }) {
+  const fullMonth = Boolean(start && end && isFullMonth({ start, end }));
+  const [mode, setMode] = useState<"mes" | "dias">(start && end && !fullMonth ? "dias" : "mes");
+  const modeSeg = useSegmentIndicator({ background: "var(--segment-active-bg)", boxShadow: "var(--segment-active-shadow)" }, { activeSelector: '[aria-pressed="true"]' });
+  const today = localDate(new Date());
+  return (
+    <>
+      <div ref={modeSeg.trackRef} className="fin-period-mode" role="group" aria-label="Tipo de período">
+        {modeSeg.indicator}
+        <button type="button" aria-pressed={mode === "mes"} onClick={() => setMode("mes")}>Mês inteiro</button>
+        <button type="button" aria-pressed={mode === "dias"} onClick={() => setMode("dias")}>Escolher dias</button>
+      </div>
+      {mode === "mes" ? (
+        <DateCalendar
+          monthOnly
+          value={fullMonth && start ? start.slice(0, 7) : ""}
+          max={maxMonth ?? today.slice(0, 7)}
+          onChange={(month) => { const period = monthPeriod(Number(month.slice(0, 4)), Number(month.slice(5, 7))); onPick(period.start, period.end); }}
+        />
+      ) : (
+        <>
+          <DateRangeCalendar
+            immediate
+            from={start ? parseDay(start) : null}
+            to={end ? parseDay(end) : null}
+            onApply={(from, to) => onPick(localDate(from), localDate(to))}
+          />
+          <p className="fin-period-help">Clique no primeiro e no último dia. Todos os dias entre eles entram no período.</p>
+        </>
+      )}
+    </>
   );
 }

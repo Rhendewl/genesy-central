@@ -4,18 +4,37 @@ import { siteAnalyticsContext } from "@/lib/site-analytics-auth";
 import { siteKeyParam } from "@/lib/site-analytics";
 
 const DAY = 86_400_000;
+const TZ = "-03:00";
+const TZ_OFFSET_MS = -3 * 3_600_000;
+const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
 export async function GET(req: NextRequest) {
   const context = await siteAnalyticsContext();
   if (!context) return NextResponse.json({ error: "Não autenticado" }, { status: 401 });
-  const days = Math.min(365, Math.max(1, Number(req.nextUrl.searchParams.get("days") ?? 30)));
-  const since = new Date(Date.now() - days * DAY).toISOString();
+  // Período: ?days=N (últimos N dias) ou ?from=yyyy-MM-dd&to=yyyy-MM-dd (dias exatos, horário de Brasília/Fortaleza, UTC-3).
+  const from = req.nextUrl.searchParams.get("from"), to = req.nextUrl.searchParams.get("to");
+  const custom = Boolean(from && to && ISO_DAY.test(from) && ISO_DAY.test(to));
+  let days: number, sinceMs: number, untilMs: number;
+  if (custom) {
+    const [first, last] = from! <= to! ? [from!, to!] : [to!, from!];
+    sinceMs = Date.parse(`${first}T00:00:00${TZ}`);
+    untilMs = Date.parse(`${last}T00:00:00${TZ}`) + DAY;
+    days = Math.round((untilMs - sinceMs) / DAY);
+    if (days > 366) return NextResponse.json({ error: "Escolha um período de até 1 ano." }, { status: 400 });
+  } else {
+    days = Math.min(365, Math.max(1, Number(req.nextUrl.searchParams.get("days") ?? 30)));
+    untilMs = Date.now() + 60_000;
+    sinceMs = Date.now() - days * DAY;
+  }
+  const since = new Date(sinceMs).toISOString();
+  const until = new Date(untilMs).toISOString();
   const siteKey = siteKeyParam(req.nextUrl.searchParams.get("site"));
   const admin = createAdminSupabaseClient();
-  const prevSince = new Date(Date.now() - 2 * days * DAY).toISOString();
+  // Período anterior de mesmo tamanho, logo antes do início.
+  const prevSince = new Date(sinceMs - (custom ? untilMs - sinceMs : days * DAY)).toISOString();
   const [{ data: sessions }, { data: events }, { data: leads }, { data: pixelSettings }, { count: prevSessions }, { count: prevLeads }] = await Promise.all([
-    admin.from("site_analytics_sessions").select("id,visitor_id,started_at,active_seconds,page_views,device,referrer,utm_source,utm_campaign,click_source").eq("user_id", context.ownerId).eq("site_key", siteKey).gte("started_at", since).order("started_at", { ascending: false }),
-    admin.from("site_analytics_events").select("event_type,section,metadata,session_id,created_at").eq("user_id", context.ownerId).eq("site_key", siteKey).gte("created_at", since),
-    admin.from("site_analytics_leads").select("id,name,phone,email,profile,monthly_vgv,sync_status,sync_error,crm_lead_id,created_at").eq("user_id", context.ownerId).eq("site_key", siteKey).gte("created_at", since).order("created_at", { ascending: false }).limit(200),
+    admin.from("site_analytics_sessions").select("id,visitor_id,started_at,active_seconds,page_views,device,referrer,utm_source,utm_campaign,click_source").eq("user_id", context.ownerId).eq("site_key", siteKey).gte("started_at", since).lt("started_at", until).order("started_at", { ascending: false }),
+    admin.from("site_analytics_events").select("event_type,section,metadata,session_id,created_at").eq("user_id", context.ownerId).eq("site_key", siteKey).gte("created_at", since).lt("created_at", until),
+    admin.from("site_analytics_leads").select("id,name,phone,email,profile,monthly_vgv,sync_status,sync_error,crm_lead_id,created_at").eq("user_id", context.ownerId).eq("site_key", siteKey).gte("created_at", since).lt("created_at", until).order("created_at", { ascending: false }).limit(200),
     admin.from("site_analytics_settings").select("meta_pixel_enabled,meta_pixel_id,meta_capi_token_encrypted").eq("user_id", context.ownerId).eq("site_key", siteKey).maybeSingle(),
     // Período anterior de mesmo tamanho, para mostrar a variação nos indicadores.
     admin.from("site_analytics_sessions").select("id", { count: "exact", head: true }).eq("user_id", context.ownerId).eq("site_key", siteKey).gte("started_at", prevSince).lt("started_at", since),
@@ -27,12 +46,18 @@ export async function GET(req: NextRequest) {
   const avgSeconds = sessionRows.length ? Math.round(sessionRows.reduce((sum, row) => sum + (row.active_seconds ?? 0), 0) / sessionRows.length) : 0;
   const views = sessionRows.reduce((sum, row) => sum + (row.page_views ?? 1), 0);
   const byDay = new Map<string, { date: string; sessions: number; views: number; leads: number }>();
-  for (let i = days - 1; i >= 0; i--) {
-    const date = new Date(Date.now() - i * DAY).toISOString().slice(0, 10);
-    byDay.set(date, { date, sessions: 0, views: 0, leads: 0 });
+  // Dia de cada registro: no período personalizado, o dia local (UTC-3); nos atalhos, como antes.
+  const dayOf = (iso: string) => custom ? new Date(Date.parse(iso) + TZ_OFFSET_MS).toISOString().slice(0, 10) : iso.slice(0, 10);
+  if (custom) {
+    for (let t = sinceMs; t < untilMs; t += DAY) { const date = new Date(t + TZ_OFFSET_MS).toISOString().slice(0, 10); byDay.set(date, { date, sessions: 0, views: 0, leads: 0 }); }
+  } else {
+    for (let i = days - 1; i >= 0; i--) {
+      const date = new Date(Date.now() - i * DAY).toISOString().slice(0, 10);
+      byDay.set(date, { date, sessions: 0, views: 0, leads: 0 });
+    }
   }
-  sessionRows.forEach(row => { const item = byDay.get(row.started_at.slice(0, 10)); if (item) { item.sessions++; item.views += row.page_views ?? 1; } });
-  leadRows.forEach(row => { const item = byDay.get(row.created_at.slice(0, 10)); if (item) item.leads++; });
+  sessionRows.forEach(row => { const item = byDay.get(dayOf(row.started_at)); if (item) { item.sessions++; item.views += row.page_views ?? 1; } });
+  leadRows.forEach(row => { const item = byDay.get(dayOf(row.created_at)); if (item) item.leads++; });
   const sections: Record<string, number> = {};
   (events ?? []).forEach(event => { if (event.event_type === "section_view" && event.section) sections[event.section] = (sections[event.section] ?? 0) + 1; });
   // Origem do tráfego: UTM tem prioridade; depois a origem detectada sem UTM (códigos de clique
