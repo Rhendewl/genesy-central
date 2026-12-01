@@ -142,3 +142,35 @@ describe("progresso do modo visualização", () => {
     expect(parsePreviewProgress("lixo.~zz")).toEqual({});
   });
 });
+
+describe("medição do vídeo assistido", () => {
+  it("conta só reprodução contínua e ignora pulos", async () => {
+    const { novoEstado, registrarAmostra, fracaoAssistida } = await import("../watch");
+    const estado = novoEstado();
+    for (let t = 0; t <= 50; t += 1) registrarAmostra(estado, t);
+    registrarAmostra(estado, 95); // pulou para o fim
+    registrarAmostra(estado, 96);
+    expect(fracaoAssistida(estado.segundos, 100)).toBeCloseTo(0.51, 2);
+  });
+
+  it("não soma duas vezes o mesmo trecho e conclui aos 90%", async () => {
+    const { novoEstado, registrarAmostra, fracaoAssistida, LIMITE_CONCLUSAO } = await import("../watch");
+    const estado = novoEstado();
+    for (let t = 0; t <= 30; t += 0.5) registrarAmostra(estado, t);
+    estado.ultimo = null;
+    for (let t = 0; t <= 30; t += 0.5) registrarAmostra(estado, t);
+    expect(fracaoAssistida(estado.segundos, 100)).toBeCloseTo(0.3, 2);
+    estado.ultimo = null;
+    for (let t = 30; t <= 90; t += 1) registrarAmostra(estado, t);
+    expect(fracaoAssistida(estado.segundos, 100)).toBeGreaterThanOrEqual(LIMITE_CONCLUSAO);
+  });
+
+  it("serializa em intervalos e lê de volta", async () => {
+    const { serializarSegundos, lerSegundos } = await import("../watch");
+    const s = new Set([0, 1, 2, 3, 10, 11, 40]);
+    const raw = serializarSegundos(s);
+    expect(raw).toBe("0-3,10-11,40-40");
+    expect(Array.from(lerSegundos(raw)).sort((a, b) => a - b)).toEqual([0, 1, 2, 3, 10, 11, 40]);
+    expect(lerSegundos("lixo").size).toBe(0);
+  });
+});

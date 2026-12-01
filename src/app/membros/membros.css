@@ -532,3 +532,107 @@
   from { opacity: 0; transform: translateY(14px); }
   to { opacity: 1; transform: translateY(0); }
 }
+
+/* ─── Check verde (aula concluída) ───────────────────────────────────────── */
+.mb-check {
+  position: relative;
+  display: inline-grid;
+  flex-shrink: 0;
+  place-items: center;
+  border-radius: 999px;
+  color: #fff;
+  background: linear-gradient(150deg, #4ade80, #10b981);
+  border: 1px solid rgba(110, 231, 183, 0.55);
+  box-shadow: 0 0 14px rgba(52, 211, 153, 0.5), 0 0 4px rgba(52, 211, 153, 0.6);
+}
+
+.mb-check path {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 0;
+}
+
+.mb-check::after {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  border: 2px solid rgba(74, 222, 128, 0.8);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.mb-check-animar {
+  animation: mb-check-pop 0.55s cubic-bezier(0.2, 1.5, 0.4, 1) both;
+}
+
+.mb-check-animar path {
+  stroke-dashoffset: 1;
+  animation: mb-check-draw 0.45s 0.18s cubic-bezier(0.65, 0, 0.35, 1) forwards;
+}
+
+.mb-check-animar::after {
+  animation: mb-check-ring 0.9s 0.1s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+@keyframes mb-check-pop {
+  0% { transform: scale(0.4); opacity: 0; filter: blur(3px); }
+  60% { transform: scale(1.18); opacity: 1; filter: blur(0); }
+  100% { transform: scale(1); }
+}
+
+@keyframes mb-check-draw {
+  to { stroke-dashoffset: 0; }
+}
+
+@keyframes mb-check-ring {
+  0% { opacity: 0.9; transform: scale(1); }
+  100% { opacity: 0; transform: scale(2.4); }
+}
+
+/* ─── Entrada suave das páginas ──────────────────────────────────────────── */
+@keyframes mb-page-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.mb-page {
+  animation: mb-page-fade 0.45s ease-out both;
+}
+
+@keyframes mb-enter {
+  from { opacity: 0; transform: translateY(16px) scale(0.985); filter: blur(6px); }
+  to { opacity: 1; transform: none; filter: none; }
+}
+
+@keyframes mb-enter-side {
+  from { opacity: 0; transform: translateX(22px); filter: blur(6px); }
+  to { opacity: 1; transform: none; filter: none; }
+}
+
+.mb-enter {
+  animation: mb-enter 0.8s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+.mb-enter-side {
+  animation: mb-enter-side 0.9s 0.25s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+.mb-enter-1 { animation-delay: 0.02s; }
+.mb-enter-2 { animation-delay: 0.12s; }
+.mb-enter-3 { animation-delay: 0.24s; }
+.mb-enter-4 { animation-delay: 0.34s; }
+.mb-enter-5 { animation-delay: 0.44s; }
+
+@media (prefers-reduced-motion: reduce) {
+  .mb-check-animar,
+  .mb-check-animar path,
+  .mb-check-animar::after,
+  .mb-page,
+  .mb-enter,
+  .mb-enter-side {
+    animation: none;
+  }
+  .mb-check-animar path {
+    stroke-dashoffset: 0;
+  }
+}

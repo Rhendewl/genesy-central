@@ -53,7 +53,7 @@ export function resolveVideoEmbed(raw: string | null | undefined): VideoEmbed | 
   if (yt && /^[\w-]{6,}$/.test(yt)) {
     return {
       provider: "youtube",
-      embedUrl: `https://www.youtube-nocookie.com/embed/${yt}?rel=0&modestbranding=1&playsinline=1`,
+      embedUrl: `https://www.youtube-nocookie.com/embed/${yt}?rel=0&modestbranding=1&playsinline=1&enablejsapi=1`,
     };
   }
 
