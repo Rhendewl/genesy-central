@@ -147,10 +147,8 @@ export function MembrosFormacoesExplorer({ cursos, linkSuporte }: { cursos: Expl
                           rascunho={!curso.locked && modulo.rascunho}
                           sizes="(min-width: 1280px) 16vw, (min-width: 640px) 30vw, 45vw"
                         />
-                        <p className="mb-eyebrow mt-4 !text-[10px]">Módulo {pad(index + 1)}</p>
-                        <p className="mt-1 line-clamp-2 text-sm font-medium text-white/90">{modulo.titulo}</p>
                         {!curso.locked && (
-                          <div className="mt-3 flex items-center gap-3">
+                          <div className="mt-3.5 flex items-center gap-3">
                             <MembrosProgress pct={modulo.pct} className="flex-1" />
                             {modulo.total > 0 && modulo.pct === 100 ? (
                               <span className="grid h-5 w-5 place-items-center rounded-full bg-white text-black">

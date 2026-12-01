@@ -55,10 +55,8 @@ export function MembrosModulosCarousel({ cursoId, cursoTitulo, modulos }: { curs
           {modulos.map((modulo, index) => (
             <Link key={modulo.id} href={href(`/modulo/${modulo.id}`)} className="mb-poster-link w-[188px] shrink-0 sm:w-[208px]">
               <MembrosPoster imageUrl={modulo.capa_url} titulo={modulo.titulo} eyebrow={`Módulo ${pad(index + 1)}`} rascunho={modulo.rascunho} sizes="208px" />
-              <div className="mt-4 px-0.5">
-                <p className="mb-eyebrow !text-[9px]">Módulo {pad(index + 1)}</p>
-                <p className="mt-1 line-clamp-1 text-sm font-medium text-white/90">{modulo.titulo}</p>
-                <div className="mt-3 flex items-center gap-3">
+              <div className="mt-3.5 px-0.5">
+                <div className="flex items-center gap-3">
                   <MembrosProgress pct={modulo.pct} className="flex-1" />
                   {modulo.total > 0 && modulo.pct === 100 ? (
                     <span className="grid h-[18px] w-[18px] place-items-center rounded-full bg-white text-black">

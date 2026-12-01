@@ -636,3 +636,56 @@
     stroke-dashoffset: 0;
   }
 }
+
+/* ─── Capa de módulo: sombra em degradê + nome centralizado ──────────────── */
+.mb-poster-shade {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background: linear-gradient(
+    to top,
+    rgba(0, 0, 0, 0.96) 0%,
+    rgba(0, 0, 0, 0.82) 22%,
+    rgba(0, 0, 0, 0.45) 42%,
+    rgba(0, 0, 0, 0) 64%
+  );
+}
+
+.mb-poster-caption {
+  position: absolute;
+  inset: auto 0 0 0;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0 0.9rem 11%;
+  text-align: center;
+  pointer-events: none;
+}
+
+.mb-poster-eyebrow {
+  font-size: min(0.72rem, 5.2cqw);
+  font-weight: 500;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.85);
+}
+
+.mb-poster-name {
+  font-family: "TT Firs Neue", var(--font-sans), system-ui, sans-serif;
+  font-size: min(1.75rem, 12.5cqw);
+  line-height: 1.12;
+  letter-spacing: 0.01em;
+  color: #fff;
+  overflow-wrap: normal;
+  word-break: normal;
+  text-wrap: balance;
+  text-shadow: 0 2px 18px rgba(0, 0, 0, 0.5);
+}
+
+.mb-poster-name .font-bold {
+  font-weight: 500;
+  letter-spacing: 0.04em;
+}
