@@ -256,13 +256,14 @@ export default async function MembrosInicioPage({ searchParams }: { searchParams
             </div>
           </MembrosSpotlight>
 
-          {/* Sua semana: fundo no mesmo gradiente da barra e do anel de progresso */}
+          {/* Sua semana: mesmo prata do botão "Continuar aprendendo" */}
           <section
             className="relative overflow-hidden rounded-[24px] p-7 text-[#0a0c0e] shadow-[0_24px_60px_rgba(0,0,0,0.35)]"
             style={{
               background:
-                "radial-gradient(22rem 12rem at 100% 0%, rgba(255,255,255,0.55), transparent 70%), linear-gradient(135deg, #5f7d90 0%, #b0c4d1 55%, #eef2f4 100%)",
-              boxShadow: "inset 0 1px 0 rgba(255,255,255,0.6), 0 24px 60px rgba(0,0,0,0.35)",
+                "radial-gradient(22rem 12rem at 0% 0%, rgba(255,255,255,0.45), transparent 70%), linear-gradient(130deg, #f7f8f9 0%, #c9ced4 48%, #8e979e 100%)",
+              border: "1px solid rgba(255,255,255,0.7)",
+              boxShadow: "inset 0 1px 0 rgba(255,255,255,0.9), 0 12px 40px rgba(176,184,193,0.22), 0 24px 60px rgba(0,0,0,0.35)",
             }}
           >
             <div className="flex items-center justify-between">
