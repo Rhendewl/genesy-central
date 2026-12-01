@@ -11,11 +11,14 @@ export function MembrosConcluirAula({
   concluida: inicial,
   proximaAulaId,
   preview,
+  compacto = false,
 }: {
   aulaId: string;
   concluida: boolean;
   proximaAulaId: string | null;
   preview: boolean;
+  /** Versão menor, para a linha abaixo do vídeo. */
+  compacto?: boolean;
 }) {
   const router = useRouter();
   const href = useMembrosHref();
@@ -59,10 +62,18 @@ export function MembrosConcluirAula({
       type="button"
       onClick={alternar}
       disabled={salvando}
-      className={concluida ? "mb-btn-ghost !py-3" : "mb-btn-primary !py-3"}
+      className={`${concluida ? "mb-btn-ghost" : "mb-btn-primary"} ${compacto ? "!gap-2 !rounded-xl !px-4 !py-2.5 !text-[13px]" : "!py-3"}`}
       aria-pressed={concluida}
     >
-      {salvando ? <Loader2 size={16} className="animate-spin" /> : <Check size={16} strokeWidth={concluida ? 3 : 2.5} />}
+      {salvando ? (
+        <Loader2 size={15} className="animate-spin" />
+      ) : concluida ? (
+        <span className="grid h-[18px] w-[18px] place-items-center rounded-full bg-[linear-gradient(150deg,#4ade80,#10b981)] text-white shadow-[0_0_10px_rgba(52,211,153,0.55)]">
+          <Check size={11} strokeWidth={3} />
+        </span>
+      ) : (
+        <Check size={15} strokeWidth={2.5} />
+      )}
       {concluida ? "Aula concluída" : "Marcar como concluída"}
     </button>
   );

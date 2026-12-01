@@ -266,8 +266,10 @@
   background: #040506;
 }
 
+/* Contorno nítido (::before) + halo desfocado que segue só o contorno
+   (.mb-material-halo > span), sem preencher o retângulo. */
 .mb-material::before,
-.mb-material::after {
+.mb-material-halo > span {
   content: "";
   position: absolute;
   inset: -1px;
@@ -275,28 +277,38 @@
   padding: 1px;
   background: conic-gradient(from var(--mb-angle), rgba(255, 255, 255, 0.08) 0deg, rgba(255, 255, 255, 0.08) 200deg, rgba(255, 255, 255, 0.95) 270deg, rgba(255, 255, 255, 0.08) 340deg);
   animation: mb-spin 6s linear infinite;
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
   pointer-events: none;
 }
 
 .mb-material::before {
   z-index: 3;
-  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
-  -webkit-mask-composite: xor;
-  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
 }
 
-.mb-material::after {
-  z-index: -1;
-  filter: blur(12px);
-  opacity: 0.35;
+.mb-material > .mb-material-halo {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border-radius: inherit;
+  background: transparent;
+  pointer-events: none;
+  filter: blur(5px);
+  opacity: 0.7;
+  transition: opacity 0.25s ease;
+}
+
+.mb-material > .mb-material-halo > span {
+  padding: 2px;
 }
 
 .mb-material:hover {
   transform: translateY(-1px);
 }
 
-.mb-material:hover::after {
-  opacity: 0.75;
+.mb-material:hover > .mb-material-halo {
+  opacity: 1;
 }
 
 @keyframes mb-spin {
@@ -305,7 +317,7 @@
 
 @media (prefers-reduced-motion: reduce) {
   .mb-material::before,
-  .mb-material::after,
+  .mb-material-halo > span,
   .mb-btn-shine:hover::after {
     animation: none;
   }

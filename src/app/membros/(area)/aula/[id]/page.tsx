@@ -43,7 +43,7 @@ function ModuloRing({ pct }: { pct: number }) {
           cy="10"
           r={r}
           fill="none"
-          stroke={completo ? "#f2f5f7" : "#b0c4d1"}
+          stroke={completo ? "#34d399" : "#b0c4d1"}
           strokeWidth="2"
           strokeLinecap="round"
           strokeDasharray={c}
@@ -102,7 +102,7 @@ export default async function MembrosAulaPage({ params }: { params: { id: string
       />
 
       <div className="min-w-0">
-        <nav className="mb-6 flex flex-wrap items-center gap-2 text-[13px] text-[var(--mb-steel)]">
+        <nav className="mb-7 flex flex-wrap items-center gap-2 text-[13px] text-[var(--mb-steel)]">
           <Link href={href("/formacoes")} className="flex items-center gap-1 transition hover:text-white">
             <ChevronLeft size={15} /> Formações
           </Link>
@@ -111,6 +111,15 @@ export default async function MembrosAulaPage({ params }: { params: { id: string
             {curso.titulo}
           </Link>
         </nav>
+
+        <div className="mb-6 px-1">
+          <p className="mb-eyebrow">
+            Aula {posicao + 1} de {sequencia.length}
+            {duracao ? ` · ${duracao}` : ""}
+            {!aula.publicado ? " · Rascunho" : ""}
+          </p>
+          <h1 className="mb-display mt-2.5 text-[1.6rem] leading-[1.1] text-white sm:text-[2.05rem]">{aula.titulo}</h1>
+        </div>
 
         <div className="mb-frame">
           <div className="relative overflow-hidden rounded-[24px]" style={{ aspectRatio: "16 / 9" }}>
@@ -134,31 +143,24 @@ export default async function MembrosAulaPage({ params }: { params: { id: string
         </div>
 
         <div className="px-1 sm:px-2">
-          <p className="mb-eyebrow mt-9">
-            Aula {posicao + 1} de {sequencia.length}
-            {duracao ? ` · ${duracao}` : ""}
-            {!aula.publicado ? " · Rascunho" : ""}
-          </p>
-          <h1 className="mb-display mt-3 text-[2rem] leading-[1.06] text-white sm:text-[2.6rem]">{aula.titulo}</h1>
-
-          <div className="mt-7 flex flex-wrap items-center gap-3 border-t border-white/[0.07] pt-7">
-            <MembrosConcluirAula aulaId={aula.id} concluida={concluidas.has(aula.id)} proximaAulaId={proxima?.id ?? null} preview={session.preview} />
+          <div className="mt-6 flex flex-wrap items-center gap-2.5">
+            <MembrosConcluirAula aulaId={aula.id} concluida={concluidas.has(aula.id)} proximaAulaId={proxima?.id ?? null} preview={session.preview} compacto />
             <div className="ml-auto flex items-center gap-2.5">
               {anterior ? (
-                <Link href={href(`/aula/${anterior.id}`)} className="mb-btn-ghost !px-4 !py-3">
+                <Link href={href(`/aula/${anterior.id}`)} className="mb-btn-ghost !px-3.5 !py-2.5">
                   <ChevronLeft size={15} /> Anterior
                 </Link>
               ) : (
-                <span className="mb-btn-ghost pointer-events-none !px-4 !py-3 opacity-40">
+                <span className="mb-btn-ghost pointer-events-none !px-3.5 !py-2.5 opacity-40">
                   <ChevronLeft size={15} /> Anterior
                 </span>
               )}
               {proxima ? (
-                <Link href={href(`/aula/${proxima.id}`)} className="mb-btn-ghost !px-4 !py-3">
+                <Link href={href(`/aula/${proxima.id}`)} className="mb-btn-ghost !px-3.5 !py-2.5">
                   Próxima <ChevronRight size={15} />
                 </Link>
               ) : (
-                <span className="mb-btn-ghost pointer-events-none !px-4 !py-3 opacity-40">
+                <span className="mb-btn-ghost pointer-events-none !px-3.5 !py-2.5 opacity-40">
                   Próxima <ChevronRight size={15} />
                 </span>
               )}
@@ -166,10 +168,13 @@ export default async function MembrosAulaPage({ params }: { params: { id: string
           </div>
 
           {aula.materiais.length > 0 && (
-            <section className="mt-8 grid gap-3" aria-label="Materiais da aula">
+            <section className="mt-7 grid gap-3" aria-label="Materiais da aula">
               {aula.materiais.map((material) => (
                 <a key={material.id} href={`/api/membros/aluno/material/${material.id}`} target="_blank" rel="noreferrer" className="mb-material group">
-                  <span className="relative z-[2] flex w-full items-center gap-4 px-5 py-4 sm:px-6">
+                  <span className="mb-material-halo" aria-hidden="true">
+                    <span />
+                  </span>
+                  <span className="relative z-[2] flex w-full items-center gap-4 rounded-[18px] px-5 py-4 sm:px-6">
                     <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-white/15 bg-white/[0.04] text-white">
                       {material.tipo === "link" ? <Link2 size={18} /> : <Download size={18} />}
                     </span>
@@ -246,10 +251,10 @@ export default async function MembrosAulaPage({ params }: { params: { id: string
                             <span
                               className="relative z-[1] mt-0.5 grid h-[21px] w-[21px] shrink-0 place-items-center rounded-full border"
                               style={{
-                                borderColor: feita ? "transparent" : atual ? "rgba(255,255,255,0.7)" : "rgba(255,255,255,0.18)",
-                                background: feita ? "linear-gradient(150deg,#ffffff,#9fb5c3)" : "#0b0d0f",
-                                color: "#08090a",
-                                boxShadow: feita ? "0 0 12px rgba(176,196,209,0.35)" : atual ? "0 0 0 3px rgba(255,255,255,0.08)" : "none",
+                                borderColor: feita ? "rgba(110,231,183,0.55)" : atual ? "rgba(255,255,255,0.7)" : "rgba(255,255,255,0.18)",
+                                background: feita ? "linear-gradient(150deg,#4ade80,#10b981)" : "#0b0d0f",
+                                color: "#ffffff",
+                                boxShadow: feita ? "0 0 14px rgba(52,211,153,0.55), 0 0 4px rgba(52,211,153,0.6)" : atual ? "0 0 0 3px rgba(255,255,255,0.08)" : "none",
                               }}
                             >
                               {feita ? <Check size={12} strokeWidth={3} /> : atual ? <span className="h-1.5 w-1.5 rounded-full bg-white" /> : null}
