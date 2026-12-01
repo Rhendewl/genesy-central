@@ -23,8 +23,17 @@ export const metadata: Metadata = {
   title: "Genesy",
   description: "Plataforma operacional integrada: CRM, Financeiro e Tráfego Pago",
   manifest: "/manifest.json",
+  // Ícones gerados um a um a partir do original (nítidos em 16/32/48 px).
+  // O ?v= força o navegador a trocar o favicon antigo guardado em cache.
   icons: {
-    apple: "/apple-touch-icon.png",
+    icon: [
+      { url: "/icons/favicon-32.png?v=3", sizes: "32x32", type: "image/png" },
+      { url: "/icons/favicon-16.png?v=3", sizes: "16x16", type: "image/png" },
+      { url: "/icons/favicon-48.png?v=3", sizes: "48x48", type: "image/png" },
+      { url: "/icons/icon-192.png?v=3", sizes: "192x192", type: "image/png" },
+    ],
+    shortcut: "/favicon.ico?v=3",
+    apple: "/apple-touch-icon.png?v=3",
   },
 };
 
