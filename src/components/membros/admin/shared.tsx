@@ -41,6 +41,7 @@ export function AdminModal({
   children,
   footer,
   width = "max-w-2xl",
+  variant = "modal",
 }: {
   open: boolean;
   title: string;
@@ -49,6 +50,8 @@ export function AdminModal({
   children: React.ReactNode;
   footer?: React.ReactNode;
   width?: string;
+  /** "drawer" abre como painel na lateral direita, ocupando a altura toda. */
+  variant?: "modal" | "drawer";
 }) {
   useEffect(() => {
     if (!open) return;
@@ -62,12 +65,22 @@ export function AdminModal({
   if (!open) return null;
   return (
     <div
-      className="lc-modal-backdrop fixed inset-0 z-[70] flex items-end justify-center p-0 sm:items-center sm:p-4"
+      className={
+        variant === "drawer"
+          ? "lc-modal-backdrop fixed inset-0 z-[70] flex justify-end"
+          : "lc-modal-backdrop fixed inset-0 z-[70] flex items-end justify-center p-0 sm:items-center sm:p-4"
+      }
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) onClose();
       }}
     >
-      <div className={`lc-modal-panel flex max-h-[94dvh] w-full ${width} flex-col overflow-hidden rounded-t-2xl text-[var(--text-title)] sm:rounded-2xl`}>
+      <div
+        className={
+          variant === "drawer"
+            ? `lc-modal-panel flex h-dvh w-full ${width} flex-col overflow-hidden rounded-none text-[var(--text-title)] sm:rounded-l-2xl`
+            : `lc-modal-panel flex max-h-[94dvh] w-full ${width} flex-col overflow-hidden rounded-t-2xl text-[var(--text-title)] sm:rounded-2xl`
+        }
+      >
         <div className="flex items-start justify-between gap-4 border-b border-[var(--border)] px-5 py-4">
           <div className="min-w-0">
             <h2 className="text-base font-semibold">{title}</h2>
@@ -101,7 +114,7 @@ export const textareaClass = "lc-form-control min-h-[120px] rounded-xl px-3 py-2
 export function ImageUpload({
   value,
   onChange,
-  aspect = "3 / 4",
+  aspect = "2 / 3",
   label,
   hint,
 }: {

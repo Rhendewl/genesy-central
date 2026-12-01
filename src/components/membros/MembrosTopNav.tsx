@@ -68,7 +68,7 @@ export function MembrosTopNav({
         WebkitBackdropFilter: rolou ? "blur(18px)" : "none",
       }}
     >
-      <div className="mx-auto flex h-[68px] max-w-[1440px] items-center gap-4 px-4 sm:px-8 lg:px-12">
+      <div className="mx-auto flex h-[68px] max-w-[1320px] items-center gap-4 px-5 sm:px-10 lg:px-16">
         <Link href={href("/")} className="flex shrink-0 items-center gap-3" aria-label={nomeArea}>
           <img src="/genesy-logo.svg" alt="Genesy" className="h-[18px] w-auto" draggable={false} />
           <span className="hidden border-l border-white/15 pl-3 text-[11px] font-semibold uppercase tracking-[0.2em] text-[var(--mb-steel)] md:inline">
@@ -102,7 +102,7 @@ export function MembrosTopNav({
               {iniciais(nomeUsuario)}
             </button>
             {menuAberto && (
-              <div role="menu" className="mb-card absolute right-0 top-12 w-60 overflow-hidden p-1.5" style={{ background: "rgba(10,12,14,0.94)" }}>
+              <div role="menu" className="absolute right-0 top-12 w-60 overflow-hidden rounded-2xl border border-white/12 p-1.5 shadow-[0_24px_60px_rgba(0,0,0,0.55)] backdrop-blur-xl" style={{ background: "rgba(10,12,14,0.94)" }}>
                 <div className="px-3 py-2.5">
                   <p className="truncate text-sm font-semibold text-white">{nomeUsuario}</p>
                   <p className="text-[11px] text-[var(--mb-steel)]">{preview ? "Administrador (visualização)" : "Aluno"}</p>

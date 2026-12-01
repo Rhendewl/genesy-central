@@ -23,7 +23,7 @@ export async function GET() {
   const [matriculas, progresso] = ids.length
     ? await Promise.all([
         db.from("membros_matriculas").select("aluno_id, curso_id").in("aluno_id", ids),
-        db.from("membros_progresso").select("aluno_id").in("aluno_id", ids),
+        db.from("membros_progresso").select("aluno_id, curso_id").in("aluno_id", ids),
       ])
     : [{ data: [] }, { data: [] }];
 
@@ -34,8 +34,14 @@ export async function GET() {
     cursosPorAluno.set(row.aluno_id as string, list);
   }
   const aulasPorAluno = new Map<string, number>();
-  for (const row of progresso.data ?? []) {
-    aulasPorAluno.set(row.aluno_id as string, (aulasPorAluno.get(row.aluno_id as string) ?? 0) + 1);
+  const porCurso = new Map<string, Record<string, number>>();
+  for (const row of (progresso.data ?? []) as { aluno_id: string; curso_id?: string }[]) {
+    aulasPorAluno.set(row.aluno_id, (aulasPorAluno.get(row.aluno_id) ?? 0) + 1);
+    if (row.curso_id) {
+      const mapa = porCurso.get(row.aluno_id) ?? {};
+      mapa[row.curso_id] = (mapa[row.curso_id] ?? 0) + 1;
+      porCurso.set(row.aluno_id, mapa);
+    }
   }
 
   return NextResponse.json({
@@ -43,6 +49,7 @@ export async function GET() {
       ...aluno,
       cursos: cursosPorAluno.get(aluno.id) ?? [],
       aulas_concluidas: aulasPorAluno.get(aluno.id) ?? 0,
+      progresso_por_curso: porCurso.get(aluno.id) ?? {},
     })),
   });
 }

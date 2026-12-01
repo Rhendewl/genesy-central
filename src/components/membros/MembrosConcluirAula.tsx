@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Check, Loader2 } from "lucide-react";
 import { toast } from "sonner";
@@ -23,6 +23,8 @@ export function MembrosConcluirAula({
   const [salvando, setSalvando] = useState(false);
   const [, startTransition] = useTransition();
 
+  useEffect(() => setConcluida(inicial), [inicial, aulaId]);
+
   async function alternar() {
     const valor = !concluida;
     setSalvando(true);
@@ -37,9 +39,9 @@ export function MembrosConcluirAula({
         const body = (await response.json().catch(() => ({}))) as { error?: string };
         throw new Error(body.error ?? "Não foi possível salvar");
       }
-      if (preview) toast("Modo visualização: o progresso não é salvo.");
-      else if (valor) {
+      if (valor) {
         toast.success("Aula concluída", {
+          description: preview ? "Modo visualização: o progresso fica só no seu navegador, não conta para os relatórios." : undefined,
           action: proximaAulaId ? { label: "Próxima aula", onClick: () => router.push(href(`/aula/${proximaAulaId}`)) } : undefined,
         });
       }

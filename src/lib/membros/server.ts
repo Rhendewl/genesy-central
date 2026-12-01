@@ -1,11 +1,12 @@
 
 import { cache } from "react";
-import { headers } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { NextResponse } from "next/server";
 import { createServerSupabaseClient } from "@/lib/supabase-server";
 import { createAdminSupabaseClient } from "@/lib/supabase-admin";
 import { isAdministrativeMember } from "@/lib/user-access";
 import { membrosBasePath } from "./host";
+import { parsePreviewProgress, PREVIEW_PROGRESS_COOKIE } from "./preview-progress";
 import { buildCatalogTree } from "./progress";
 import { DEFAULT_MEMBRO_CONFIG, type MembroAluno, type MembroConfig, type MembroCurso } from "./types";
 
@@ -145,11 +146,13 @@ export const loadMembroCatalogo = cache(async (session: MembroSession): Promise<
   );
 
   if (!aluno) {
+    // Admin em visualização: progresso de teste guardado num cookie.
+    const preview = parsePreviewProgress(cookies().get(PREVIEW_PROGRESS_COOKIE)?.value);
     return {
       cursos,
       matriculados: new Set(cursos.map((curso) => curso.id)),
-      concluidas: new Set(),
-      datasConclusao: [],
+      concluidas: new Set(Object.keys(preview)),
+      datasConclusao: Object.values(preview),
       ultimaAulaId: null,
       config,
     };
