@@ -31,10 +31,11 @@ export async function registrarAcao(db: Db, a: AcaoRegistro) {
 
 /** Link para abrir exatamente o que a ação criou (a tarefa, a nota, a aba de despesas…). */
 export function linkDaAcao(tool: string, resultado?: unknown, id?: string | null): string | null {
-  const r = (resultado ?? {}) as { tarefa?: { id?: string }; nota?: { id?: string } };
+  const r = (resultado ?? {}) as { tarefa?: { id?: string; board_id?: string }; nota?: { id?: string } };
   const tarefa = id ?? r.tarefa?.id;
   const nota = id ?? r.nota?.id;
-  if (tool === "criar_tarefa") return tarefa ? `/workspace/kanban?task=${tarefa}` : "/workspace/kanban";
+  // O Workspace troca sozinho para o quadro da tarefa ao abrir ?task= (o board ajuda quando já vem no resultado)
+  if (tool === "criar_tarefa") return tarefa ? `/workspace/kanban?${r.tarefa?.board_id ? `board=${r.tarefa.board_id}&` : ""}task=${tarefa}` : "/workspace/kanban";
   if (tool === "criar_nota") return nota ? `/workspace/notas/${nota}` : "/workspace/notas";
   if (tool === "registrar_despesa") return "/financeiro?tab=despesas";
   if (tool === "pedir_agente") return `/agentes?agente=${(resultado as { agente?: string } | null)?.agente ?? "alfred"}`;
