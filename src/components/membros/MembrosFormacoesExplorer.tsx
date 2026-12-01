@@ -19,6 +19,8 @@ export interface ExplorerCurso {
     id: string;
     titulo: string;
     capa_url: string | null;
+    capa_texto?: string | null;
+    capa_destaque?: string | null;
     pct: number;
     total: number;
     rascunho: boolean;
@@ -141,6 +143,8 @@ export function MembrosFormacoesExplorer({ cursos, linkSuporte }: { cursos: Expl
                       <>
                         <MembrosPoster
                           imageUrl={modulo.capa_url}
+                          capaTexto={modulo.capa_texto}
+                          capaDestaque={modulo.capa_destaque}
                           titulo={modulo.titulo}
                           eyebrow={`Módulo ${pad(index + 1)}`}
                           locked={curso.locked}

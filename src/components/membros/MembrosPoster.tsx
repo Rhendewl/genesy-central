@@ -13,6 +13,8 @@ export function MembrosPoster({
   imageUrl,
   titulo,
   eyebrow,
+  capaTexto,
+  capaDestaque,
   locked = false,
   rascunho = false,
   sizes,
@@ -20,18 +22,15 @@ export function MembrosPoster({
   imageUrl: string | null;
   titulo: string;
   eyebrow?: string;
+  /** Linha menor da capa (se vazio, usa o começo do título). */
+  capaTexto?: string | null;
+  /** Palavras maiores da capa (se vazio, usa a última palavra do título). */
+  capaDestaque?: string | null;
   locked?: boolean;
   rascunho?: boolean;
   sizes?: string;
 }) {
-  // Nome em duas linhas como na referência: início leve, última palavra em negrito.
-  const palavras = titulo.trim().split(/\s+/);
-  const ultima = palavras.length > 1 ? palavras.pop()! : null;
-  const inicio = palavras.join(" ");
-  // Sempre duas linhas (como na referência): a fonte encolhe para a maior
-  // linha caber inteira, sem quebrar.
-  const maiorLinha = Math.max(inicio.length, ultima?.length ?? 0, 1);
-  const fonte = `min(1.75rem, ${Math.min(12.5, 140 / maiorLinha).toFixed(2)}cqw)`;
+  const { menor, destaque, estiloMenor, estiloDestaque } = textoDaCapa(titulo, capaTexto, capaDestaque);
 
   return (
     <div className="mb-poster">
@@ -47,17 +46,16 @@ export function MembrosPoster({
       <div className="mb-poster-shade" aria-hidden="true" />
       <div className="mb-poster-caption">
         {eyebrow && <span className="mb-poster-eyebrow">{eyebrow}</span>}
-        <span className="mb-poster-name" style={{ fontSize: fonte }}>
-          {ultima ? (
-            <>
-              <span className="whitespace-nowrap font-light">{inicio}</span>
-              <br />
-              <span className="whitespace-nowrap font-bold">{ultima}</span>
-            </>
-          ) : (
-            <span className="font-bold">{inicio}</span>
-          )}
-        </span>
+        {menor && (
+          <span className="mb-poster-small" style={estiloMenor}>
+            {menor}
+          </span>
+        )}
+        {destaque && (
+          <span className="mb-poster-highlight" style={estiloDestaque}>
+            {destaque}
+          </span>
+        )}
       </div>
       {(locked || rascunho) && (
         <span className="absolute right-3 top-3 z-[2] flex items-center gap-1 rounded-full border border-white/20 bg-black/60 px-2 py-1 text-[10px] font-semibold uppercase tracking-wider text-white backdrop-blur">
@@ -67,4 +65,31 @@ export function MembrosPoster({
       )}
     </div>
   );
+}
+
+/**
+ * Texto da capa: uma linha menor e um destaque maior.
+ * Os tamanhos têm piso legível; em vez de encolher demais, o texto quebra em
+ * mais linhas (sem nunca partir uma palavra) e respeita a margem lateral.
+ */
+export function textoDaCapa(titulo: string, capaTexto?: string | null, capaDestaque?: string | null) {
+  let menor = (capaTexto ?? "").trim();
+  let destaque = (capaDestaque ?? "").trim();
+  if (!menor && !destaque) {
+    const palavras = titulo.trim().split(/\s+/);
+    destaque = palavras.length > 1 ? palavras.pop()! : palavras[0] ?? "";
+    menor = palavras.length ? palavras.join(" ") : "";
+    if (menor === destaque) menor = "";
+  }
+  const maiorPalavra = (texto: string) => Math.max(1, ...texto.split(/\s+/).map((p) => p.length));
+  // Destaque: entre 1.2rem e 2.1rem; diminui só o necessário para a maior palavra caber.
+  const destaqueCqw = Math.min(15, 132 / maiorPalavra(destaque));
+  // Menor: entre 0.85rem e 1.1rem.
+  const menorCqw = Math.min(7.6, 120 / maiorPalavra(menor));
+  return {
+    menor,
+    destaque,
+    estiloMenor: { fontSize: `clamp(0.85rem, ${menorCqw.toFixed(2)}cqw, 1.1rem)` },
+    estiloDestaque: { fontSize: `clamp(1.2rem, ${destaqueCqw.toFixed(2)}cqw, 2.1rem)` },
+  };
 }

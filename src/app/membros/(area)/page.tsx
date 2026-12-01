@@ -180,7 +180,7 @@ export default async function MembrosInicioPage({ searchParams }: { searchParams
               cursoTitulo={selecionada.titulo}
               modulos={selecionada.modulos.map((modulo) => {
                 const p = moduloProgress(modulo, concluidas);
-                return { id: modulo.id, titulo: modulo.titulo, capa_url: modulo.capa_url, pct: p.pct, total: p.total, rascunho: !modulo.publicado };
+                return { id: modulo.id, titulo: modulo.titulo, capa_url: modulo.capa_url, capa_texto: modulo.capa_texto, capa_destaque: modulo.capa_destaque, pct: p.pct, total: p.total, rascunho: !modulo.publicado };
               })}
             />
           )}

@@ -193,7 +193,11 @@ function ModulosAulas({ curso, onChanged, onExcluir }: { curso: MembroCurso; onC
         </button>
       )}
 
-      <ModuloModal open={moduloModal.open} cursoId={curso.id} modulo={moduloModal.modulo} onClose={() => setModuloModal({ open: false, modulo: null })} onChanged={onChanged} />
+      <ModuloModal
+        open={moduloModal.open}
+        cursoId={curso.id}
+        modulo={moduloModal.modulo}
+        numero={moduloModal.modulo ? curso.modulos.findIndex((m) => m.id === moduloModal.modulo!.id) + 1 : curso.modulos.length + 1} onClose={() => setModuloModal({ open: false, modulo: null })} onChanged={onChanged} />
       <AulaModal
         open={aulaModal.open}
         moduloId={aulaModal.moduloId}

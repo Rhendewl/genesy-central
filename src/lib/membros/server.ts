@@ -114,7 +114,7 @@ export const loadMembroCatalogo = cache(async (session: MembroSession): Promise<
     .eq("owner_id", ownerId);
   let modulosQuery = db
     .from("membros_modulos")
-    .select("id, curso_id, titulo, descricao, capa_url, ordem, publicado")
+    .select("id, curso_id, titulo, descricao, capa_url, capa_texto, capa_destaque, ordem, publicado")
     .eq("owner_id", ownerId);
   let aulasQuery = db
     .from("membros_aulas")

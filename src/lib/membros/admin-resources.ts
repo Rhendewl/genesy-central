@@ -75,6 +75,8 @@ export const RECURSO_CAMPOS: Record<MembroRecurso, Record<string, Sanitizer>> = 
     titulo: text(160, true),
     descricao: text(4000),
     capa_url: url,
+    capa_texto: text(120),
+    capa_destaque: text(80),
     publicado: bool,
   },
   aulas: {
