@@ -22,6 +22,8 @@ export default async function MembrosFormacoesPage() {
           id: modulo.id,
           titulo: modulo.titulo,
           capa_url: modulo.capa_url,
+          capa_texto: modulo.capa_texto,
+          capa_destaque: modulo.capa_destaque,
           pct: p.pct,
           total: p.total,
           rascunho: !modulo.publicado,

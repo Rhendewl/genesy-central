@@ -659,33 +659,42 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 0.5rem;
-  padding: 0 0.9rem 11%;
+  gap: 0.35rem;
+  padding: 0 9% 11%;
   text-align: center;
   pointer-events: none;
 }
 
 .mb-poster-eyebrow {
-  font-size: min(0.72rem, 5.2cqw);
+  margin-bottom: 0.2rem;
+  font-size: clamp(0.62rem, 5cqw, 0.75rem);
   font-weight: 500;
   letter-spacing: 0.12em;
   text-transform: uppercase;
   color: rgba(255, 255, 255, 0.85);
 }
 
-.mb-poster-name {
+.mb-poster-small,
+.mb-poster-highlight {
+  display: block;
+  max-width: 100%;
   font-family: "TT Firs Neue", var(--font-sans), system-ui, sans-serif;
-  font-size: min(1.75rem, 12.5cqw);
-  line-height: 1.12;
-  letter-spacing: 0.01em;
   color: #fff;
   overflow-wrap: normal;
   word-break: normal;
   text-wrap: balance;
-  text-shadow: 0 2px 18px rgba(0, 0, 0, 0.5);
+  text-shadow: 0 2px 18px rgba(0, 0, 0, 0.55);
 }
 
-.mb-poster-name .font-bold {
+.mb-poster-small {
+  font-weight: 300;
+  line-height: 1.22;
+  letter-spacing: 0.01em;
+  color: rgba(255, 255, 255, 0.92);
+}
+
+.mb-poster-highlight {
   font-weight: 500;
-  letter-spacing: 0.04em;
+  line-height: 1.02;
+  letter-spacing: 0.01em;
 }

@@ -29,6 +29,10 @@ export interface MembroModulo {
   titulo: string;
   descricao: string | null;
   capa_url: string | null;
+  /** Linha menor da capa (opcional). */
+  capa_texto?: string | null;
+  /** Palavras em destaque na capa (opcional). */
+  capa_destaque?: string | null;
   ordem: number;
   publicado: boolean;
   aulas: MembroAula[];

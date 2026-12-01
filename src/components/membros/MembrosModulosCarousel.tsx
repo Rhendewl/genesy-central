@@ -10,6 +10,8 @@ export interface CarouselModulo {
   id: string;
   titulo: string;
   capa_url: string | null;
+  capa_texto?: string | null;
+  capa_destaque?: string | null;
   pct: number;
   total: number;
   rascunho: boolean;
@@ -54,7 +56,7 @@ export function MembrosModulosCarousel({ cursoId, cursoTitulo, modulos }: { curs
         <div ref={scroller} className="mb-scroll-x -mx-1 flex gap-5 overflow-x-auto px-1 pb-2 pt-1.5">
           {modulos.map((modulo, index) => (
             <Link key={modulo.id} href={href(`/modulo/${modulo.id}`)} className="mb-poster-link w-[188px] shrink-0 sm:w-[208px]">
-              <MembrosPoster imageUrl={modulo.capa_url} titulo={modulo.titulo} eyebrow={`Módulo ${pad(index + 1)}`} rascunho={modulo.rascunho} sizes="208px" />
+              <MembrosPoster imageUrl={modulo.capa_url} titulo={modulo.titulo} capaTexto={modulo.capa_texto} capaDestaque={modulo.capa_destaque} eyebrow={`Módulo ${pad(index + 1)}`} rascunho={modulo.rascunho} sizes="208px" />
               <div className="mt-3.5 px-0.5">
                 <div className="flex items-center gap-3">
                   <MembrosProgress pct={modulo.pct} className="flex-1" />
