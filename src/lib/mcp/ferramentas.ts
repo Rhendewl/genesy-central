@@ -272,7 +272,7 @@ export const FERRAMENTAS_GENESY: McpFerramenta[] = [
   {
     name: "criar_tarefa",
     title: "Criar tarefa no Workspace",
-    description: "Cria uma tarefa no Workspace (quadro padrão, coluna A fazer). Ex.: \"Subir campanha Luna com os 2 criativos aprovados\". Responsável: quem for indicado em \"responsavel\"; se a tarefa for de um pipeline do CRM, passe \"pipeline\" e ela vai para o responsável padrão desse pipeline; sem nenhum dos dois, fica com o dono.",
+    description: "Cria uma tarefa no Workspace (coluna A fazer). Ex.: \"Subir campanha Luna com os 2 criativos aprovados\". Quadro: passe \"quadro\" com o nome do quadro do Workspace (ex.: \"Tarefas BSC\"); sem ele vai para o quadro padrão. Responsável: quem for indicado em \"responsavel\"; se a tarefa for de um pipeline do CRM, passe \"pipeline\" e ela vai para o responsável padrão desse pipeline; sem nenhum dos dois, fica com o dono. A resposta traz o quadro e o responsável: diga à pessoa em qual quadro a tarefa ficou.",
     inputSchema: {
       type: "object",
       properties: {
@@ -283,6 +283,7 @@ export const FERRAMENTAS_GENESY: McpFerramenta[] = [
         cliente_id: { type: "string", description: "Opcional: o nome do cliente vai na descrição." },
         pipeline: { type: "string", description: "Opcional: id ou parte do nome do pipeline do CRM a que a tarefa se refere. A tarefa vai para o responsável padrão do pipeline." },
         responsavel: { type: "string", description: "Opcional: parte do nome de quem da equipe deve fazer a tarefa (tem prioridade sobre o pipeline)." },
+        quadro: { type: "string", description: "Opcional: nome (ou parte) ou id do quadro do Workspace. Padrão: o quadro padrão (Geral)." },
       },
       required: ["titulo"],
       additionalProperties: false,
@@ -298,13 +299,27 @@ export const FERRAMENTAS_GENESY: McpFerramenta[] = [
       descricao = `${descricao ? `${descricao}\n\n` : ""}Criada pela IA (conector Genesy).`;
 
       const db = createAdminSupabaseClient();
-      const { data: ultima } = await db.from("workspace_tasks").select("position")
-        .eq("user_id", ctx.ownerId).eq("status", "a_fazer").order("position", { ascending: false }).limit(1).maybeSingle();
+      // Quadro: o indicado (por id ou nome) ou o padrão do workspace
+      const { data: quadros } = await db.from("workspace_task_boards").select("id,name,is_default")
+        .eq("user_id", ctx.ownerId).order("position");
+      const nomeQuadro = texto(args, "quadro", 120);
+      const lista = (quadros ?? []) as { id: string; name: string; is_default: boolean }[];
+      let quadro = lista.find(q => q.is_default) ?? null;
+      if (nomeQuadro) {
+        const busca = nomeQuadro.toLowerCase();
+        const achado = lista.find(q => q.id === nomeQuadro) ?? lista.find(q => q.name.toLowerCase() === busca) ?? lista.find(q => q.name.toLowerCase().includes(busca));
+        if (!achado) throw new ErroFerramenta(`Não achei o quadro "${nomeQuadro}". Quadros do Workspace: ${lista.map(q => q.name).join(", ") || "nenhum"}.`);
+        quadro = achado;
+      }
+      let ultimaQ = db.from("workspace_tasks").select("position").eq("user_id", ctx.ownerId).eq("status", "a_fazer");
+      if (quadro) ultimaQ = ultimaQ.eq("board_id", quadro.id);
+      const { data: ultima } = await ultimaQ.order("position", { ascending: false }).limit(1).maybeSingle();
       const { data, error } = await db.from("workspace_tasks").insert({
         user_id: ctx.ownerId, created_by: ctx.ownerId, title: titulo, description: descricao,
         status: "a_fazer", priority: prioridade, due_date: prazo ?? null, tags: [],
+        ...(quadro ? { board_id: quadro.id } : {}),
         position: ((ultima?.position as number | undefined) ?? -10) + 10,
-      }).select("id,title,status,priority,due_date").single();
+      }).select("id,title,status,priority,due_date,board_id").single();
       if (error) throw new Error(error.message);
       // Responsável: nome indicado → responsável padrão do pipeline → dono.
       let responsavelId: string | null = null;
@@ -335,8 +350,13 @@ export const FERRAMENTAS_GENESY: McpFerramenta[] = [
         responsavelId = (perfil?.id as string | undefined) ?? null;
         responsavelNome = (perfil?.full_name as string | undefined) ?? null;
       }
-      if (responsavelId) await db.from("workspace_task_assignees").insert({ task_id: data.id, assignee_id: responsavelId });
-      return { tarefa: { ...data, responsavel: responsavelNome } };
+      if (responsavelId) {
+        // user_id (dono do workspace) é obrigatório nessa tabela: sem ele a tarefa ficava sem responsável
+        const { error: erroResp } = await db.from("workspace_task_assignees").insert({ user_id: ctx.ownerId, task_id: data.id, assignee_id: responsavelId });
+        if (erroResp) { console.warn("[criar_tarefa] responsável:", erroResp.message); responsavelNome = null; }
+      }
+      const nomeDoQuadro = lista.find(q => q.id === data.board_id)?.name ?? quadro?.name ?? null;
+      return { tarefa: { ...data, quadro: nomeDoQuadro, responsavel: responsavelNome } };
     },
   },
   {

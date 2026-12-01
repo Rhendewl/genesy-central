@@ -76,11 +76,32 @@ export default function WorkspaceKanbanPage() {
   const hiddenTasks = filteredTasks.filter(task => isWorkspaceTaskHidden(task, new Date(clock))).sort((a,b) => (b.completed_at ?? "").localeCompare(a.completed_at ?? ""));
   const hasFilters = Boolean(search || dateFrom || dateTo || dueFilter || assigneeFilter || tagIds.length);
 
+  // ?board= na URL manda, mesmo com a página já aberta em outro quadro
+  useEffect(() => {
+    const boardId = searchParams.get("board");
+    if (!boardId || !boardsHook.boards.some((board) => board.id === boardId)) return;
+    setActiveBoardId(boardId);
+    window.localStorage.setItem("workspace-active-task-board", boardId);
+  }, [boardsHook.boards, searchParams]);
+
+  // ?task= abre a tarefa e mostra o quadro dela (links do Gideon, notificações…)
   useEffect(() => {
     const taskId = searchParams.get("task");
     if (!taskId) return;
     setOpenTaskId(taskId);
     setIsPanelOpen(true);
+    if (searchParams.get("board")) return;
+    let cancelado = false;
+    fetch(`/api/workspace/tasks/${taskId}`, { cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((body: { task?: { board_id?: string | null }; board_id?: string | null } | null) => {
+        const boardId = body?.task?.board_id ?? body?.board_id ?? null;
+        if (cancelado || !boardId) return;
+        setActiveBoardId(boardId);
+        window.localStorage.setItem("workspace-active-task-board", boardId);
+      })
+      .catch(() => { /* sem quadro: fica no atual */ });
+    return () => { cancelado = true; };
   }, [searchParams]);
 
   function openTask(taskId: string) {
