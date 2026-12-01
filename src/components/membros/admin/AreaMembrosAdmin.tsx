@@ -1,54 +1,45 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { BookOpen, ExternalLink, Eye, Settings2, Users } from "lucide-react";
-import { toast } from "sonner";
 import { Header } from "@/components/layout/Header";
 import { Button } from "@/components/ui/button";
-import { DEFAULT_MEMBRO_CONFIG, type MembroConfig, type MembroCurso } from "@/lib/membros/types";
-import { adminApi } from "./shared";
-import { ConteudoTab } from "./ConteudoTab";
+import { DEFAULT_MEMBRO_CONFIG } from "@/lib/membros/types";
+import { FormacoesGrid } from "./FormacoesGrid";
 import { AlunosTab } from "./AlunosTab";
 import { ConfigTab } from "./ConfigTab";
+import { useConteudoAdmin } from "./useConteudo";
 
-type Aba = "conteudo" | "alunos" | "config";
-
-interface Conteudo {
-  cursos: MembroCurso[];
-  totalAlunos: number;
-  alunosPorCurso: Record<string, number>;
-  config: MembroConfig;
-}
+type Aba = "formacoes" | "alunos" | "config";
 
 const ABAS: { key: Aba; label: string; icon: typeof BookOpen }[] = [
-  { key: "conteudo", label: "Conteúdo", icon: BookOpen },
+  { key: "formacoes", label: "Formações", icon: BookOpen },
   { key: "alunos", label: "Alunos", icon: Users },
   { key: "config", label: "Configurações", icon: Settings2 },
 ];
 
 export function AreaMembrosAdmin() {
-  const [aba, setAba] = useState<Aba>("conteudo");
-  const [dados, setDados] = useState<Conteudo | null>(null);
-  const [erro, setErro] = useState<string | null>(null);
+  const [aba, setAba] = useState<Aba>("formacoes");
+  const { dados, erro, carregar } = useConteudoAdmin();
 
-  const carregar = useCallback(async () => {
-    try {
-      setDados(await adminApi<Conteudo>("/conteudo"));
-      setErro(null);
-    } catch (error) {
-      const message = error instanceof Error ? error.message : "Não foi possível carregar";
-      setErro(message);
-      toast.error(message);
-    }
+  // Permite abrir direto numa aba: /area-de-membros?aba=alunos
+  useEffect(() => {
+    const inicial = new URLSearchParams(window.location.search).get("aba");
+    if (inicial === "alunos" || inicial === "config") setAba(inicial);
   }, []);
 
-  useEffect(() => {
-    void carregar();
-  }, [carregar]);
+  function trocarAba(nova: Aba) {
+    setAba(nova);
+    const url = new URL(window.location.href);
+    if (nova === "formacoes") url.searchParams.delete("aba");
+    else url.searchParams.set("aba", nova);
+    window.history.replaceState(null, "", url);
+  }
 
   return (
     <div className="dashboard-geral-bg">
-      <div className="mx-auto max-w-7xl space-y-5 px-4 pb-28 sm:px-6">
+      <div className="mx-auto max-w-6xl space-y-6 px-4 pb-28 sm:px-6">
+        <div className="-mx-4 sm:-mx-6">
         <Header
           title="Área de membros"
           subtitle="Formações, aulas e acessos dos alunos em membros.genesycompany.com"
@@ -63,45 +54,44 @@ export function AreaMembrosAdmin() {
             </>
           }
         />
+        </div>
 
-        <div className="flex gap-1 overflow-x-auto">
+        <div className="flex gap-1 overflow-x-auto border-b border-[var(--border)]">
           {ABAS.map(({ key, label, icon: Icon }) => (
             <button
               key={key}
               type="button"
-              onClick={() => setAba(key)}
-              className="flex shrink-0 items-center gap-2 rounded-xl px-3.5 py-2 text-sm transition"
+              onClick={() => trocarAba(key)}
+              className="-mb-px flex shrink-0 items-center gap-2 border-b-2 px-4 py-3 text-sm transition"
               style={{
+                borderColor: aba === key ? "var(--text-title)" : "transparent",
                 color: aba === key ? "var(--text-title)" : "var(--muted-foreground)",
-                background: aba === key ? "var(--hover)" : "transparent",
-                boxShadow: aba === key ? "inset 0 0 0 1px var(--border)" : "none",
               }}
             >
               <Icon size={15} />
               {label}
-              {key === "alunos" && dados ? <span className="text-xs text-[var(--muted-foreground)]">{dados.totalAlunos}</span> : null}
+              {key === "formacoes" && dados ? <span className="rounded-full bg-[var(--hover)] px-1.5 text-[11px] tabular-nums">{dados.cursos.length}</span> : null}
+              {key === "alunos" && dados ? <span className="rounded-full bg-[var(--hover)] px-1.5 text-[11px] tabular-nums">{dados.totalAlunos}</span> : null}
             </button>
           ))}
         </div>
 
-        <div>
-          {!dados ? (
-            erro ? (
-              <div className="lc-card p-8 text-center text-sm text-[var(--muted-foreground)]">
-                {erro}
-                <p className="mt-2 text-xs">Se as tabelas ainda não existem, rode o SQL da área de membros no Supabase.</p>
-              </div>
-            ) : (
-              <div className="lc-card h-72 animate-pulse" />
-            )
-          ) : aba === "conteudo" ? (
-            <ConteudoTab cursos={dados.cursos} alunosPorCurso={dados.alunosPorCurso} onChanged={carregar} />
-          ) : aba === "alunos" ? (
-            <AlunosTab cursos={dados.cursos} />
+        {!dados ? (
+          erro ? (
+            <div className="lc-card p-8 text-center text-sm text-[var(--muted-foreground)]">
+              {erro}
+              <p className="mt-2 text-xs">Se as tabelas ainda não existem, rode o SQL da área de membros no Supabase.</p>
+            </div>
           ) : (
-            <ConfigTab config={dados.config ?? DEFAULT_MEMBRO_CONFIG} onChanged={carregar} />
-          )}
-        </div>
+            <div className="lc-card h-72 animate-pulse" />
+          )
+        ) : aba === "formacoes" ? (
+          <FormacoesGrid cursos={dados.cursos} alunosPorCurso={dados.alunosPorCurso} />
+        ) : aba === "alunos" ? (
+          <AlunosTab cursos={dados.cursos} />
+        ) : (
+          <ConfigTab config={dados.config ?? DEFAULT_MEMBRO_CONFIG} onChanged={carregar} />
+        )}
       </div>
     </div>
   );

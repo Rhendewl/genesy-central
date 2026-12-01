@@ -16,5 +16,6 @@ export function membrosBasePath(host: string | null | undefined): string {
 export function membrosHref(base: string, path: string): string {
   const clean = path.startsWith("/") ? path : `/${path}`;
   if (clean === "/") return base || "/";
+  if (clean.startsWith("/?") || clean.startsWith("/#")) return `${base || ""}${base ? clean.slice(1) : clean}`;
   return `${base}${clean}`;
 }

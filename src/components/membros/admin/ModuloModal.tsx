@@ -71,7 +71,7 @@ export function ModuloModal({
       }
     >
       <div className="grid gap-5 sm:grid-cols-[170px_minmax(0,1fr)]">
-        <ImageUpload label="Capa (vertical)" value={capa} onChange={setCapa} hint="Proporção 3:4, ex.: 900×1200" />
+        <ImageUpload label="Capa (vertical)" value={capa} onChange={setCapa} hint="Vertical 2:3 (4:6), ex.: 1000×1500" />
         <div className="grid content-start gap-4">
           <Field label="Nome do módulo">
             <input className={inputClass} value={titulo} onChange={(event) => setTitulo(event.target.value)} placeholder="Ex.: Configurando seu motor" autoFocus />

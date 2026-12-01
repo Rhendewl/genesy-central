@@ -13,7 +13,7 @@ export default async function MembrosAreaLayout({ children }: { children: React.
     <>
       {session.preview && (
         <div className="relative z-30 border-b border-white/10 bg-white/[0.04] px-4 py-2 text-center text-xs text-[var(--mb-soft)]">
-          Modo visualização do administrador: você vê todas as formações (inclusive rascunhos) e o progresso não é salvo.
+          Modo visualização do administrador: você vê todas as formações (inclusive rascunhos) e o seu progresso de teste fica só neste navegador.
         </div>
       )}
       <MembrosTopNav
@@ -22,8 +22,8 @@ export default async function MembrosAreaLayout({ children }: { children: React.
         linkSuporte={config.link_suporte ?? config.link_comunidade}
         preview={session.preview}
       />
-      <main className="relative mx-auto w-full max-w-[1440px] px-4 pb-24 sm:px-8 lg:px-12">{children}</main>
-      <footer className="mx-auto flex max-w-[1440px] flex-col items-center justify-between gap-3 border-t border-[var(--mb-line)] px-4 py-8 text-xs text-[var(--mb-muted)] sm:flex-row sm:px-8 lg:px-12">
+      <main className="relative mx-auto w-full max-w-[1320px] px-5 pb-28 sm:px-10 lg:px-16">{children}</main>
+      <footer className="mx-auto flex max-w-[1320px] flex-col items-center justify-between gap-3 border-t border-[var(--mb-line)] px-5 py-10 text-xs text-[var(--mb-muted)] sm:flex-row sm:px-10 lg:px-16">
         <img src="/genesy-logo.svg" alt="Genesy" className="h-4 w-auto opacity-60" draggable={false} />
         <span>Conhecimento que se transforma em resultado.</span>
       </footer>

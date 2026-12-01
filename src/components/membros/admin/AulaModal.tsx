@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { FileText, Link2, Loader2, Paperclip, Plus, Trash2, Upload } from "lucide-react";
+import { FileText, Link2, Loader2, Plus, Trash2, Upload } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/Switch";
@@ -9,6 +9,22 @@ import { resolveVideoEmbed, VIDEO_PROVIDER_LABELS } from "@/lib/membros/video";
 import { formatarTamanho } from "@/lib/membros/progress";
 import type { MembroAula, MembroMaterial } from "@/lib/membros/types";
 import { AdminModal, adminApi, Field, inputClass, textareaClass, uploadMembrosArquivo } from "./shared";
+
+/** Bloco numerado do editor de aula (fora do componente para não remontar os campos). */
+function Secao({ numero, titulo, descricao, children }: { numero: string; titulo: string; descricao?: string; children: React.ReactNode }) {
+  return (
+    <section className="grid gap-4 border-b border-[var(--border)] px-1 pb-7 last:border-b-0 last:pb-1">
+      <div className="flex items-start gap-3">
+        <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full border border-[var(--border)] text-[11px] font-semibold text-[var(--muted-foreground)]">{numero}</span>
+        <div>
+          <h3 className="text-sm font-semibold">{titulo}</h3>
+          {descricao && <p className="mt-0.5 text-xs text-[var(--muted-foreground)]">{descricao}</p>}
+        </div>
+      </div>
+      <div className="grid gap-4 sm:pl-9">{children}</div>
+    </section>
+  );
+}
 
 export function AulaModal({
   open,
@@ -158,14 +174,15 @@ export function AulaModal({
     <AdminModal
       open={open}
       onClose={onClose}
+      variant="drawer"
       title={aulaId ? "Editar aula" : "Nova aula"}
-      subtitle="Vídeo, descrição e materiais que o aluno vê na aula"
-      width="max-w-3xl"
+      subtitle="O que o aluno vê na página da aula"
+      width="max-w-[620px]"
       footer={
         <>
           <div className="mr-auto flex items-center gap-2.5 text-xs text-[var(--muted-foreground)]">
             <Switch checked={publicado} onChange={setPublicado} label="Publicada" />
-            {publicado ? "Publicada para os alunos" : "Rascunho (só você vê)"}
+            {publicado ? "Publicada" : "Rascunho"}
           </div>
           <Button variant="outline" size="sm" onClick={onClose}>Fechar</Button>
           <Button size="sm" loading={salvando} onClick={() => void salvar(Boolean(aulaId))}>
@@ -174,23 +191,27 @@ export function AulaModal({
         </>
       }
     >
-      <div className="grid gap-5">
-        <Field label="Título da aula">
-          <input className={inputClass} value={titulo} onChange={(event) => setTitulo(event.target.value)} placeholder="Ex.: Seu primeiro vídeo de clone digital" autoFocus />
-        </Field>
-
-        <div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_120px]">
-          <Field label="Link do vídeo" hint="Panda Video, YouTube (não listado), Vimeo, Bunny, Loom ou Google Drive. Pode colar o link ou o código <iframe>.">
-            <input className={inputClass} value={videoUrl} onChange={(event) => setVideoUrl(event.target.value)} placeholder="https://player-vz-....tv.pandavideo.com.br/embed/?v=..." />
+      <div className="grid gap-7">
+        <Secao numero="1" titulo="Aula">
+          <Field label="Título">
+            <input className={inputClass} value={titulo} onChange={(event) => setTitulo(event.target.value)} placeholder="Ex.: Seu primeiro vídeo de clone digital" autoFocus />
           </Field>
-          <Field label="Duração (min)">
-            <input className={inputClass} inputMode="numeric" value={duracao} onChange={(event) => setDuracao(event.target.value.replace(/\D/g, "").slice(0, 4))} placeholder="33" />
+          <Field label="Descrição" hint="Aparece abaixo do vídeo. Links colados aqui ficam clicáveis.">
+            <textarea className={textareaClass} value={descricao} onChange={(event) => setDescricao(event.target.value)} placeholder="O que o aluno vai aprender, passos, observações…" rows={5} />
           </Field>
-        </div>
+        </Secao>
 
-        {videoUrl.trim() && (
-          <div>
-            {embed ? (
+        <Secao numero="2" titulo="Vídeo" descricao="Panda Video, YouTube (não listado), Vimeo, Bunny, Loom ou Google Drive. Pode colar o link ou o código <iframe>.">
+          <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_110px]">
+            <Field label="Link do vídeo">
+              <input className={inputClass} value={videoUrl} onChange={(event) => setVideoUrl(event.target.value)} placeholder="https://player-vz-....tv.pandavideo.com.br/embed/?v=..." />
+            </Field>
+            <Field label="Duração (min)">
+              <input className={inputClass} inputMode="numeric" value={duracao} onChange={(event) => setDuracao(event.target.value.replace(/\D/g, "").slice(0, 4))} placeholder="33" />
+            </Field>
+          </div>
+          {videoUrl.trim() &&
+            (embed ? (
               <div className="overflow-hidden rounded-xl border border-[var(--border)] bg-black">
                 <div className="relative" style={{ aspectRatio: "16 / 9" }}>
                   <iframe src={embed.embedUrl} title="Prévia do vídeo" className="absolute inset-0 h-full w-full" allow="encrypted-media; picture-in-picture; fullscreen" allowFullScreen />
@@ -199,40 +220,35 @@ export function AulaModal({
               </div>
             ) : (
               <p className="text-xs text-amber-500">Não reconheci esse link. Confira se começa com https://</p>
-            )}
-          </div>
-        )}
+            ))}
+        </Secao>
 
-        <Field label="Descrição" hint="Texto livre. Links colados aqui ficam clicáveis para o aluno.">
-          <textarea className={textareaClass} value={descricao} onChange={(event) => setDescricao(event.target.value)} placeholder="O que o aluno vai aprender nesta aula, passos, observações…" rows={6} />
-        </Field>
-
-        <section className="rounded-xl border border-[var(--border)] p-4">
-          <div className="mb-3 flex items-center gap-2">
-            <Paperclip size={15} className="text-[var(--muted-foreground)]" />
-            <h3 className="text-sm font-semibold">Materiais da aula</h3>
-            <span className="text-xs text-[var(--muted-foreground)]">({materiais.length})</span>
-          </div>
-
+        <Secao numero="3" titulo={`Materiais (${materiais.length})`} descricao="Cada material vira um botão logo abaixo do título da aula. O título do botão é editável; o aluno vê também o nome e o tamanho do arquivo.">
           {!aulaId ? (
-            <p className="text-xs text-[var(--muted-foreground)]">Crie a aula primeiro para anexar arquivos e links.</p>
+            <p className="rounded-xl border border-dashed border-[var(--border)] px-4 py-5 text-center text-xs text-[var(--muted-foreground)]">Crie a aula primeiro para anexar arquivos e links.</p>
           ) : (
-            <div className="grid gap-3">
+            <>
               {materiais.length > 0 && (
-                <ul className="grid gap-1.5">
+                <ul className="grid gap-2">
                   {materiais.map((material) => (
-                    <li key={material.id} className="flex items-center gap-3 rounded-lg bg-[var(--hover)] px-3 py-2">
-                      {material.tipo === "link" ? <Link2 size={15} className="shrink-0 text-[var(--muted-foreground)]" /> : <FileText size={15} className="shrink-0 text-[var(--muted-foreground)]" />}
-                      <input
-                        className="min-w-0 flex-1 bg-transparent text-sm outline-none"
-                        defaultValue={material.titulo}
-                        onBlur={(event) => void renomearMaterial(material, event.target.value)}
-                        aria-label="Nome do material"
-                      />
-                      <span className="hidden shrink-0 text-[11px] text-[var(--muted-foreground)] sm:inline">
-                        {material.tipo === "link" ? "Link" : formatarTamanho(material.tamanho_bytes) ?? "Arquivo"}
+                    <li key={material.id} className="flex items-center gap-3 rounded-xl border border-[var(--border)] bg-[var(--hover)] px-3 py-2.5">
+                      <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg border border-[var(--border)] text-[var(--muted-foreground)]">
+                        {material.tipo === "link" ? <Link2 size={15} /> : <FileText size={15} />}
                       </span>
-                      <button type="button" onClick={() => void removerMaterial(material)} className="rounded-md p-1 text-[var(--muted-foreground)] transition hover:text-rose-400" aria-label="Remover material">
+                      <div className="min-w-0 flex-1">
+                        <input
+                          className="w-full rounded-md bg-transparent text-sm font-medium outline-none ring-[var(--border)] focus:ring-1 focus:px-1.5"
+                          defaultValue={material.titulo}
+                          onBlur={(event) => void renomearMaterial(material, event.target.value)}
+                          onKeyDown={(event) => { if (event.key === "Enter") (event.target as HTMLInputElement).blur(); }}
+                          aria-label="Título do botão"
+                          title="Título do botão (clique para editar)"
+                        />
+                        <p className="truncate text-[11px] text-[var(--muted-foreground)]">
+                          {material.tipo === "link" ? material.url : [material.nome_arquivo, formatarTamanho(material.tamanho_bytes)].filter(Boolean).join(" · ")}
+                        </p>
+                      </div>
+                      <button type="button" onClick={() => void removerMaterial(material)} className="rounded-md p-1.5 text-[var(--muted-foreground)] transition hover:text-rose-400" aria-label="Remover material">
                         <Trash2 size={14} />
                       </button>
                     </li>
@@ -240,21 +256,28 @@ export function AulaModal({
                 </ul>
               )}
 
-              <div className="flex flex-wrap gap-2">
-                <Button variant="outline" size="sm" onClick={() => fileInput.current?.click()} disabled={!!enviando} icon={enviando ? <Loader2 className="animate-spin" /> : <Upload />}>
-                  {enviando ? `Enviando ${enviando.length > 24 ? `${enviando.slice(0, 24)}…` : enviando}` : "Enviar arquivos"}
-                </Button>
-                <input ref={fileInput} type="file" multiple className="hidden" onChange={(event) => void enviarArquivos(event.target.files)} />
-              </div>
+              <button
+                type="button"
+                onClick={() => fileInput.current?.click()}
+                disabled={!!enviando}
+                className="flex items-center justify-center gap-2 rounded-xl border border-dashed border-[var(--border)] px-4 py-4 text-sm text-[var(--muted-foreground)] transition hover:border-[var(--text-title)] hover:text-[var(--text-title)] disabled:opacity-60"
+              >
+                {enviando ? <Loader2 size={16} className="animate-spin" /> : <Upload size={16} />}
+                {enviando ? `Enviando ${enviando.length > 28 ? `${enviando.slice(0, 28)}…` : enviando}` : "Enviar arquivos (PDF, planilha, zip…)"}
+              </button>
+              <input ref={fileInput} type="file" multiple className="hidden" onChange={(event) => void enviarArquivos(event.target.files)} />
 
-              <div className="grid gap-2 sm:grid-cols-[180px_minmax(0,1fr)_auto]">
-                <input className={inputClass} value={linkTitulo} onChange={(event) => setLinkTitulo(event.target.value)} placeholder="Nome do link (opcional)" />
-                <input className={inputClass} value={linkUrl} onChange={(event) => setLinkUrl(event.target.value)} placeholder="https://..." onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); void adicionarLink(); } }} />
-                <Button variant="outline" size="sm" className="h-10" onClick={() => void adicionarLink()} loading={addingLink} icon={<Plus />}>Adicionar link</Button>
+              <div className="grid gap-2 rounded-xl border border-[var(--border)] p-3">
+                <p className="text-xs font-semibold">Adicionar link</p>
+                <input className={inputClass} value={linkTitulo} onChange={(event) => setLinkTitulo(event.target.value)} placeholder="Título do botão (ex.: Modelo no Canva)" />
+                <div className="flex gap-2">
+                  <input className={inputClass} value={linkUrl} onChange={(event) => setLinkUrl(event.target.value)} placeholder="https://..." onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); void adicionarLink(); } }} />
+                  <Button variant="outline" size="sm" className="h-10 shrink-0" onClick={() => void adicionarLink()} loading={addingLink} icon={<Plus />}>Adicionar</Button>
+                </div>
               </div>
-            </div>
+            </>
           )}
-        </section>
+        </Secao>
       </div>
     </AdminModal>
   );

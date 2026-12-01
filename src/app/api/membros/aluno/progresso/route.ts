@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { aulaLiberada, getMembroSession } from "@/lib/membros/server";
+import { parsePreviewProgress, PREVIEW_PROGRESS_COOKIE, serializePreviewProgress } from "@/lib/membros/preview-progress";
 
 export const dynamic = "force-dynamic";
 
@@ -15,8 +16,21 @@ export async function POST(req: NextRequest) {
   const aula = await aulaLiberada(session, body.aula_id);
   if (!aula) return NextResponse.json({ error: "Aula não liberada" }, { status: 403 });
 
-  // Administrador visualizando: não grava progresso.
-  if (!session.aluno) return NextResponse.json({ ok: true, preview: true });
+  // Administrador visualizando: guarda o progresso de teste só no navegador dele.
+  if (!session.aluno) {
+    const progress = parsePreviewProgress(req.cookies.get(PREVIEW_PROGRESS_COOKIE)?.value);
+    if (body.concluida) progress[aula.id] = new Date().toISOString();
+    else delete progress[aula.id];
+    const response = NextResponse.json({ ok: true, preview: true });
+    response.cookies.set(PREVIEW_PROGRESS_COOKIE, serializePreviewProgress(progress), {
+      httpOnly: true,
+      sameSite: "lax",
+      secure: process.env.NODE_ENV === "production",
+      path: "/",
+      maxAge: 60 * 60 * 24 * 30,
+    });
+    return response;
+  }
 
   const { error } = body.concluida
     ? await session.db

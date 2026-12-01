@@ -123,3 +123,22 @@ describe("domínio da área de membros", () => {
     expect(membrosHref("/membros", "/aula/1")).toBe("/membros/aula/1");
   });
 });
+
+describe("links com query na raiz", () => {
+  it("não gera barra sobrando antes da query", () => {
+    expect(membrosHref("/membros", "/?formacao=1")).toBe("/membros?formacao=1");
+    expect(membrosHref("", "/?formacao=1")).toBe("/?formacao=1");
+  });
+});
+
+describe("progresso do modo visualização", () => {
+  it("serializa e lê de volta as aulas concluídas", async () => {
+    const { parsePreviewProgress, serializePreviewProgress } = await import("../preview-progress");
+    const id = "0b6f9a3e-1c2d-4e5f-8a9b-0c1d2e3f4a5b";
+    const raw = serializePreviewProgress({ [id]: "2026-12-01T15:00:00.000Z" });
+    const lido = parsePreviewProgress(raw);
+    expect(Object.keys(lido)).toEqual([id]);
+    expect(lido[id]).toBe("2026-12-01T15:00:00.000Z");
+    expect(parsePreviewProgress("lixo.~zz")).toEqual({});
+  });
+});
