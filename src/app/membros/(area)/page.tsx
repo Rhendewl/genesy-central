@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowUpRight, ChevronRight, Play, Sparkles } from "lucide-react";
+import { ArrowUpRight, Check, ChevronRight, Play, Sparkles } from "lucide-react";
 import { getMembroSession, getMembrosBase, loadMembroCatalogo } from "@/lib/membros/server";
 import { membrosHref } from "@/lib/membros/host";
 import { cursoProgress, flattenAulas, formatarDuracao, localizarAula, moduloProgress, proximaAula, semanaAtiva } from "@/lib/membros/progress";
@@ -96,24 +96,20 @@ export default async function MembrosInicioPage({ searchParams }: { searchParams
     ? new Intl.DateTimeFormat("pt-BR", { month: "long", year: "numeric", timeZone: "America/Fortaleza" }).format(new Date(session.aluno.created_at))
     : "—";
 
-  const faixa: FaixaCurso[] = cursos.map((curso) => {
-    const p = cursoProgress(curso, concluidas);
-    return {
-      id: curso.id,
-      titulo: curso.titulo,
-      capa_url: curso.capa_url,
-      pct: p.pct,
-      feitas: p.feitas,
-      total: p.total,
-      locked: !matriculados.has(curso.id),
-      rascunho: !curso.publicado,
-    };
-  });
+  const faixa: FaixaCurso[] = cursos.map((curso) => ({
+    id: curso.id,
+    titulo: curso.titulo,
+    capa_url: curso.capa_url,
+    locked: !matriculados.has(curso.id),
+    rascunho: !curso.publicado,
+  }));
+
+  // O primeiro nome aparece inteiro no card de progresso: a fonte diminui
+  // conforme o tamanho do nome (cabe ~110px na coluna).
+  const nomeFonte = Math.min(15, Math.max(9, 110 / (0.86 * Math.max(primeiroNome.length, 1))));
 
   return (
     <div>
-      <MembrosFormacoesFaixa cursos={faixa} selecionado={selecionada?.id ?? null} linkSuporte={linkSuporte} />
-
       {/* ── Hero ───────────────────────────────────────────────────── */}
       <section className="relative -mx-5 overflow-hidden sm:-mx-10 lg:-mx-16">
         {selecionada?.banner_url ? (
@@ -127,7 +123,7 @@ export default async function MembrosInicioPage({ searchParams }: { searchParams
           </div>
         )}
         <div className="relative px-5 pb-16 pt-14 sm:px-10 sm:pt-20 lg:px-16 lg:pb-24 lg:pt-24">
-          <div className="mb-rise max-w-[600px]">
+          <div className="mb-rise max-w-[640px]">
             <p className="text-[1.35rem] text-[var(--mb-steel)]">
               Bom te ver, <span className="text-white">{primeiroNome}.</span>
             </p>
@@ -170,6 +166,8 @@ export default async function MembrosInicioPage({ searchParams }: { searchParams
               </>
             )}
           </div>
+
+          <MembrosFormacoesFaixa cursos={faixa} selecionado={selecionada?.id ?? null} linkSuporte={linkSuporte} />
         </div>
       </section>
 
@@ -228,9 +226,11 @@ export default async function MembrosInicioPage({ searchParams }: { searchParams
                 <p className="mb-display absolute text-[1.9rem] leading-none text-white">{pctGeral}%</p>
               </div>
               <div>
-                <p className="mb-display text-[2.6rem] leading-none text-white">
-                  {feitas}
-                  <span className="ml-1 text-base text-[var(--mb-steel)]">/ {todasAulas.length} aulas</span>
+                <p className="flex items-baseline gap-2 leading-none text-white">
+                  <span className="mb-display text-[2.6rem]">{feitas}</span>
+                  <span className="font-sans text-sm tracking-normal text-[var(--mb-steel)]">
+                    / {todasAulas.length} {todasAulas.length === 1 ? "aula" : "aulas"}
+                  </span>
                 </p>
                 <p className="mt-2 text-xs leading-5 text-[var(--mb-soft)]">
                   {todasAulas.length === 0
@@ -241,8 +241,10 @@ export default async function MembrosInicioPage({ searchParams }: { searchParams
                 </p>
               </div>
             </div>
-            <div className="mt-8 grid grid-cols-[1fr_auto_auto] items-end gap-5 border-t border-white/10 pt-6">
-              <p className="truncate text-sm font-medium uppercase tracking-[0.16em] text-white sm:tracking-[0.28em]">{primeiroNome}</p>
+            <div className="mt-8 grid grid-cols-[minmax(0,1fr)_auto_auto] items-end gap-5 border-t border-white/10 pt-6">
+              <p className="whitespace-nowrap font-medium uppercase leading-none tracking-[0.18em] text-white" style={{ fontSize: `${nomeFonte.toFixed(1)}px` }}>
+                {primeiroNome}
+              </p>
               <div>
                 <p className="mb-eyebrow !text-[9px]">Membro desde</p>
                 <p className="mt-1 text-xs text-white">{membroDesde}</p>
@@ -254,29 +256,39 @@ export default async function MembrosInicioPage({ searchParams }: { searchParams
             </div>
           </MembrosSpotlight>
 
-          <section className="mb-card p-7">
+          {/* Sua semana: fundo no mesmo gradiente da barra e do anel de progresso */}
+          <section
+            className="relative overflow-hidden rounded-[24px] p-7 text-[#0a0c0e] shadow-[0_24px_60px_rgba(0,0,0,0.35)]"
+            style={{
+              background:
+                "radial-gradient(22rem 12rem at 100% 0%, rgba(255,255,255,0.55), transparent 70%), linear-gradient(135deg, #5f7d90 0%, #b0c4d1 55%, #eef2f4 100%)",
+              boxShadow: "inset 0 1px 0 rgba(255,255,255,0.6), 0 24px 60px rgba(0,0,0,0.35)",
+            }}
+          >
             <div className="flex items-center justify-between">
-              <h2 className="text-[15px] font-semibold text-white">Sua semana</h2>
-              <span className="text-xs text-[var(--mb-steel)]">
-                <span className="text-white">{diasAtivos}</span> de {META_DIAS} dias
+              <h2 className="text-[15px] font-semibold">Sua semana</h2>
+              <span className="text-xs text-[#0a0c0e]/65">
+                <span className="font-semibold text-[#0a0c0e]">{diasAtivos}</span> de {META_DIAS} dias
               </span>
             </div>
             <div className="mt-6 grid grid-cols-7 gap-2">
               {semana.map((ativo, index) => (
                 <div key={index} className="flex flex-col items-center gap-2">
                   <span
-                    className="h-9 w-full rounded-lg border transition"
+                    className="grid h-9 w-full place-items-center rounded-lg border text-white"
                     style={{
-                      borderColor: ativo ? "rgba(255,255,255,0.4)" : "rgba(255,255,255,0.08)",
-                      background: ativo ? "linear-gradient(160deg,#f2f4f5,#8fa6b4)" : "rgba(255,255,255,0.025)",
-                      boxShadow: ativo ? "0 0 18px rgba(176,196,209,0.35)" : "none",
+                      borderColor: ativo ? "rgba(16,185,129,0.6)" : "rgba(10,12,14,0.12)",
+                      background: ativo ? "linear-gradient(150deg,#4ade80,#10b981)" : "rgba(255,255,255,0.28)",
+                      boxShadow: ativo ? "0 6px 16px rgba(16,185,129,0.35), inset 0 1px 0 rgba(255,255,255,0.35)" : "inset 0 1px 0 rgba(255,255,255,0.35)",
                     }}
-                  />
-                  <span className="text-[10px] font-semibold text-[var(--mb-steel)]">{DIAS[index]}</span>
+                  >
+                    {ativo && <Check size={15} strokeWidth={3} />}
+                  </span>
+                  <span className="text-[10px] font-semibold text-[#0a0c0e]/60">{DIAS[index]}</span>
                 </div>
               ))}
             </div>
-            <p className="mt-5 text-xs text-[var(--mb-muted)]">Meta: concluir aulas em {META_DIAS} dias da semana.</p>
+            <p className="mt-5 text-xs text-[#0a0c0e]/60">Meta: concluir aulas em {META_DIAS} dias da semana.</p>
           </section>
 
           {config.link_comunidade && (
