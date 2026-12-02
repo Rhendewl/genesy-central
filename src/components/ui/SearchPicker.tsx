@@ -176,7 +176,7 @@ export function SearchPicker({
           <ChevronDown size={16} className={cn("shrink-0 text-[var(--muted-foreground)] transition-transform", open && "rotate-180")} />
         </Popover.Trigger>
         <Popover.Portal>
-          <Popover.Positioner sideOffset={6} align="start" className="z-[10050]" collisionPadding={12}>
+          <Popover.Positioner sideOffset={6} align="start" className="z-[10050]" collisionPadding={12} collisionAvoidance={{ side: "flip", align: "shift", fallbackAxisSide: "none" }}>
             <Popover.Popup
               initialFocus={showSearch ? searchRef : undefined}
               onKeyDown={onKeyDown}
