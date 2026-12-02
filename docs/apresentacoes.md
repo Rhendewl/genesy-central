@@ -30,7 +30,8 @@ Integral = mensal × meses × (1 − desconto). Economia em R$ e %, parcelas = i
 
 ## Apresentando
 - Cursor quadrado de vidro (desfoca o que passa por baixo); no modo edição volta o cursor normal.
-- **Cards um a um**: nos slides com cards (combinado, quem somos, lead não falta, o que fazemos, onde a venda escapa, plano, incluso, investimento, próximos passos) os cards podem começar apagados e aparecer ao passar o mouse ou ao apertar a seta/espaço (a seta revela o próximo card antes de trocar de slide). Liga/desliga por slide no modo edição ("Cards um a um"). Padrão ligado em: lead não falta, o que fazemos, onde a venda escapa, incluso.
+- **Simulador de condição** (ícone de calculadora "Simular" no topo): abre por cima do slide com os campos da oferta (valor por mês, desconto do integral, meses, parcelas, validade) e o resultado ao vivo. "Confirmar condição" grava na apresentação, marca "Condição personalizada" e leva para o slide de investimento; o PDF sai com essa condição. "Voltar à oferta original" desfaz.
+- **Cards um a um**: nos slides com cards (combinado, quem somos, lead não falta, o que fazemos, onde a venda escapa, plano, incluso, investimento, próximos passos) os cards podem começar apagados e aparecem só ao avançar (seta, espaço ou botão de avançar na tela), um por vez, antes de trocar de slide. Passar o mouse não revela. Liga/desliga por slide no modo edição ("Cards um a um"). Padrão ligado em: lead não falta, o que fazemos, onde a venda escapa, incluso.
 - Movimento contínuo sutil: cards flutuam, barras respiram, funil e linha do plano têm brilho correndo.
 
 ## PDF

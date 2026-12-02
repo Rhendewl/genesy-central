@@ -21,7 +21,14 @@ export interface ApDados {
   social: boolean;
   /** Modelo de onde a apresentação nasceu. */
   modeloId: string | null;
+  /** A condição foi ajustada na reunião pelo simulador. */
+  ofertaAjustada: boolean;
+  /** Condição como estava antes do primeiro ajuste no simulador. */
+  ofertaOriginal: ApOferta | null;
 }
+
+/** Campos da oferta (os mesmos da ficha). */
+export type ApOferta = Pick<ApDados, "mensal" | "desconto" | "meses" | "parcelas" | "validade">;
 
 export type Faixa<T extends string> = T | null;
 

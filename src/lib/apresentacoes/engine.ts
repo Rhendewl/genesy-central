@@ -34,6 +34,8 @@ export interface EngineOpts {
   onDados: () => void;
   onSalvarModelo?: () => void;
   onPdf?: () => void;
+  /** Condição ajustada no simulador (salvar os dados). */
+  onOferta?: (dados: ApDados) => void;
 }
 
 const W = 1600;
@@ -45,6 +47,7 @@ const ICON = {
   edit: '<svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16v4z"/></svg>',
   full: '<svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>',
   pdf: '<svg viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>',
+  calc: '<svg viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="2.5"/><path d="M8.5 7h7M8.5 11h.01M12 11h.01M15.5 11h.01M8.5 14.5h.01M12 14.5h.01M15.5 14.5h.01M8.5 18h.01M12 18h3.5"/></svg>',
   move: '<svg viewBox="0 0 24 24"><path d="M12 3v18M3 12h18M12 3l-3 3M12 3l3 3M12 21l-3-3M12 21l3-3M3 12l3-3M3 12l3 3M21 12l-3-3M21 12l-3 3"/></svg>',
   al: (p: string) => `<svg viewBox="0 0 24 24"><path d="${p}"/></svg>`,
 };
@@ -75,6 +78,7 @@ export class ApEngine {
     hideBtn: HTMLElement;
     revealBtn: HTMLElement;
     mdCtl: HTMLElement;
+    sim: HTMLElement;
     mdBtns: HTMLElement;
     cur: HTMLElement;
     phCtl: HTMLElement;
@@ -146,6 +150,7 @@ export class ApEngine {
         <div class="grp">
           <span class="save-st"></span>
           <button class="btn-g" data-act="dados">${modelo ? "Premissas" : "Dados"}</button>
+          ${modelo ? "" : `<button class="btn-g" data-act="sim" title="Simular uma condição com o cliente">${ICON.calc}<span class="lbl">Simular</span></button>`}
           ${modelo ? "" : `<button class="btn-g" data-act="pdf" title="Baixar o diagnóstico e a proposta em PDF">${ICON.pdf}<span class="lbl">PDF</span></button>`}
           ${modelo ? "" : '<button class="btn-g lbl" data-act="as-model" hidden>Salvar como modelo</button>'}
           <button class="btn-g" data-act="edit">${ICON.edit}<span class="lbl">Editar</span></button>
@@ -189,6 +194,30 @@ export class ApEngine {
         <button class="tb wide" data-act="el-reset" title="Voltar ao texto e à posição do modelo">Restaurar</button>
       </div>
       <div class="grip" hidden title="Arraste para mover">${ICON.move}</div>
+      <div class="sim" hidden>
+        <form class="sim-card g" novalidate>
+          <div class="sim-hd"><span class="eb">Simulador de condição</span><h3 class="sim-t"></h3></div>
+          <div class="sim-grid">
+            <label>Valor por mês<span class="money"><input class="fi" data-s="mensal" inputmode="numeric" autocomplete="off"></span></label>
+            <label>Desconto no pagamento integral (%)<input class="fi" data-s="desconto" inputmode="decimal" autocomplete="off"></label>
+            <label>Meses no integral<input class="fi" data-s="meses" inputmode="numeric" autocomplete="off"></label>
+            <label>Parcelas sem juros<input class="fi" data-s="parcelas" inputmode="numeric" autocomplete="off"></label>
+            <label class="full">Condição válida até<input class="fi" type="date" data-s="validade"></label>
+          </div>
+          <div class="sim-res">
+            <div><small>No mensal</small><b data-sr="total"></b></div>
+            <div><small>Integral</small><b data-sr="integral" class="sv"></b></div>
+            <div><small>Economia</small><b data-sr="eco" class="ok"></b></div>
+            <div><small>Parcelado</small><b data-sr="parc"></b></div>
+          </div>
+          <div class="sim-act">
+            <button type="button" class="btn-g" data-act="sim-reset">Voltar à oferta original</button>
+            <span class="sp"></span>
+            <button type="button" class="btn-g" data-act="sim-close">Cancelar</button>
+            <button type="submit" class="sim-ok">Confirmar condição</button>
+          </div>
+        </form>
+      </div>
       <div class="cur" aria-hidden="true"></div>
       <input type="file" accept="image/*" hidden>
       <div class="toast" role="status"></div>
@@ -212,6 +241,7 @@ export class ApEngine {
       hideBtn: q('[data-act="hide-slide"]'),
       revealBtn: q('[data-act="reveal"]'),
       mdCtl: q(".md-ctl"),
+      sim: q(".sim"),
       mdBtns: q(".md-btns"),
       cur: q(".cur"),
       phCtl: q(".ph-ctl"),
@@ -276,10 +306,8 @@ export class ApEngine {
       ty = e.clientY;
       cur.classList.add("vis");
       const alvo = e.target as HTMLElement;
-      cur.classList.toggle("big", !!alvo.closest("button, a, input, .seg button, [data-r].rv-h, .ed"));
+      cur.classList.toggle("big", !!alvo.closest("button, a, input, .seg button, .ed"));
       if (!raf) raf = requestAnimationFrame(loop);
-      const unidade = alvo.closest<HTMLElement>("[data-r].rv-h");
-      if (unidade && unidade.closest(".sl.on")) this.reveal(unidade);
     });
     on(wrap, "pointerleave", () => cur.classList.remove("vis"));
     on(wrap, "pointerdown", () => cur.classList.add("down"));
@@ -309,6 +337,10 @@ export class ApEngine {
       if (!this.root.isConnected || document.querySelector(".lc-modal-backdrop, [data-ap-modal]")) return;
       const t = e.target as HTMLElement;
       const typing = t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName);
+      if (!this.el.sim.hidden) {
+        if (e.key === "Escape") this.fecharSim();
+        return;
+      }
       if (e.key === "Escape") {
         if (typing) (t as HTMLElement).blur();
         else if (this.editing) this.toggleEdit(false);
@@ -459,6 +491,24 @@ export class ApEngine {
     phRange("pos", this.el.phPos);
 
     on(document, "fullscreenchange", () => fit());
+
+    // Simulador
+    const form = this.el.sim.querySelector("form") as HTMLFormElement;
+    on(form, "input", (e: Event) => {
+      const t = e.target as HTMLInputElement;
+      if (t.dataset.s === "mensal" || t.dataset.s === "meses" || t.dataset.s === "parcelas") {
+        const dig = t.value.replace(/\D/g, "").slice(0, 10);
+        t.value = dig ? fmtNum(Number(dig)) : "";
+      }
+      this.previewSim();
+    });
+    on(form, "submit", (e: Event) => {
+      e.preventDefault();
+      this.confirmarSim();
+    });
+    on(this.el.sim, "pointerdown", (e: PointerEvent) => {
+      if (e.target === this.el.sim) this.fecharSim();
+    });
   }
 
   private action(act: string, v: string | undefined, b: HTMLElement) {
@@ -487,6 +537,15 @@ export class ApEngine {
         break;
       case "pdf":
         this.o.onPdf?.();
+        break;
+      case "sim":
+        this.abrirSim();
+        break;
+      case "sim-close":
+        this.fecharSim();
+        break;
+      case "sim-reset":
+        this.resetSim();
         break;
       case "reveal": {
         const lista = this.o.edicoes.revelar;
@@ -621,6 +680,81 @@ export class ApEngine {
     this.select(null);
     this.syncStool();
     if (prevId !== cur.id || instant) this.enterEffects(cur);
+  }
+
+  // ── Simulador de condição ────────────────────────────────────────────────
+  private simInput(k: string) {
+    return this.el.sim.querySelector(`[data-s="${k}"]`) as HTMLInputElement;
+  }
+
+  private lerSim() {
+    const n = (k: string) => lerNumeroBR(this.simInput(k).value.replace(/[^\d,.]/g, "")) ?? 0;
+    const dig = (k: string) => Number(this.simInput(k).value.replace(/\D/g, "")) || 0;
+    return {
+      mensal: dig("mensal"),
+      desconto: Math.min(90, Math.max(0, n("desconto"))),
+      meses: Math.max(1, Math.min(36, dig("meses") || 1)),
+      parcelas: Math.max(1, Math.min(24, dig("parcelas") || 1)),
+      validade: /^\d{4}-\d{2}-\d{2}$/.test(this.simInput("validade").value) ? this.simInput("validade").value : "",
+    };
+  }
+
+  private abrirSim() {
+    const d = this.o.dados;
+    (this.el.sim.querySelector(".sim-t") as HTMLElement).textContent = `Condição para a ${d.cliente || "Cliente"}`;
+    this.simInput("mensal").value = d.mensal ? fmtNum(Math.round(d.mensal)) : "";
+    this.simInput("desconto").value = d.desconto ? fmtNum(d.desconto, 1) : "";
+    this.simInput("meses").value = String(d.meses);
+    this.simInput("parcelas").value = String(d.parcelas);
+    this.simInput("validade").value = d.validade;
+    (this.el.sim.querySelector('[data-act="sim-reset"]') as HTMLElement).hidden = !d.ofertaOriginal;
+    this.previewSim();
+    this.el.sim.hidden = false;
+    this.el.wrap.classList.add("sim-on");
+    requestAnimationFrame(() => this.simInput("mensal").focus());
+  }
+
+  private fecharSim() {
+    this.el.sim.hidden = true;
+    this.el.wrap.classList.remove("sim-on");
+    this.el.wrap.focus();
+  }
+
+  private previewSim() {
+    const inv = calcularInvestimento(this.lerSim());
+    const set = (k: string, v: string) => ((this.el.sim.querySelector(`[data-sr="${k}"]`) as HTMLElement).textContent = v);
+    set("total", `${inv.meses}x ${brl(inv.mensal)} = ${brl(inv.totalMensal)}`);
+    set("integral", brl(inv.integral));
+    set("eco", inv.economia > 0 ? `${brl(inv.economia)} (${fmtNum(inv.desconto, 1)}%)` : "—");
+    set("parc", inv.parcelas > 1 ? `${inv.parcelas}x de ${brl(inv.parcela, true)}` : "À vista");
+  }
+
+  private aplicarOferta(dados: ApDados) {
+    this.fecharSim();
+    this.setDados(dados);
+    this.o.onOferta?.(dados);
+    const ord = this.order();
+    const k = ord.findIndex((s) => s.id === "investimento");
+    if (k >= 0) this.go(k);
+  }
+
+  private confirmarSim() {
+    const novo = this.lerSim();
+    if (!novo.mensal) {
+      this.toast("Informe o valor por mês");
+      return;
+    }
+    const d = this.o.dados;
+    const original = d.ofertaOriginal ?? { mensal: d.mensal, desconto: d.desconto, meses: d.meses, parcelas: d.parcelas, validade: d.validade };
+    this.aplicarOferta({ ...d, ...novo, ofertaAjustada: true, ofertaOriginal: original });
+    this.toast("Condição atualizada");
+  }
+
+  private resetSim() {
+    const o = this.o.dados.ofertaOriginal;
+    if (!o) return;
+    this.aplicarOferta({ ...this.o.dados, ...o, ofertaAjustada: false, ofertaOriginal: null });
+    this.toast("Oferta original de volta");
   }
 
   /** Avança: primeiro revela o próximo card apagado do slide, depois troca de slide. */
@@ -950,6 +1084,7 @@ export class ApEngine {
       anchor.innerHTML = r.perdaMes === null ? "" : `Hoje ficam <b>${esc(brl(r.perdaMes))}</b> em vendas na mesa por mês.`;
     }
     this.setV("validade", d.validade ? `Condição válida até ${dataPorExtenso(d.validade)}.` : "");
+    this.el.canvas.querySelectorAll<HTMLElement>('[data-v="cond"]').forEach((n) => (n.hidden = !d.ofertaAjustada));
 
     if (animar) this.enterEffects(this.current());
   }

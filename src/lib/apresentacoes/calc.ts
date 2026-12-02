@@ -1,5 +1,6 @@
 import type {
   ApDados,
+  ApOferta,
   ApDiag,
   ApEdicoes,
   ApInvestimento,
@@ -36,6 +37,8 @@ export const DADOS_VAZIOS: ApDados = {
   validade: "",
   social: false,
   modeloId: null,
+  ofertaAjustada: false,
+  ofertaOriginal: null,
 };
 
 export const DIAG_VAZIO: ApDiag = {
@@ -144,6 +147,20 @@ export function normalizarDados(raw: unknown): ApDados {
     validade: data(r.validade),
     social: r.social === true,
     modeloId: typeof r.modeloId === "string" && /^[0-9a-f-]{36}$/i.test(r.modeloId) ? r.modeloId : null,
+    ofertaAjustada: r.ofertaAjustada === true,
+    ofertaOriginal: normalizarOferta(r.ofertaOriginal),
+  };
+}
+
+export function normalizarOferta(raw: unknown): ApOferta | null {
+  if (!raw || typeof raw !== "object") return null;
+  const r = raw as Record<string, unknown>;
+  return {
+    mensal: num(r.mensal, 0, 10_000_000) ?? 0,
+    desconto: num(r.desconto, 0, 90) ?? 0,
+    meses: Math.round(num(r.meses, 1, 36) ?? 4),
+    parcelas: Math.round(num(r.parcelas, 1, 24) ?? 5),
+    validade: data(r.validade),
   };
 }
 
