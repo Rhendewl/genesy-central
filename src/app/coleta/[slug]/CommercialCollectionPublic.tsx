@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { ArrowLeft, ArrowRight, Building2, Check, Loader2, SkipForward, Star } from "lucide-react";
+import { ArrowLeft, ArrowRight, Building2, Check, Loader2, Search, SkipForward, Star } from "lucide-react";
 import type { FormStep, LogicRule } from "@/types";
 import { COMMERCIAL_LONG_TEXT_MIN_LENGTH, isCommercialAnswerValid } from "@/lib/clientes/commercial-intelligence";
 import { commercialQuestionPath, nextCommercialQuestionIndex } from "@/lib/clientes/commercial-question-logic";
@@ -121,7 +121,7 @@ export function CommercialCollectionPublic({ slug }: { slug: string }) {
   if (!collection) return null;
   if (done) return <BrandShell><div className="w-full max-w-md rounded-3xl border border-white/10 bg-white/[.045] p-8 text-center shadow-2xl backdrop-blur-xl"><BrandMark /><div className="mx-auto mt-8 grid h-14 w-14 place-items-center rounded-full border border-emerald-300/25 bg-emerald-400/10 text-emerald-300"><Check /></div><h1 className="mt-5 text-2xl font-semibold">{submittedDevelopments ? "Feedback enviado" : "Formulário encerrado"}</h1><p className="mt-2 text-sm leading-6 text-[#8d969c]">{submittedDevelopments ? `Obrigado, ${brokerName}. Suas respostas já fazem parte da Análise Comercial.` : `Tudo certo, ${brokerName}. Nenhuma resposta foi registrada.`}</p></div></BrandShell>;
 
-  if (!identified) return <BrandShell><div className="w-full max-w-md"><div className="mb-7 text-center"><BrandMark /><h1 className="mt-6 text-2xl font-semibold">Antes de começar, quem é você?</h1><p className="mt-2 text-sm text-[#8d969c]">Selecione seu nome para vincular corretamente as respostas.</p></div><section className="rounded-3xl border border-white/10 bg-white/[.045] p-6 shadow-[0_28px_90px_rgba(0,0,0,.48)] backdrop-blur-xl"><label><span className="mb-2 block text-xs font-medium text-[#c3c9cd]">Corretor</span><select value={brokerId} onChange={(event) => setBrokerId(event.target.value)} className="w-full rounded-xl border border-white/10 bg-[#101214] px-3 py-3 text-sm outline-none transition focus:border-[#9ca7ad]"><option value="">Selecione seu nome</option>{brokers.map((broker) => <option key={broker.id} value={broker.id}>{broker.name}</option>)}</select></label><button disabled={!brokerId} onClick={() => { const selectedBroker = brokers.find((broker) => broker.id === brokerId); if (selectedBroker) setCollection((current) => current ? { ...current, developments: current.developments.filter((development) => selectedBroker.developmentNames.includes(development.name)) } : current); setIdentified(true); setShowDevelopmentIntro(true); }} className="mt-5 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-[#c3c9cd]/20 bg-[#b0b8c1] px-5 py-3 text-sm font-semibold text-[#08090a] shadow-[0_1px_10px_rgba(176,184,193,.10)] transition hover:bg-[#c3c9cd] active:bg-[#a4adb4] disabled:opacity-40">Continuar <ArrowRight size={16} /></button></section></div></BrandShell>;
+  if (!identified) return <BrandShell><div className="w-full max-w-md"><div className="mb-7 text-center"><BrandMark /><h1 className="mt-6 text-2xl font-semibold">Antes de começar, quem é você?</h1><p className="mt-2 text-sm text-[#8d969c]">Selecione seu nome para vincular corretamente as respostas.</p></div><section className="rounded-3xl border border-white/10 bg-white/[.045] p-6 shadow-[0_28px_90px_rgba(0,0,0,.48)] backdrop-blur-xl"><BrokerChooser brokers={brokers} value={brokerId} onChange={setBrokerId} /><button disabled={!brokerId} onClick={() => { const selectedBroker = brokers.find((broker) => broker.id === brokerId); if (selectedBroker) setCollection((current) => current ? { ...current, developments: current.developments.filter((development) => selectedBroker.developmentNames.includes(development.name)) } : current); setIdentified(true); setShowDevelopmentIntro(true); }} className="mt-5 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-[#c3c9cd]/20 bg-[#b0b8c1] px-5 py-3 text-sm font-semibold text-[#08090a] shadow-[0_1px_10px_rgba(176,184,193,.10)] transition hover:bg-[#c3c9cd] active:bg-[#a4adb4] disabled:opacity-40">Continuar <ArrowRight size={16} /></button></section></div></BrandShell>;
 
   if (showDevelopmentIntro && development) return <BrandShell><motion.div initial={{ y: 14 }} animate={{ y: 0 }} className="w-full max-w-lg text-center"><BrandMark /><p className="mt-8 text-[10px] font-semibold uppercase tracking-[.28em] text-[#8d969c]">{developmentIndex === 0 ? "Vamos começar" : "Próxima campanha"}</p><h1 className="mt-5 text-2xl font-semibold leading-tight text-[#f2f3f4] sm:text-4xl">{developmentIndex === 0 ? <>Ok, vamos começar pela campanha do <span className="text-[#b8c0c5]">{development.name}</span>.</> : <>Agora você responderá sobre a campanha do <span className="text-[#b8c0c5]">{development.name}</span>.</>}</h1><p className="mx-auto mt-4 max-w-md text-sm leading-6 text-[#7f898f]">Responda às perguntas a seguir com base na sua experiência com este empreendimento.</p><div className="mx-auto mt-8 flex max-w-sm flex-col gap-3"><button type="button" onClick={() => setShowDevelopmentIntro(false)} className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-full border border-[#c3c9cd]/20 bg-[#b0b8c1] px-6 py-3 text-sm font-semibold text-[#08090a] shadow-[0_1px_10px_rgba(176,184,193,.10)] transition hover:bg-[#c3c9cd] active:bg-[#a4adb4]">Responder sobre este empreendimento <ArrowRight size={16} /></button><button type="button" onClick={skipDevelopment} className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-full border border-rose-400/20 bg-gradient-to-r from-rose-950/70 via-rose-900/55 to-red-950/70 px-5 py-3 text-xs font-medium text-rose-100 shadow-[0_12px_34px_rgba(244,63,94,.10)] transition hover:border-rose-300/35 hover:brightness-110"><SkipForward size={14} />{developmentIndex + 1 >= collection.developments.length ? "Não participo desta campanha · Encerrar" : "Não participo desta campanha · Pular"}</button></div></motion.div></BrandShell>;
 
@@ -179,4 +179,26 @@ function BrandShell({ children }: { children: React.ReactNode }) {
 
 function BrandMark({ align = "center" }: { align?: "center" | "left" }) {
   return <img src="/genesy-logoname.svg" alt="Genesy" className={`h-auto w-28 ${align === "center" ? "mx-auto" : ""}`} />;
+}
+
+function BrokerChooser({ brokers, value, onChange }: { brokers: Broker[]; value: string; onChange: (id: string) => void }) {
+  const [query, setQuery] = useState("");
+  const key = query.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+  const visible = key ? brokers.filter((broker) => broker.name.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().includes(key)) : brokers;
+  return <div>
+    <span className="mb-2 block text-xs font-medium text-[#c3c9cd]">Corretor</span>
+    {brokers.length > 6 && <div className="mb-2 flex items-center gap-2 rounded-xl border border-white/10 bg-[#101214] px-3"><Search size={15} className="text-[#707b82]" /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Buscar seu nome" aria-label="Buscar seu nome" className="min-h-11 min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-[#596168]" /></div>}
+    <div role="radiogroup" aria-label="Corretor" className="max-h-[46dvh] space-y-2 overflow-y-auto pr-0.5">
+      {visible.map((broker) => {
+        const selected = broker.id === value;
+        const initials = broker.name.split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]).join("").toUpperCase();
+        return <button key={broker.id} type="button" role="radio" aria-checked={selected} onClick={() => onChange(broker.id)} className={`flex min-h-14 w-full items-center gap-3 rounded-xl border px-3 text-left text-sm transition-colors ${selected ? "border-[#aeb7bd] bg-white/10 text-white" : "border-white/10 bg-white/[.025] text-[#c3c9cd] hover:border-white/25 hover:bg-white/[.045]"}`}>
+          <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-full text-xs font-semibold ${selected ? "bg-[#b0b8c1] text-[#08090a]" : "bg-white/[.06] text-[#aeb7bd]"}`}>{initials}</span>
+          <span className="min-w-0 flex-1 truncate font-medium">{broker.name}</span>
+          {selected && <Check size={16} className="shrink-0 text-[#e4e7e9]" />}
+        </button>;
+      })}
+      {!visible.length && <p className="py-6 text-center text-xs text-[#8d969c]">Nenhum nome encontrado.</p>}
+    </div>
+  </div>;
 }
