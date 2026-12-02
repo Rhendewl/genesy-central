@@ -516,6 +516,7 @@ export const SLIDES: SlideDef[] = [
           <div class="st2" data-v="total-mensal"></div>
         </div>
         <div class="pc g best" data-a data-r style="--d:4"><span class="halo"></span>${E("inv.badge", "Melhor condição", "badge")}
+          <span class="cond" data-v="cond" hidden>Condição personalizada</span>
           <div class="lb" data-v="lb-integral"></div>
           <div class="st2"><s data-v="riscado"></s></div>
           <div class="val sv" data-v="integral">—</div>

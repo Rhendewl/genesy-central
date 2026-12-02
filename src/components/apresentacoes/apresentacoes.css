@@ -477,3 +477,26 @@
 .ap-root .stool .md-lbl{font-size:13px}
 .ap-root .sp-hl{display:flex;gap:12px;padding:0 6px 14px}
 .ap-root .sp-hl i{width:44px;height:44px;border-radius:50%;border:1.5px solid rgba(255,255,255,.28);background:radial-gradient(circle at 35% 30%,rgba(176,196,209,.35),rgba(20,26,31,.9))}
+
+/* simulador de condição */
+.ap-root .sim{position:absolute;inset:0;z-index:60;display:grid;place-items:center;padding:24px;background:rgba(3,4,5,.55);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);animation:ap-sim-in .35s ease both}
+@keyframes ap-sim-in{from{opacity:0}to{opacity:1}}
+.ap-root .sim-card{width:min(720px,100%);max-height:calc(100dvh - 48px);overflow:auto;padding:32px 34px;display:flex;flex-direction:column;gap:22px;animation:ap-rise .55s cubic-bezier(.2,.8,.2,1) both}
+.ap-root .sim-hd .eb{margin-bottom:12px}
+.ap-root .sim-hd h3{margin:0;font:300 34px/1.1 var(--disp);letter-spacing:-.03em}
+.ap-root .sim-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px 18px}
+.ap-root .sim-grid label{display:flex;flex-direction:column;gap:8px;font-size:14px;color:var(--soft)}
+.ap-root .sim-grid label.full{grid-column:1/-1}
+.ap-root .sim-grid .money{position:relative;display:block}
+.ap-root .sim .fi{height:52px;font-size:21px}
+.ap-root .sim input[type=date].fi{font:400 18px var(--sans);color-scheme:dark}
+.ap-root .sim-res{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 18px;padding:16px;border-radius:18px;background:rgba(255,255,255,.03);border:1px solid var(--line2)}
+.ap-root .sim-res small{display:block;font-size:12px;color:var(--steel)}
+.ap-root .sim-res b{display:block;margin-top:4px;font:400 17px/1.25 var(--disp);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ap-root .sim-res b.ok{color:var(--ok)}
+.ap-root .sim-act{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.ap-root .sim-act .sp{flex:1}
+.ap-root .sim-ok{min-height:46px;padding:0 22px;border-radius:14px;font-weight:700;font-size:15px;color:#08090a;background:var(--silver);border:1px solid rgba(255,255,255,.7);box-shadow:inset 0 1px 0 #fff,0 12px 36px rgba(176,184,193,.25)}
+.ap-root.sim-on .dnav{opacity:0;pointer-events:none}
+.ap-root .cond{position:absolute;top:-16px;left:30px;font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#08090a;background:var(--ok);padding:7px 12px;border-radius:999px;box-shadow:0 8px 24px rgba(34,208,125,.3)}
+@media (max-width:640px){.ap-root .sim-grid{grid-template-columns:1fr}.ap-root .sim-res{grid-template-columns:1fr 1fr}}

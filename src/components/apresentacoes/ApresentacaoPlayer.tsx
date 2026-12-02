@@ -112,6 +112,15 @@ export function ApresentacaoPlayer({ id, tipo = "apresentacao" }: { id: string; 
         setFichaPrem(s.premissas);
         setFicha(true);
       },
+      onOferta: async (dados) => {
+        s.dados = dados;
+        try {
+          await apApi(`/${id}`, "PATCH", { dados });
+          engine.current?.setSaveStatus("Salvo");
+        } catch (e) {
+          toast.error(e instanceof Error ? e.message : "Não foi possível salvar a condição");
+        }
+      },
       onPdf: async () => {
         const id = toast.loading("Gerando o PDF…");
         try {

@@ -364,6 +364,14 @@ export function montarPdf(JsPdf: typeof JsPDF, e: PdfEntrada, a: Awaited<ReturnT
   const xr = M + wl + 5;
   card(xr, y, wr, hp, SILVER);
   eyebrow(`Pagamento integral · ${inv.meses} meses`, xr + 6, y + 7);
+  if (e.dados.ofertaAjustada) {
+    const selo = "Condição personalizada";
+    font(7, BG, "bold");
+    const ws = doc.getTextWidth(selo.toUpperCase()) + selo.length * 0.35 + 6;
+    fill(COR.ok);
+    doc.roundedRect(xr + wr - ws - 5, y + 4.5, ws, 5.6, 2.8, 2.8, "F");
+    doc.text(selo.toUpperCase(), xr + wr - ws - 2, y + 5.8, { baseline: "top", charSpace: 0.35 });
+  }
   font(9, STEEL);
   const riscado = brl(inv.totalMensal);
   doc.text(riscado, xr + 6, y + 13, { baseline: "top" });
