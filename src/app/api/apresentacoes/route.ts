@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { DIAG_VAZIO, normalizarDados } from "@/lib/apresentacoes/calc";
+import { DIAG_VAZIO, EDICOES_MODELO_PADRAO, normalizarDados, normalizarEdicoes } from "@/lib/apresentacoes/calc";
 import { AP_COLUNAS, carregarModelos, erro, linhaParaApresentacao, requireApresentacoesAdmin } from "@/lib/apresentacoes/server";
 
 export const dynamic = "force-dynamic";
@@ -26,7 +26,7 @@ export async function POST(req: NextRequest) {
   const auth = await requireApresentacoesAdmin();
   if ("response" in auth) return auth.response;
   const { db, ownerId, userId } = auth;
-  const body = (await req.json().catch(() => null)) as { dados?: unknown; duplicar?: string; modeloId?: string } | null;
+  const body = (await req.json().catch(() => null)) as { dados?: unknown; duplicar?: string; modeloId?: string; midias?: unknown } | null;
   if (!body) return erro("Corpo inválido", 400);
 
   let row: Record<string, unknown>;
@@ -47,7 +47,11 @@ export async function POST(req: NextRequest) {
     }
     const modelo = modelos.find((m) => m.id === body.modeloId) ?? modelos[0];
     dados.modeloId = modelo?.id ?? null;
-    row = { owner_id: ownerId, created_by: userId, cliente: dados.cliente, dados, diag: DIAG_VAZIO, edicoes: modelo?.edicoes ?? {} };
+    // Fotos buscadas no Instagram na ficha entram por cima das do modelo.
+    const base = modelo?.edicoes ?? EDICOES_MODELO_PADRAO;
+    const extras = normalizarEdicoes({ midias: body.midias }, EDICOES_MODELO_PADRAO).midias;
+    const edicoes = { ...base, midias: { ...base.midias, ...extras } };
+    row = { owner_id: ownerId, created_by: userId, cliente: dados.cliente, dados, diag: DIAG_VAZIO, edicoes };
   }
 
   const { data, error } = await db.from("apresentacoes").insert(row).select(AP_COLUNAS).single();

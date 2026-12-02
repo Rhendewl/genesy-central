@@ -12,7 +12,7 @@ import { ConfirmActionModal } from "@/components/ui/ConfirmActionModal";
 import { brl, calcularInvestimento, diagnosticar, PREMISSAS_PADRAO, STATUS_ROTULO, statusDaNota } from "@/lib/apresentacoes/calc";
 import type { ApDados, ApModelo, ApPremissas, Apresentacao } from "@/lib/apresentacoes/types";
 import { apApi } from "./api";
-import { FichaModal, type FichaModo } from "./FichaModal";
+import { FichaModal, type FichaMidias, type FichaModo } from "./FichaModal";
 import "./apresentacoes.css";
 
 const COR = { crit: "#ff4d4f", warn: "#ffb020", ok: "#22d07d", none: "#5d666c" } as const;
@@ -80,7 +80,7 @@ export function ApresentacoesLista() {
     void carregar();
   }, [carregar]);
 
-  async function criar(dados: ApDados, prem: ApPremissas | null) {
+  async function criar(dados: ApDados, prem: ApPremissas | null, midias: FichaMidias | null) {
     if (prem) await apApi("/modelo", "PUT", { premissas: prem });
     if (ficha === "premissas") {
       if (prem) setPremissas(prem);
@@ -88,7 +88,7 @@ export function ApresentacoesLista() {
       toast.success("Premissas salvas");
       return;
     }
-    const r = await apApi<{ apresentacao: Apresentacao }>("", "POST", { dados, modeloId: dados.modeloId });
+    const r = await apApi<{ apresentacao: Apresentacao }>("", "POST", { dados, modeloId: dados.modeloId, midias: midias ?? undefined });
     setFicha(null);
     router.push(`/apresentacoes/${r.apresentacao.id}`);
   }

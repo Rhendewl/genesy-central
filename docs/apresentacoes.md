@@ -16,6 +16,11 @@ Com social media ligado (ficha ou modelo): aparece o slide "Social media" (celul
 ## Imagens dos slides
 No modo edição: "Enviar criativos" (até 3, trocam os anúncios de exemplo), "Página no computador" e "Página no celular" (imagem comprida da landing page, que rola sozinha dentro das telas; se só houver uma, vale para as duas) e "Enviar posts" (até 9, na grade do slide de social media). Ficam em `edicoes.midias`.
 
+## Fotos do Instagram do cliente
+Na ficha, o campo "Instagram do cliente" (@ ou link) com "Buscar fotos" traz as 3 fotos com mais interação para os cards da capa (a melhor na frente) e os 9 posts mais recentes para a grade de social media; a foto do perfil vira o avatar do celular e o @ vira o `{handle}`. Ao salvar a ficha com um perfil novo ainda não buscado, a busca roda sozinha. As imagens são copiadas para o bucket `apresentacoes-midia` (`<owner>/instagram/<perfil>/`), porque os links do Instagram expiram. No modo edição a capa também aceita envio manual ("Enviar fotos do cliente", até 3).
+
+Técnica: `POST /api/apresentacoes/instagram` usa a Business Discovery da Graph API com o token da conexão Meta (`meta_tokens`) e a conta do Instagram ligada a uma Página que o token administra (`META_IG_USER_ID` fixa uma, se preciso). Só funciona com perfil comercial ou de criador. Exige `instagram_basic` e `instagram_manage_insights`, pedidas só quando a conexão começa por `/api/meta/auth?ig=1` (link "Reconectar a Meta com o Instagram" que a ficha mostra quando falta permissão). Com acesso padrão do app, vale para quem tem função no app da Meta.
+
 ## Slides
 Capa → combinado → quem somos (cases) → "lead não falta" → o que fazemos → tráfego → comercial → criativos → landing pages → diagnóstico (intro + 3 telas de perguntas preenchidas ao vivo) → saúde da operação (notas por pilar) → onde a venda escapa (problemas + serviço que resolve) → vendas na mesa → resultados (oculto por padrão; para depoimento) → plano de 90 dias → o que está incluso → investimento → próximos passos.
 

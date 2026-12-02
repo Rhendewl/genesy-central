@@ -120,6 +120,19 @@ export class ApEngine {
     this.go(k >= 0 ? k : Math.min(this.idx, ord.length - 1), true);
   }
 
+  /** Troca as imagens de alguns espaços (ex.: fotos vindas do Instagram). */
+  setMidias(parcial: Record<string, string[]>) {
+    for (const [slot, urls] of Object.entries(parcial)) {
+      const max = MIDIA_MAX[slot];
+      if (!max) continue;
+      if (urls.length) this.o.edicoes.midias[slot] = urls.slice(0, max);
+      else delete this.o.edicoes.midias[slot];
+    }
+    this.applyMidias();
+    this.syncStool();
+    this.o.onChange("edicoes");
+  }
+
   setPremissas(p: ApPremissas) {
     this.o.premissas = p;
     this.recalc();
@@ -834,7 +847,18 @@ export class ApEngine {
     this.midiaPadrao.forEach((padrao, box) => {
       const slot = box.dataset.midia as string;
       let html: string | null = null;
-      if (slot === "criativos" && m.criativos?.length) {
+      if (slot === "capa" && m.capa?.length) {
+        // A melhor foto fica na frente (p-3); sem foto, o painel volta ao desenho padrão.
+        const tmp = document.createElement("div");
+        tmp.innerHTML = padrao;
+        const panes = Array.from(tmp.querySelectorAll<HTMLElement>(".pane"));
+        html = panes
+          .map((pane, i) => {
+            const u = m.capa[panes.length - 1 - i];
+            return u ? `<div class="pane g p-${i + 1} pfoto">${img(u)}</div>` : pane.outerHTML;
+          })
+          .join("");
+      } else if (slot === "criativos" && m.criativos?.length) {
         html = m.criativos.map((u) => `<div class="ad ad-img">${img(u)}</div>`).join("");
       } else if (slot === "landing-desk" && m.landing?.[0]) {
         html = img(m.landing[0], "lpimg");
@@ -945,7 +969,7 @@ export class ApEngine {
       this.el.mdBtns.innerHTML =
         slot === "landing"
           ? `<button class="btn-g" data-act="md-up" data-i="0">Página no computador</button><button class="btn-g" data-act="md-up" data-i="1">Página no celular</button>`
-          : `<button class="btn-g" data-act="md-up">${slot === "criativos" ? `Enviar criativos (até ${MIDIA_MAX[slot]})` : `Enviar posts (até ${MIDIA_MAX[slot]})`}</button>`;
+          : `<button class="btn-g" data-act="md-up">${slot === "criativos" ? "Enviar criativos" : slot === "capa" ? "Enviar fotos do cliente" : "Enviar posts"} (até ${MIDIA_MAX[slot]})</button>`;
       (this.el.mdCtl.querySelector('[data-act="md-del"]') as HTMLElement).hidden = n === 0;
     }
     const temCards = !!this.slideEl(id)?.querySelector("[data-r]");
@@ -1009,6 +1033,12 @@ export class ApEngine {
     }
 
     this.setV("handle", this.vals.handle ?? "");
+    const av = d.avatar ? urlSegura(d.avatar) : null;
+    this.el.canvas.querySelectorAll<HTMLElement>('[data-v="avatar"]').forEach((box) => {
+      if (!box.dataset.padrao) box.dataset.padrao = box.innerHTML;
+      box.innerHTML = av ? `<img src="${esc(av)}" alt="" draggable="false">` : box.dataset.padrao;
+      box.classList.toggle("com-foto", !!av);
+    });
 
     // Diagnóstico de tráfego
     this.setV("qual", this.o.diag.qualificados === null ? "—" : String(this.o.diag.qualificados));

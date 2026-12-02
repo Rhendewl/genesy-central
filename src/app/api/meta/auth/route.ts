@@ -21,6 +21,8 @@ export async function GET(req: NextRequest) {
 
     const clientId  = req.nextUrl.searchParams.get("clientId")   ?? null;
     const returnTo  = req.nextUrl.searchParams.get("return_to")  ?? null;
+    // ?ig=1 também pede leitura do Instagram (Business Discovery das apresentações).
+    const comInstagram = req.nextUrl.searchParams.get("ig") === "1";
 
     // Create a pending meta_tokens row to anchor the state
     const { data: tokenRow, error } = await supabase
@@ -41,7 +43,8 @@ export async function GET(req: NextRequest) {
     const oauthUrl = new URL("https://www.facebook.com/v21.0/dialog/oauth");
     oauthUrl.searchParams.set("client_id", appId);
     oauthUrl.searchParams.set("redirect_uri", redirectUri);
-    oauthUrl.searchParams.set("scope", "ads_read,ads_management,business_management,leads_retrieval,pages_show_list,pages_read_engagement,pages_manage_ads,pages_manage_metadata");
+    const scope = "ads_read,ads_management,business_management,leads_retrieval,pages_show_list,pages_read_engagement,pages_manage_ads,pages_manage_metadata";
+    oauthUrl.searchParams.set("scope", comInstagram ? `${scope},instagram_basic,instagram_manage_insights` : scope);
     oauthUrl.searchParams.set("response_type", "code");
     oauthUrl.searchParams.set("state", state);
 
