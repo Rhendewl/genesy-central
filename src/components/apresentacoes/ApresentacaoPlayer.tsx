@@ -1,0 +1,189 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import { toast } from "sonner";
+import { DADOS_VAZIOS, DIAG_VAZIO } from "@/lib/apresentacoes/calc";
+import { ApEngine } from "@/lib/apresentacoes/engine";
+import type { ApDados, ApDiag, ApEdicoes, ApModelo, ApPremissas, Apresentacao } from "@/lib/apresentacoes/types";
+import { apApi, enviarImagem } from "./api";
+import { FichaModal } from "./FichaModal";
+import "./apresentacoes.css";
+
+const DADOS_EXEMPLO: ApDados = { ...DADOS_VAZIOS, cliente: "Nome do cliente", decisor: "Decisor", mensal: 3500, desconto: 15 };
+
+interface Estado {
+  dados: ApDados;
+  diag: ApDiag;
+  edicoes: ApEdicoes;
+  premissas: ApPremissas;
+}
+
+/** Palco em tela cheia. id = "modelo" edita o modelo; qualquer outro, uma apresentação. */
+export function ApresentacaoPlayer({ id }: { id: string }) {
+  const modelo = id === "modelo";
+  const router = useRouter();
+  const host = useRef<HTMLDivElement>(null);
+  const engine = useRef<ApEngine | null>(null);
+  const estado = useRef<Estado | null>(null);
+  const sujo = useRef<{ edicoes: boolean; diag: boolean }>({ edicoes: false, diag: false });
+  const timer = useRef<number>(0);
+  const fila = useRef<Promise<void>>(Promise.resolve());
+  const [carregado, setCarregado] = useState(false);
+  const [erro, setErro] = useState<string | null>(null);
+  const [ficha, setFicha] = useState(false);
+  const [fichaDados, setFichaDados] = useState<ApDados>(DADOS_VAZIOS);
+  const [fichaPrem, setFichaPrem] = useState<ApPremissas | null>(null);
+
+  const status = (t: string) => engine.current?.setSaveStatus(t);
+
+  const salvarAgora = useCallback(() => {
+    window.clearTimeout(timer.current);
+    const s = estado.current;
+    if (!s || (!sujo.current.edicoes && !sujo.current.diag)) return fila.current;
+    const partes = { ...sujo.current };
+    sujo.current = { edicoes: false, diag: false };
+    const corpo = modelo
+      ? partes.edicoes
+        ? { edicoes: s.edicoes }
+        : null
+      : { ...(partes.edicoes ? { edicoes: s.edicoes } : {}), ...(partes.diag ? { diag: s.diag } : {}) };
+    if (!corpo) return fila.current;
+    status("Salvando…");
+    fila.current = fila.current.then(async () => {
+      try {
+        await apApi(modelo ? "/modelo" : `/${id}`, modelo ? "PUT" : "PATCH", corpo);
+        status("Salvo");
+      } catch (e) {
+        if (partes.edicoes) sujo.current.edicoes = true;
+        if (partes.diag) sujo.current.diag = true;
+        status("Não salvou");
+        toast.error(e instanceof Error ? e.message : "Não foi possível salvar");
+      }
+    });
+    return fila.current;
+  }, [id, modelo]);
+
+  // Carregar
+  useEffect(() => {
+    let vivo = true;
+    (async () => {
+      try {
+        if (modelo) {
+          const r = await apApi<{ modelo: ApModelo }>("/modelo");
+          estado.current = { dados: DADOS_EXEMPLO, diag: { ...DIAG_VAZIO }, edicoes: r.modelo.edicoes, premissas: r.modelo.premissas };
+        } else {
+          const r = await apApi<{ apresentacao: Apresentacao; premissas: ApPremissas }>(`/${id}`);
+          estado.current = { dados: r.apresentacao.dados, diag: r.apresentacao.diag, edicoes: r.apresentacao.edicoes, premissas: r.premissas };
+        }
+        if (vivo) setCarregado(true);
+      } catch (e) {
+        if (vivo) setErro(e instanceof Error ? e.message : "Não foi possível abrir a apresentação");
+      }
+    })();
+    return () => {
+      vivo = false;
+    };
+  }, [id, modelo]);
+
+  // Montar o palco
+  useEffect(() => {
+    if (!carregado || !host.current || !estado.current) return;
+    const s = estado.current;
+    const eng = new ApEngine(host.current, {
+      modo: modelo ? "modelo" : "apresentacao",
+      dados: s.dados,
+      diag: s.diag,
+      edicoes: s.edicoes,
+      premissas: s.premissas,
+      onChange: (parte) => {
+        sujo.current[parte] = true;
+        window.clearTimeout(timer.current);
+        timer.current = window.setTimeout(() => void salvarAgora(), 900);
+        engine.current?.setSaveStatus("Alterações não salvas");
+      },
+      onUpload: enviarImagem,
+      onHome: async () => {
+        await salvarAgora();
+        router.push("/apresentacoes");
+      },
+      onDados: () => {
+        setFichaDados(s.dados);
+        setFichaPrem(s.premissas);
+        setFicha(true);
+      },
+      onSalvarModelo: modelo
+        ? undefined
+        : async () => {
+            try {
+              await apApi("/modelo", "PUT", { edicoes: s.edicoes });
+              toast.success("Textos, fotos e slides ocultos desta apresentação viraram o novo modelo.");
+            } catch (e) {
+              toast.error(e instanceof Error ? e.message : "Não foi possível salvar o modelo");
+            }
+          },
+    });
+    engine.current = eng;
+    (host.current.querySelector(".ap-root") as HTMLElement | null)?.focus();
+    const antesDeSair = (e: BeforeUnloadEvent) => {
+      if (sujo.current.edicoes || sujo.current.diag) {
+        void salvarAgora();
+        e.preventDefault();
+      }
+    };
+    window.addEventListener("beforeunload", antesDeSair);
+    return () => {
+      window.removeEventListener("beforeunload", antesDeSair);
+      void salvarAgora();
+      eng.destroy();
+      engine.current = null;
+    };
+  }, [carregado, modelo, router, salvarAgora]);
+
+  async function salvarFicha(dados: ApDados, premissas: ApPremissas | null) {
+    const s = estado.current;
+    if (!s) return;
+    if (premissas) {
+      await apApi("/modelo", "PUT", { premissas });
+      s.premissas = premissas;
+      engine.current?.setPremissas(premissas);
+    }
+    if (!modelo) {
+      await apApi(`/${id}`, "PATCH", { dados });
+      s.dados = dados;
+      engine.current?.setDados(dados);
+    }
+    setFicha(false);
+    toast.success("Dados atualizados");
+  }
+
+  if (erro) {
+    return (
+      <div className="flex min-h-dvh items-center justify-center p-6">
+        <div className="lc-card max-w-md p-8 text-center text-sm">
+          <p>{erro}</p>
+          <button type="button" className="mt-4 underline" onClick={() => router.push("/apresentacoes")}>
+            Voltar para apresentações
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <>
+      <div ref={host} />
+      {!carregado && <div className="fixed inset-0 z-[200] grid place-items-center bg-[#050607] text-sm text-[#7c878e]">Abrindo apresentação…</div>}
+      {fichaPrem && (
+        <FichaModal
+          open={ficha}
+          modo={modelo ? "premissas" : "editar"}
+          dados={fichaDados}
+          premissas={fichaPrem}
+          onClose={() => setFicha(false)}
+          onSalvar={salvarFicha}
+        />
+      )}
+    </>
+  );
+}

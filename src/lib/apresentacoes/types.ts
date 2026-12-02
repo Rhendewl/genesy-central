@@ -1,0 +1,145 @@
+/** Dados do cliente preenchidos na ficha antes da reunião. */
+export interface ApDados {
+  cliente: string;
+  decisor: string;
+  tipo: string;
+  /** URL pública do logo do cliente (bucket apresentacoes-midia). */
+  logo: string | null;
+  /** Valor do serviço por mês, em reais. */
+  mensal: number;
+  /** Desconto do pagamento integral, em %. */
+  desconto: number;
+  /** Meses cobertos pelo pagamento integral. */
+  meses: number;
+  /** Máximo de parcelas sem juros do integral. */
+  parcelas: number;
+  /** Data de início sugerida (AAAA-MM-DD) ou vazio para a próxima segunda. */
+  inicio: string;
+  /** Proposta válida até (AAAA-MM-DD) ou vazio. */
+  validade: string;
+}
+
+export type Faixa<T extends string> = T | null;
+
+/** Respostas do diagnóstico, preenchidas ao vivo na reunião. */
+export interface ApDiag {
+  investimento: number | null;
+  leads: number | null;
+  /** De cada 10 leads, quantos têm perfil de compra (0 a 10). */
+  qualificados: number | null;
+  criativosNovos: Faixa<"0-2" | "3-5" | "6+">;
+  criativosPreco: Faixa<"sempre" | "as-vezes" | "nao">;
+  criativosPublico: Faixa<"sim" | "nao">;
+  landing: Faixa<"sim" | "nao">;
+  landingMede: Faixa<"sim" | "nao">;
+  resposta: Faixa<"5m" | "1h" | "24h" | "1d">;
+  tentativas: Faixa<"1" | "2-3" | "4-6" | "7+">;
+  registro: Faixa<"crm" | "planilha" | "nada">;
+  /** De cada 100 leads, quantos visitam. */
+  visitas: number | null;
+  vendas: number | null;
+  ticket: number | null;
+}
+
+/** Premissas internas do cálculo de vendas na mesa (em %). Só o dono vê. */
+export interface ApPremissas {
+  qualificacaoReferencia: number;
+  resposta1h: number;
+  resposta24h: number;
+  resposta1d: number;
+  tentativa1: number;
+  tentativa23: number;
+  registroPlanilha: number;
+  registroNada: number;
+  semLanding: number;
+  semPreco: number;
+  precoAsVezes: number;
+  criativosParados: number;
+  semPublico: number;
+  /** Teto do multiplicador de vendas, em % (250 = até 2,5x). */
+  teto: number;
+}
+
+export interface ApEdicaoTexto {
+  /** Texto (pode conter {cliente}, {decisor}…). */
+  t?: string;
+  /** Alinhamento. */
+  a?: "left" | "center" | "right";
+  /** Escala da fonte (1 = original). */
+  s?: number;
+  /** Deslocamento em px do palco 1600x900. */
+  x?: number;
+  y?: number;
+}
+
+export interface ApFoto {
+  src: string;
+  /** Lado: esquerda, direita ou fundo inteiro. */
+  lado: "l" | "r" | "f";
+  /** Intensidade do esmaecimento (5 a 90). */
+  fade: number;
+  /** Enquadramento horizontal (0 a 100). */
+  pos: number;
+}
+
+export interface ApEdicoes {
+  textos: Record<string, ApEdicaoTexto>;
+  fotos: Record<string, ApFoto>;
+  ocultos: string[];
+}
+
+export interface Apresentacao {
+  id: string;
+  cliente: string;
+  dados: ApDados;
+  diag: ApDiag;
+  edicoes: ApEdicoes;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface ApModelo {
+  edicoes: ApEdicoes;
+  premissas: ApPremissas;
+}
+
+export type Pilar = "trafego" | "criativos" | "landing" | "comercial";
+
+export interface ApProblema {
+  pilar: Pilar;
+  /** 3 = crítico, 2 = atenção. */
+  gravidade: 2 | 3;
+  titulo: string;
+  custo: string;
+  servico: string;
+}
+
+export interface ApPilarResultado {
+  nota: number | null;
+  resumo: string;
+}
+
+export interface ApResultado {
+  custoPorLead: number | null;
+  custoPorLeadQualificado: number | null;
+  verbaSemPerfil: number | null;
+  pilares: Record<Pilar, ApPilarResultado>;
+  nota: number | null;
+  problemas: ApProblema[];
+  vgvAtual: number | null;
+  vgvPotencial: number | null;
+  perdaMes: number | null;
+  vendasExtras: number | null;
+  multiplicador: number;
+}
+
+export interface ApInvestimento {
+  mensal: number;
+  meses: number;
+  totalMensal: number;
+  integral: number;
+  economia: number;
+  desconto: number;
+  parcelas: number;
+  parcela: number;
+}

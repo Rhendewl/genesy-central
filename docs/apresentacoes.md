@@ -1,0 +1,28 @@
+# Apresentações de venda (/apresentacoes)
+
+## O que é
+Módulo do dashboard (Dock → "Apresentações", só dono/admin/sócio) para apresentar a Genesy a um possível cliente e fechar na mesma reunião:
+- **Lista** (`/apresentacoes`): uma apresentação por cliente, com nota do diagnóstico, vendas na mesa e mensalidade. Botões: Nova apresentação, Editar modelo, Premissas, Duplicar, Excluir.
+- **Ficha** (modal): nome do cliente, decisor, tipo, logo, valor mensal, desconto do integral (%), meses do integral (padrão 4), parcelas sem juros (padrão 5), data de início e validade da proposta.
+- **Palco** (`/apresentacoes/[id]`, tela cheia, sem Dock): 21 slides 16:9 (1600x900 escalado à tela) com transições 3D e efeitos de entrada. Teclado: setas/espaço navegam, `E` liga a edição, `F` tela cheia, `Esc` sai da edição.
+- **Modelo** (`/apresentacoes/modelo`): o mesmo palco com dados de exemplo; o que for editado vira o padrão das próximas apresentações. Dentro de uma apresentação, em modo edição, "Salvar como modelo" copia os textos, fotos e slides ocultos dela para o modelo.
+
+## Slides
+Capa → combinado → quem somos (cases) → "lead não falta" → o que fazemos → tráfego → comercial → criativos → landing pages → diagnóstico (intro + 3 telas de perguntas preenchidas ao vivo) → saúde da operação (notas por pilar) → onde a venda escapa (problemas + serviço que resolve) → vendas na mesa → resultados (oculto por padrão; para depoimento) → plano de 90 dias → o que está incluso → investimento → próximos passos.
+
+## Diagnóstico
+- Perguntas só sobre o que a Genesy resolve: tráfego, criativos, landing pages e comercial (`src/lib/apresentacoes/calc.ts`, `diagnosticar`). Não mostra metas: cada problema traz o custo e "Como a Genesy resolve: <serviço>".
+- Nota de 0 a 100 por pilar; geral ponderada (comercial 35, tráfego 25, criativos 20, landing 20). ≥75 saudável, 50–74 atenção, <50 crítico.
+- **Vendas na mesa** = VGV atual (vendas × ticket) × (multiplicador − 1). O multiplicador soma os ganhos das **premissas** (só o dono vê, editáveis em "Premissas", valem para a conta toda) e tem teto (padrão 200% = dobro).
+- Textos editáveis aceitam variáveis: `{cliente}`, `{decisor}`, `{inicio}`, `{hoje}`, `{nota}`, `{problemas}`, `{perda}`, `{perda_ano}`, `{mensal}`, `{integral}`, `{economia}`, `{desconto}`, `{parcela}`, `{parcelas}`, `{meses}`.
+
+## Investimento
+Integral = mensal × meses × (1 − desconto). Economia em R$ e %, parcelas = integral ÷ parcelas (sem juros). Testes em `src/lib/apresentacoes/__tests__/calc.test.ts`.
+
+## Edição
+Modo edição (botão Editar ou tecla E): clicar no texto edita ali mesmo; barra com alinhamento, A−/A+ e Restaurar; alça azul arrasta o elemento. Barra do slide: foto (esquerda, direita ou fundo, esmaecer e enquadrar), ocultar slide e restaurar textos. Edições ficam em `edicoes` ({textos, fotos, ocultos}).
+
+## Técnica
+- Palco em DOM puro (`src/lib/apresentacoes/engine.ts` + `slides.ts`), montado por `ApresentacaoPlayer`. CSS escopado em `.ap-root` (`src/components/apresentacoes/apresentacoes.css`), visual da área de membros (preto #050607, vidro, prata, TT Firs Neue).
+- Tabelas `apresentacoes` e `apresentacoes_modelo` (RLS ligado, sem policy; acesso só pelas rotas `/api/apresentacoes/*` com service role). Bucket público `apresentacoes-midia` para fotos e logos (envio direto do navegador com URL assinada).
+- SQL: `supabase/migrations/20261202120000_apresentacoes.sql`.

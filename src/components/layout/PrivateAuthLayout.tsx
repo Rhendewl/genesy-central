@@ -54,7 +54,9 @@ export function PrivateAuthLayout({ children }: { children: React.ReactNode }) {
   const isAgendarPage  = pathname?.startsWith("/agendar/") ?? false;
   const isCommercialCollectionPage = pathname?.startsWith("/analise-comercial/") || pathname?.startsWith("/coleta/");
   const isVgvFormPage = pathname?.startsWith("/venda/") ?? false;
-  const showDock = isAuthenticated && !isPortalPage && !isConvitePage && !isFormPage && !isAgendarPage && !isCommercialCollectionPage && !isVgvFormPage;
+  // Palco das apresentações ocupa a tela toda (a lista em /apresentacoes mantém o Dock).
+  const isApresentacaoPalco = pathname?.startsWith("/apresentacoes/") ?? false;
+  const showDock = isAuthenticated && !isPortalPage && !isConvitePage && !isFormPage && !isAgendarPage && !isCommercialCollectionPage && !isVgvFormPage && !isApresentacaoPalco;
 
   // Mobile: top padding for the fixed header (safe-area-top + 8px gap + 56px header = ~4.5rem)
   // Desktop: left padding for the dock sidebar; no top padding needed

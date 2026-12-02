@@ -1,0 +1,837 @@
+/**
+ * Motor do palco de apresentações (DOM puro, montado por um componente React).
+ * Cuida de: slides e transições 3D, textos editáveis, fotos com esmaecimento,
+ * diagnóstico ao vivo e valores calculados.
+ */
+import {
+  brl,
+  calcularInvestimento,
+  dataPorExtenso,
+  diagnosticar,
+  fmtNum,
+  lerNumeroBR,
+  PILAR_NOME,
+  preencher,
+  STATUS_ROTULO,
+  statusDaNota,
+  tokens,
+  urlSegura,
+} from "./calc";
+import { LOGO_DEFS } from "./logo";
+import { SLIDES } from "./slides";
+import type { ApDados, ApDiag, ApEdicoes, ApFoto, ApPremissas, ApResultado, Pilar } from "./types";
+
+export interface EngineOpts {
+  modo: "apresentacao" | "modelo";
+  dados: ApDados;
+  diag: ApDiag;
+  edicoes: ApEdicoes;
+  premissas: ApPremissas;
+  onChange: (parte: "edicoes" | "diag") => void;
+  onUpload: (arquivo: Blob, nome: string) => Promise<string>;
+  onHome: () => void;
+  onDados: () => void;
+  onSalvarModelo?: () => void;
+}
+
+const W = 1600;
+const H = 900;
+
+const ICON = {
+  back: '<svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg>',
+  next: '<svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg>',
+  edit: '<svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16v4z"/></svg>',
+  full: '<svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>',
+  move: '<svg viewBox="0 0 24 24"><path d="M12 3v18M3 12h18M12 3l-3 3M12 3l3 3M12 21l-3-3M12 21l3-3M3 12l3-3M3 12l3 3M21 12l-3-3M21 12l-3 3"/></svg>',
+  al: (p: string) => `<svg viewBox="0 0 24 24"><path d="${p}"/></svg>`,
+};
+
+function esc(value: string): string {
+  return value.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c] as string);
+}
+
+const easeOut = (t: number) => 1 - Math.pow(1 - t, 3);
+
+export class ApEngine {
+  private root: HTMLElement;
+  private o: EngineOpts;
+  private el!: {
+    wrap: HTMLElement;
+    stage: HTMLElement;
+    canvas: HTMLElement;
+    title: HTMLElement;
+    cnt: HTMLElement;
+    prog: HTMLElement;
+    save: HTMLElement;
+    editBtn: HTMLElement;
+    stool: HTMLElement;
+    etool: HTMLElement;
+    grip: HTMLElement;
+    file: HTMLInputElement;
+    toast: HTMLElement;
+    hideBtn: HTMLElement;
+    phCtl: HTMLElement;
+    phAdd: HTMLElement;
+    phFade: HTMLInputElement;
+    phPos: HTMLInputElement;
+  };
+  private idx = 0;
+  private editing = false;
+  private sel: HTMLElement | null = null;
+  private res: ApResultado;
+  private vals: Record<string, string> = {};
+  private timers: number[] = [];
+  private idleTimer = 0;
+  private ro: ResizeObserver | null = null;
+  private scale = 1;
+  private uploadTarget: "foto" | null = null;
+  private off: (() => void)[] = [];
+
+  constructor(root: HTMLElement, opts: EngineOpts) {
+    this.root = root;
+    this.o = opts;
+    this.res = diagnosticar(opts.diag, opts.premissas);
+    this.build();
+    this.recalc();
+    this.go(0, true);
+  }
+
+  // ── API pública ──────────────────────────────────────────────────────────
+  setDados(dados: ApDados) {
+    this.o.dados = dados;
+    this.recalc();
+    this.enterEffects(this.current());
+  }
+
+  setPremissas(p: ApPremissas) {
+    this.o.premissas = p;
+    this.recalc();
+  }
+
+  setSaveStatus(texto: string) {
+    this.el.save.textContent = texto;
+  }
+
+  destroy() {
+    this.timers.forEach((t) => window.clearTimeout(t));
+    window.clearTimeout(this.idleTimer);
+    this.ro?.disconnect();
+    this.off.forEach((f) => f());
+    this.root.innerHTML = "";
+  }
+
+  // ── Montagem ─────────────────────────────────────────────────────────────
+  private build() {
+    const modelo = this.o.modo === "modelo";
+    this.root.innerHTML = `${LOGO_DEFS}
+    <div class="ap-root" tabindex="-1">
+      <div class="ap-bg" aria-hidden="true"></div>
+      <div class="stage"><div class="canvas"></div></div>
+      <header class="dbar">
+        <button class="btn-g" data-act="home">${ICON.back}<span class="lbl">Apresentações</span></button>
+        <div class="ttl"></div>
+        <div class="grp">
+          <span class="save-st"></span>
+          <button class="btn-g" data-act="dados">${modelo ? "Premissas" : "Dados"}</button>
+          ${modelo ? "" : '<button class="btn-g lbl" data-act="as-model" hidden>Salvar como modelo</button>'}
+          <button class="btn-g" data-act="edit">${ICON.edit}<span class="lbl">Editar</span></button>
+          <button class="btn-g" data-act="fs" aria-label="Tela cheia">${ICON.full}</button>
+        </div>
+      </header>
+      <footer class="dnav">
+        <button class="nb" data-act="prev" aria-label="Slide anterior">${ICON.back}</button>
+        <div class="prog"><span></span></div>
+        <span class="cnt"></span>
+        <button class="nb" data-act="next" aria-label="Próximo slide">${ICON.next}</button>
+      </footer>
+      <div class="stool g" hidden>
+        <strong>Foto do slide</strong>
+        <button class="btn-g" data-act="ph-add">Adicionar foto</button>
+        <span class="ph-ctl" hidden>
+          <button class="btn-g" data-act="ph-side" data-v="l">Esquerda</button>
+          <button class="btn-g" data-act="ph-side" data-v="r">Direita</button>
+          <button class="btn-g" data-act="ph-side" data-v="f">Fundo</button>
+          <label>Esmaecer <input type="range" min="5" max="90" data-ph="fade"></label>
+          <label>Enquadrar <input type="range" min="0" max="100" data-ph="pos"></label>
+          <button class="btn-g danger" data-act="ph-del">Remover</button>
+        </span>
+        <span class="sep"></span>
+        <button class="btn-g" data-act="hide-slide">Ocultar slide</button>
+        <button class="btn-g" data-act="reset-slide">Restaurar textos</button>
+      </div>
+      <div class="etool g" hidden>
+        <button class="tb" data-act="al" data-v="left" title="Alinhar à esquerda">${ICON.al("M4 6h16M4 12h10M4 18h14")}</button>
+        <button class="tb" data-act="al" data-v="center" title="Centralizar">${ICON.al("M4 6h16M7 12h10M5 18h14")}</button>
+        <button class="tb" data-act="al" data-v="right" title="Alinhar à direita">${ICON.al("M4 6h16M10 12h10M6 18h14")}</button>
+        <button class="tb" data-act="fz" data-v="-1" title="Diminuir texto">A−</button>
+        <button class="tb" data-act="fz" data-v="1" title="Aumentar texto">A+</button>
+        <button class="tb wide" data-act="el-reset" title="Voltar ao texto e à posição do modelo">Restaurar</button>
+      </div>
+      <div class="grip" hidden title="Arraste para mover">${ICON.move}</div>
+      <input type="file" accept="image/*" hidden>
+      <div class="toast" role="status"></div>
+    </div>`;
+
+    const q = <T extends HTMLElement>(s: string) => this.root.querySelector(s) as T;
+    this.el = {
+      wrap: q(".ap-root"),
+      stage: q(".stage"),
+      canvas: q(".canvas"),
+      title: q(".ttl"),
+      cnt: q(".cnt"),
+      prog: q(".prog span"),
+      save: q(".save-st"),
+      editBtn: q('[data-act="edit"]'),
+      stool: q(".stool"),
+      etool: q(".etool"),
+      grip: q(".grip"),
+      file: q('input[type="file"]'),
+      toast: q(".toast"),
+      hideBtn: q('[data-act="hide-slide"]'),
+      phCtl: q(".ph-ctl"),
+      phAdd: q('[data-act="ph-add"]'),
+      phFade: q('[data-ph="fade"]'),
+      phPos: q('[data-ph="pos"]'),
+    };
+
+    this.el.canvas.innerHTML = SLIDES.map(
+      (s) => `<section class="sl" data-id="${s.id}" aria-label="${esc(s.nome)}"><div class="ph" hidden></div>${s.html}</section>`,
+    ).join("");
+
+    this.el.canvas.querySelectorAll<HTMLElement>(".ed").forEach((ed) => this.applyEd(ed));
+    SLIDES.forEach((s) => this.applyFoto(s.id));
+    this.syncDiagInputs();
+    this.bind();
+  }
+
+  private bind() {
+    const { wrap, stage, canvas } = this.el;
+    const on = <K extends keyof HTMLElementEventMap>(t: HTMLElement | Window | Document, ev: K | string, fn: (e: never) => void, opt?: AddEventListenerOptions) => {
+      t.addEventListener(ev, fn as EventListener, opt);
+      this.off.push(() => t.removeEventListener(ev, fn as EventListener, opt));
+    };
+
+    // Escala do palco
+    const fit = () => {
+      const r = stage.getBoundingClientRect();
+      this.scale = Math.min(r.width / W, r.height / H) || 1;
+      canvas.style.setProperty("--s", String(this.scale));
+      this.placeTools();
+    };
+    this.ro = new ResizeObserver(fit);
+    this.ro.observe(stage);
+    fit();
+
+    // Parallax e barra que some
+    on(stage, "pointermove", (e: PointerEvent) => {
+      const r = stage.getBoundingClientRect();
+      canvas.style.setProperty("--mx", (((e.clientX - r.left) / r.width) * 2 - 1).toFixed(3));
+      canvas.style.setProperty("--my", (((e.clientY - r.top) / r.height) * 2 - 1).toFixed(3));
+    });
+    const wake = () => {
+      wrap.classList.remove("idle");
+      window.clearTimeout(this.idleTimer);
+      if (!this.editing) this.idleTimer = window.setTimeout(() => wrap.classList.add("idle"), 2800);
+    };
+    on(wrap, "pointermove", wake);
+    wake();
+
+    // Botões
+    on(wrap, "click", (e: MouseEvent) => {
+      const b = (e.target as HTMLElement).closest<HTMLElement>("[data-act]");
+      if (!b || !wrap.contains(b)) {
+        if (this.editing && !(e.target as HTMLElement).closest(".ed,.etool,.grip,.stool")) this.select(null);
+        return;
+      }
+      this.action(b.dataset.act as string, b.dataset.v, b);
+    });
+
+    // Teclado
+    on(window, "keydown", (e: KeyboardEvent) => {
+      if (!this.root.isConnected || document.querySelector(".lc-modal-backdrop, [data-ap-modal]")) return;
+      const t = e.target as HTMLElement;
+      const typing = t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName);
+      if (e.key === "Escape") {
+        if (typing) (t as HTMLElement).blur();
+        else if (this.editing) this.toggleEdit(false);
+        return;
+      }
+      if (typing) return;
+      if (["ArrowRight", "PageDown", " "].includes(e.key)) {
+        e.preventDefault();
+        this.go(this.idx + 1);
+      } else if (["ArrowLeft", "PageUp"].includes(e.key)) {
+        e.preventDefault();
+        this.go(this.idx - 1);
+      } else if (e.key === "Home") this.go(0);
+      else if (e.key === "End") this.go(this.order().length - 1);
+      else if (e.key.toLowerCase() === "f") this.fullscreen();
+      else if (e.key.toLowerCase() === "e") this.toggleEdit();
+    });
+
+    // Diagnóstico ao vivo
+    on(canvas, "input", (e: Event) => {
+      const t = e.target as HTMLInputElement;
+      const campo = t.dataset.d as keyof ApDiag | undefined;
+      if (!campo) return;
+      if (t.type === "range") {
+        (this.o.diag[campo] as number | null) = Number(t.value);
+      } else {
+        const n = lerNumeroBR(t.value);
+        (this.o.diag[campo] as number | null) = n;
+        if (t.dataset.kind === "money" || t.dataset.kind === "int") {
+          t.value = n === null ? "" : fmtNum(Math.round(n));
+        }
+      }
+      this.recalc();
+      this.o.onChange("diag");
+    });
+    on(canvas, "click", (e: MouseEvent) => {
+      const b = (e.target as HTMLElement).closest<HTMLButtonElement>(".seg button");
+      if (!b) return;
+      const campo = (b.parentElement as HTMLElement).dataset.d as keyof ApDiag;
+      const atual = this.o.diag[campo];
+      (this.o.diag[campo] as string | null) = atual === b.dataset.val ? null : (b.dataset.val as string);
+      this.syncDiagInputs();
+      this.recalc();
+      this.o.onChange("diag");
+    });
+
+    // Edição de texto
+    on(canvas, "focusin", (e: FocusEvent) => {
+      const ed = (e.target as HTMLElement).closest<HTMLElement>(".ed");
+      if (!ed || !this.editing) return;
+      ed.textContent = this.raw(ed);
+      this.select(ed);
+    });
+    on(canvas, "focusout", (e: FocusEvent) => {
+      const ed = (e.target as HTMLElement).closest<HTMLElement>(".ed");
+      if (ed) this.applyEd(ed);
+    });
+    on(canvas, "input", (e: Event) => {
+      const ed = (e.target as HTMLElement).closest<HTMLElement>(".ed");
+      if (!ed || !this.editing) return;
+      const key = ed.dataset.e as string;
+      const t = ed.innerText.replace(/\n$/, "");
+      this.patchTexto(key, { t: t === ed.dataset.def ? undefined : t });
+      this.placeTools();
+    });
+    on(canvas, "paste", (e: ClipboardEvent) => {
+      if (!(e.target as HTMLElement).closest(".ed")) return;
+      e.preventDefault();
+      const text = e.clipboardData?.getData("text/plain") ?? "";
+      document.execCommand("insertText", false, text);
+    });
+    on(canvas, "pointerdown", (e: PointerEvent) => {
+      if (!this.editing) return;
+      const ed = (e.target as HTMLElement).closest<HTMLElement>(".ed");
+      if (ed) this.select(ed);
+    });
+
+    // Mover elemento
+    let drag: { x: number; y: number; ox: number; oy: number } | null = null;
+    on(this.el.grip, "pointerdown", (e: PointerEvent) => {
+      if (!this.sel) return;
+      e.preventDefault();
+      const cur = this.o.edicoes.textos[this.sel.dataset.e as string] ?? {};
+      drag = { x: e.clientX, y: e.clientY, ox: cur.x ?? 0, oy: cur.y ?? 0 };
+      this.el.grip.setPointerCapture(e.pointerId);
+    });
+    on(this.el.grip, "pointermove", (e: PointerEvent) => {
+      if (!drag || !this.sel) return;
+      const x = Math.round(drag.ox + (e.clientX - drag.x) / this.scale);
+      const y = Math.round(drag.oy + (e.clientY - drag.y) / this.scale);
+      this.patchTexto(this.sel.dataset.e as string, { x: x || undefined, y: y || undefined }, false);
+      this.sel.style.translate = `${x}px ${y}px`;
+      this.placeTools();
+    });
+    on(this.el.grip, "pointerup", () => {
+      if (drag) this.o.onChange("edicoes");
+      drag = null;
+    });
+
+    // Fotos
+    on(this.el.file, "change", async () => {
+      const f = this.el.file.files?.[0];
+      this.el.file.value = "";
+      if (!f || this.uploadTarget !== "foto") return;
+      const id = this.current().id;
+      try {
+        this.toast("Enviando foto…");
+        const blob = await shrink(f, 2200, 0.86);
+        const src = await this.o.onUpload(blob, f.name.replace(/\.[a-z0-9]+$/i, "") + ".jpg");
+        const safe = urlSegura(src);
+        if (!safe) throw new Error("Endereço de imagem inválido");
+        const atual = this.o.edicoes.fotos[id];
+        this.o.edicoes.fotos[id] = { src: safe, lado: atual?.lado ?? "r", fade: atual?.fade ?? 45, pos: atual?.pos ?? 50 };
+        this.applyFoto(id);
+        this.syncStool();
+        this.o.onChange("edicoes");
+        this.toast("Foto adicionada");
+      } catch (err) {
+        this.toast(err instanceof Error ? err.message : "Não foi possível enviar a foto");
+      }
+    });
+    const phRange = (k: "fade" | "pos", input: HTMLInputElement) => {
+      on(input, "input", () => {
+        const foto = this.o.edicoes.fotos[this.current().id];
+        if (!foto) return;
+        foto[k] = Number(input.value);
+        this.applyFoto(this.current().id);
+      });
+      on(input, "change", () => this.o.onChange("edicoes"));
+    };
+    phRange("fade", this.el.phFade);
+    phRange("pos", this.el.phPos);
+
+    on(document, "fullscreenchange", () => fit());
+  }
+
+  private action(act: string, v: string | undefined, b: HTMLElement) {
+    const id = this.current().id;
+    switch (act) {
+      case "home":
+        this.o.onHome();
+        break;
+      case "dados":
+        this.o.onDados();
+        break;
+      case "as-model":
+        this.o.onSalvarModelo?.();
+        break;
+      case "edit":
+        this.toggleEdit();
+        break;
+      case "fs":
+        this.fullscreen();
+        break;
+      case "prev":
+        this.go(this.idx - 1);
+        break;
+      case "next":
+        this.go(this.idx + 1);
+        break;
+      case "al":
+        if (this.sel) {
+          this.patchTexto(this.sel.dataset.e as string, { a: v as "left" | "center" | "right" });
+          this.applyEd(this.sel, true);
+        }
+        break;
+      case "fz":
+        if (this.sel) {
+          const key = this.sel.dataset.e as string;
+          const s = Math.min(3, Math.max(0.4, Math.round(((this.o.edicoes.textos[key]?.s ?? 1) + Number(v) * 0.08) * 100) / 100));
+          this.patchTexto(key, { s: s === 1 ? undefined : s });
+          this.applyEd(this.sel, true);
+          this.placeTools();
+        }
+        break;
+      case "el-reset":
+        if (this.sel) {
+          delete this.o.edicoes.textos[this.sel.dataset.e as string];
+          this.applyEd(this.sel);
+          this.o.onChange("edicoes");
+          this.placeTools();
+        }
+        break;
+      case "reset-slide": {
+        const sl = this.slideEl(id);
+        sl.querySelectorAll<HTMLElement>(".ed").forEach((ed) => {
+          delete this.o.edicoes.textos[ed.dataset.e as string];
+          this.applyEd(ed);
+        });
+        this.select(null);
+        this.o.onChange("edicoes");
+        break;
+      }
+      case "hide-slide": {
+        const oc = this.o.edicoes.ocultos;
+        const i = oc.indexOf(id);
+        if (i >= 0) oc.splice(i, 1);
+        else oc.push(id);
+        this.markHidden();
+        this.syncStool();
+        this.o.onChange("edicoes");
+        break;
+      }
+      case "ph-add":
+        this.uploadTarget = "foto";
+        this.el.file.click();
+        break;
+      case "ph-side": {
+        const foto = this.o.edicoes.fotos[id];
+        if (foto && v) {
+          foto.lado = v as ApFoto["lado"];
+          this.applyFoto(id);
+          this.syncStool();
+          this.o.onChange("edicoes");
+        }
+        break;
+      }
+      case "ph-del":
+        delete this.o.edicoes.fotos[id];
+        this.applyFoto(id);
+        this.syncStool();
+        this.o.onChange("edicoes");
+        break;
+      default:
+        void b;
+    }
+  }
+
+  // ── Navegação ────────────────────────────────────────────────────────────
+  private order() {
+    return SLIDES.filter((s) => this.editing || !this.o.edicoes.ocultos.includes(s.id));
+  }
+
+  private current() {
+    const ord = this.order();
+    return ord[Math.min(this.idx, ord.length - 1)] ?? SLIDES[0];
+  }
+
+  private slideEl(id: string) {
+    return this.el.canvas.querySelector(`.sl[data-id="${id}"]`) as HTMLElement;
+  }
+
+  go(i: number, instant = false) {
+    const ord = this.order();
+    const n = Math.max(0, Math.min(ord.length - 1, i));
+    const prevId = this.current().id;
+    this.idx = n;
+    const cur = ord[n];
+    const pos = new Map(ord.map((s, k) => [s.id, k]));
+    this.el.canvas.querySelectorAll<HTMLElement>(".sl").forEach((sl) => {
+      const k = pos.get(sl.dataset.id as string);
+      sl.classList.toggle("on", sl.dataset.id === cur.id);
+      sl.classList.toggle("past", k !== undefined && k < n);
+      if (sl.dataset.id !== cur.id) this.leaveEffects(sl);
+    });
+    if (instant) this.el.canvas.querySelectorAll(".sl").forEach((sl) => ((sl as HTMLElement).style.transition = "none"));
+    if (instant) requestAnimationFrame(() => this.el.canvas.querySelectorAll(".sl").forEach((sl) => ((sl as HTMLElement).style.transition = "")));
+    this.el.cnt.textContent = `${n + 1} / ${ord.length}`;
+    this.el.prog.style.width = `${((n + 1) / ord.length) * 100}%`;
+    const nome = this.o.modo === "modelo" ? "Modelo" : this.o.dados.cliente || "Apresentação";
+    this.el.title.innerHTML = `<b>${esc(nome)}</b> · ${esc(cur.nome)}`;
+    this.select(null);
+    this.syncStool();
+    if (prevId !== cur.id || instant) this.enterEffects(cur);
+  }
+
+  private fullscreen() {
+    const d = document as Document & { webkitFullscreenElement?: Element };
+    if (d.fullscreenElement || d.webkitFullscreenElement) document.exitFullscreen?.().catch(() => undefined);
+    else this.el.wrap.requestFullscreen?.().catch(() => this.toast("O navegador bloqueou a tela cheia"));
+  }
+
+  // ── Edição ───────────────────────────────────────────────────────────────
+  toggleEdit(force?: boolean) {
+    const curId = this.current().id;
+    this.editing = force ?? !this.editing;
+    this.el.wrap.classList.toggle("editing", this.editing);
+    this.el.wrap.classList.remove("idle");
+    this.el.editBtn.classList.toggle("on", this.editing);
+    (this.el.editBtn.querySelector(".lbl") as HTMLElement).textContent = this.editing ? "Concluir edição" : "Editar";
+    const asModel = this.root.querySelector<HTMLElement>('[data-act="as-model"]');
+    if (asModel) asModel.hidden = !this.editing;
+    this.el.stool.hidden = !this.editing;
+    this.el.canvas.querySelectorAll<HTMLElement>(".ed").forEach((ed) => {
+      if (this.editing) ed.setAttribute("contenteditable", "plaintext-only");
+      else ed.removeAttribute("contenteditable");
+    });
+    if (!this.editing) {
+      this.select(null);
+      (document.activeElement as HTMLElement | null)?.blur?.();
+    }
+    this.markHidden();
+    const ord = this.order();
+    const k = ord.findIndex((s) => s.id === curId);
+    this.go(k >= 0 ? k : Math.min(this.idx, ord.length - 1));
+  }
+
+  private markHidden() {
+    this.el.canvas.querySelectorAll<HTMLElement>(".sl").forEach((sl) => {
+      sl.classList.toggle("hid-mark", this.editing && this.o.edicoes.ocultos.includes(sl.dataset.id as string));
+    });
+  }
+
+  private select(ed: HTMLElement | null) {
+    if (this.sel && this.sel !== ed) this.sel.classList.remove("selx");
+    this.sel = ed;
+    if (ed) ed.classList.add("selx");
+    this.placeTools();
+  }
+
+  private placeTools() {
+    const { etool, grip } = this.el;
+    if (!this.sel || !this.editing) {
+      etool.hidden = true;
+      grip.hidden = true;
+      return;
+    }
+    const r = this.sel.getBoundingClientRect();
+    etool.hidden = false;
+    grip.hidden = false;
+    const tw = etool.offsetWidth || 300;
+    etool.style.left = `${Math.max(8, Math.min(window.innerWidth - tw - 8, r.left))}px`;
+    etool.style.top = `${Math.max(64, r.top - 56)}px`;
+    grip.style.left = `${Math.max(4, r.left - 38)}px`;
+    grip.style.top = `${Math.max(64, r.top)}px`;
+  }
+
+  private patchTexto(key: string, patch: Partial<ApEdicoes["textos"][string]>, notify = true) {
+    const atual = { ...(this.o.edicoes.textos[key] ?? {}), ...patch };
+    (Object.keys(atual) as (keyof typeof atual)[]).forEach((k) => atual[k] === undefined && delete atual[k]);
+    if (Object.keys(atual).length) this.o.edicoes.textos[key] = atual;
+    else delete this.o.edicoes.textos[key];
+    if (notify) this.o.onChange("edicoes");
+  }
+
+  private raw(ed: HTMLElement) {
+    return this.o.edicoes.textos[ed.dataset.e as string]?.t ?? (ed.dataset.def as string);
+  }
+
+  private applyEd(ed: HTMLElement, keepText = false) {
+    const e = this.o.edicoes.textos[ed.dataset.e as string] ?? {};
+    if (!keepText || document.activeElement !== ed) ed.textContent = preencher(this.raw(ed), this.vals);
+    ed.style.textAlign = e.a ?? "";
+    if (!ed.dataset.base) {
+      ed.style.fontSize = "";
+      ed.dataset.base = String(parseFloat(getComputedStyle(ed).fontSize) || 0);
+    }
+    const base = Number(ed.dataset.base);
+    ed.style.fontSize = e.s && base ? `${(base * e.s).toFixed(1)}px` : "";
+    ed.style.translate = e.x || e.y ? `${e.x ?? 0}px ${e.y ?? 0}px` : "";
+  }
+
+  private applyFoto(id: string) {
+    const sl = this.slideEl(id);
+    if (!sl) return;
+    const ph = sl.querySelector(".ph") as HTMLElement;
+    const f = this.o.edicoes.fotos[id];
+    sl.classList.toggle("has-ph", !!f);
+    if (!f) {
+      ph.hidden = true;
+      ph.style.backgroundImage = "";
+      return;
+    }
+    ph.hidden = false;
+    ph.className = `ph s-${f.lado}`;
+    ph.style.backgroundImage = `url("${f.src.replace(/"/g, "%22")}")`;
+    ph.style.setProperty("--f", `${f.fade}%`);
+    ph.style.backgroundPosition = `${f.pos}% 50%`;
+  }
+
+  private syncStool() {
+    if (!this.el) return;
+    const id = this.current().id;
+    const f = this.o.edicoes.fotos[id];
+    this.el.phCtl.hidden = !f;
+    this.el.phAdd.textContent = f ? "Trocar foto" : "Adicionar foto";
+    if (f) {
+      this.el.phFade.value = String(f.fade);
+      this.el.phPos.value = String(f.pos);
+      this.el.phCtl.querySelectorAll<HTMLElement>('[data-act="ph-side"]').forEach((b) => b.classList.toggle("on", b.dataset.v === f.lado));
+    }
+    const oculto = this.o.edicoes.ocultos.includes(id);
+    this.el.hideBtn.textContent = oculto ? "Mostrar slide" : "Ocultar slide";
+    this.el.hideBtn.classList.toggle("on", oculto);
+  }
+
+  private toast(texto: string) {
+    const t = this.el.toast;
+    t.textContent = texto;
+    t.classList.add("show");
+    window.clearTimeout(Number(t.dataset.t));
+    t.dataset.t = String(window.setTimeout(() => t.classList.remove("show"), 2600));
+  }
+
+  // ── Diagnóstico e valores ────────────────────────────────────────────────
+  private syncDiagInputs() {
+    const d = this.o.diag;
+    this.el.canvas.querySelectorAll<HTMLElement>("[data-d]").forEach((node) => {
+      const campo = node.dataset.d as keyof ApDiag;
+      const v = d[campo];
+      if (node.classList.contains("seg")) {
+        node.querySelectorAll<HTMLElement>("button").forEach((b) => b.classList.toggle("sel", b.dataset.val === v));
+      } else if (node instanceof HTMLInputElement) {
+        if (document.activeElement === node) return;
+        if (node.type === "range") node.value = v === null ? "5" : String(v);
+        else node.value = v === null ? "" : fmtNum(Number(v));
+      }
+    });
+  }
+
+  private recalc() {
+    this.res = diagnosticar(this.o.diag, this.o.premissas);
+    this.vals = tokens(this.o.dados, this.res);
+    this.el.canvas.querySelectorAll<HTMLElement>(".ed").forEach((ed) => {
+      if (document.activeElement === ed) return;
+      if (this.raw(ed).includes("{")) ed.textContent = preencher(this.raw(ed), this.vals);
+    });
+    this.renderValores(false);
+  }
+
+  private setV(key: string, texto: string) {
+    this.el.canvas.querySelectorAll<HTMLElement>(`[data-v="${key}"]`).forEach((n) => (n.textContent = texto));
+  }
+
+  private renderValores(animar: boolean) {
+    const r = this.res;
+    const d = this.o.dados;
+    const din = (v: number | null) => (v === null ? "—" : brl(v));
+
+    // Capa: logo do cliente
+    const logoBox = this.el.canvas.querySelector<HTMLElement>('[data-v="logo-cli"]');
+    if (logoBox) {
+      const src = d.logo ? urlSegura(d.logo) : null;
+      logoBox.innerHTML = src ? `<img src="${esc(src)}" alt="">` : `<span class="cli">${esc(d.cliente || "Cliente")}</span>`;
+    }
+
+    // Diagnóstico de tráfego
+    this.setV("qual", this.o.diag.qualificados === null ? "—" : String(this.o.diag.qualificados));
+    this.setV("cpl", din(r.custoPorLead));
+    this.setV("cplq", din(r.custoPorLeadQualificado));
+    this.setV("semperfil", din(r.verbaSemPerfil));
+    this.setV("semperfil2", r.verbaSemPerfil === null ? "—" : `${brl(r.verbaSemPerfil)}/mês`);
+
+    // Saúde
+    const pilares: (Pilar | "geral")[] = ["geral", "trafego", "criativos", "landing", "comercial"];
+    pilares.forEach((p) => {
+      const nota = p === "geral" ? r.nota : r.pilares[p].nota;
+      const st = statusDaNota(nota);
+      this.setV(`nota-${p}`, nota === null ? "—" : String(nota));
+      this.el.canvas.querySelectorAll<HTMLElement>(`[data-v="st-${p}"]`).forEach((n) => {
+        n.textContent = STATUS_ROTULO[st];
+        n.className = `st c-${st}`;
+      });
+      if (p !== "geral") this.setV(`rs-${p}`, r.pilares[p].resumo);
+      const ring = this.el.canvas.querySelector<HTMLElement>(`[data-ring="${p}"]`);
+      if (ring) ring.className = `ring c-${st}`;
+    });
+
+    // Problemas
+    const probs = this.el.canvas.querySelector<HTMLElement>('[data-v="probs"]');
+    if (probs) {
+      const lista = r.problemas.slice(0, 6);
+      probs.innerHTML = lista.length
+        ? lista
+            .map(
+              (p, i) => `<div class="pb g" data-a style="--d:${i + 2}">
+            <div class="tp ${p.gravidade === 3 ? "c-crit" : "c-warn"}"><i></i>${esc(PILAR_NOME[p.pilar])}</div>
+            <h5>${esc(p.titulo)}</h5><p>${esc(p.custo)}</p>
+            <div class="fx"><span>Como a Genesy resolve:</span> ${esc(p.servico)}</div></div>`,
+            )
+            .join("")
+        : `<div class="nodata" data-a style="--d:2">Preencha o diagnóstico nos slides anteriores para ver os pontos encontrados.</div>`;
+    }
+
+    this.setV("probs-nota", r.problemas.length > 6 ? `Mostrando os 6 mais graves de ${r.problemas.length}.` : "");
+
+    // Vendas na mesa
+    this.setV("perda-ano", r.perdaMes === null ? "—" : brl(r.perdaMes * 12));
+    this.setV("vendas-extras", r.vendasExtras === null ? "—" : `+${fmtNum(r.vendasExtras, 1)}`);
+    this.setV("vgv-atual", din(r.vgvAtual));
+    this.setV("vgv-pot", din(r.vgvPotencial));
+    const maxH = 380;
+    const a = r.vgvAtual ?? 1;
+    const b = r.vgvPotencial ?? 1.6;
+    const ha = Math.max(40, (a / Math.max(a, b)) * maxH);
+    const hb = Math.max(40, (b / Math.max(a, b)) * maxH);
+    const cws = this.el.canvas.querySelectorAll<HTMLElement>(".cw");
+    if (cws[0]) cws[0].style.setProperty("--h", `${ha}px`);
+    if (cws[1]) cws[1].style.setProperty("--h", `${hb}px`);
+
+    // Investimento
+    const inv = calcularInvestimento(d);
+    this.setV("mensal", brl(inv.mensal));
+    this.setV("total-mensal", `${inv.meses} meses no mensal: ${brl(inv.totalMensal)}`);
+    this.setV("lb-integral", `Pagamento integral · ${inv.meses} meses`);
+    this.setV("riscado", brl(inv.totalMensal));
+    this.setV("integral", brl(inv.integral));
+    const eco = this.el.canvas.querySelector<HTMLElement>('[data-v="eco"]');
+    if (eco) {
+      eco.hidden = inv.economia <= 0;
+      eco.innerHTML = `Você economiza <b>${esc(brl(inv.economia))}</b> (${esc(fmtNum(inv.desconto, 1))}%)`;
+    }
+    const parc = this.el.canvas.querySelector<HTMLElement>('[data-v="parc"]');
+    if (parc) parc.innerHTML = inv.parcelas > 1 ? `ou <b>${inv.parcelas}x de ${esc(brl(inv.parcela, true))}</b> sem juros` : "";
+    const anchor = this.el.canvas.querySelector<HTMLElement>('[data-v="anchor"]');
+    if (anchor) {
+      anchor.hidden = r.perdaMes === null;
+      anchor.innerHTML = r.perdaMes === null ? "" : `Hoje ficam <b>${esc(brl(r.perdaMes))}</b> em vendas na mesa por mês.`;
+    }
+    this.setV("validade", d.validade ? `Condição válida até ${dataPorExtenso(d.validade)}.` : "");
+
+    if (animar) this.enterEffects(this.current());
+  }
+
+  // ── Efeitos de entrada ───────────────────────────────────────────────────
+  private leaveEffects(sl: HTMLElement) {
+    sl.querySelectorAll<SVGCircleElement>(".ring .ar").forEach((c) => c.setAttribute("stroke-dashoffset", c.dataset.c as string));
+  }
+
+  private enterEffects(s: { id: string }) {
+    const sl = this.slideEl(s.id);
+    if (!sl) return;
+    this.timers.forEach((t) => window.clearTimeout(t));
+    this.timers = [];
+
+    // Anéis de nota
+    this.timers.push(
+      window.setTimeout(() => {
+        sl.querySelectorAll<HTMLElement>(".ring").forEach((ring) => {
+          const key = ring.dataset.ring as Pilar | "geral";
+          const nota = key === "geral" ? this.res.nota : this.res.pilares[key].nota;
+          const arc = ring.querySelector<SVGCircleElement>(".ar");
+          if (!arc) return;
+          const c = Number(arc.dataset.c);
+          arc.setAttribute("stroke-dashoffset", String(c * (1 - (nota ?? 0) / 100)));
+        });
+      }, 80),
+    );
+
+    if (this.editing) return;
+
+    // Números que sobem
+    const alvos: HTMLElement[] = [
+      ...Array.from(sl.querySelectorAll<HTMLElement>(".stat .v, .huge")),
+      ...Array.from(sl.querySelectorAll<HTMLElement>('[data-v^="nota-"], [data-v="mensal"], [data-v="integral"], [data-v="vgv-atual"], [data-v="vgv-pot"], [data-v="perda-ano"]')),
+    ];
+    alvos.forEach((n, i) => {
+      const final = n.textContent ?? "";
+      const m = final.match(/\d[\d.,]*/);
+      if (!m) return;
+      const alvo = lerNumeroBR(m[0]);
+      if (alvo === null || alvo === 0) return;
+      const casas = m[0].includes(",") ? (m[0].split(",")[1]?.length ?? 0) : 0;
+      const agrupa = m[0].includes(".") || alvo >= 1000;
+      const ini = performance.now() + 380 + i * 90;
+      const dur = 1500;
+      const pre = final.slice(0, m.index);
+      const pos = final.slice((m.index ?? 0) + m[0].length);
+      const fmt = (v: number) => v.toLocaleString("pt-BR", { minimumFractionDigits: casas, maximumFractionDigits: casas, useGrouping: agrupa });
+      n.textContent = pre + fmt(0) + pos;
+      const tick = (t: number) => {
+        if (!n.isConnected || !sl.classList.contains("on")) {
+          n.textContent = final;
+          return;
+        }
+        const p = Math.min(1, Math.max(0, (t - ini) / dur));
+        n.textContent = p >= 1 ? final : pre + fmt(alvo * easeOut(p)) + pos;
+        if (p < 1) requestAnimationFrame(tick);
+      };
+      requestAnimationFrame(tick);
+    });
+  }
+}
+
+async function shrink(file: File, max: number, quality: number): Promise<Blob> {
+  if (!/^image\/(jpeg|png|webp)$/.test(file.type)) return file;
+  const bmp = await createImageBitmap(file);
+  const s = Math.min(1, max / Math.max(bmp.width, bmp.height));
+  const c = document.createElement("canvas");
+  c.width = Math.round(bmp.width * s);
+  c.height = Math.round(bmp.height * s);
+  (c.getContext("2d") as CanvasRenderingContext2D).drawImage(bmp, 0, 0, c.width, c.height);
+  return new Promise((resolve) => c.toBlob((b) => resolve(b ?? file), "image/jpeg", quality));
+}

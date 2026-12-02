@@ -25,6 +25,7 @@ import {
   MousePointerClick,
   Bot,
   GraduationCap,
+  Presentation,
 } from "lucide-react";
 import { useGlobalStore } from "@/store";
 import { getSupabaseClient } from "@/lib/supabase";
@@ -51,6 +52,7 @@ const NAV_ITEMS: NavItem[] = [
   { href: "/performance",   label: "Performance",  icon: BarChart3,      exactMatch: false, permKey: "performance"  },
   { href: "/site-analytics", label: "Site Genesy", icon: MousePointerClick, exactMatch: false, permKey: "admin" },
   { href: "/area-de-membros", label: "Área de membros", icon: GraduationCap, exactMatch: false, permKey: "admin" },
+  { href: "/apresentacoes", label: "Apresentações", icon: Presentation, exactMatch: false, permKey: "admin" },
   { href: "/formularios",   label: "Formulários",  icon: NotepadText,     exactMatch: false, permKey: "formularios"  },
   { href: "/agendamentos",  label: "Agenda",       icon: Calendar,        exactMatch: false, permKey: "agendamentos" },
   { href: "/calculadora", label: "Calculadora de Fluxo de Pagamento", icon: Calculator, exactMatch: false, permKey: "calculadora" },

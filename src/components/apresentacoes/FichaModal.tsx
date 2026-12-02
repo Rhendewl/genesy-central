@@ -1,0 +1,244 @@
+"use client";
+
+import { useEffect, useMemo, useRef, useState } from "react";
+import { ImagePlus, Loader2, X } from "lucide-react";
+import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
+import {
+  brl,
+  calcularInvestimento,
+  DADOS_VAZIOS,
+  fmtNum,
+  lerNumeroBR,
+  PREMISSAS_PADRAO,
+  PREMISSAS_ROTULOS,
+} from "@/lib/apresentacoes/calc";
+import type { ApDados, ApPremissas } from "@/lib/apresentacoes/types";
+import { enviarImagem } from "./api";
+
+const input = "lc-form-control h-10 w-full rounded-xl px-3 text-sm";
+
+function Campo({ label, hint, children, full }: { label: string; hint?: string; children: React.ReactNode; full?: boolean }) {
+  return (
+    <label className={`block ${full ? "sm:col-span-2" : ""}`}>
+      <span className="mb-1.5 block text-xs font-semibold text-[var(--text-title)]">{label}</span>
+      {children}
+      {hint && <span className="mt-1 block text-[11px] leading-4 text-[var(--muted-foreground)]">{hint}</span>}
+    </label>
+  );
+}
+
+export type FichaModo = "novo" | "editar" | "premissas";
+
+export function FichaModal({
+  open,
+  modo,
+  dados,
+  premissas,
+  onClose,
+  onSalvar,
+}: {
+  open: boolean;
+  modo: FichaModo;
+  dados?: ApDados;
+  premissas: ApPremissas;
+  onClose: () => void;
+  /** premissas só vem preenchido quando mudou. */
+  onSalvar: (dados: ApDados, premissas: ApPremissas | null) => Promise<void>;
+}) {
+  const [d, setD] = useState<ApDados>(dados ?? DADOS_VAZIOS);
+  const [mensalTxt, setMensalTxt] = useState("");
+  const [p, setP] = useState<ApPremissas>(premissas);
+  const [premMudou, setPremMudou] = useState(false);
+  const [salvando, setSalvando] = useState(false);
+  const [enviandoLogo, setEnviandoLogo] = useState(false);
+  const fileRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const base = dados ?? DADOS_VAZIOS;
+    setD(base);
+    setMensalTxt(base.mensal ? fmtNum(base.mensal, 2) : "");
+    setP(premissas);
+    setPremMudou(false);
+  }, [open, dados, premissas]);
+
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [open, onClose]);
+
+  const inv = useMemo(() => calcularInvestimento(d), [d]);
+  if (!open) return null;
+
+  const set = <K extends keyof ApDados>(k: K, v: ApDados[K]) => setD((atual) => ({ ...atual, [k]: v }));
+
+  async function enviarLogo(file: File | undefined) {
+    if (!file) return;
+    if (!file.type.startsWith("image/")) return toast.error("Envie uma imagem (PNG, SVG, JPG ou WebP).");
+    setEnviandoLogo(true);
+    try {
+      set("logo", await enviarImagem(file, file.name));
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Não foi possível enviar o logo");
+    } finally {
+      setEnviandoLogo(false);
+    }
+  }
+
+  async function salvar(e: React.FormEvent) {
+    e.preventDefault();
+    if (modo !== "premissas" && !d.cliente.trim()) return toast.error("Informe o nome do cliente.");
+    setSalvando(true);
+    try {
+      await onSalvar({ ...d, cliente: d.cliente.trim(), mensal: lerNumeroBR(mensalTxt) ?? 0 }, premMudou ? p : null);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Não foi possível salvar");
+    } finally {
+      setSalvando(false);
+    }
+  }
+
+  const titulo = modo === "novo" ? "Nova apresentação" : modo === "editar" ? "Dados da apresentação" : "Premissas do diagnóstico";
+
+  return (
+    <div
+      data-ap-modal
+      className="lc-modal-backdrop fixed inset-0 z-[300] flex items-end justify-center p-0 sm:items-center sm:p-4"
+      onMouseDown={(e) => e.target === e.currentTarget && onClose()}
+    >
+      <form onSubmit={salvar} className="lc-modal-panel flex max-h-[94dvh] w-full max-w-2xl flex-col overflow-hidden rounded-t-2xl text-[var(--text-title)] sm:rounded-2xl">
+        <div className="flex items-start justify-between gap-4 border-b border-[var(--border)] px-5 py-4">
+          <div>
+            <h2 className="text-base font-semibold">{titulo}</h2>
+            <p className="mt-0.5 text-xs text-[var(--muted-foreground)]">
+              {modo === "premissas"
+                ? "Usadas no cálculo de vendas na mesa. Valem para todas as apresentações e não aparecem para o cliente."
+                : "Esses dados preenchem a capa, o plano e o slide de investimento."}
+            </p>
+          </div>
+          <button type="button" onClick={onClose} aria-label="Fechar" className="rounded-lg p-1.5 text-[var(--muted-foreground)] hover:bg-[var(--hover)]">
+            <X size={16} />
+          </button>
+        </div>
+
+        <div className="min-h-0 flex-1 space-y-6 overflow-y-auto px-5 py-5">
+          {modo !== "premissas" && (
+            <>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <Campo label="Nome do cliente" full>
+                  <input className={input} value={d.cliente} onChange={(e) => set("cliente", e.target.value)} placeholder="Ex.: Exalt Imóveis" required autoFocus />
+                </Campo>
+                <Campo label="Decisor na reunião" hint="Aparece na capa: “preparado para Ricardo”.">
+                  <input className={input} value={d.decisor} onChange={(e) => set("decisor", e.target.value)} placeholder="Ex.: Ricardo" />
+                </Campo>
+                <Campo label="Tipo">
+                  <select className={input} value={d.tipo} onChange={(e) => set("tipo", e.target.value)}>
+                    {["Imobiliária", "Incorporadora", "Construtora", "Corretor"].map((t) => (
+                      <option key={t}>{t}</option>
+                    ))}
+                  </select>
+                </Campo>
+                <div className="sm:col-span-2">
+                  <span className="mb-1.5 block text-xs font-semibold">Logo do cliente (opcional)</span>
+                  <div className="flex items-center gap-3">
+                    {d.logo && <img src={d.logo} alt="" className="h-10 max-w-[140px] rounded-lg bg-[var(--hover)] object-contain p-1" />}
+                    <Button type="button" variant="outline" size="sm" icon={enviandoLogo ? <Loader2 className="animate-spin" /> : <ImagePlus />} onClick={() => fileRef.current?.click()}>
+                      {d.logo ? "Trocar logo" : "Enviar logo"}
+                    </Button>
+                    {d.logo && (
+                      <Button type="button" variant="ghost" size="sm" onClick={() => set("logo", null)}>
+                        Remover
+                      </Button>
+                    )}
+                    <input ref={fileRef} type="file" accept="image/*" hidden onChange={(e) => void enviarLogo(e.target.files?.[0])} />
+                  </div>
+                </div>
+              </div>
+
+              <div>
+                <h3 className="mb-3 text-xs font-semibold uppercase tracking-[0.14em] text-[var(--muted-foreground)]">Investimento</h3>
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <Campo label="Valor do serviço por mês (R$)">
+                    <input className={input} inputMode="decimal" value={mensalTxt} onChange={(e) => { setMensalTxt(e.target.value); set("mensal", lerNumeroBR(e.target.value) ?? 0); }} placeholder="Ex.: 3.500" />
+                  </Campo>
+                  <Campo label="Desconto do pagamento integral (%)">
+                    <input className={input} inputMode="decimal" value={d.desconto || ""} onChange={(e) => set("desconto", Math.min(90, lerNumeroBR(e.target.value) ?? 0))} placeholder="Ex.: 15" />
+                  </Campo>
+                  <Campo label="Meses pagos no integral">
+                    <input className={input} inputMode="numeric" value={d.meses} onChange={(e) => set("meses", Math.max(1, Math.round(lerNumeroBR(e.target.value) ?? 4)))} />
+                  </Campo>
+                  <Campo label="Parcelas sem juros (máximo)">
+                    <input className={input} inputMode="numeric" value={d.parcelas} onChange={(e) => set("parcelas", Math.max(1, Math.round(lerNumeroBR(e.target.value) ?? 1)))} />
+                  </Campo>
+                  <Campo label="Data de início sugerida" hint="Vazio = próxima segunda-feira.">
+                    <input className={input} type="date" value={d.inicio} onChange={(e) => set("inicio", e.target.value)} />
+                  </Campo>
+                  <Campo label="Proposta válida até" hint="Opcional. Aparece abaixo dos valores.">
+                    <input className={input} type="date" value={d.validade} onChange={(e) => set("validade", e.target.value)} />
+                  </Campo>
+                </div>
+                <div className="mt-4 grid grid-cols-2 gap-3 rounded-2xl border border-[var(--border)] bg-[var(--hover)] p-4 sm:grid-cols-4">
+                  {[
+                    [`${inv.meses} meses no mensal`, brl(inv.totalMensal)],
+                    ["Integral", brl(inv.integral)],
+                    ["Economia", `${brl(inv.economia)} (${fmtNum(inv.desconto, 1)}%)`],
+                    [`${inv.parcelas}x sem juros`, brl(inv.parcela, true)],
+                  ].map(([l, v]) => (
+                    <div key={l}>
+                      <span className="block text-[11px] text-[var(--muted-foreground)]">{l}</span>
+                      <b className="block whitespace-nowrap text-sm tabular-nums">{v}</b>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </>
+          )}
+
+          <details open={modo === "premissas"} className="rounded-2xl border border-[var(--border)] p-4">
+            <summary className="cursor-pointer text-sm font-semibold">Premissas do cálculo de vendas na mesa</summary>
+            <p className="mt-2 text-xs leading-5 text-[var(--muted-foreground)]">
+              Cada ponto encontrado no diagnóstico aumenta as vendas possíveis nesta proporção. O resultado é limitado pelo teto. Só você vê estes números.
+            </p>
+            <div className="mt-3 grid gap-3 sm:grid-cols-2">
+              {(Object.keys(PREMISSAS_PADRAO) as (keyof ApPremissas)[]).map((k) => (
+                <Campo key={k} label={PREMISSAS_ROTULOS[k]}>
+                  <input
+                    className={input}
+                    inputMode="decimal"
+                    value={p[k]}
+                    onChange={(e) => {
+                      setP((atual) => ({ ...atual, [k]: lerNumeroBR(e.target.value) ?? 0 }));
+                      setPremMudou(true);
+                    }}
+                  />
+                </Campo>
+              ))}
+            </div>
+            <button
+              type="button"
+              className="mt-3 text-xs text-[var(--muted-foreground)] underline"
+              onClick={() => {
+                setP(PREMISSAS_PADRAO);
+                setPremMudou(true);
+              }}
+            >
+              Voltar aos valores padrão
+            </button>
+          </details>
+        </div>
+
+        <div className="flex flex-wrap items-center justify-end gap-2 border-t border-[var(--border)] px-5 py-3.5">
+          <Button type="button" variant="outline" onClick={onClose}>
+            Cancelar
+          </Button>
+          <Button type="submit" loading={salvando}>
+            {modo === "novo" ? "Criar e apresentar" : "Salvar"}
+          </Button>
+        </div>
+      </form>
+    </div>
+  );
+}

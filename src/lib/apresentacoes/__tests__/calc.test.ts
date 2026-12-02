@@ -1,0 +1,110 @@
+import { describe, expect, it } from "vitest";
+import {
+  calcularInvestimento,
+  DIAG_VAZIO,
+  diagnosticar,
+  lerNumeroBR,
+  normalizarDiag,
+  normalizarEdicoes,
+  preencher,
+  proximaSegunda,
+  PREMISSAS_PADRAO,
+  urlSegura,
+} from "../calc";
+
+describe("calcularInvestimento", () => {
+  it("calcula integral, economia e parcelas sem juros", () => {
+    const r = calcularInvestimento({ mensal: 3500, desconto: 15, meses: 4, parcelas: 5 });
+    expect(r.totalMensal).toBe(14000);
+    expect(r.integral).toBe(11900);
+    expect(r.economia).toBe(2100);
+    expect(r.parcela).toBe(2380);
+  });
+
+  it("não aceita desconto acima de 90% nem parcelas zeradas", () => {
+    const r = calcularInvestimento({ mensal: 1000, desconto: 150, meses: 4, parcelas: 0 });
+    expect(r.desconto).toBe(90);
+    expect(r.parcelas).toBe(1);
+  });
+});
+
+describe("diagnosticar", () => {
+  it("sem respostas não gera nota nem problemas", () => {
+    const r = diagnosticar(DIAG_VAZIO);
+    expect(r.nota).toBeNull();
+    expect(r.problemas).toHaveLength(0);
+    expect(r.perdaMes).toBeNull();
+  });
+
+  it("aponta verba em leads sem perfil e custo por lead qualificado", () => {
+    const r = diagnosticar({ ...DIAG_VAZIO, investimento: 10000, leads: 200, qualificados: 3 });
+    expect(r.custoPorLead).toBe(50);
+    expect(r.custoPorLeadQualificado).toBeCloseTo(166.67, 1);
+    expect(r.verbaSemPerfil).toBe(7000);
+    expect(r.problemas[0].titulo).toBe("70% dos leads não têm perfil para comprar");
+    expect(r.problemas[0].gravidade).toBe(3);
+  });
+
+  it("ordena problemas críticos primeiro e calcula vendas na mesa", () => {
+    const r = diagnosticar({
+      ...DIAG_VAZIO,
+      qualificados: 6,
+      resposta: "24h",
+      tentativas: "2-3",
+      registro: "planilha",
+      vendas: 2,
+      ticket: 400000,
+    });
+    expect(r.problemas[0].gravidade).toBe(3);
+    expect(r.problemas.every((p, i, arr) => i === 0 || arr[i - 1].gravidade >= p.gravidade)).toBe(true);
+    expect(r.vgvAtual).toBe(800000);
+    const mult = 1.25 * 1.12 * 1.05;
+    expect(r.multiplicador).toBeCloseTo(mult, 5);
+    expect(r.perdaMes).toBeCloseTo(800000 * (mult - 1), 2);
+  });
+
+  it("respeita o teto do multiplicador", () => {
+    const r = diagnosticar(
+      { ...DIAG_VAZIO, qualificados: 1, resposta: "1d", tentativas: "1", registro: "nada", landing: "nao", vendas: 1, ticket: 100000 },
+      { ...PREMISSAS_PADRAO, teto: 200 },
+    );
+    expect(r.multiplicador).toBe(2);
+  });
+
+  it("nenhuma venda com investimento vira problema crítico", () => {
+    const r = diagnosticar({ ...DIAG_VAZIO, investimento: 5000, vendas: 0 });
+    expect(r.problemas.some((p) => p.titulo.startsWith("Nenhuma venda"))).toBe(true);
+    expect(r.perdaMes).toBeNull();
+  });
+});
+
+describe("normalização e textos", () => {
+  it("descarta respostas fora das opções", () => {
+    const d = normalizarDiag({ resposta: "x", qualificados: 14, leads: "120" });
+    expect(d.resposta).toBeNull();
+    expect(d.qualificados).toBe(10);
+    expect(d.leads).toBe(120);
+  });
+
+  it("só aceita fotos com URL segura", () => {
+    const e = normalizarEdicoes({ fotos: { capa: { src: "javascript:alert(1)" }, quem: { src: "https://x.co/a.jpg", lado: "l" } } });
+    expect(e.fotos.capa).toBeUndefined();
+    expect(e.fotos.quem.lado).toBe("l");
+    expect(urlSegura("//evil.com/a")).toBeNull();
+  });
+
+  it("lê números no formato brasileiro", () => {
+    expect(lerNumeroBR("12.500")).toBe(12500);
+    expect(lerNumeroBR("R$ 3.000,50")).toBe(3000.5);
+    expect(lerNumeroBR("")).toBeNull();
+  });
+
+  it("preenche variáveis e mantém as desconhecidas", () => {
+    expect(preencher("Plano {cliente} {x}", { cliente: "Exalt" })).toBe("Plano Exalt {x}");
+  });
+
+  it("próxima segunda nunca é hoje", () => {
+    expect(proximaSegunda(new Date(2026, 11, 7))).toBe("2026-12-14");
+    expect(proximaSegunda(new Date(2026, 11, 2))).toBe("2026-12-07");
+  });
+});
