@@ -7,7 +7,7 @@ import { DADOS_VAZIOS, DIAG_VAZIO } from "@/lib/apresentacoes/calc";
 import { ApEngine } from "@/lib/apresentacoes/engine";
 import type { ApDados, ApDiag, ApEdicoes, ApModelo, ApPremissas, Apresentacao } from "@/lib/apresentacoes/types";
 import { apApi, enviarImagem } from "./api";
-import { FichaModal } from "./FichaModal";
+import { FichaModal, type FichaMidias } from "./FichaModal";
 import "./apresentacoes.css";
 
 const DADOS_EXEMPLO: ApDados = { ...DADOS_VAZIOS, cliente: "Nome do cliente", decisor: "Decisor", mensal: 3500, desconto: 15 };
@@ -167,7 +167,7 @@ export function ApresentacaoPlayer({ id, tipo = "apresentacao" }: { id: string; 
     };
   }, [carregado, modelo, router, salvarAgora]);
 
-  async function salvarFicha(dados: ApDados, premissas: ApPremissas | null) {
+  async function salvarFicha(dados: ApDados, premissas: ApPremissas | null, midias: FichaMidias | null) {
     const s = estado.current;
     if (!s) return;
     if (premissas) {
@@ -179,6 +179,8 @@ export function ApresentacaoPlayer({ id, tipo = "apresentacao" }: { id: string; 
       await apApi(`/${id}`, "PATCH", { dados });
       s.dados = dados;
       engine.current?.setDados(dados);
+      // As fotos do Instagram entram pelas edições (salvas pelo próprio engine).
+      if (midias) engine.current?.setMidias(midias.social.length ? { capa: midias.capa, social: midias.social } : { capa: midias.capa });
     }
     setFicha(false);
     toast.success("Dados atualizados");

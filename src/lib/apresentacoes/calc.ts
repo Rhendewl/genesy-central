@@ -35,6 +35,8 @@ export const DADOS_VAZIOS: ApDados = {
   parcelas: 5,
   inicio: "",
   validade: "",
+  instagram: "",
+  avatar: null,
   social: false,
   modeloId: null,
   ofertaAjustada: false,
@@ -101,7 +103,7 @@ export const REVELAR_PADRAO = ["virada", "servicos", "problemas", "inclui"];
 export const EDICOES_MODELO_PADRAO: ApEdicoes = { textos: {}, fotos: {}, ocultos: ["prova"], revelar: REVELAR_PADRAO, midias: {} };
 
 /** Espaços de imagem dos slides e quantas imagens cada um aceita. */
-export const MIDIA_MAX: Record<string, number> = { criativos: 3, landing: 2, social: 9 };
+export const MIDIA_MAX: Record<string, number> = { capa: 3, criativos: 3, landing: 2, social: 9 };
 
 // ── Normalização (dados vindos do banco ou da API) ──────────────────────────
 
@@ -145,6 +147,8 @@ export function normalizarDados(raw: unknown): ApDados {
     parcelas: Math.round(num(r.parcelas, 1, 24) ?? 5),
     inicio: data(r.inicio),
     validade: data(r.validade),
+    instagram: typeof r.instagram === "string" && /^[a-z0-9._]{1,30}$/i.test(r.instagram.replace(/^@/, "")) ? r.instagram.replace(/^@/, "").toLowerCase() : "",
+    avatar: urlSegura(r.avatar),
     social: r.social === true,
     modeloId: typeof r.modeloId === "string" && /^[0-9a-f-]{36}$/i.test(r.modeloId) ? r.modeloId : null,
     ofertaAjustada: r.ofertaAjustada === true,
@@ -513,7 +517,7 @@ export function tokens(dados: ApDados, r: ApResultado, hoje = new Date()): Recor
     inicio: dataPorExtenso(dados.inicio || proximaSegunda(hoje)),
     hoje: `${hoje.getDate()} de ${MESES[hoje.getMonth()]} de ${hoje.getFullYear()}`,
     frentes: dados.social ? "Cinco" : "Quatro",
-    handle: `@${(dados.cliente || "cliente").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "").slice(0, 24) || "cliente"}`,
+    handle: dados.instagram ? `@${dados.instagram}` : `@${(dados.cliente || "cliente").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "").slice(0, 24) || "cliente"}`,
     nota: r.nota === null ? "—" : String(r.nota),
     problemas: String(r.problemas.length),
     perda: r.perdaMes === null ? "—" : brl(r.perdaMes),

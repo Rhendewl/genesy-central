@@ -132,6 +132,7 @@ export const SLIDES: SlideDef[] = [
   {
     id: "capa",
     nome: "Capa",
+    midia: "capa",
     html: `<div class="floor"></div>
     <div class="in">
       <div class="brandrow" data-a style="--d:0">${LOGO}<span class="x">×</span><span data-v="logo-cli"></span></div>
@@ -140,7 +141,7 @@ export const SLIDES: SlideDef[] = [
       ${E("capa.s", "Raio-X da operação e o plano dos próximos 90 dias, preparado para {decisor}.", "lead", 3)}
       ${E("capa.d", "{hoje} · Genesy Inteligência Imobiliária", "muted foot", 4)}
     </div>
-    <div class="panes deco" data-a style="--d:3">
+    <div class="panes deco" data-a style="--d:3" data-midia="capa">
       <div class="pane g p-1"><span class="eyebrow">Diagnóstico</span><i class="ln"></i><i class="ln m"></i><i class="ln s"></i>
         <div class="mini-bars"><i style="--h:40%"></i><i style="--h:62%"></i><i style="--h:48%"></i><i style="--h:80%"></i><i style="--h:70%"></i><i style="--h:96%"></i></div></div>
       <div class="pane g p-2"><span class="eyebrow">Plano 90 dias</span><i class="ln"></i><i class="ln s"></i><i class="ln m"></i><i class="ln"></i><i class="ln s"></i></div>
@@ -339,7 +340,7 @@ export const SLIDES: SlideDef[] = [
         </div>
       </div>
       <div class="p3 deco" data-a style="--d:2"><div class="soc">
-        <div class="sphone"><div class="sp-top"><span class="sp-av">${MONO}</span><div><b data-v="handle"></b><small>Perfil no Instagram</small></div></div>
+        <div class="sphone"><div class="sp-top"><span class="sp-av" data-v="avatar">${MONO}</span><div><b data-v="handle"></b><small>Perfil no Instagram</small></div></div>
           <div class="sp-hl"><i></i><i></i><i></i><i></i></div>
           <div class="sp-grid" data-midia="social"><i style="--t:0"></i><i style="--t:1"></i><i style="--t:2"></i><i style="--t:3"></i><i style="--t:4"></i><i style="--t:5"></i><i style="--t:6"></i><i style="--t:7"></i><i style="--t:8"></i></div>
         </div>

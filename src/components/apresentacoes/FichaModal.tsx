@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ImagePlus, Loader2, X } from "lucide-react";
+import { AtSign, ImagePlus, Loader2, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
@@ -13,6 +13,7 @@ import {
   PREMISSAS_PADRAO,
   PREMISSAS_ROTULOS,
 } from "@/lib/apresentacoes/calc";
+import { lerPerfilInstagram } from "@/lib/apresentacoes/instagram";
 import type { ApDados, ApModelo, ApPremissas } from "@/lib/apresentacoes/types";
 import { enviarImagem } from "./api";
 
@@ -30,6 +31,41 @@ function Campo({ label, hint, children, full }: { label: string; hint?: string; 
 
 export type FichaModo = "novo" | "editar" | "premissas";
 
+/** Fotos trazidas do Instagram na ficha: capa (3) e grade de social media (9). */
+export type FichaMidias = { capa: string[]; social: string[] };
+
+interface IgResultado {
+  perfil: string;
+  avatar: string | null;
+  capa: string[];
+  social: string[];
+}
+
+const LINK_RECONECTAR = `/api/meta/auth?ig=1&return_to=${encodeURIComponent("/marketing/trafego")}`;
+
+async function buscarInstagram(perfil: string): Promise<IgResultado> {
+  const res = await fetch("/api/apresentacoes/instagram", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ perfil }),
+    cache: "no-store",
+  });
+  const json = (await res.json().catch(() => ({}))) as {
+    error?: string;
+    motivo?: string;
+    username?: string;
+    avatar?: string | null;
+    capa?: string[];
+    social?: string[];
+  };
+  if (!res.ok) {
+    const e = new Error(json.error ?? "Não foi possível buscar o Instagram") as Error & { motivo?: string };
+    e.motivo = json.motivo;
+    throw e;
+  }
+  return { perfil: json.username ?? perfil, avatar: json.avatar ?? null, capa: json.capa ?? [], social: json.social ?? [] };
+}
+
 export function FichaModal({
   open,
   modo,
@@ -46,8 +82,8 @@ export function FichaModal({
   /** Modelos para escolher ao criar uma apresentação. */
   modelos?: ApModelo[];
   onClose: () => void;
-  /** premissas só vem preenchido quando mudou. */
-  onSalvar: (dados: ApDados, premissas: ApPremissas | null) => Promise<void>;
+  /** premissas só vem preenchido quando mudou; midias, quando o Instagram foi buscado nesta ficha. */
+  onSalvar: (dados: ApDados, premissas: ApPremissas | null, midias: FichaMidias | null) => Promise<void>;
 }) {
   const [d, setD] = useState<ApDados>(dados ?? DADOS_VAZIOS);
   const [mensalTxt, setMensalTxt] = useState("");
@@ -56,6 +92,10 @@ export function FichaModal({
   const [salvando, setSalvando] = useState(false);
   const [enviandoLogo, setEnviandoLogo] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
+  const [igTxt, setIgTxt] = useState("");
+  const [ig, setIg] = useState<IgResultado | null>(null);
+  const [igBuscando, setIgBuscando] = useState(false);
+  const [igErro, setIgErro] = useState<{ msg: string; reconectar: boolean } | null>(null);
 
   useEffect(() => {
     if (!open) return;
@@ -65,6 +105,9 @@ export function FichaModal({
     setMensalTxt(base.mensal ? fmtNum(base.mensal, 2) : "");
     setP(premissas);
     setPremMudou(false);
+    setIgTxt(base.instagram ? `@${base.instagram}` : "");
+    setIg(null);
+    setIgErro(null);
   }, [open, dados, premissas, modelos]);
 
   useEffect(() => {
@@ -92,12 +135,49 @@ export function FichaModal({
     }
   }
 
+  async function buscarFotos(): Promise<IgResultado | null> {
+    const perfil = lerPerfilInstagram(igTxt);
+    if (!perfil) {
+      setIgErro({ msg: "Cole o @ ou o link do perfil, por exemplo @exaltimoveis.", reconectar: false });
+      return null;
+    }
+    setIgBuscando(true);
+    setIgErro(null);
+    try {
+      const r = await buscarInstagram(perfil);
+      setIg(r);
+      setIgTxt(`@${r.perfil}`);
+      return r;
+    } catch (err) {
+      const e = err as Error & { motivo?: string };
+      setIgErro({ msg: e.message, reconectar: e.motivo === "reconectar" });
+      return null;
+    } finally {
+      setIgBuscando(false);
+    }
+  }
+
   async function salvar(e: React.FormEvent) {
     e.preventDefault();
     if (modo !== "premissas" && !d.cliente.trim()) return toast.error("Informe o nome do cliente.");
     setSalvando(true);
     try {
-      await onSalvar({ ...d, cliente: d.cliente.trim(), mensal: lerNumeroBR(mensalTxt) ?? 0 }, premMudou ? p : null);
+      let dadosFinais: ApDados = { ...d, cliente: d.cliente.trim(), mensal: lerNumeroBR(mensalTxt) ?? 0 };
+      let fotos = ig;
+      if (modo !== "premissas") {
+        const perfil = lerPerfilInstagram(igTxt);
+        // Perfil novo e ainda não buscado: busca agora; se falhar, salva sem as fotos.
+        if (perfil && perfil !== ig?.perfil && perfil !== d.instagram) {
+          fotos = await buscarFotos();
+          if (!fotos) toast.warning("Dados salvos sem as fotos do Instagram.");
+        }
+        dadosFinais = {
+          ...dadosFinais,
+          instagram: fotos?.perfil ?? perfil ?? "",
+          avatar: fotos ? fotos.avatar : perfil ? dadosFinais.avatar : null,
+        };
+      }
+      await onSalvar(dadosFinais, premMudou ? p : null, fotos ? { capa: fotos.capa, social: fotos.social } : null);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Não foi possível salvar");
     } finally {
@@ -184,6 +264,57 @@ export function FichaModal({
                     )}
                     <input ref={fileRef} type="file" accept="image/*" hidden onChange={(e) => void enviarLogo(e.target.files?.[0])} />
                   </div>
+                </div>
+                <div className="sm:col-span-2">
+                  <span className="mb-1.5 block text-xs font-semibold">Instagram do cliente (opcional)</span>
+                  <div className="flex gap-2">
+                    <input
+                      className={input}
+                      value={igTxt}
+                      onChange={(e) => {
+                        setIgTxt(e.target.value);
+                        setIgErro(null);
+                      }}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") {
+                          e.preventDefault();
+                          void buscarFotos();
+                        }
+                      }}
+                      placeholder="@perfil ou link do Instagram"
+                    />
+                    <Button type="button" variant="outline" icon={igBuscando ? <Loader2 className="animate-spin" /> : <AtSign />} onClick={() => void buscarFotos()} disabled={igBuscando}>
+                      {ig ? "Buscar de novo" : "Buscar fotos"}
+                    </Button>
+                  </div>
+                  <span className="mt-1 block text-[11px] leading-4 text-[var(--muted-foreground)]">
+                    As 3 fotos com mais curtidas vão para a capa e os 9 posts mais recentes para a grade de social media. Funciona com perfis comerciais e de criador.
+                  </span>
+                  {igErro && (
+                    <p className="mt-2 rounded-xl border border-[rgba(255,92,92,.35)] bg-[rgba(255,92,92,.08)] px-3 py-2 text-xs leading-5">
+                      {igErro.msg}
+                      {igErro.reconectar && (
+                        <>
+                          {" "}
+                          <a href={LINK_RECONECTAR} className="font-semibold underline">
+                            Reconectar a Meta com o Instagram
+                          </a>
+                        </>
+                      )}
+                    </p>
+                  )}
+                  {ig && (
+                    <div className="mt-3 flex items-center gap-3">
+                      <div className="flex gap-2">
+                        {ig.capa.map((u) => (
+                          <img key={u} src={u} alt="" className="h-20 w-16 rounded-lg object-cover" />
+                        ))}
+                      </div>
+                      <span className="text-[11px] leading-4 text-[var(--muted-foreground)]">
+                        Capa pronta{ig.social.length ? ` · ${ig.social.length} posts para a grade` : ""}. Entra na apresentação ao salvar.
+                      </span>
+                    </div>
+                  )}
                 </div>
               </div>
 

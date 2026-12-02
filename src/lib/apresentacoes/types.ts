@@ -17,6 +17,10 @@ export interface ApDados {
   inicio: string;
   /** Proposta válida até (AAAA-MM-DD) ou vazio. */
   validade: string;
+  /** Perfil do Instagram do cliente, sem @. */
+  instagram: string;
+  /** Foto do perfil do Instagram (copiada para o bucket). */
+  avatar: string | null;
   /** Inclui o serviço de social media (slide, incluso e PDF). */
   social: boolean;
   /** Modelo de onde a apresentação nasceu. */
