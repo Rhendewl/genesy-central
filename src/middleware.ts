@@ -1,5 +1,6 @@
 import { crmNotificationAfterLogin } from "@/lib/crm/notification-url";
 import { isMembrosHost, MEMBROS_PATH_PREFIX } from "@/lib/membros/host";
+import { AOVIVO_PATH_PREFIX, isAoVivoHost } from "@/lib/aovivo/host";
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
@@ -57,6 +58,10 @@ const PUBLIC_ROUTES = [
   // segredo GENESY_MCP_SECRET (cabeçalho Bearer ou chave no caminho).
   "/api/mcp",
   "/api/crm/conversation-intelligence/webhook",
+  // Ao Vivo: página pública (inscrição e sala) e as rotas dela. O acesso à
+  // sala é pelo token pessoal da inscrição, conferido em cada rota.
+  "/assista/",
+  "/api/assista/",
 ];
 // Redirect authenticated users away from these (login page only)
 const AUTH_REDIRECT_ROUTES = ["/auth"];
@@ -114,8 +119,32 @@ async function membrosHostMiddleware(request: NextRequest) {
   return response;
 }
 
+// ─────────────────────────────────────────────────────────────────────────────
+// Ao Vivo (aovivo.genesycompany.com)
+// As páginas vivem em /assista; no subdomínio aparecem sem o prefixo
+// (/minha-aula e /s/<token>). Só as rotas /api/assista/ respondem aqui.
+// ─────────────────────────────────────────────────────────────────────────────
+function aoVivoHostMiddleware(request: NextRequest) {
+  const pathname = request.nextUrl.pathname;
+  if (/\.[a-z0-9]+$/i.test(pathname) && !pathname.startsWith("/api/")) return NextResponse.next();
+  if (pathname.startsWith("/api/")) {
+    return pathname.startsWith("/api/assista/") ? NextResponse.next() : NextResponse.json({ error: "Não encontrado" }, { status: 404 });
+  }
+  if (pathname === AOVIVO_PATH_PREFIX || pathname.startsWith(`${AOVIVO_PATH_PREFIX}/`)) {
+    const url = request.nextUrl.clone();
+    url.pathname = pathname.slice(AOVIVO_PATH_PREFIX.length) || "/";
+    return NextResponse.redirect(url, 308);
+  }
+  const target = request.nextUrl.clone();
+  target.pathname = pathname === "/" ? AOVIVO_PATH_PREFIX : `${AOVIVO_PATH_PREFIX}${pathname}`;
+  return NextResponse.rewrite(target);
+}
+
 export async function middleware(request: NextRequest) {
   const pathname = request.nextUrl.pathname;
+  if (isAoVivoHost(request.headers.get("x-forwarded-host") ?? request.nextUrl.hostname)) {
+    return aoVivoHostMiddleware(request);
+  }
   if (isMembrosHost(request.headers.get("x-forwarded-host") ?? request.nextUrl.hostname)) {
     return membrosHostMiddleware(request);
   }

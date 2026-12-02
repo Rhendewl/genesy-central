@@ -1,0 +1,89 @@
+/* Página pública do Ao Vivo: visual simples, claro por padrão, com tema escuro. */
+.av-root {
+  --av-bg: #ffffff;
+  --av-surface: #f6f7f9;
+  --av-text: #0f172a;
+  --av-muted: #5b6474;
+  --av-border: #e4e6eb;
+  --av-hover: #eaecf0;
+  --av-accent: #2563eb;
+  --av-accent-hover: #1d4ed8;
+  --av-input: #ffffff;
+  min-height: 100dvh;
+  background: var(--av-bg);
+  color: var(--av-text);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  color-scheme: light;
+}
+.av-root[data-tema="escuro"] {
+  --av-bg: #0e1117;
+  --av-surface: #171b24;
+  --av-text: #e8eaee;
+  --av-muted: #9aa3b2;
+  --av-border: #2a3140;
+  --av-hover: #222838;
+  --av-accent: #3b82f6;
+  --av-accent-hover: #60a5fa;
+  --av-input: #0e1117;
+  color-scheme: dark;
+}
+.av-root ::placeholder { color: var(--av-muted); opacity: 1; }
+.av-input {
+  width: 100%;
+  height: 44px;
+  border-radius: 10px;
+  border: 1px solid var(--av-border);
+  background: var(--av-input);
+  color: var(--av-text);
+  padding: 0 12px;
+  font-size: 15px;
+  outline: none;
+}
+.av-input:focus { border-color: var(--av-accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--av-accent) 20%, transparent); }
+.av-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 44px;
+  padding: 0 18px;
+  border-radius: 10px;
+  font-size: 15px;
+  font-weight: 600;
+  background: var(--av-accent);
+  color: #fff;
+  transition: background 0.15s;
+}
+.av-btn:hover { background: var(--av-accent-hover); }
+.av-btn:disabled { opacity: 0.6; cursor: default; }
+.av-btn-ghost {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 44px;
+  padding: 0 16px;
+  border-radius: 10px;
+  font-size: 15px;
+  font-weight: 500;
+  border: 1px solid var(--av-border);
+  color: var(--av-text);
+  background: transparent;
+}
+.av-btn-ghost:hover { background: var(--av-hover); }
+.av-tool {
+  display: flex;
+  min-width: 64px;
+  height: 52px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  border-radius: 10px;
+  font-size: 11px;
+  color: var(--av-text);
+}
+.av-tool:hover, .av-tool[data-ativo="true"] { background: var(--av-hover); }
+.av-scroll::-webkit-scrollbar { width: 8px; }
+.av-scroll::-webkit-scrollbar-thumb { background: var(--av-border); border-radius: 8px; }
