@@ -4,6 +4,7 @@ import {
   DIAG_VAZIO,
   diagnosticar,
   lerNumeroBR,
+  normalizarDados,
   normalizarDiag,
   normalizarEdicoes,
   preencher,
@@ -97,6 +98,22 @@ describe("normalização e textos", () => {
   it("edições antigas sem revelar recebem o padrão", () => {
     expect(normalizarEdicoes({ textos: {}, fotos: {}, ocultos: [] }).revelar).toContain("virada");
     expect(normalizarEdicoes({ revelar: [] }).revelar).toEqual([]);
+  });
+
+  it("guarda imagens dos slides só nos espaços conhecidos e no limite de cada um", () => {
+    const e = normalizarEdicoes({
+      midias: { criativos: ["https://x.co/1.jpg", "https://x.co/2.jpg", "https://x.co/3.jpg", "https://x.co/4.jpg"], outro: ["https://x.co/a.jpg"], landing: ["javascript:x"] },
+    });
+    expect(e.midias.criativos).toHaveLength(3);
+    expect(e.midias.outro).toBeUndefined();
+    expect(e.midias.landing).toBeUndefined();
+  });
+
+  it("social media e modelo de origem nos dados", () => {
+    const d = normalizarDados({ cliente: "X", social: true, modeloId: "11111111-1111-1111-1111-111111111111" });
+    expect(d.social).toBe(true);
+    expect(d.modeloId).toBe("11111111-1111-1111-1111-111111111111");
+    expect(normalizarDados({ cliente: "X", social: "sim", modeloId: "abc" })).toMatchObject({ social: false, modeloId: null });
   });
 
   it("só aceita fotos com URL segura", () => {

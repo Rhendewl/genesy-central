@@ -13,7 +13,7 @@ import {
   PREMISSAS_PADRAO,
   PREMISSAS_ROTULOS,
 } from "@/lib/apresentacoes/calc";
-import type { ApDados, ApPremissas } from "@/lib/apresentacoes/types";
+import type { ApDados, ApModelo, ApPremissas } from "@/lib/apresentacoes/types";
 import { enviarImagem } from "./api";
 
 const input = "lc-form-control h-10 w-full rounded-xl px-3 text-sm";
@@ -35,6 +35,7 @@ export function FichaModal({
   modo,
   dados,
   premissas,
+  modelos,
   onClose,
   onSalvar,
 }: {
@@ -42,6 +43,8 @@ export function FichaModal({
   modo: FichaModo;
   dados?: ApDados;
   premissas: ApPremissas;
+  /** Modelos para escolher ao criar uma apresentação. */
+  modelos?: ApModelo[];
   onClose: () => void;
   /** premissas só vem preenchido quando mudou. */
   onSalvar: (dados: ApDados, premissas: ApPremissas | null) => Promise<void>;
@@ -56,12 +59,13 @@ export function FichaModal({
 
   useEffect(() => {
     if (!open) return;
-    const base = dados ?? DADOS_VAZIOS;
+    const primeiro = modelos?.[0];
+    const base = dados ?? { ...DADOS_VAZIOS, modeloId: primeiro?.id ?? null, social: primeiro?.social ?? false };
     setD(base);
     setMensalTxt(base.mensal ? fmtNum(base.mensal, 2) : "");
     setP(premissas);
     setPremMudou(false);
-  }, [open, dados, premissas]);
+  }, [open, dados, premissas, modelos]);
 
   useEffect(() => {
     if (!open) return;
@@ -134,6 +138,31 @@ export function FichaModal({
                 <Campo label="Decisor na reunião" hint="Aparece na capa: “preparado para Ricardo”.">
                   <input className={input} value={d.decisor} onChange={(e) => set("decisor", e.target.value)} placeholder="Ex.: Ricardo" />
                 </Campo>
+                {modo === "novo" && modelos && modelos.length > 0 && (
+                  <Campo label="Modelo" hint="Textos, fotos e slides vêm deste modelo.">
+                    <select
+                      className={input}
+                      value={d.modeloId ?? ""}
+                      onChange={(e) => {
+                        const m = modelos.find((x) => x.id === e.target.value);
+                        setD((atual) => ({ ...atual, modeloId: m?.id ?? null, social: m?.social ?? atual.social }));
+                      }}
+                    >
+                      {modelos.map((m) => (
+                        <option key={m.id} value={m.id}>
+                          {m.nome}
+                        </option>
+                      ))}
+                    </select>
+                  </Campo>
+                )}
+                <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-[var(--border)] px-3 py-2.5 sm:col-span-1">
+                  <input type="checkbox" className="mt-0.5 h-4 w-4 accent-[#22d07d]" checked={d.social} onChange={(e) => set("social", e.target.checked)} />
+                  <span>
+                    <span className="block text-xs font-semibold text-[var(--text-title)]">Incluir social media</span>
+                    <span className="block text-[11px] leading-4 text-[var(--muted-foreground)]">Mostra o slide de social media e inclui o serviço na proposta e no PDF.</span>
+                  </span>
+                </label>
                 <Campo label="Tipo">
                   <select className={input} value={d.tipo} onChange={(e) => set("tipo", e.target.value)}>
                     {["Imobiliária", "Incorporadora", "Construtora", "Corretor"].map((t) => (

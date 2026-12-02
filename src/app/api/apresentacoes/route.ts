@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { DIAG_VAZIO, normalizarDados } from "@/lib/apresentacoes/calc";
-import { AP_COLUNAS, carregarModelo, erro, linhaParaApresentacao, requireApresentacoesAdmin } from "@/lib/apresentacoes/server";
+import { AP_COLUNAS, carregarModelos, erro, linhaParaApresentacao, requireApresentacoesAdmin } from "@/lib/apresentacoes/server";
 
 export const dynamic = "force-dynamic";
 
@@ -26,7 +26,7 @@ export async function POST(req: NextRequest) {
   const auth = await requireApresentacoesAdmin();
   if ("response" in auth) return auth.response;
   const { db, ownerId, userId } = auth;
-  const body = (await req.json().catch(() => null)) as { dados?: unknown; duplicar?: string } | null;
+  const body = (await req.json().catch(() => null)) as { dados?: unknown; duplicar?: string; modeloId?: string } | null;
   if (!body) return erro("Corpo inválido", 400);
 
   let row: Record<string, unknown>;
@@ -39,8 +39,15 @@ export async function POST(req: NextRequest) {
   } else {
     const dados = normalizarDados(body.dados);
     if (!dados.cliente) return erro("Informe o nome do cliente", 400);
-    const modelo = await carregarModelo(db, ownerId);
-    row = { owner_id: ownerId, created_by: userId, cliente: dados.cliente, dados, diag: DIAG_VAZIO, edicoes: modelo.edicoes };
+    let modelos;
+    try {
+      modelos = await carregarModelos(db, ownerId);
+    } catch (e) {
+      return erro(e instanceof Error ? e.message : "Erro ao carregar modelos");
+    }
+    const modelo = modelos.find((m) => m.id === body.modeloId) ?? modelos[0];
+    dados.modeloId = modelo?.id ?? null;
+    row = { owner_id: ownerId, created_by: userId, cliente: dados.cliente, dados, diag: DIAG_VAZIO, edicoes: modelo?.edicoes ?? {} };
   }
 
   const { data, error } = await db.from("apresentacoes").insert(row).select(AP_COLUNAS).single();

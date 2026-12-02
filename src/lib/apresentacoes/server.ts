@@ -9,7 +9,7 @@ import {
   normalizarEdicoes,
   normalizarPremissas,
 } from "./calc";
-import type { ApModelo, Apresentacao } from "./types";
+import type { ApModelo, ApPremissas, Apresentacao } from "./types";
 
 export type ApDb = ReturnType<typeof createAdminSupabaseClient>;
 
@@ -50,12 +50,39 @@ export function linhaParaApresentacao(row: Record<string, unknown>): Apresentaca
   };
 }
 
-export async function carregarModelo(db: ApDb, ownerId: string): Promise<ApModelo> {
-  const { data } = await db.from("apresentacoes_modelo").select("edicoes, premissas").eq("owner_id", ownerId).maybeSingle();
+export async function carregarPremissas(db: ApDb, ownerId: string): Promise<ApPremissas> {
+  const { data } = await db.from("apresentacoes_modelo").select("premissas").eq("owner_id", ownerId).maybeSingle();
+  return normalizarPremissas(data?.premissas);
+}
+
+export const MODELO_COLUNAS = "id, nome, social, edicoes, updated_at";
+
+export function linhaParaModelo(row: Record<string, unknown>): ApModelo {
   return {
-    edicoes: data ? normalizarEdicoes(data.edicoes, EDICOES_MODELO_PADRAO) : structuredClone(EDICOES_MODELO_PADRAO),
-    premissas: normalizarPremissas(data?.premissas),
+    id: String(row.id),
+    nome: String(row.nome ?? "Modelo"),
+    social: row.social === true,
+    edicoes: normalizarEdicoes(row.edicoes, EDICOES_MODELO_PADRAO),
+    updated_at: String(row.updated_at ?? ""),
   };
+}
+
+/** Modelos da conta. Na primeira vez cria "Padrão" e "Com social media" (a partir do modelo antigo, se houver). */
+export async function carregarModelos(db: ApDb, ownerId: string): Promise<ApModelo[]> {
+  const { data, error } = await db.from("apresentacoes_modelos").select(MODELO_COLUNAS).eq("owner_id", ownerId).order("created_at");
+  if (error) throw new Error(error.message);
+  if (data && data.length) return data.map(linhaParaModelo);
+  const { data: antigo } = await db.from("apresentacoes_modelo").select("edicoes").eq("owner_id", ownerId).maybeSingle();
+  const edicoes = normalizarEdicoes(antigo?.edicoes, EDICOES_MODELO_PADRAO);
+  const { data: criados, error: e2 } = await db
+    .from("apresentacoes_modelos")
+    .insert([
+      { owner_id: ownerId, nome: "Padrão", social: false, edicoes },
+      { owner_id: ownerId, nome: "Com social media", social: true, edicoes },
+    ])
+    .select(MODELO_COLUNAS);
+  if (e2) throw new Error(e2.message);
+  return (criados ?? []).map(linhaParaModelo);
 }
 
 export function erro(mensagem: string, status = 500) {

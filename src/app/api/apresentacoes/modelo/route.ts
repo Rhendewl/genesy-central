@@ -1,28 +1,29 @@
 import { NextRequest, NextResponse } from "next/server";
-import { EDICOES_MODELO_PADRAO, normalizarEdicoes, normalizarPremissas } from "@/lib/apresentacoes/calc";
-import { carregarModelo, erro, requireApresentacoesAdmin } from "@/lib/apresentacoes/server";
+import { normalizarPremissas } from "@/lib/apresentacoes/calc";
+import { carregarModelos, carregarPremissas, erro, requireApresentacoesAdmin } from "@/lib/apresentacoes/server";
 
 export const dynamic = "force-dynamic";
 
+/** Premissas da conta e lista de modelos. */
 export async function GET() {
   const auth = await requireApresentacoesAdmin();
   if ("response" in auth) return auth.response;
-  return NextResponse.json({ modelo: await carregarModelo(auth.db, auth.ownerId) });
+  try {
+    const [premissas, modelos] = await Promise.all([carregarPremissas(auth.db, auth.ownerId), carregarModelos(auth.db, auth.ownerId)]);
+    return NextResponse.json({ premissas, modelos });
+  } catch (e) {
+    return erro(e instanceof Error ? e.message : "Erro ao carregar modelos");
+  }
 }
 
-/** Salva as edições do modelo e/ou as premissas do cálculo. */
+/** Salva as premissas do cálculo (valem para a conta toda). */
 export async function PUT(req: NextRequest) {
   const auth = await requireApresentacoesAdmin();
   if ("response" in auth) return auth.response;
   const body = (await req.json().catch(() => null)) as Record<string, unknown> | null;
-  if (!body) return erro("Corpo inválido", 400);
-  const atual = await carregarModelo(auth.db, auth.ownerId);
-  const values = {
-    owner_id: auth.ownerId,
-    edicoes: "edicoes" in body ? normalizarEdicoes(body.edicoes, EDICOES_MODELO_PADRAO) : atual.edicoes,
-    premissas: "premissas" in body ? normalizarPremissas(body.premissas) : atual.premissas,
-  };
-  const { error } = await auth.db.from("apresentacoes_modelo").upsert(values, { onConflict: "owner_id" });
+  if (!body || !("premissas" in body)) return erro("Corpo inválido", 400);
+  const premissas = normalizarPremissas(body.premissas);
+  const { error } = await auth.db.from("apresentacoes_modelo").upsert({ owner_id: auth.ownerId, premissas }, { onConflict: "owner_id" });
   if (error) return erro(error.message);
-  return NextResponse.json({ modelo: { edicoes: values.edicoes, premissas: values.premissas } });
+  return NextResponse.json({ premissas });
 }

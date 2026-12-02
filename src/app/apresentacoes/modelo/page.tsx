@@ -1,12 +1,6 @@
-"use client";
+import { redirect } from "next/navigation";
 
-import { AdministrativeAccessGate } from "@/components/layout/AdministrativeAccessGate";
-import { ApresentacaoPlayer } from "@/components/apresentacoes/ApresentacaoPlayer";
-
-export default function ModeloApresentacaoPage() {
-  return (
-    <AdministrativeAccessGate>
-      <ApresentacaoPlayer id="modelo" />
-    </AdministrativeAccessGate>
-  );
+/** Endereço antigo do modelo único: os modelos agora ficam na lista de apresentações. */
+export default function ModeloAntigoPage() {
+  redirect("/apresentacoes");
 }
