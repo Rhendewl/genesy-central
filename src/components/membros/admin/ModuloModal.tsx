@@ -96,10 +96,10 @@ export function ModuloModal({
               <p className="text-xs text-[var(--muted-foreground)]">Imagem vertical e o texto que aparece sobre ela. Se deixar os textos vazios, usamos o nome do módulo.</p>
             </div>
             <ImageUpload label="Imagem (vertical)" value={capa} onChange={setCapa} aspect="16 / 7" hint="Envie em 2:3 (ex.: 1000×1500); a prévia ao lado mostra o corte real." />
-            <Field label="Texto menor" hint="Começo da frase, em fonte leve.">
+            <Field label="Texto menor" hint="Começo da frase, em fonte leve. Frases curtas ficam mais legíveis.">
               <input className={inputClass} value={capaTexto} onChange={(event) => setCapaTexto(event.target.value)} placeholder="Como captar clientes com" maxLength={120} />
             </Field>
-            <Field label="Palavras em destaque" hint="Ficam maiores e em negrito. Nunca ficam pequenas demais: se precisar, quebram em mais linhas.">
+            <Field label="Palavras em destaque" hint="Ficam maiores e em negrito. Cada parte ocupa uma linha só; com mais palavras, a fonte diminui para caber.">
               <input className={inputClass} value={capaDestaque} onChange={(event) => setCapaDestaque(event.target.value)} placeholder="tráfego pago" maxLength={80} />
             </Field>
           </div>
