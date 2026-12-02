@@ -7,6 +7,7 @@ import { getSupabaseClient } from "@/lib/supabase";
 import { useGlobalStore } from "@/store";
 import { Dock }             from "./Dock";
 import { MobileNavigation } from "./MobileNavigation";
+import { CommandMenu } from "./CommandMenu";
 import { GideonLauncher } from "@/components/gideon/GideonLauncher";
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -93,6 +94,7 @@ export function PrivateAuthLayout({ children }: { children: React.ReactNode }) {
 
       {showDock && <Dock />}
       {showDock && <MobileNavigation />}
+      {showDock && <CommandMenu />}
       {showDock && !canvasMode && (
         <Suspense fallback={null}>
           <GideonLauncher />

@@ -51,6 +51,8 @@ function TrafegoPageInner() {
 
   const now = new Date();
   const [activeTab, setActiveTab]               = useState<TabId>(initialTab);
+  // Segue a aba do link quando a página já está aberta (ex.: menu → Portais do cliente).
+  useEffect(() => { setActiveTab(initialTab); }, [initialTab]);
   const mobileTabSeg = useSegmentIndicator({ background: "var(--segment-active-bg)", boxShadow: "var(--segment-active-shadow)" });
   const tabSeg = useSegmentIndicator({ background: "var(--segment-active-bg)", boxShadow: "var(--segment-active-shadow)" });
   const [year, setYear]                         = useState(now.getFullYear());
