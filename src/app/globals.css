@@ -45,19 +45,19 @@
     --card: rgba(0, 0, 0, 0.52);
     --card-foreground: #ffffff;
 
-    --popover: #07091a;
+    --popover: #0c0c0d;
     --popover-foreground: #ffffff;
 
     --primary: #404549;
     --primary-foreground: #ffffff;
 
-    --secondary: #0d1226;
+    --secondary: #161718;
     --secondary-foreground: #ffffff;
 
-    --muted: #0d1226;
+    --muted: #161718;
     --muted-foreground: #6b7280;
 
-    --accent: #0d1226;
+    --accent: #161718;
     --accent-foreground: #ffffff;
 
     --destructive: #ef4444;
@@ -71,7 +71,7 @@
 
     /* Lancaster custom tokens */
     --bg-base: #000000;
-    --bg-card: rgba(15, 23, 74, 0.4);
+    --bg-card: rgba(0, 0, 0, 0.52);
     --border-color: rgba(255, 255, 255, 0.07);
     --text-title: #ffffff;
     --text-subtitle: #d1d5db;
@@ -82,10 +82,10 @@
     --hover: rgba(255, 255, 255, 0.04);
 
     /* Button gradient */
-    --btn-from: #0b0c20;
+    --btn-from: #0a0a0a;
     --btn-mid: #404549;
     --btn-to: #404549;
-    --btn-border: #133d83;
+    --btn-border: rgba(255, 255, 255, 0.14);
 
     /* Legacy silver (kept for backward compat) */
     --silver: #b4b4b4;
@@ -174,6 +174,9 @@
 
     /* Esteira de submódulos (Clientes/Financeiro/Tráfego) — pílula ativa */
     --segment-active-bg: rgba(255, 255, 255, 0.14);
+    /* Escolha selecionada (botões, cartões, listas) — neutro, sem azul */
+    --choice-active-bg: rgba(255, 255, 255, 0.1);
+    --choice-active-border: rgba(255, 255, 255, 0.28);
     --segment-active-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.10), 0 1px 8px rgba(0, 0, 0, 0.30);
 
     /* Mobile shell */
@@ -220,10 +223,10 @@
     --text-placeholder: #64748b;
     --icon: #475569;
     --hover: rgba(176, 184, 193, 0.09);
-    --btn-from: #0b0c20;
+    --btn-from: #0a0a0a;
     --btn-mid: #404549;
     --btn-to: #404549;
-    --btn-border: #133d83;
+    --btn-border: rgba(255, 255, 255, 0.14);
 
     /* Legacy silver (kept for backward compat) */
     --silver: #475569;
@@ -309,6 +312,8 @@
 
     /* Esteira de submódulos (Clientes/Financeiro/Tráfego) — pílula ativa */
     --segment-active-bg: #ffffff;
+    --choice-active-bg: #ffffff;
+    --choice-active-border: rgba(0, 0, 0, 0.22);
     --segment-active-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.8), 0 1px 6px rgba(0, 0, 0, 0.10);
 
     /* Mobile shell */
@@ -525,8 +530,8 @@
     border-color: transparent !important;
     box-shadow:
       inset 0 1px 0 rgba(255, 255, 255, 0.86),
-      0 14px 34px rgba(15, 23, 42, 0.08),
-      0 4px 14px rgba(15, 23, 42, 0.06) !important;
+      0 14px 34px rgba(0, 0, 0, 0.08),
+      0 4px 14px rgba(0, 0, 0, 0.06) !important;
     backdrop-filter: blur(24px) saturate(175%);
     -webkit-backdrop-filter: blur(24px) saturate(175%);
   }
@@ -538,7 +543,7 @@
         color-mix(in srgb, var(--folder-color) 60%, transparent) 24%,
         color-mix(in srgb, var(--folder-color) 18%, transparent) 42%,
         transparent 60%),
-      linear-gradient(rgba(15, 23, 42, 0.1), rgba(15, 23, 42, 0.1)) !important;
+      linear-gradient(rgba(0, 0, 0, 0.1), rgba(0, 0, 0, 0.1)) !important;
     opacity: 1 !important;
   }
 
@@ -855,7 +860,7 @@
   button[role="switch"] > span {
     background: linear-gradient(145deg, #f8fafc 0%, #a8b0b7 100%) !important;
     box-shadow:
-      0 0 0 1px rgba(15, 23, 42, 0.38),
+      0 0 0 1px rgba(0, 0, 0, 0.38),
       0 2px 5px rgba(0, 0, 0, 0.42),
       inset 0 1px 1px rgba(255, 255, 255, 0.72) !important;
   }
@@ -939,6 +944,23 @@
       backdrop-filter: blur(28px) saturate(118%) !important;
       -webkit-backdrop-filter: blur(28px) saturate(118%) !important;
     }
+  }
+
+  /* ── Lista suspensa (seletores) — preto translúcido com blur ── */
+  .lc-glass-popover {
+    background: rgba(0, 0, 0, 0.66);
+    backdrop-filter: blur(28px) saturate(160%);
+    -webkit-backdrop-filter: blur(28px) saturate(160%);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    box-shadow:
+      0 24px 64px rgba(0, 0, 0, 0.6),
+      inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  }
+
+  .light .lc-glass-popover {
+    background: rgba(248, 248, 248, 0.82);
+    border-color: rgba(124, 135, 141, 0.24);
+    box-shadow: 0 24px 56px rgba(0, 0, 0, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.7);
   }
 
   /* ── Modal panel — glass escuro com blur ── */
@@ -1807,7 +1829,7 @@
 .light .post-gradient-range {
   --post-range-start: rgba(0, 122, 230, 0.10);
   --post-range-end: #007ae6;
-  --post-range-rest: rgba(15, 23, 42, 0.16);
+  --post-range-rest: rgba(0, 0, 0, 0.16);
 }
 .post-gradient-range::-webkit-slider-runnable-track {
   height: 0.4rem;

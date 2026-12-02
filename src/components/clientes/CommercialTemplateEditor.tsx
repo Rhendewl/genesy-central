@@ -142,11 +142,11 @@ export function CommercialTemplateEditor({ template, copyFrom, onCancel, onSaved
           const active = question.id === selected?.id;
           const hasLogic = logicRules.some((rule) => rule.condition.step === question.id);
           return <li key={question.id}>
-            <button type="button" onClick={() => setSelectedId(question.id)} aria-current={active} className={cn("flex min-h-14 w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-left transition-colors", active ? "bg-sky-500/[.1] ring-1 ring-sky-500/35" : "hover:bg-[var(--hover)]")}>
-              <span className={cn("grid h-8 w-8 shrink-0 place-items-center rounded-lg", active ? "bg-sky-500/15 text-sky-400" : "bg-[var(--hover)] text-[var(--muted-foreground)]")}>{questionTypeIcon(question.type)}</span>
+            <button type="button" onClick={() => setSelectedId(question.id)} aria-current={active} className={cn("flex min-h-14 w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-left transition-colors", active ? "bg-[var(--choice-active-bg)] ring-1 ring-[var(--choice-active-border)]" : "hover:bg-[var(--hover)]")}>
+              <span className={cn("grid h-8 w-8 shrink-0 place-items-center rounded-lg", active ? "bg-[var(--choice-active-bg)] text-[var(--text-title)]" : "bg-[var(--hover)] text-[var(--muted-foreground)]")}>{questionTypeIcon(question.type)}</span>
               <span className="min-w-0 flex-1">
                 <span className={cn("block truncate text-xs", question.title ? "font-medium text-[var(--text-title)]" : "italic text-[var(--text-placeholder)]")}>{index + 1}. {question.title || "Sem texto"}</span>
-                <span className="mt-0.5 flex items-center gap-1.5 text-[10px] text-[var(--muted-foreground)]">{questionTypeLabel(question.type)}{question.required && <span>· obrigatória</span>}{hasLogic && <GitBranch size={10} className="text-sky-400" />}</span>
+                <span className="mt-0.5 flex items-center gap-1.5 text-[10px] text-[var(--muted-foreground)]">{questionTypeLabel(question.type)}{question.required && <span>· obrigatória</span>}{hasLogic && <GitBranch size={10} className="text-[var(--text-title)]" />}</span>
               </span>
             </button>
           </li>;
@@ -154,15 +154,15 @@ export function CommercialTemplateEditor({ template, copyFrom, onCancel, onSaved
         <div className="mt-2 border-t pt-2" style={{ borderColor: "var(--border)" }}>
           {addingOpen ? <div className="space-y-1">
             <div className="flex items-center justify-between px-2 py-1"><p className="text-[10px] font-semibold uppercase tracking-[.14em] text-[var(--muted-foreground)]">Tipo da nova pergunta</p><button type="button" aria-label="Fechar" onClick={() => setAddingOpen(false)} className="grid h-7 w-7 place-items-center rounded-lg text-[var(--muted-foreground)] hover:bg-[var(--hover)]"><X size={13} /></button></div>
-            {QUESTION_TYPES.map((item) => <button key={item.type} type="button" onClick={() => addQuestion(item.type)} className="flex min-h-11 w-full items-center gap-2.5 rounded-xl px-2.5 text-left transition hover:bg-[var(--hover)]"><span className="grid h-8 w-8 place-items-center rounded-lg bg-sky-500/10 text-sky-400">{item.icon}</span><span><span className="block text-xs font-medium text-[var(--text-title)]">{item.label}</span><span className="block text-[10px] text-[var(--muted-foreground)]">{item.hint}</span></span></button>)}
-          </div> : <button type="button" onClick={() => setAddingOpen(true)} className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-dashed text-xs font-medium text-sky-400 transition hover:bg-[var(--hover)]" style={{ borderColor: "var(--glass-border)" }}><Plus size={14} />Adicionar pergunta</button>}
+            {QUESTION_TYPES.map((item) => <button key={item.type} type="button" onClick={() => addQuestion(item.type)} className="flex min-h-11 w-full items-center gap-2.5 rounded-xl px-2.5 text-left transition hover:bg-[var(--hover)]"><span className="grid h-8 w-8 place-items-center rounded-lg bg-[var(--choice-active-bg)] text-[var(--text-title)]">{item.icon}</span><span><span className="block text-xs font-medium text-[var(--text-title)]">{item.label}</span><span className="block text-[10px] text-[var(--muted-foreground)]">{item.hint}</span></span></button>)}
+          </div> : <button type="button" onClick={() => setAddingOpen(true)} className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-dashed text-xs font-medium text-[var(--text-title)] transition hover:bg-[var(--hover)]" style={{ borderColor: "var(--glass-border)" }}><Plus size={14} />Adicionar pergunta</button>}
         </div>
       </aside>
 
       {selected && <div className="min-w-0 space-y-4">
         <section className="rounded-2xl border p-4 sm:p-5" style={{ background: "var(--glass-bg-soft)", borderColor: "var(--glass-border)" }}>
           <div className="mb-4 flex items-center justify-between gap-3">
-            <p className="text-[10px] font-semibold uppercase tracking-[.14em] text-sky-400">Pergunta {selectedIndex + 1} de {questions.length}</p>
+            <p className="text-[10px] font-semibold uppercase tracking-[.14em] text-[var(--text-title)]">Pergunta {selectedIndex + 1} de {questions.length}</p>
             <div className="flex gap-1">
               <ToolButton label="Mover para cima" disabled={selectedIndex === 0} onClick={() => move(selectedIndex, -1)}><ArrowUp size={14} /></ToolButton>
               <ToolButton label="Mover para baixo" disabled={selectedIndex === questions.length - 1} onClick={() => move(selectedIndex, 1)}><ArrowDown size={14} /></ToolButton>
@@ -176,9 +176,9 @@ export function CommercialTemplateEditor({ template, copyFrom, onCancel, onSaved
           <p className="mb-2 mt-5 text-xs font-medium text-[var(--text-title)]">Tipo de resposta</p>
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">{QUESTION_TYPES.map((item) => {
             const active = item.type === selected.type;
-            return <button key={item.type} type="button" aria-pressed={active} onClick={() => { if (active) return; patchQuestion(selectedIndex, changeQuestionType(selected, item.type)); setLogicRules((rules) => rules.filter((rule) => rule.condition.step !== selected.id)); }} className={cn("flex min-h-[60px] items-center gap-2.5 rounded-xl border px-3 py-2 text-left transition-colors", active ? "border-sky-500/45 bg-sky-500/[.1]" : "border-[var(--border)] hover:bg-[var(--hover)]")}>
-              <span className={cn("grid h-8 w-8 shrink-0 place-items-center rounded-lg", active ? "bg-sky-500/15 text-sky-400" : "bg-[var(--hover)] text-[var(--muted-foreground)]")}>{item.icon}</span>
-              <span className="min-w-0"><span className={cn("block truncate text-xs font-medium", active ? "text-sky-400" : "text-[var(--text-title)]")}>{item.label}</span><span className="block truncate text-[10px] text-[var(--muted-foreground)]">{item.hint}</span></span>
+            return <button key={item.type} type="button" aria-pressed={active} onClick={() => { if (active) return; patchQuestion(selectedIndex, changeQuestionType(selected, item.type)); setLogicRules((rules) => rules.filter((rule) => rule.condition.step !== selected.id)); }} className={cn("flex min-h-[60px] items-center gap-2.5 rounded-xl border px-3 py-2 text-left transition-colors", active ? "border-[var(--choice-active-border)] bg-[var(--choice-active-bg)]" : "border-[var(--border)] hover:bg-[var(--hover)]")}>
+              <span className={cn("grid h-8 w-8 shrink-0 place-items-center rounded-lg", active ? "bg-[var(--choice-active-bg)] text-[var(--text-title)]" : "bg-[var(--hover)] text-[var(--muted-foreground)]")}>{item.icon}</span>
+              <span className="min-w-0"><span className={cn("block truncate text-xs font-medium", active ? "text-[var(--text-title)]" : "text-[var(--text-title)]")}>{item.label}</span><span className="block truncate text-[10px] text-[var(--muted-foreground)]">{item.hint}</span></span>
             </button>;
           })}</div>
 
@@ -231,7 +231,7 @@ function ChoiceEditor({ choices, onChange }: { choices: Choice[]; onChange: (cho
       <StarScore value={choice.score} onChange={(score) => onChange(choices.map((item, i) => i === index ? { ...item, score } : item))} />
       <button type="button" aria-label={`Remover alternativa ${index + 1}`} disabled={choices.length <= 1} onClick={() => onChange(choices.filter((_, i) => i !== index))} className="grid h-9 w-9 shrink-0 place-items-center rounded-lg text-[var(--muted-foreground)] transition hover:bg-rose-500/10 hover:text-rose-400 disabled:opacity-30"><X size={14} /></button>
     </div>)}</div>
-    <button type="button" onClick={() => add()} className="mt-2 inline-flex min-h-9 items-center gap-1.5 rounded-lg px-2 text-xs font-medium text-sky-400 transition hover:bg-[var(--hover)]"><Plus size={13} />Adicionar alternativa<span className="text-[10px] font-normal text-[var(--muted-foreground)]">· ou Enter</span></button>
+    <button type="button" onClick={() => add()} className="mt-2 inline-flex min-h-9 items-center gap-1.5 rounded-lg px-2 text-xs font-medium text-[var(--text-title)] transition hover:bg-[var(--hover)]"><Plus size={13} />Adicionar alternativa<span className="text-[10px] font-normal text-[var(--muted-foreground)]">· ou Enter</span></button>
   </div>;
 }
 
@@ -259,13 +259,13 @@ function LogicEditor({ question, questionIndex, questions, rules, onChange }: { 
   const choiceItems = choices.map((choice) => ({ id: choice.id, label: choice.label }));
   return <section className="rounded-2xl border p-4 sm:p-5" style={{ background: "var(--glass-bg-soft)", borderColor: "var(--glass-border)" }}>
     <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-      <div><p className="flex items-center gap-1.5 text-xs font-semibold text-[var(--text-title)]"><GitBranch size={14} className="text-sky-400" />Lógica condicional</p><p className="mt-1 text-[11px] text-[var(--muted-foreground)]">{canAdd ? "Pule para outra pergunta conforme a resposta. Sem regra, segue para a próxima." : targets.length ? "Escreva as alternativas para criar regras." : "Esta é a última pergunta: não há para onde pular."}</p></div>
+      <div><p className="flex items-center gap-1.5 text-xs font-semibold text-[var(--text-title)]"><GitBranch size={14} className="text-[var(--text-title)]" />Lógica condicional</p><p className="mt-1 text-[11px] text-[var(--muted-foreground)]">{canAdd ? "Pule para outra pergunta conforme a resposta. Sem regra, segue para a próxima." : targets.length ? "Escreva as alternativas para criar regras." : "Esta é a última pergunta: não há para onde pular."}</p></div>
       {canAdd && <Button type="button" size="sm" variant="outline" onClick={addRule} icon={<Plus />}>Adicionar regra</Button>}
     </div>
     {rules.length > 0 && <div className="mt-3 space-y-2">{rules.map((rule) => <div key={rule.id} className="grid items-center gap-2 rounded-xl border p-2 sm:grid-cols-[auto_1fr_auto_1fr_auto]" style={{ borderColor: "var(--border)", background: "var(--glass-bg)" }}>
       <span className="px-1 text-[11px] font-medium text-[var(--muted-foreground)]">Se responder</span>
       <SearchPicker aria-label="Se a resposta for" items={choiceItems} value={String(rule.condition.value ?? "")} onChange={(value) => onChange(rules.map((item) => item.id === rule.id ? { ...item, condition: { ...item.condition, operator, value: question.type === "rating" ? Number(value) : value } } : item))} searchThreshold={12} />
-      <span className="flex items-center gap-1 px-1 text-[11px] font-medium text-[var(--muted-foreground)]"><ArrowRight size={13} className="text-sky-400" />ir para</span>
+      <span className="flex items-center gap-1 px-1 text-[11px] font-medium text-[var(--muted-foreground)]"><ArrowRight size={13} className="text-[var(--text-title)]" />ir para</span>
       <SearchPicker aria-label="Direcionar para" items={targetItems} value={rule.action.target ?? ""} onChange={(target) => onChange(rules.map((item) => item.id === rule.id ? { ...item, action: { type: "jump", target } } : item))} searchThreshold={8} />
       <button type="button" aria-label="Remover regra" onClick={() => onChange(rules.filter((item) => item.id !== rule.id))} className="grid h-10 w-10 place-items-center justify-self-end rounded-lg text-rose-400 hover:bg-rose-500/10"><Trash2 size={14} /></button>
     </div>)}</div>}

@@ -27,9 +27,9 @@
 .lead-note-field:focus-within{--lead-glow-soft:.7}
 .light .lead-note-field:focus-within{--lead-glow-soft:.45}
 .lead-note-composer .lead-note-field textarea{position:relative;z-index:1;display:block;min-height:110px;border:1px solid rgba(255,255,255,.09);border-radius:12px;background:var(--bg-modal);box-shadow:0 4px 20px #00000020;padding:14px;font-size:16px;transition:box-shadow .2s,border-color .2s}
-.light .lead-note-composer .lead-note-field textarea{border-color:rgba(15,23,42,.1);box-shadow:0 4px 18px rgba(15,23,42,.06)}
+.light .lead-note-composer .lead-note-field textarea{border-color:rgba(0,0,0,.1);box-shadow:0 4px 18px rgba(0,0,0,.06)}
 .lead-note-composer .lead-note-field textarea:focus{border-color:rgba(255,255,255,.14);box-shadow:0 6px 24px #00000030}
-.light .lead-note-composer .lead-note-field textarea:focus{border-color:rgba(3,105,161,.22);box-shadow:0 6px 22px rgba(15,23,42,.09)}
+.light .lead-note-composer .lead-note-field textarea:focus{border-color:rgba(3,105,161,.22);box-shadow:0 6px 22px rgba(0,0,0,.09)}
 @keyframes lead-glow-spin{to{--lead-glow-angle:360deg}}
 @media(prefers-reduced-motion:reduce){.lead-note-field::before,.lead-note-field::after{animation:none}}
 

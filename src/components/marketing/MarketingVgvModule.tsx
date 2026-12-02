@@ -716,7 +716,7 @@ function VgvFormDialog({ open, onOpenChange, clients, form: editing, onSaved }: 
         <div className="flex flex-wrap gap-1.5">{ESSENTIAL_SALE_QUESTIONS.map((label) => <span key={label} className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[10px] text-[var(--muted-foreground)]" style={{ background: "var(--hover)" }}><Lock size={9} />{label}</span>)}</div>
         <div className="mt-3 space-y-2">{fields.map((field, index) => <div key={field.id} className="rounded-xl border p-3" style={{ borderColor: "var(--glass-border)", background: "var(--glass-bg)" }}>
           <div className="flex items-center gap-2">
-            <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-sky-500/10 text-[11px] font-semibold text-sky-400">{ESSENTIAL_SALE_QUESTIONS.length + index + 1}</span>
+            <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-[var(--choice-active-bg)] text-[11px] font-semibold text-[var(--text-title)]">{ESSENTIAL_SALE_QUESTIONS.length + index + 1}</span>
             <Input aria-label={`Pergunta extra ${index + 1}`} required autoFocus={!field.label} maxLength={120} placeholder="Escreva a pergunta" value={field.label} onChange={(event) => patchField(field.id, { label: event.target.value })} className={cn(controlClass, "flex-1")} />
             <button type="button" aria-label={`Remover pergunta ${index + 1}`} onClick={() => setFields((items) => items.filter((item) => item.id !== field.id))} className="grid h-10 w-10 shrink-0 place-items-center rounded-xl text-[var(--muted-foreground)] transition hover:bg-rose-500/10 hover:text-rose-400"><Trash2 size={15} /></button>
           </div>
@@ -726,7 +726,7 @@ function VgvFormDialog({ open, onOpenChange, clients, form: editing, onSaved }: 
             {field.type === "number" && <ChipToggle checked={field.include_in_dashboard} onChange={(include_in_dashboard) => patchField(field.id, { include_in_dashboard })}>Somar no dashboard</ChipToggle>}
           </div>
         </div>)}</div>
-        <button type="button" onClick={() => addField()} className="mt-2 flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-dashed text-xs font-medium text-sky-400 transition hover:bg-[var(--hover)]" style={{ borderColor: "var(--glass-border)" }}><Plus size={14} />Adicionar pergunta</button>
+        <button type="button" onClick={() => addField()} className="mt-2 flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-dashed text-xs font-medium text-[var(--text-title)] transition hover:bg-[var(--hover)]" style={{ borderColor: "var(--glass-border)" }}><Plus size={14} />Adicionar pergunta</button>
         {unusedSuggestions.length > 0 && fields.length < 20 && <div className="mt-3"><p className="mb-1.5 text-[10px] text-[var(--muted-foreground)]">Sugestões rápidas</p><div className="flex flex-wrap gap-1.5">{unusedSuggestions.map((suggestion) => <button key={suggestion.label} type="button" onClick={() => addField(suggestion)} className="inline-flex min-h-8 items-center gap-1 rounded-full border px-3 text-[11px] text-[var(--text-body)] transition hover:bg-[var(--hover)]" style={{ borderColor: "var(--glass-border)" }}><Plus size={11} />{suggestion.label}</button>)}</div></div>}
       </FormSection>
     </div>

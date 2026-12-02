@@ -57,7 +57,7 @@ export function Segmented<T extends string | number>({
               "inline-flex items-center justify-center gap-1.5 rounded-xl border font-medium transition-colors",
               size === "sm" ? "min-h-9 px-3 text-[11px]" : "min-h-10 px-3.5 text-xs",
               active
-                ? "border-sky-500/45 bg-sky-500/[.12] text-sky-400"
+                ? "border-[var(--choice-active-border)] bg-[var(--choice-active-bg)] text-[var(--text-title)]"
                 : "border-[var(--border)] text-[var(--muted-foreground)] hover:bg-[var(--hover)] hover:text-[var(--text-title)]",
             )}
           >
@@ -132,10 +132,10 @@ export function ChipToggle({ checked, onChange, children, disabled }: { checked:
       onClick={() => onChange(!checked)}
       className={cn(
         "inline-flex min-h-8 items-center gap-1.5 rounded-full border px-3 text-[11px] font-medium transition-colors disabled:opacity-40",
-        checked ? "border-sky-500/40 bg-sky-500/[.12] text-sky-400" : "border-[var(--border)] text-[var(--muted-foreground)] hover:bg-[var(--hover)]",
+        checked ? "border-[var(--choice-active-border)] bg-[var(--choice-active-bg)] text-[var(--text-title)]" : "border-[var(--border)] text-[var(--muted-foreground)] hover:bg-[var(--hover)]",
       )}
     >
-      <span className={cn("h-1.5 w-1.5 rounded-full", checked ? "bg-sky-400" : "bg-[var(--muted-foreground)]/50")} />
+      <span className={cn("h-1.5 w-1.5 rounded-full", checked ? "bg-[#b0b8c1]" : "bg-[var(--muted-foreground)]/50")} />
       {children}
     </button>
   );
@@ -199,7 +199,7 @@ export function PercentInput({
               onClick={() => { onChange(preset); setText(formatPercent(preset)); }}
               className={cn(
                 "min-h-9 rounded-lg border px-2.5 text-[11px] font-medium tabular-nums transition-colors",
-                value === preset ? "border-sky-500/45 bg-sky-500/[.12] text-sky-400" : "border-[var(--border)] text-[var(--muted-foreground)] hover:bg-[var(--hover)] hover:text-[var(--text-title)]",
+                value === preset ? "border-[var(--choice-active-border)] bg-[var(--choice-active-bg)] text-[var(--text-title)]" : "border-[var(--border)] text-[var(--muted-foreground)] hover:bg-[var(--hover)] hover:text-[var(--text-title)]",
               )}
             >
               {preset.toLocaleString("pt-BR")}%
@@ -267,7 +267,7 @@ export function FormSection({ step, title, description, children, className }: {
   return (
     <section className={cn("rounded-2xl border p-4", className)} style={{ borderColor: "var(--glass-border)", background: "var(--glass-bg-soft)" }}>
       <div className="mb-3.5 flex items-start gap-2.5">
-        {step !== undefined && <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-sky-500/10 text-[11px] font-semibold text-sky-400">{step}</span>}
+        {step !== undefined && <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-[var(--choice-active-bg)] text-[11px] font-semibold text-[var(--text-title)]">{step}</span>}
         <div>
           <h3 className="text-xs font-semibold text-[var(--text-title)]">{title}</h3>
           {description && <p className="mt-0.5 text-[11px] text-[var(--muted-foreground)]">{description}</p>}
