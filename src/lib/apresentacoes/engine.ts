@@ -32,6 +32,7 @@ export interface EngineOpts {
   onHome: () => void;
   onDados: () => void;
   onSalvarModelo?: () => void;
+  onPdf?: () => void;
 }
 
 const W = 1600;
@@ -42,6 +43,7 @@ const ICON = {
   next: '<svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg>',
   edit: '<svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16v4z"/></svg>',
   full: '<svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>',
+  pdf: '<svg viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>',
   move: '<svg viewBox="0 0 24 24"><path d="M12 3v18M3 12h18M12 3l-3 3M12 3l3 3M12 21l-3-3M12 21l3-3M3 12l3-3M3 12l3 3M21 12l-3-3M21 12l-3 3"/></svg>',
   al: (p: string) => `<svg viewBox="0 0 24 24"><path d="${p}"/></svg>`,
 };
@@ -70,6 +72,8 @@ export class ApEngine {
     file: HTMLInputElement;
     toast: HTMLElement;
     hideBtn: HTMLElement;
+    revealBtn: HTMLElement;
+    cur: HTMLElement;
     phCtl: HTMLElement;
     phAdd: HTMLElement;
     phFade: HTMLInputElement;
@@ -133,6 +137,7 @@ export class ApEngine {
         <div class="grp">
           <span class="save-st"></span>
           <button class="btn-g" data-act="dados">${modelo ? "Premissas" : "Dados"}</button>
+          ${modelo ? "" : `<button class="btn-g" data-act="pdf" title="Baixar o diagnóstico e a proposta em PDF">${ICON.pdf}<span class="lbl">PDF</span></button>`}
           ${modelo ? "" : '<button class="btn-g lbl" data-act="as-model" hidden>Salvar como modelo</button>'}
           <button class="btn-g" data-act="edit">${ICON.edit}<span class="lbl">Editar</span></button>
           <button class="btn-g" data-act="fs" aria-label="Tela cheia">${ICON.full}</button>
@@ -156,6 +161,7 @@ export class ApEngine {
           <button class="btn-g danger" data-act="ph-del">Remover</button>
         </span>
         <span class="sep"></span>
+        <button class="btn-g" data-act="reveal" hidden title="Os cards começam apagados e aparecem quando você passa o mouse ou aperta a seta">Cards um a um</button>
         <button class="btn-g" data-act="hide-slide">Ocultar slide</button>
         <button class="btn-g" data-act="reset-slide">Restaurar textos</button>
       </div>
@@ -168,6 +174,7 @@ export class ApEngine {
         <button class="tb wide" data-act="el-reset" title="Voltar ao texto e à posição do modelo">Restaurar</button>
       </div>
       <div class="grip" hidden title="Arraste para mover">${ICON.move}</div>
+      <div class="cur" aria-hidden="true"></div>
       <input type="file" accept="image/*" hidden>
       <div class="toast" role="status"></div>
     </div>`;
@@ -188,6 +195,8 @@ export class ApEngine {
       file: q('input[type="file"]'),
       toast: q(".toast"),
       hideBtn: q('[data-act="hide-slide"]'),
+      revealBtn: q('[data-act="reveal"]'),
+      cur: q(".cur"),
       phCtl: q(".ph-ctl"),
       phAdd: q('[data-act="ph-add"]'),
       phFade: q('[data-ph="fade"]'),
@@ -228,6 +237,35 @@ export class ApEngine {
       canvas.style.setProperty("--mx", (((e.clientX - r.left) / r.width) * 2 - 1).toFixed(3));
       canvas.style.setProperty("--my", (((e.clientY - r.top) / r.height) * 2 - 1).toFixed(3));
     });
+    // Cursor de vidro
+    const cur = this.el.cur;
+    let cx = -100;
+    let cy = -100;
+    let tx = -100;
+    let ty = -100;
+    let raf = 0;
+    const loop = () => {
+      cx += (tx - cx) * 0.35;
+      cy += (ty - cy) * 0.35;
+      cur.style.transform = `translate3d(${cx - 15}px, ${cy - 15}px, 0)`;
+      raf = Math.abs(tx - cx) + Math.abs(ty - cy) > 0.3 ? requestAnimationFrame(loop) : 0;
+    };
+    on(wrap, "pointermove", (e: PointerEvent) => {
+      if (e.pointerType !== "mouse") return;
+      tx = e.clientX;
+      ty = e.clientY;
+      cur.classList.add("vis");
+      const alvo = e.target as HTMLElement;
+      cur.classList.toggle("big", !!alvo.closest("button, a, input, .seg button, [data-r].rv-h, .ed"));
+      if (!raf) raf = requestAnimationFrame(loop);
+      const unidade = alvo.closest<HTMLElement>("[data-r].rv-h");
+      if (unidade && unidade.closest(".sl.on")) this.reveal(unidade);
+    });
+    on(wrap, "pointerleave", () => cur.classList.remove("vis"));
+    on(wrap, "pointerdown", () => cur.classList.add("down"));
+    on(window, "pointerup", () => cur.classList.remove("down"));
+    this.off.push(() => cancelAnimationFrame(raf));
+
     const wake = () => {
       wrap.classList.remove("idle");
       window.clearTimeout(this.idleTimer);
@@ -259,7 +297,7 @@ export class ApEngine {
       if (typing) return;
       if (["ArrowRight", "PageDown", " "].includes(e.key)) {
         e.preventDefault();
-        this.go(this.idx + 1);
+        this.next();
       } else if (["ArrowLeft", "PageUp"].includes(e.key)) {
         e.preventDefault();
         this.go(this.idx - 1);
@@ -277,11 +315,10 @@ export class ApEngine {
       if (t.type === "range") {
         (this.o.diag[campo] as number | null) = Number(t.value);
       } else {
-        const n = lerNumeroBR(t.value);
+        const digitos = t.value.replace(/\D/g, "").slice(0, 13);
+        const n = digitos ? Number(digitos) : null;
         (this.o.diag[campo] as number | null) = n;
-        if (t.dataset.kind === "money" || t.dataset.kind === "int") {
-          t.value = n === null ? "" : fmtNum(Math.round(n));
-        }
+        t.value = n === null ? "" : fmtNum(n);
       }
       this.recalc();
       this.o.onChange("diag");
@@ -409,8 +446,21 @@ export class ApEngine {
         this.go(this.idx - 1);
         break;
       case "next":
-        this.go(this.idx + 1);
+        this.next();
         break;
+      case "pdf":
+        this.o.onPdf?.();
+        break;
+      case "reveal": {
+        const lista = this.o.edicoes.revelar;
+        const i = lista.indexOf(id);
+        if (i >= 0) lista.splice(i, 1);
+        else lista.push(id);
+        this.syncStool();
+        this.o.onChange("edicoes");
+        this.toast(i >= 0 ? "Cards aparecem juntos neste slide" : "Cards aparecem um a um neste slide");
+        break;
+      }
       case "al":
         if (this.sel) {
           this.patchTexto(this.sel.dataset.e as string, { a: v as "left" | "center" | "right" });
@@ -517,6 +567,27 @@ export class ApEngine {
     if (prevId !== cur.id || instant) this.enterEffects(cur);
   }
 
+  /** Avança: primeiro revela o próximo card apagado do slide, depois troca de slide. */
+  next() {
+    const sl = this.slideEl(this.current().id);
+    const pendente = sl?.querySelector<HTMLElement>("[data-r].rv-h");
+    if (pendente && !this.editing) this.reveal(pendente);
+    else this.go(this.idx + 1);
+  }
+
+  private reveal(el: HTMLElement) {
+    el.classList.remove("rv-h");
+    el.classList.add("rv-in");
+  }
+
+  private prepararRevelacao(sl: HTMLElement) {
+    const ligado = !this.editing && this.o.edicoes.revelar.includes(sl.dataset.id as string);
+    sl.querySelectorAll<HTMLElement>("[data-r]").forEach((u) => {
+      u.classList.remove("rv-in");
+      u.classList.toggle("rv-h", ligado);
+    });
+  }
+
   private fullscreen() {
     const d = document as Document & { webkitFullscreenElement?: Element };
     if (d.fullscreenElement || d.webkitFullscreenElement) document.exitFullscreen?.().catch(() => undefined);
@@ -543,6 +614,7 @@ export class ApEngine {
       (document.activeElement as HTMLElement | null)?.blur?.();
     }
     this.markHidden();
+    this.el.canvas.querySelectorAll<HTMLElement>(".sl").forEach((sl) => this.prepararRevelacao(sl));
     const ord = this.order();
     const k = ord.findIndex((s) => s.id === curId);
     this.go(k >= 0 ? k : Math.min(this.idx, ord.length - 1));
@@ -632,6 +704,11 @@ export class ApEngine {
       this.el.phPos.value = String(f.pos);
       this.el.phCtl.querySelectorAll<HTMLElement>('[data-act="ph-side"]').forEach((b) => b.classList.toggle("on", b.dataset.v === f.lado));
     }
+    const temCards = !!this.slideEl(id)?.querySelector("[data-r]");
+    this.el.revealBtn.hidden = !temCards;
+    const umAUm = this.o.edicoes.revelar.includes(id);
+    this.el.revealBtn.textContent = umAUm ? "Cards um a um: ligado" : "Cards um a um: desligado";
+    this.el.revealBtn.classList.toggle("on", umAUm);
     const oculto = this.o.edicoes.ocultos.includes(id);
     this.el.hideBtn.textContent = oculto ? "Mostrar slide" : "Ocultar slide";
     this.el.hideBtn.classList.toggle("on", oculto);
@@ -706,7 +783,7 @@ export class ApEngine {
       });
       if (p !== "geral") this.setV(`rs-${p}`, r.pilares[p].resumo);
       const ring = this.el.canvas.querySelector<HTMLElement>(`[data-ring="${p}"]`);
-      if (ring) ring.className = `ring c-${st}`;
+      if (ring) ring.className = `apring c-${st}`;
     });
 
     // Problemas
@@ -716,7 +793,7 @@ export class ApEngine {
       probs.innerHTML = lista.length
         ? lista
             .map(
-              (p, i) => `<div class="pb g" data-a style="--d:${i + 2}">
+              (p, i) => `<div class="pb g" data-a data-r style="--d:${i + 2}">
             <div class="tp ${p.gravidade === 3 ? "c-crit" : "c-warn"}"><i></i>${esc(PILAR_NOME[p.pilar])}</div>
             <h5>${esc(p.titulo)}</h5><p>${esc(p.custo)}</p>
             <div class="fx"><span>Como a Genesy resolve:</span> ${esc(p.servico)}</div></div>`,
@@ -767,7 +844,7 @@ export class ApEngine {
 
   // ── Efeitos de entrada ───────────────────────────────────────────────────
   private leaveEffects(sl: HTMLElement) {
-    sl.querySelectorAll<SVGCircleElement>(".ring .ar").forEach((c) => c.setAttribute("stroke-dashoffset", c.dataset.c as string));
+    sl.querySelectorAll<SVGCircleElement>(".apring .ar").forEach((c) => c.setAttribute("stroke-dashoffset", c.dataset.c as string));
   }
 
   private enterEffects(s: { id: string }) {
@@ -775,11 +852,12 @@ export class ApEngine {
     if (!sl) return;
     this.timers.forEach((t) => window.clearTimeout(t));
     this.timers = [];
+    this.prepararRevelacao(sl);
 
     // Anéis de nota
     this.timers.push(
       window.setTimeout(() => {
-        sl.querySelectorAll<HTMLElement>(".ring").forEach((ring) => {
+        sl.querySelectorAll<HTMLElement>(".apring").forEach((ring) => {
           const key = ring.dataset.ring as Pilar | "geral";
           const nota = key === "geral" ? this.res.nota : this.res.pilares[key].nota;
           const arc = ring.querySelector<SVGCircleElement>(".ar");

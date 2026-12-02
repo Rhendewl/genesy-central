@@ -56,8 +56,12 @@ export interface ApPremissas {
   precoAsVezes: number;
   criativosParados: number;
   semPublico: number;
-  /** Teto do multiplicador de vendas, em % (250 = até 2,5x). */
+  /** Teto do multiplicador de vendas, em % (200 = até 2x). */
   teto: number;
+  /** Sem vendas informadas: % dos leads que visitam, quando não informado. */
+  visitaReferencia: number;
+  /** Sem vendas informadas: % das visitas que viram venda. */
+  fechamentoReferencia: number;
 }
 
 export interface ApEdicaoTexto {
@@ -86,6 +90,8 @@ export interface ApEdicoes {
   textos: Record<string, ApEdicaoTexto>;
   fotos: Record<string, ApFoto>;
   ocultos: string[];
+  /** Slides em que os cards aparecem um de cada vez. */
+  revelar: string[];
 }
 
 export interface Apresentacao {

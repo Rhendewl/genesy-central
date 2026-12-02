@@ -76,6 +76,14 @@ describe("diagnosticar", () => {
     expect(r.problemas.some((p) => p.titulo.startsWith("Nenhuma venda"))).toBe(true);
     expect(r.perdaMes).toBeNull();
   });
+
+  it("com zero vendas estima as vendas possíveis pelos leads de hoje", () => {
+    const r = diagnosticar({ ...DIAG_VAZIO, leads: 200, visitas: 5, vendas: 0, ticket: 400000, resposta: "24h" });
+    // 200 leads × 5% visitam × 8% fecham = 0,8 venda; × 1,25 = 1 venda possível
+    expect(r.vgvAtual).toBe(0);
+    expect(r.vgvPotencial).toBeCloseTo(400000, 0);
+    expect(r.perdaMes).toBeCloseTo(400000, 0);
+  });
 });
 
 describe("normalização e textos", () => {
@@ -84,6 +92,11 @@ describe("normalização e textos", () => {
     expect(d.resposta).toBeNull();
     expect(d.qualificados).toBe(10);
     expect(d.leads).toBe(120);
+  });
+
+  it("edições antigas sem revelar recebem o padrão", () => {
+    expect(normalizarEdicoes({ textos: {}, fotos: {}, ocultos: [] }).revelar).toContain("virada");
+    expect(normalizarEdicoes({ revelar: [] }).revelar).toEqual([]);
   });
 
   it("só aceita fotos com URL segura", () => {

@@ -60,13 +60,54 @@ const seg = (campo: string, opcoes: [string, string][]) =>
 const ring = (key: string, size: number, stroke: number) => {
   const r = (size - stroke) / 2;
   const c = 2 * Math.PI * r;
-  return `<div class="ring" data-ring="${key}"><svg width="${size}" height="${size}"><circle class="tk" cx="${size / 2}" cy="${size / 2}" r="${r}" stroke-width="${stroke}"/><circle class="ar" cx="${size / 2}" cy="${size / 2}" r="${r}" stroke-width="${stroke}" stroke="currentColor" stroke-dasharray="${c.toFixed(1)}" stroke-dashoffset="${c.toFixed(1)}" data-c="${c.toFixed(1)}"/></svg><div class="num"><b data-v="nota-${key}">—</b>${size > 200 ? "<small>de 100</small>" : ""}</div></div>`;
+  return `<div class="apring" data-ring="${key}"><svg width="${size}" height="${size}"><circle class="tk" cx="${size / 2}" cy="${size / 2}" r="${r}" stroke-width="${stroke}"/><circle class="ar" cx="${size / 2}" cy="${size / 2}" r="${r}" stroke-width="${stroke}" stroke="currentColor" stroke-dasharray="${c.toFixed(1)}" stroke-dashoffset="${c.toFixed(1)}" data-c="${c.toFixed(1)}"/></svg><div class="num"><b data-v="nota-${key}">—</b>${size > 200 ? "<small>de 100</small>" : ""}</div></div>`;
 };
 
 const pilar = (key: string, nome: string, d: number) => `
   <div class="pl g" data-a style="--d:${d}">${ring(key, 110, 9)}
     <div><h5>${nome}</h5><span class="st" data-v="st-${key}">Sem dados</span><p data-v="rs-${key}"></p></div>
   </div>`;
+
+/** Textos padrão usados também no PDF (chave = data-e). */
+export const TX: Record<string, string> = {
+  "svc.t1": "Gestão de tráfego pago",
+  "svc.s1": "Anúncios com foco em lead qualificado, não em lead barato.",
+  "svc.t2": "Alinhamento e análise comercial",
+  "svc.s2": "Scripts, cadência e análise semanal do funil junto com o seu time.",
+  "svc.t3": "Criativos de alta conversão",
+  "svc.s3": "Peças que mostram lugar, preço e motivo para clicar.",
+  "svc.t4": "Landing pages de lançamentos",
+  "svc.s4": "Uma página por lançamento selecionado, feita para virar cadastro.",
+  "inc.h1": "Tráfego pago",
+  "inc.1.1": "Gestão das campanhas no Meta",
+  "inc.1.2": "Públicos por perfil de comprador",
+  "inc.1.3": "Otimização por lead qualificado",
+  "inc.h2": "Comercial",
+  "inc.2.1": "Scripts de atendimento e follow-up",
+  "inc.2.2": "Treinamento do time",
+  "inc.2.3": "Análise semanal do funil",
+  "inc.h3": "Criativos",
+  "inc.3.1": "Novas peças todo mês",
+  "inc.3.2": "Versões por público",
+  "inc.3.3": "Testes de ângulo e oferta",
+  "inc.h4": "Landing pages",
+  "inc.4.1": "Página para lançamentos selecionados",
+  "inc.4.2": "Formulário que qualifica",
+  "inc.4.3": "Lead direto no CRM",
+  "inc.f": "Painel na plataforma Genesy · reunião semanal · WhatsApp direto com o time",
+  "pla.t1": "Semana 1",
+  "pla.s1": "Onboarding, CRM, pixel e scripts adaptados ao seu produto.",
+  "pla.t2": "Semana 2",
+  "pla.s2": "Campanhas no ar e primeiros leads qualificados chegando.",
+  "pla.t3": "Dias 30 a 60",
+  "pla.s3": "Atendimento com cadência, visitas e primeiras vendas.",
+  "pla.t4": "Mês 3",
+  "pla.s4": "Escala nas campanhas que trazem venda.",
+  "pla.f": "Toda semana: reunião de análise com o seu time e acesso direto pelo WhatsApp.",
+  "fec.1": "Aprovação hoje e contrato por assinatura digital",
+  "fec.2": "Onboarding com o seu time em até 48 horas",
+  "fec.3": "Campanhas no ar em até 7 dias",
+};
 
 export const SLIDES: SlideDef[] = [
   {
@@ -94,9 +135,9 @@ export const SLIDES: SlideDef[] = [
       ${E("comb.eb", "Como vai ser", "eb", 0)}
       ${E("comb.t", "Em 40 minutos, você sai daqui com 3 respostas.", "h2", 1)}
       <div class="trio">
-        <div class="g" data-a style="--d:2"><div class="ico">${I.alvo}</div>${E("comb.1", "Onde as vendas estão escapando hoje", "h3")}</div>
-        <div class="g" data-a style="--d:3"><div class="ico">${I.moeda}</div>${E("comb.2", "Quanto isso custa por mês", "h3")}</div>
-        <div class="g" data-a style="--d:4"><div class="ico">${I.rota}</div>${E("comb.3", "O que fazer nos próximos 90 dias, com ou sem a Genesy", "h3")}</div>
+        <div class="g" data-a data-r style="--d:2"><div class="ico">${I.alvo}</div>${E("comb.1", "Onde as vendas estão escapando hoje", "h3")}</div>
+        <div class="g" data-a data-r style="--d:3"><div class="ico">${I.moeda}</div>${E("comb.2", "Quanto isso custa por mês", "h3")}</div>
+        <div class="g" data-a data-r style="--d:4"><div class="ico">${I.rota}</div>${E("comb.3", "O que fazer nos próximos 90 dias, com ou sem a Genesy", "h3")}</div>
       </div>
       ${E("comb.f", "No final, você me diz se faz sentido seguirmos juntos. Não também é uma resposta.", "foot", 5)}
     </div>`,
@@ -108,10 +149,10 @@ export const SLIDES: SlideDef[] = [
       ${E("quem.eb", "Quem está do outro lado", "eb", 0)}
       ${E("quem.t", "Genesy Inteligência Imobiliária.\nSó mercado imobiliário.", "h2", 1)}
       <div class="stats">
-        <div class="stat g" data-a style="--d:2">${E("quem.v1", "+R$ 150 mi", "v sv", undefined)}${E("quem.k1", "em vendas geradas para o mercado imobiliário", "k")}</div>
-        <div class="stat g" data-a style="--d:3">${E("quem.v2", "+R$ 1 mi", "v sv")}${E("quem.k2", "em mídia gerenciada para clientes", "k")}</div>
-        <div class="stat g" data-a style="--d:4">${E("quem.v3", "+4 anos", "v sv")}${E("quem.k3", "atendendo exclusivamente o mercado imobiliário", "k")}</div>
-        <div class="stat g" data-a style="--d:5">${E("quem.v4", "+8 anos", "v sv")}${E("quem.k4", "de experiência em marketing", "k")}</div>
+        <div class="stat g" data-a data-r style="--d:2">${E("quem.v1", "+R$ 150 mi", "v sv", undefined)}${E("quem.k1", "em vendas geradas para o mercado imobiliário", "k")}</div>
+        <div class="stat g" data-a data-r style="--d:3">${E("quem.v2", "+R$ 1 mi", "v sv")}${E("quem.k2", "em mídia gerenciada para clientes", "k")}</div>
+        <div class="stat g" data-a data-r style="--d:4">${E("quem.v3", "+4 anos", "v sv")}${E("quem.k3", "atendendo exclusivamente o mercado imobiliário", "k")}</div>
+        <div class="stat g" data-a data-r style="--d:5">${E("quem.v4", "+8 anos", "v sv")}${E("quem.k4", "de experiência em marketing", "k")}</div>
       </div>
     </div>
     <div class="mono3d deco" data-a style="--d:3"><div class="g"></div><div class="g">${MONO}</div><i class="ring-o"></i></div>`,
@@ -123,10 +164,10 @@ export const SLIDES: SlideDef[] = [
       ${E("vir.eb", "O que muda", "eb", 0)}
       ${E("vir.t", "Lead não falta. Falta sistema.", "h2", 1)}
       <div class="vs g" data-a style="--d:2">
-        <div class="col">${E("vir.h1", "Como a maioria trabalha", "hd")}
+        <div class="col" data-r>${E("vir.h1", "Como a maioria trabalha", "hd")}
           ${[1, 2, 3, 4].map((i) => `<div class="it">${I.x}${E(`vir.a${i}`, ["Entrega lead e um relatório de custo por lead", "Marketing de um lado, comercial do outro", "Mede quanto custa o lead", "O lead espera dias pela primeira resposta"][i - 1])}</div>`).join("")}
         </div>
-        <div class="col">${E("vir.h2", "Como a Genesy trabalha", "hd")}
+        <div class="col" data-r>${E("vir.h2", "Como a Genesy trabalha", "hd")}
           ${[1, 2, 3, 4].map((i) => `<div class="it">${I.ok}${E(`vir.b${i}`, ["Acompanha o lead até a visita e a venda", "Mesmo plano e mesma reunião semanal para os dois", "Mede quanto custa a visita e a venda", "Lead atendido no mesmo dia, com script testado"][i - 1])}</div>`).join("")}
         </div>
       </div>
@@ -139,13 +180,8 @@ export const SLIDES: SlideDef[] = [
       ${E("svc.eb", "O que fazemos", "eb", 0)}
       ${E("svc.t", "Quatro frentes trabalhando para o mesmo número: venda.", "h2", 1)}
       <div class="arc">
-        ${[
-          ["trafego", "Gestão de tráfego pago", "Anúncios com foco em lead qualificado, não em lead barato."],
-          ["comercial", "Alinhamento e análise comercial", "Scripts, cadência e análise semanal do funil junto com o seu time."],
-          ["criativo", "Criativos de alta conversão", "Peças que mostram lugar, preço e motivo para clicar."],
-          ["landing", "Landing pages de lançamentos", "Uma página por lançamento selecionado, feita para virar cadastro."],
-        ]
-          .map(([ic, t, s], i) => `<div class="svc g" data-a style="--d:${i + 2}"><div class="ico">${I[ic as keyof typeof I]}</div>${E(`svc.t${i + 1}`, t, "h3")}${E(`svc.s${i + 1}`, s)}</div>`)
+        ${["trafego", "comercial", "criativo", "landing"]
+          .map((ic, i) => `<div class="svc g" data-a data-r style="--d:${i + 2}"><div class="ico">${I[ic as keyof typeof I]}</div>${E(`svc.t${i + 1}`, TX[`svc.t${i + 1}`], "h3")}${E(`svc.s${i + 1}`, TX[`svc.s${i + 1}`])}</div>`)
           .join("")}
       </div>
     </div>`,
@@ -390,16 +426,11 @@ export const SLIDES: SlideDef[] = [
       ${E("pla.eb", "Plano", "eb", 0)}
       ${E("pla.t", "Os próximos 90 dias da {cliente}.", "h2", 1)}
       <div class="tl"><div class="trk"><span></span></div>
-        ${[
-          ["Semana 1", "Onboarding, CRM, pixel e scripts adaptados ao seu produto."],
-          ["Semana 2", "Campanhas no ar e primeiros leads qualificados chegando."],
-          ["Dias 30 a 60", "Atendimento com cadência, visitas e primeiras vendas."],
-          ["Mês 3", "Escala nas campanhas que trazem venda."],
-        ]
-          .map(([t, s], i) => `<div class="nd" data-a style="--d:${i * 4 + 2}"><div class="g">${E(`pla.t${i + 1}`, t, "h3")}${E(`pla.s${i + 1}`, s)}</div></div>`)
+        ${[1, 2, 3, 4]
+          .map((n, i) => `<div class="nd" data-a data-r style="--d:${i * 4 + 2}"><div class="g">${E(`pla.t${n}`, TX[`pla.t${n}`], "h3")}${E(`pla.s${n}`, TX[`pla.s${n}`])}</div></div>`)
           .join("")}
       </div>
-      <div class="strip g" data-a style="--d:16">${I.check}${E("pla.f", "Toda semana: reunião de análise com o seu time e acesso direto pelo WhatsApp.")}</div>
+      <div class="strip g" data-a style="--d:16">${I.check}${E("pla.f", TX["pla.f"])}</div>
     </div>`,
   },
   {
@@ -409,21 +440,16 @@ export const SLIDES: SlideDef[] = [
       ${E("inc.eb", "O que está incluso", "eb", 0)}
       ${E("inc.t", "Tudo o que entra na operação.", "h2", 1)}
       <div class="inc">
-        ${[
-          ["Tráfego pago", ["Gestão das campanhas no Meta", "Públicos por perfil de comprador", "Otimização por lead qualificado"]],
-          ["Comercial", ["Scripts de atendimento e follow-up", "Treinamento do time", "Análise semanal do funil"]],
-          ["Criativos", ["Novas peças todo mês", "Versões por público", "Testes de ângulo e oferta"]],
-          ["Landing pages", ["Página para lançamentos selecionados", "Formulário que qualifica", "Lead direto no CRM"]],
-        ]
+        ${[1, 2, 3, 4]
           .map(
-            ([t, itens], i) =>
-              `<div class="g" data-a style="--d:${i + 2}">${E(`inc.h${i + 1}`, t as string, "h3")}${(itens as string[])
-                .map((it, j) => `<div class="ck">${I.ok}${E(`inc.${i + 1}.${j + 1}`, it)}</div>`)
+            (n, i) =>
+              `<div class="g" data-a data-r style="--d:${i + 2}">${E(`inc.h${n}`, TX[`inc.h${n}`], "h3")}${[1, 2, 3]
+                .map((j) => `<div class="ck">${I.ok}${E(`inc.${n}.${j}`, TX[`inc.${n}.${j}`])}</div>`)
                 .join("")}</div>`,
           )
           .join("")}
       </div>
-      ${E("inc.f", "Painel na plataforma Genesy · reunião semanal · WhatsApp direto com o time", "foot", 6)}
+      ${E("inc.f", TX["inc.f"], "foot", 6)}
     </div>`,
   },
   {
@@ -434,12 +460,12 @@ export const SLIDES: SlideDef[] = [
       ${E("inv.t", "Investimento para a {cliente}.", "h2", 1)}
       <div class="anchor" data-v="anchor" data-a style="--d:2"></div>
       <div class="prices">
-        <div class="pc g" data-a style="--d:3">
+        <div class="pc g" data-a data-r style="--d:3">
           ${E("inv.l1", "Mensal", "lb")}
           <div class="val"><span data-v="mensal">—</span><small> /mês</small></div>
           <div class="st2" data-v="total-mensal"></div>
         </div>
-        <div class="pc g best" data-a style="--d:4"><span class="halo"></span>${E("inv.badge", "Melhor condição", "badge")}
+        <div class="pc g best" data-a data-r style="--d:4"><span class="halo"></span>${E("inv.badge", "Melhor condição", "badge")}
           <div class="lb" data-v="lb-integral"></div>
           <div class="st2"><s data-v="riscado"></s></div>
           <div class="val sv" data-v="integral">—</div>
@@ -457,9 +483,9 @@ export const SLIDES: SlideDef[] = [
       ${E("fec.eb", "Próximos passos", "eb", 0)}
       ${E("fec.t", "Para começar na segunda, {inicio}:", "h2", 1)}
       <div class="steps">
-        <div class="g" data-a style="--d:2">${I.doc}${E("fec.1", "Aprovação hoje e contrato por assinatura digital")}</div>
-        <div class="g" data-a style="--d:3">${I.user}${E("fec.2", "Onboarding com o seu time em até 48 horas")}</div>
-        <div class="g" data-a style="--d:4">${I.rocket}${E("fec.3", "Campanhas no ar em até 7 dias")}</div>
+        <div class="g" data-a data-r style="--d:2">${I.doc}${E("fec.1", TX["fec.1"])}</div>
+        <div class="g" data-a data-r style="--d:3">${I.user}${E("fec.2", TX["fec.2"])}</div>
+        <div class="g" data-a data-r style="--d:4">${I.rocket}${E("fec.3", TX["fec.3"])}</div>
       </div>
       ${E("fec.cta", "Podemos começar?", "cta-big", 5)}
     </div>`,

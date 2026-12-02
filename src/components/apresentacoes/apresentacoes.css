@@ -61,7 +61,8 @@
 .ap-root .sl.on{opacity:1;visibility:visible;transform:none;transition:opacity .8s ease .12s,transform 1.05s cubic-bezier(.2,.8,.2,1),visibility 0s}
 .ap-root .in{position:relative;z-index:1;height:100%;padding:120px 200px 120px;display:flex;flex-direction:column;justify-content:center}
 .ap-root .sl [data-a]{opacity:0}
-.ap-root .sl.on [data-a]{animation:ap-rise .95s cubic-bezier(.2,.8,.2,1) both;animation-delay:calc(var(--d,0) * 110ms + 320ms)}
+.ap-root .sl.on [data-a]{animation:ap-rise .95s cubic-bezier(.2,.8,.2,1) both;animation-delay:var(--rd,calc(var(--d,0) * 110ms + 320ms))}
+.ap-root .sl.on .g[data-a]:not(.ed),.ap-root .sl.on .nd[data-a]{animation:ap-rise .95s cubic-bezier(.2,.8,.2,1) both,ap-float 9s ease-in-out infinite;animation-delay:var(--rd,calc(var(--d,0) * 110ms + 320ms)),calc(var(--d,0) * -1.7s)}
 @keyframes ap-rise{from{opacity:0;transform:translateY(30px);filter:blur(8px)}to{opacity:1;transform:none;filter:none}}
 .ap-root .sl.hid-mark::after{content:"Slide oculto na apresentação";position:absolute;top:22px;right:24px;z-index:5;font-size:14px;font-weight:600;color:#08090a;background:var(--warn);padding:6px 12px;border-radius:999px}
 .ap-root .eb{font:600 13px/1 var(--sans);letter-spacing:.2em;text-transform:uppercase;color:var(--steel);display:flex;align-items:center;gap:14px;margin-bottom:22px}
@@ -272,17 +273,17 @@
 .ap-root .ro em{font-style:normal;font-size:13px;color:var(--muted)}
 .ap-root .health{display:grid;grid-template-columns:320px 1fr;gap:24px;margin-top:30px;align-items:center}
 .ap-root .big{padding:26px;display:flex;flex-direction:column;align-items:center;gap:10px;transform:rotateY(calc(var(--mx)*5deg + 6deg));transition:transform .6s}
-.ap-root .ring{position:relative;display:grid;place-items:center}
-.ap-root .ring svg{transform:rotate(-90deg)}
-.ap-root .ring circle{fill:none}
-.ap-root .ring .tk{stroke:rgba(255,255,255,.07)}
-.ap-root .ring .ar{stroke-linecap:round;transition:stroke-dashoffset 1.8s cubic-bezier(.2,.8,.2,1) .4s;filter:drop-shadow(0 0 8px currentColor)}
-.ap-root .ring .num{position:absolute;text-align:center}
-.ap-root .ring .num b{display:block;font:300 66px/1 var(--disp);letter-spacing:-.04em}
-.ap-root .ring .num small{font-size:16px;color:var(--steel)}
+.ap-root .apring{position:relative;display:grid;place-items:center}
+.ap-root .apring svg{transform:rotate(-90deg)}
+.ap-root .apring circle{fill:none}
+.ap-root .apring .tk{stroke:rgba(255,255,255,.07)}
+.ap-root .apring .ar{stroke-linecap:round;transition:stroke-dashoffset 1.8s cubic-bezier(.2,.8,.2,1) .4s;filter:drop-shadow(0 0 8px currentColor)}
+.ap-root .apring .num{position:absolute;text-align:center}
+.ap-root .apring .num b{display:block;font:300 66px/1 var(--disp);letter-spacing:-.04em}
+.ap-root .apring .num small{font-size:16px;color:var(--steel)}
 .ap-root .pill4{display:grid;grid-template-columns:1fr 1fr;gap:14px;perspective:1400px}
 .ap-root .pl{padding:18px 20px;display:grid;grid-template-columns:90px 1fr;gap:16px;align-items:center;transform:rotateY(calc(var(--mx)*-4deg - 4deg));transition:transform .6s}
-.ap-root .pl .ring .num b{font-size:34px}
+.ap-root .pl .apring .num b{font-size:34px}
 .ap-root .pl h5{margin:0;font:400 19px/1.15 var(--disp)}
 .ap-root .pl .st{display:inline-block;margin:8px 0 6px;font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase}
 .ap-root .pl p{margin:0;font-size:14px;color:var(--soft);line-height:1.4}
@@ -375,7 +376,56 @@
 .ap-root .strip svg{flex:none;width:24px;height:24px;stroke:var(--ok);fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .ap-root .probs-nota{margin-top:18px;font-size:13px;color:var(--muted)}
 .ap-root .steps .g svg{width:40px;height:40px}
-.ap-root .big .ring{scale:.8;margin:-26px}
-.ap-root .pl .ring{scale:.82;margin:-10px}
+.ap-root .big .apring{scale:.8;margin:-26px}
+.ap-root .pl .apring{scale:.82;margin:-10px}
 .ap-root .pb .tp.c-crit{color:var(--crit)}
 .ap-root .pb .tp.c-warn{color:var(--warn)}
+
+/* movimento contínuo e sutil */
+@keyframes ap-float{0%,100%{translate:0 0}50%{translate:0 -6px}}
+@keyframes ap-glow{0%,100%{opacity:1}50%{opacity:.78}}
+@keyframes ap-breathe{to{scale:1 .93}}
+@keyframes ap-run{from{left:-90px}to{left:100%}}
+@keyframes ap-shine{0%,60%{transform:translateX(-120%)}100%{transform:translateX(120%)}}
+.ap-root .sl.on .dash,.ap-root .sl.on .fun,.ap-root .sl.on .lpw,.ap-root .sl.on .cubes{animation:ap-float 8s ease-in-out infinite}
+.ap-root .apring .ar{animation:ap-glow 3.6s ease-in-out infinite}
+.ap-root .sl.on .chart .c i:last-child{transform-origin:50% 100%;animation:ap-breathe 3.4s ease-in-out infinite alternate}
+.ap-root .sl.on .chart .c:nth-child(odd) i:last-child{animation-delay:-1.7s}
+.ap-root .tl .trk{overflow:hidden}
+.ap-root .tl .trk span::after{content:"";position:absolute;top:0;bottom:0;width:90px;background:linear-gradient(90deg,transparent,rgba(255,255,255,.9),transparent);animation:ap-run 3.8s linear infinite 2.6s}
+.ap-root .fs{position:relative;overflow:hidden}
+.ap-root .fs::after{content:"";position:absolute;inset:0;background:linear-gradient(100deg,transparent 35%,rgba(255,255,255,.1) 50%,transparent 65%);animation:ap-shine 7s ease-in-out infinite}
+.ap-root .fs:nth-child(2)::after{animation-delay:.35s}.ap-root .fs:nth-child(3)::after{animation-delay:.7s}.ap-root .fs:nth-child(4)::after{animation-delay:1.05s}.ap-root .fs:nth-child(5)::after{animation-delay:1.4s}
+.ap-root .pb .tp.c-crit i{animation:ap-pulse 2s ease-in-out infinite}
+.ap-root .pc.best .val{background-size:200% 100%;animation:ap-silver 6s ease-in-out infinite}
+@keyframes ap-silver{50%{background-position:100% 0}}
+
+/* cards um a um */
+.ap-root .sl [data-r]{transition:opacity .55s ease,filter .55s ease}
+.ap-root .sl.on [data-r].rv-h{animation:none!important;opacity:.06;filter:blur(7px) grayscale(1)}
+.ap-root .sl.on [data-r].rv-in{--rd:0s}
+
+/* cursor de vidro */
+.ap-root,.ap-root *{cursor:none!important}
+.ap-root.editing,.ap-root.editing *{cursor:auto!important}
+.ap-root.editing .ed{cursor:text!important}
+.ap-root.editing .grip{cursor:grab!important}
+.ap-root .cur{position:fixed;left:0;top:0;z-index:90;width:30px;height:30px;border-radius:9px;pointer-events:none;opacity:0;
+  background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.38);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.45),0 10px 30px rgba(0,0,0,.45);
+  -webkit-backdrop-filter:blur(7px) saturate(150%) brightness(1.15);backdrop-filter:blur(7px) saturate(150%) brightness(1.15);
+  transition:opacity .25s,width .25s cubic-bezier(.2,.8,.2,1),height .25s cubic-bezier(.2,.8,.2,1),margin .25s cubic-bezier(.2,.8,.2,1),border-radius .25s,background .25s}
+.ap-root .cur.vis{opacity:1}
+.ap-root .cur.big{width:46px;height:46px;margin:-8px 0 0 -8px;border-radius:12px;background:rgba(255,255,255,.1)}
+.ap-root .cur.down{width:24px;height:24px;margin:3px 0 0 3px}
+.ap-root.editing .cur,.ap-root.idle .cur{opacity:0}
+@media (pointer:coarse){.ap-root .cur{display:none}.ap-root,.ap-root *{cursor:auto!important}}
+
+/* lista de apresentações (fora do palco) */
+.ap-disp{font-family:"TT Firs Neue",var(--font-sans),system-ui,sans-serif;font-weight:300;letter-spacing:-.03em}
+.ap-thumb{background:radial-gradient(40rem 18rem at 85% -20%,rgba(176,184,193,.16),transparent 60%),radial-gradient(24rem 14rem at 0% 110%,rgba(95,125,144,.16),transparent 70%),linear-gradient(160deg,#0b0e11,#050607)}
+.ap-thumb::before{content:"";position:absolute;inset:0;background-image:linear-gradient(rgba(255,255,255,.04) 1px,transparent 0),linear-gradient(90deg,rgba(255,255,255,.04) 1px,transparent 0);background-size:28px 28px;-webkit-mask-image:radial-gradient(90% 80% at 70% 0,#000 20%,transparent 80%);mask-image:radial-gradient(90% 80% at 70% 0,#000 20%,transparent 80%)}
+.ap-thumb::after{content:"";position:absolute;top:0;bottom:0;left:-40%;width:30%;background:linear-gradient(100deg,transparent,rgba(255,255,255,.07),transparent);transform:skewX(-18deg);animation:ap-thumb-sheen 7s ease-in-out infinite}
+@keyframes ap-thumb-sheen{0%,70%{left:-40%}100%{left:130%}}
+.ap-thumb-g{animation:ap-thumb-float 9s ease-in-out infinite}
+@keyframes ap-thumb-float{0%,100%{translate:0 0}50%{translate:0 -6px}}

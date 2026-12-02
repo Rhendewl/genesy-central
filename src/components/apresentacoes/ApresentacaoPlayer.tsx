@@ -112,6 +112,17 @@ export function ApresentacaoPlayer({ id }: { id: string }) {
         setFichaPrem(s.premissas);
         setFicha(true);
       },
+      onPdf: async () => {
+        const id = toast.loading("Gerando o PDF…");
+        try {
+          await salvarAgora();
+          const { baixarPdfApresentacao } = await import("@/lib/apresentacoes/pdf");
+          await baixarPdfApresentacao({ dados: s.dados, diag: s.diag, edicoes: s.edicoes, premissas: s.premissas });
+          toast.success("PDF baixado", { id });
+        } catch (e) {
+          toast.error(e instanceof Error ? e.message : "Não foi possível gerar o PDF", { id });
+        }
+      },
       onSalvarModelo: modelo
         ? undefined
         : async () => {
