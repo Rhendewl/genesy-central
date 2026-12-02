@@ -1,7 +1,8 @@
 "use client";
 import { ManagementModuleNavigation } from "@/components/financeiro/ManagementModuleNavigation";
 
-import { useEffect, useState, useMemo } from "react";
+import { Suspense, useEffect, useState, useMemo } from "react";
+import { useSearchParams } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
 import { LayoutGrid, HeartPulse, Star, BadgeDollarSign, ClipboardCheck } from "lucide-react";
 import { Header } from "@/components/layout/Header";
@@ -36,18 +37,25 @@ const MONTH_NAMES = [
 ];
 
 export default function ClientesPage() {
+  return <Suspense fallback={null}><ClientesPageInner /></Suspense>;
+}
+
+function ClientesPageInner() {
+  const searchParams = useSearchParams();
   const valuesHidden = useFinancialPrivacyStore((state) => state.valuesHidden);
   void valuesHidden;
   const [activeTab, setActiveTab] = useState<TabId>("visao_geral");
   const [period, setPeriod] = useState<FinancialPeriod>(() => presetPeriod("mes"));
   const { year, month } = periodMonth(period);
 
+  // Segue a aba do link (o menu por áreas abre abas desta página sem recarregá-la).
   useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
+    const params = searchParams;
     const requestedTab = params.get("tab");
     if (requestedTab === "contratos" || requestedTab === "vgv" || requestedTab === "analise_comercial" || requestedTab === "saude" || requestedTab === "nps") setActiveTab(requestedTab);
     if (requestedTab === "area_clientes") setActiveTab(params.get("area") === "analise_comercial" ? "analise_comercial" : "vgv");
-  }, []);
+    if (!requestedTab) setActiveTab("visao_geral");
+  }, [searchParams]);
 
   const subtitle = useMemo(() => {
     const tab = TABS.find(t => t.id === activeTab);

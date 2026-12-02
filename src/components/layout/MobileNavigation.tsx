@@ -5,59 +5,12 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
 import type { Variants } from "framer-motion";
-import {
-  LayoutDashboard,
-  Users,
-  Wallet,
-  Settings,
-  LogOut,
-  User,
-  Contact,
-  NotepadText,
-  Calendar,
-  KanbanSquare,
-  BarChart3,
-  X,
-  Sun,
-  Moon,
-  Megaphone,
-  Calculator,
-  MousePointerClick,
-  Bot,
-  GraduationCap,
-  Presentation,
-} from "lucide-react";
+import { ChevronDown, LogOut, Search, Sun, Moon, User, X } from "lucide-react";
 import { useGlobalStore } from "@/store";
 import { getSupabaseClient } from "@/lib/supabase";
 import { useCurrentMember } from "@/context/CurrentMemberContext";
-
-// ─── Nav items ────────────────────────────────────────────────────────────────
-
-type NavItem = {
-  href:       string;
-  label:      string;
-  icon:       React.ElementType;
-  exactMatch: boolean;
-  permKey:    string;
-};
-
-const NAV_ITEMS: NavItem[] = [
-  { href: "/",              label: "Dashboard",    icon: LayoutDashboard, exactMatch: true,  permKey: "dashboard"    },
-  { href: "/agentes", label: "Agentes", icon: Bot, exactMatch: false, permKey: "admin" },
-  { href: "/workspace/kanban", label: "Workspace", icon: KanbanSquare, exactMatch: false, permKey: "workspace" },
-  { href: "/crm",           label: "CRM",          icon: Users,           exactMatch: false, permKey: "crm"          },
-  { href: "/clientes",      label: "Clientes",     icon: Contact,         exactMatch: false, permKey: "clientes"     },
-  { href: "/financeiro",    label: "Financeiro",   icon: Wallet,          exactMatch: false, permKey: "financeiro"   },
-  { href: "/marketing",     label: "Marketing",    icon: Megaphone,       exactMatch: false, permKey: "marketing"    },
-  { href: "/performance",   label: "Performance",  icon: BarChart3,      exactMatch: false, permKey: "performance"  },
-  { href: "/site-analytics", label: "Site Genesy", icon: MousePointerClick, exactMatch: false, permKey: "admin" },
-  { href: "/area-de-membros", label: "Área de membros", icon: GraduationCap, exactMatch: false, permKey: "admin" },
-  { href: "/apresentacoes", label: "Apresentações", icon: Presentation, exactMatch: false, permKey: "admin" },
-  { href: "/formularios",   label: "Formulários",  icon: NotepadText,     exactMatch: false, permKey: "formularios"  },
-  { href: "/agendamentos",  label: "Agenda",       icon: Calendar,        exactMatch: false, permKey: "agendamentos" },
-  { href: "/calculadora", label: "Calculadora de Fluxo de Pagamento", icon: Calculator, exactMatch: false, permKey: "calculadora" },
-  { href: "/configuracoes", label: "Configurações",icon: Settings,        exactMatch: false, permKey: "configuracoes"},
-];
+import { moduleForLocation, visibleAreas, type NavArea, type NavAreaId } from "@/lib/navigation/areas";
+import { openCommandMenu } from "@/components/layout/CommandMenu";
 
 // ─── Animation variants ───────────────────────────────────────────────────────
 
@@ -126,16 +79,15 @@ interface NavigationItemProps {
   href:       string;
   label:      string;
   icon:       React.ElementType;
-  exactMatch: boolean;
-  pathname:   string;
+  active:     boolean;
   onNavigate: () => void;
+  nested?:    boolean;
 }
 
-function NavigationItem({ href, label, icon: Icon, exactMatch, pathname, onNavigate }: NavigationItemProps) {
-  const active = exactMatch ? pathname === href : pathname.startsWith(href);
+function NavigationItem({ href, label, icon: Icon, active, onNavigate, nested = false }: NavigationItemProps) {
 
   return (
-    <motion.div variants={navItemVariants}>
+    <motion.div {...(nested ? { initial: { opacity: 0, x: -8 }, animate: { opacity: 1, x: 0 }, transition: { duration: 0.18 } } : { variants: navItemVariants })}>
       <Link
         href={href}
         onClick={onNavigate}
@@ -143,9 +95,9 @@ function NavigationItem({ href, label, icon: Icon, exactMatch, pathname, onNavig
         aria-current={active ? "page" : undefined}
       >
         <div
-          className="relative flex items-center gap-3.5 px-4 rounded-2xl transition-all duration-200 active:scale-[0.97] border"
+          className={`relative flex items-center gap-3.5 rounded-2xl transition-all duration-200 active:scale-[0.97] border ${nested ? "pl-6 pr-4" : "px-4"}`}
           style={{
-            minHeight:   54,
+            minHeight:   nested ? 48 : 54,
             background:  active ? "var(--hover)" : "transparent",
             borderColor: active ? "var(--glass-border)" : "transparent",
             ...(active ? {
@@ -171,7 +123,7 @@ function NavigationItem({ href, label, icon: Icon, exactMatch, pathname, onNavig
             }}
           />
           <span
-            className="text-[14px] font-medium leading-none"
+            className={`${nested ? "text-[13px]" : "text-[14px]"} font-medium leading-none`}
             style={{
               color:    active ? "var(--text-title)" : "var(--text-body)",
               position: "relative",
@@ -182,6 +134,57 @@ function NavigationItem({ href, label, icon: Icon, exactMatch, pathname, onNavig
           </span>
         </div>
       </Link>
+    </motion.div>
+  );
+}
+
+// ─── AreaGroup ────────────────────────────────────────────────────────────────
+
+function AreaGroup({ area, expanded, onToggle, currentModuleId, activeAreaId, onNavigate }: {
+  area: NavArea;
+  expanded: boolean;
+  onToggle: (id: NavAreaId) => void;
+  currentModuleId: string | null;
+  activeAreaId: NavAreaId | null;
+  onNavigate: () => void;
+}) {
+  const Icon = area.icon;
+  if (area.modules.length === 1) {
+    const mod = area.modules[0];
+    return <NavigationItem href={mod.href} label={area.label} icon={Icon} active={currentModuleId === mod.id} onNavigate={onNavigate} />;
+  }
+  const active = activeAreaId === area.id;
+  return (
+    <motion.div variants={navItemVariants}>
+      <button
+        type="button"
+        onClick={() => onToggle(area.id)}
+        aria-expanded={expanded}
+        className="flex w-full items-center gap-3.5 rounded-2xl border border-transparent px-4 text-left transition-all duration-200 active:scale-[0.97]"
+        style={{ minHeight: 54, background: expanded ? "var(--hover)" : "transparent" }}
+      >
+        <Icon size={19} strokeWidth={active ? 2.1 : 1.7} style={{ color: active || expanded ? "var(--text-title)" : "var(--icon)", flexShrink: 0 }} />
+        <span className="flex-1 text-[14px] font-medium leading-none" style={{ color: active || expanded ? "var(--text-title)" : "var(--text-body)" }}>{area.label}</span>
+        <span className="text-[11px]" style={{ color: "var(--text-muted)" }}>{area.modules.length}</span>
+        <ChevronDown size={16} style={{ color: "var(--icon)", transform: expanded ? "rotate(180deg)" : "none", transition: "transform .2s" }} />
+      </button>
+      <AnimatePresence initial={false}>
+        {expanded && (
+          <motion.div
+            initial={{ height: 0, opacity: 0 }}
+            animate={{ height: "auto", opacity: 1 }}
+            exit={{ height: 0, opacity: 0 }}
+            transition={{ duration: 0.2, ease: "easeOut" }}
+            className="overflow-hidden"
+          >
+            <div className="flex flex-col gap-0.5 py-1">
+              {area.modules.map((mod) => (
+                <NavigationItem key={mod.id} href={mod.href} label={mod.label} icon={mod.icon} active={currentModuleId === mod.id} onNavigate={onNavigate} nested />
+              ))}
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </motion.div>
   );
 }
@@ -310,7 +313,7 @@ function MobileHeader({ isOpen, onOpen, onClose }: MobileHeaderProps) {
 interface MobileSidebarProps {
   isOpen:       boolean;
   onClose:      () => void;
-  visibleItems: NavItem[];
+  areas:        NavArea[];
   pathname:     string;
   isSigningOut: boolean;
   onSignOut:    () => void;
@@ -319,12 +322,20 @@ interface MobileSidebarProps {
 function MobileSidebar({
   isOpen,
   onClose,
-  visibleItems,
+  areas,
   pathname,
   isSigningOut,
   onSignOut,
 }: MobileSidebarProps) {
   const sidebarRef  = useRef<HTMLElement>(null);
+  const [current, setCurrent] = useState<{ areaId: NavAreaId | null; moduleId: string | null }>({ areaId: null, moduleId: null });
+  const [expanded, setExpanded] = useState<NavAreaId | null>(null);
+  useEffect(() => {
+    if (!isOpen) return;
+    const found = moduleForLocation(pathname, window.location.search, areas);
+    setCurrent({ areaId: found?.area.id ?? null, moduleId: found?.mod.id ?? null });
+    setExpanded(found && found.area.modules.length > 1 ? found.area.id : null);
+  }, [areas, isOpen, pathname]);
   const touchStartX = useRef(0);
 
   // Focus trap + ESC
@@ -445,14 +456,25 @@ function MobileSidebar({
               className="flex-1 overflow-y-auto px-3 py-3 flex flex-col gap-0.5"
               aria-label="Módulos da plataforma"
             >
-              {visibleItems.map((item) => (
-                <NavigationItem
-                  key={item.href}
-                  href={item.href}
-                  label={item.label}
-                  icon={item.icon}
-                  exactMatch={item.exactMatch}
-                  pathname={pathname}
+              <motion.div variants={navItemVariants}>
+                <button
+                  type="button"
+                  onClick={() => { onClose(); openCommandMenu(); }}
+                  className="mb-2 flex w-full items-center gap-3 rounded-2xl border px-4 text-left text-[14px] transition-all active:scale-[0.98]"
+                  style={{ minHeight: 48, borderColor: "var(--glass-border)", background: "var(--hover)", color: "var(--text-muted)" }}
+                >
+                  <Search size={17} strokeWidth={1.8} style={{ flexShrink: 0 }} />
+                  Buscar módulo
+                </button>
+              </motion.div>
+              {areas.map((area) => (
+                <AreaGroup
+                  key={area.id}
+                  area={area}
+                  expanded={expanded === area.id}
+                  onToggle={(id) => setExpanded((value) => value === id ? null : id)}
+                  currentModuleId={current.moduleId}
+                  activeAreaId={current.areaId}
                   onNavigate={onClose}
                 />
               ))}
@@ -525,13 +547,7 @@ export function MobileNavigation() {
   // Auto-close on route change
   useEffect(() => { close(); }, [pathname, close]);
 
-  const visibleItems = useMemo<NavItem[]>(() => {
-    if (isOwner === null || isOwner === true) return NAV_ITEMS;
-    if (!member || !member.is_active) return NAV_ITEMS.filter(i => i.permKey === "dashboard");
-    if (member.role === "admin") return NAV_ITEMS;
-    const perms = member.permissions;
-    return NAV_ITEMS.filter(i => perms.includes(i.permKey));
-  }, [member, isOwner]);
+  const areas = useMemo(() => visibleAreas({ isOwner, member }), [member, isOwner]);
 
   if (canvasMode) return null;
 
@@ -550,7 +566,7 @@ export function MobileNavigation() {
       <MobileSidebar
         isOpen={isOpen}
         onClose={close}
-        visibleItems={visibleItems}
+        areas={areas}
         pathname={pathname ?? "/"}
         isSigningOut={isSigningOut}
         onSignOut={handleSignOut}

@@ -4,51 +4,14 @@ import Link from "next/link";
 import Image from "next/image";
 import { usePathname, useRouter } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
-import { useMemo, useState } from "react";
-import {
-  LayoutDashboard,
-  Users,
-  Wallet,
-  Settings,
-  LogOut,
-  User,
-  Contact,
-  NotepadText,
-  Calendar,
-  KanbanSquare,
-  BarChart3,
-  Sun,
-  Moon,
-  Megaphone,
-  Calculator,
-  MousePointerClick,
-  Bot,
-  GraduationCap,
-  Presentation,
-} from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { LogOut, Search, Sun, Moon, User } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useGlobalStore } from "@/store";
 import { getSupabaseClient } from "@/lib/supabase";
 import { useCurrentMember } from "@/context/CurrentMemberContext";
-
-// Cada item tem uma permKey que referencia os módulos em user_profiles.permissions
-const NAV_ITEMS = [
-  { href: "/",              label: "Dashboard", icon: LayoutDashboard, exactMatch: true,  permKey: "dashboard" },
-  { href: "/agentes", label: "Agentes", icon: Bot, exactMatch: false, permKey: "admin" },
-  { href: "/workspace/kanban", label: "Workspace", icon: KanbanSquare, exactMatch: false, permKey: "workspace" },
-  { href: "/crm",           label: "CRM",       icon: Users,           exactMatch: false, permKey: "crm" },
-  { href: "/clientes",      label: "Clientes",  icon: Contact,         exactMatch: false, permKey: "clientes" },
-  { href: "/financeiro",    label: "Financeiro",icon: Wallet,          exactMatch: false, permKey: "financeiro" },
-  { href: "/marketing",     label: "Marketing", icon: Megaphone,       exactMatch: false, permKey: "marketing" },
-  { href: "/performance",   label: "Performance", icon: BarChart3,     exactMatch: false, permKey: "performance" },
-  { href: "/site-analytics", label: "Site Genesy", icon: MousePointerClick, exactMatch: false, permKey: "admin" },
-  { href: "/area-de-membros", label: "Área de membros", icon: GraduationCap, exactMatch: false, permKey: "admin" },
-  { href: "/apresentacoes", label: "Apresentações", icon: Presentation, exactMatch: false, permKey: "admin" },
-  { href: "/formularios",   label: "Formulários", icon: NotepadText,  exactMatch: false, permKey: "formularios" },
-  { href: "/agendamentos",  label: "Agenda",      icon: Calendar,  exactMatch: false, permKey: "agendamentos" },
-  { href: "/calculadora", label: "Calculadora de Fluxo de Pagamento", icon: Calculator, exactMatch: false, permKey: "calculadora" },
-  { href: "/configuracoes", label: "Config",      icon: Settings,  exactMatch: false, permKey: "configuracoes" },
-];
+import { areaForLocation, moduleForLocation, visibleAreas, type NavArea, type NavAreaId } from "@/lib/navigation/areas";
+import { openCommandMenu } from "@/components/layout/CommandMenu";
 
 // ─── Tooltip flutuante ────────────────────────────────────────────────────────
 
@@ -78,72 +41,122 @@ function DockTooltip({ label, visible }: { label: string; visible: boolean }) {
   );
 }
 
-// ─── Item de navegação ────────────────────────────────────────────────────────
+// ─── Área no Dock ─────────────────────────────────────────────────────────────
 
-function DockNavItem({
-  href,
-  label,
-  icon: Icon,
-  exactMatch,
-  pathname,
-}: {
-  href: string;
-  label: string;
-  icon: React.ElementType;
-  exactMatch: boolean;
-  pathname: string;
-}) {
-  const [hovered, setHovered] = useState(false);
-  const active = exactMatch ? pathname === href : pathname.startsWith(href);
+function DockAreaItem({ area, active, open, onOpen }: { area: NavArea; active: boolean; open: boolean; onOpen: (id: NavAreaId) => void }) {
+  const Icon = area.icon;
+  const direct = area.modules.length === 1;
+  const highlighted = active || open;
+  const body = (
+    <motion.span
+      whileHover={{ scale: 1.06 }}
+      whileTap={{ scale: 0.93 }}
+      transition={{ type: "spring", stiffness: 400, damping: 22 }}
+      className="relative flex w-[52px] flex-col items-center justify-center gap-1 rounded-[14px] py-1.5"
+      style={{
+        background: highlighted ? "var(--hover)" : "transparent",
+        border: highlighted ? "1px solid var(--glass-border)" : "1px solid transparent",
+        boxShadow: active ? "0 2px 12px rgba(0,0,0,0.20), inset 0 1px 0 rgba(255,255,255,0.08)" : "none",
+        transition: "background 0.2s, border 0.2s, box-shadow 0.2s",
+      }}
+    >
+      <Icon size={17} strokeWidth={active ? 2.1 : 1.7} style={{ color: highlighted ? "var(--text-title)" : "var(--icon)", transition: "color 0.2s" }} />
+      <span className="max-w-full truncate px-0.5 text-[9px] font-medium leading-none" style={{ color: highlighted ? "var(--text-title)" : "var(--text-muted)" }}>
+        {area.id === "config" ? "Config" : area.label}
+      </span>
+    </motion.span>
+  );
+  return (
+    <div className="relative flex items-center justify-center">
+      {direct ? (
+        <Link href={area.modules[0].href} aria-label={area.label} aria-current={active ? "page" : undefined} className="block rounded-[14px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/30">
+          {body}
+        </Link>
+      ) : (
+        <button
+          type="button"
+          data-dock-area={area.id}
+          onClick={() => onOpen(area.id)}
+          aria-label={`${area.label}: abrir módulos`}
+          aria-expanded={open}
+          aria-controls="dock-area-panel"
+          className="block rounded-[14px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/30"
+        >
+          {body}
+        </button>
+      )}
+    </div>
+  );
+}
+
+// ─── Painel de módulos da área ────────────────────────────────────────────────
+
+function DockAreaPanel({ area, currentModuleId, onClose }: { area: NavArea; currentModuleId: string | null; onClose: () => void }) {
+  const sections = useMemo(() => {
+    const groups: Array<{ name: string; modules: NavArea["modules"] }> = [];
+    for (const mod of area.modules) {
+      const name = mod.section ?? "";
+      const group = groups.find((item) => item.name === name);
+      if (group) group.modules.push(mod); else groups.push({ name, modules: [mod] });
+    }
+    return groups;
+  }, [area]);
 
   return (
-    <div
-      className="relative flex items-center justify-center"
-      onMouseEnter={() => setHovered(true)}
-      onMouseLeave={() => setHovered(false)}
+    <motion.div
+      id="dock-area-panel"
+      role="dialog"
+      aria-label={`Módulos de ${area.label}`}
+      initial={{ opacity: 0, x: -10 }}
+      animate={{ opacity: 1, x: 0 }}
+      exit={{ opacity: 0, x: -8 }}
+      transition={{ duration: 0.18, ease: "easeOut" }}
+      className="lc-glass-popover fixed bottom-3 left-[84px] top-3 z-[55] hidden w-[320px] flex-col overflow-hidden rounded-[22px] md:flex"
     >
-      <Link href={href} className="block">
-        <motion.div
-          whileHover={{ scale: 1.1 }}
-          whileTap={{ scale: 0.91 }}
-          transition={{ type: "spring", stiffness: 400, damping: 22 }}
-          className="relative flex items-center justify-center"
-          style={{
-            width:                38,
-            height:               38,
-            borderRadius:         12,
-            background:           active ? "var(--hover)" : "transparent",
-            backdropFilter:       active ? "blur(12px) saturate(140%)" : "none",
-            WebkitBackdropFilter: active ? "blur(12px) saturate(140%)" : "none",
-            border:               active ? "1px solid var(--glass-border)" : "1px solid transparent",
-            boxShadow:            active ? "0 2px 12px rgba(0,0,0,0.20), inset 0 1px 0 rgba(255,255,255,0.08)" : "none",
-            transition:           "background 0.2s, border 0.2s, box-shadow 0.2s",
-          }}
-        >
-          {active && (
-            <motion.span
-              layoutId="sidebar-glow"
-              className="absolute inset-0 rounded-[11px]"
-              style={{
-                background: "radial-gradient(circle at center, var(--hover) 0%, transparent 70%)",
-              }}
-              transition={{ type: "spring", stiffness: 380, damping: 30 }}
-            />
-          )}
-          <Icon
-            size={17}
-            strokeWidth={active ? 2.1 : 1.7}
-            style={{
-              color: active ? "var(--text-title)" : "var(--icon)",
-              transition: "color 0.2s",
-              position: "relative",
-              zIndex: 1,
-            }}
-          />
-        </motion.div>
-      </Link>
-      <DockTooltip label={label} visible={hovered} />
-    </div>
+      <div className="flex items-start justify-between gap-3 px-5 pb-3 pt-5">
+        <div className="min-w-0">
+          <p className="text-[10px] font-semibold uppercase tracking-[.16em] text-[var(--text-muted)]">Área</p>
+          <h2 className="mt-1 text-lg font-semibold text-[var(--text-title)]">{area.label}</h2>
+          <p className="mt-0.5 text-xs text-[var(--text-muted)]">{area.tagline}</p>
+        </div>
+        <button type="button" onClick={onClose} aria-label="Fechar painel" className="grid h-8 w-8 shrink-0 place-items-center rounded-lg text-[var(--icon)] transition hover:bg-[var(--hover)] hover:text-[var(--text-title)]">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12" /></svg>
+        </button>
+      </div>
+      <nav aria-label={area.label} className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 pb-4">
+        {sections.map((section) => (
+          <div key={section.name || "modulos"} className="mb-2">
+            {section.name && <p className="px-2 pb-1.5 pt-3 text-[9px] font-semibold uppercase tracking-[.16em] text-[var(--text-muted)]">{section.name}</p>}
+            <div className="space-y-1">
+              {section.modules.map((mod) => {
+                const Icon = mod.icon;
+                const current = mod.id === currentModuleId;
+                return (
+                  <Link
+                    key={mod.id}
+                    href={mod.href}
+                    onClick={onClose}
+                    aria-current={current ? "page" : undefined}
+                    className={cn(
+                      "flex min-h-[54px] items-center gap-3 rounded-2xl border px-2.5 py-2 transition-colors",
+                      current ? "border-[var(--choice-active-border)] bg-[var(--choice-active-bg)]" : "border-transparent hover:bg-[var(--hover)]",
+                    )}
+                  >
+                    <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl border" style={{ borderColor: "var(--glass-border)", background: "var(--hover)" }}>
+                      <Icon size={16} strokeWidth={1.8} style={{ color: "var(--text-title)" }} />
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-[13px] font-semibold text-[var(--text-title)]">{mod.label}</span>
+                      <span className="mt-0.5 block truncate text-[11px] text-[var(--text-muted)]">{mod.description}</span>
+                    </span>
+                  </Link>
+                );
+              })}
+            </div>
+          </div>
+        ))}
+      </nav>
+    </motion.div>
   );
 }
 
@@ -258,18 +271,35 @@ export function Dock() {
   const router = useRouter();
   const isModalOpen = useGlobalStore((s) => s.modalCount > 0);
   const [isSigningOut, setIsSigningOut] = useState(false);
+  const [openArea, setOpenArea] = useState<NavAreaId | null>(null);
+  const [search, setSearch] = useState("");
 
   const { member, isOwner } = useCurrentMember();
   const canvasMode = useGlobalStore((s) => s.canvasMode);
 
   // useMemo deve ficar ANTES de qualquer early return para não violar a regra dos hooks
-  const visibleItems = useMemo(() => {
-    if (isOwner === null || isOwner === true) return NAV_ITEMS;
-    if (!member || !member.is_active) return NAV_ITEMS.filter((i) => i.permKey === "dashboard");
-    if (member.role === "admin") return NAV_ITEMS;
-    const perms = member.permissions;
-    return NAV_ITEMS.filter((i) => perms.includes(i.permKey));
-  }, [member, isOwner]);
+  const areas = useMemo(() => visibleAreas({ isOwner, member }), [member, isOwner]);
+
+  // A aba (?tab=) não muda o pathname: relê a busca ao trocar de rota e ao abrir o painel.
+  useEffect(() => { setSearch(window.location.search); setOpenArea(null); }, [pathname]);
+  useEffect(() => { if (isModalOpen) setOpenArea(null); }, [isModalOpen]);
+
+  useEffect(() => {
+    if (!openArea) return;
+    const onKey = (event: KeyboardEvent) => { if (event.key === "Escape") setOpenArea(null); };
+    const onDown = (event: MouseEvent) => {
+      const target = event.target as HTMLElement | null;
+      if (target?.closest("#dock-area-panel") || target?.closest("[data-dock-area]")) return;
+      setOpenArea(null);
+    };
+    document.addEventListener("keydown", onKey);
+    document.addEventListener("mousedown", onDown);
+    return () => { document.removeEventListener("keydown", onKey); document.removeEventListener("mousedown", onDown); };
+  }, [openArea]);
+
+  const activeAreaId = areaForLocation(pathname, search, areas);
+  const currentModuleId = moduleForLocation(pathname, search, areas)?.mod.id ?? null;
+  const panelArea = areas.find((area) => area.id === openArea) ?? null;
 
   // Não renderiza nada no modo canvas (editor full-screen)
   if (canvasMode) return null;
@@ -280,6 +310,11 @@ export function Dock() {
     await supabase.auth.signOut();
     router.push("/auth");
     router.refresh();
+  }
+
+  function toggleArea(id: NavAreaId) {
+    setSearch(window.location.search);
+    setOpenArea((current) => current === id ? null : id);
   }
 
   return (
@@ -294,7 +329,7 @@ export function Dock() {
         }
         transition={{ duration: isModalOpen ? 0.24 : 0.4, ease: isModalOpen ? "easeIn" : "easeOut" }}
         aria-label="Navegação principal"
-        className="hidden md:flex fixed left-3 top-3 bottom-3 z-50 w-[58px] flex-col items-center rounded-[22px]"
+        className="hidden md:flex fixed left-3 top-3 bottom-3 z-50 w-[64px] flex-col items-center rounded-[22px]"
         style={{
           background:           "var(--dock-bg)",
           backdropFilter:       "blur(24px) saturate(160%)",
@@ -303,7 +338,7 @@ export function Dock() {
           boxShadow:            "var(--dock-shadow)",
         }}
       >
-        <div className="flex items-center justify-center pt-5 pb-4 shrink-0">
+        <div className="flex items-center justify-center pt-5 pb-3 shrink-0">
           <Link
             href="/"
             aria-label="Ir para o dashboard geral"
@@ -322,17 +357,19 @@ export function Dock() {
           </Link>
         </div>
 
-        <div style={{ width: 28, height: 1, background: "var(--glass-border)", flexShrink: 0 }} />
+        <DockSearchButton />
 
-        <nav className="flex flex-1 flex-col items-center justify-center gap-1.5 py-4">
-          {visibleItems.map((item) => (
-            <DockNavItem key={item.href} {...item} pathname={pathname} />
+        <div style={{ width: 28, height: 1, background: "var(--glass-border)", flexShrink: 0, marginTop: 10 }} />
+
+        <nav className="flex min-h-0 flex-1 flex-col items-center justify-center gap-1 overflow-y-auto py-3">
+          {areas.map((area) => (
+            <DockAreaItem key={area.id} area={area} active={activeAreaId === area.id} open={openArea === area.id} onOpen={toggleArea} />
           ))}
         </nav>
 
         <div style={{ width: 28, height: 1, background: "var(--glass-border)", flexShrink: 0 }} />
 
-        <div className="flex items-center justify-center pb-1.5 shrink-0">
+        <div className="flex items-center justify-center pb-1.5 pt-1.5 shrink-0">
           <DockThemeToggle />
         </div>
 
@@ -340,6 +377,30 @@ export function Dock() {
           <DockLogoutItem onSignOut={handleSignOut} isSigningOut={isSigningOut} />
         </div>
       </motion.aside>
+
+      <AnimatePresence>
+        {panelArea && !isModalOpen && <DockAreaPanel key={panelArea.id} area={panelArea} currentModuleId={currentModuleId} onClose={() => setOpenArea(null)} />}
+      </AnimatePresence>
     </>
+  );
+}
+
+function DockSearchButton() {
+  const [hovered, setHovered] = useState(false);
+  return (
+    <div className="relative flex items-center justify-center" onMouseEnter={() => setHovered(true)} onMouseLeave={() => setHovered(false)}>
+      <motion.button
+        type="button"
+        whileHover={{ scale: 1.1 }}
+        whileTap={{ scale: 0.91 }}
+        transition={{ type: "spring", stiffness: 400, damping: 22 }}
+        onClick={openCommandMenu}
+        aria-label="Buscar módulo (⌘K)"
+        className="flex h-[38px] w-[38px] items-center justify-center rounded-xl border border-transparent transition-colors hover:border-[var(--glass-border)] hover:bg-[var(--hover)]"
+      >
+        <Search size={17} strokeWidth={1.7} style={{ color: "var(--icon)" }} />
+      </motion.button>
+      <DockTooltip label="Buscar  ⌘K" visible={hovered} />
+    </div>
   );
 }
