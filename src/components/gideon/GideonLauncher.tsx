@@ -215,9 +215,9 @@ function GideonLauncherInner() {
               transition={{ duration: 0.2 }}
               className="absolute bottom-2 right-[78px] flex w-max max-w-[260px] items-center gap-2 rounded-2xl rounded-br-md py-2.5 pl-3 pr-2 text-left text-[13px] font-medium leading-snug"
               style={{
-                background: escuro ? "linear-gradient(135deg, rgba(14,22,38,0.96), rgba(8,12,22,0.96))" : "rgba(255,255,255,0.97)",
+                background: escuro ? "rgba(0,0,0,0.72)" : "rgba(255,255,255,0.97)",
                 color: escuro ? "#ffffff" : "var(--text-title)",
-                boxShadow: escuro ? "0 10px 30px rgba(0,0,0,0.45), 0 0 24px rgba(37,187,255,0.22)" : "0 10px 30px rgba(15,23,42,0.18)",
+                boxShadow: escuro ? "0 10px 30px rgba(0,0,0,0.45), 0 0 24px rgba(37,187,255,0.22)" : "0 10px 30px rgba(0,0,0,0.18)",
                 backdropFilter: "blur(16px)",
               }}
             >

@@ -21,7 +21,7 @@
 }
 
 .light .gideon-borda {
-  --gideon-borda: linear-gradient(155deg, rgba(15, 23, 42, 0.22) 0%, rgba(15, 23, 42, 0.06) 40%, rgba(37, 120, 220, 0.25) 100%);
+  --gideon-borda: linear-gradient(155deg, rgba(0, 0, 0, 0.22) 0%, rgba(0, 0, 0, 0.06) 40%, rgba(37, 120, 220, 0.25) 100%);
 }
 
 /* Campo de digitar: a borda acende um pouco no foco. */
