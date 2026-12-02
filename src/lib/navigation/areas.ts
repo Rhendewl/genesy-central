@@ -109,6 +109,7 @@ export const NAV_AREAS: NavArea[] = [
       { id: "apresentacoes", label: "Apresentações", description: "Diagnóstico ao vivo e proposta em PDF", href: "/apresentacoes", icon: Presentation, adminOnly: true, section: "Vendas", keywords: ["proposta", "diagnóstico", "pitch"] },
       { id: "formularios", label: "Formulários", description: "Captação e qualificação de leads", href: "/formularios", icon: NotepadText, permKey: "formularios", section: "Ferramentas", keywords: ["forms", "captação"] },
       { id: "calculadora", label: "Calculadora de fluxo", description: "Simulação de pagamento para o comprador", href: "/calculadora", icon: Calculator, permKey: "calculadora", section: "Ferramentas", keywords: ["fluxo de pagamento", "simulação"] },
+      { id: "membros", label: "Área de membros", description: "Formações e alunos", href: "/area-de-membros", icon: GraduationCap, adminOnly: true, section: "Ferramentas", keywords: ["cursos", "alunos", "formações"] },
     ],
   },
   {
@@ -139,7 +140,6 @@ export const NAV_AREAS: NavArea[] = [
       { id: "saude", label: "Saúde", description: "Risco e situação da operação", href: "/clientes?tab=saude", icon: HeartPulse, permKey: "clientes", section: "Relacionamento", tab: "saude", keywords: ["churn", "risco"] },
       { id: "nps", label: "NPS", description: "Satisfação dos clientes", href: "/clientes?tab=nps", icon: Star, permKey: "clientes", section: "Relacionamento", tab: "nps", keywords: ["satisfação", "pesquisa"] },
       { id: "portais", label: "Portais do cliente", description: "O que o cliente acompanha do lado dele", href: "/trafego?tab=portais", icon: MonitorSmartphone, permKey: "marketing.trafego", section: "Relacionamento", paths: ["/portais"], tab: "portais", keywords: ["portal", "saldo"] },
-      { id: "membros", label: "Área de membros", description: "Formações e alunos", href: "/area-de-membros", icon: GraduationCap, adminOnly: true, section: "Relacionamento", keywords: ["cursos", "alunos", "formações"] },
     ],
   },
   {
