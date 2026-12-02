@@ -448,7 +448,7 @@ export const SLIDES: SlideDef[] = [
       <div class="costw">
         <div class="blist">
           <div class="g" data-a style="--d:2"><small>Em 12 meses</small><b data-v="perda-ano">—</b></div>
-          <div class="g" data-a style="--d:3"><small>Vendas a mais por mês com a operação ajustada</small><b data-v="vendas-extras">—</b></div>
+          <div class="g" data-a style="--d:3"><small data-v="vendas-extras-rot">Vendas a mais com a operação ajustada</small><b data-v="vendas-extras">—</b></div>
           <div class="g" data-a style="--d:4"><small>Verba que hoje vai para leads sem perfil</small><b data-v="semperfil2">—</b></div>
           ${E("cus.n", "Estimativa feita com os números informados nesta reunião.", "note", 5)}
         </div>

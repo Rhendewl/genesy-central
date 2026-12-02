@@ -481,7 +481,7 @@
 /* simulador de condição */
 .ap-root .sim{position:absolute;inset:0;z-index:60;display:grid;place-items:center;padding:24px;background:rgba(3,4,5,.55);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);animation:ap-sim-in .35s ease both}
 @keyframes ap-sim-in{from{opacity:0}to{opacity:1}}
-.ap-root .sim-card{width:min(720px,100%);max-height:calc(100dvh - 48px);overflow:auto;padding:32px 34px;display:flex;flex-direction:column;gap:22px;animation:ap-rise .55s cubic-bezier(.2,.8,.2,1) both}
+.ap-root .sim-card{width:min(720px,100%);overflow:visible;padding:32px 34px;display:flex;flex-direction:column;gap:22px;animation:ap-rise .55s cubic-bezier(.2,.8,.2,1) both}
 .ap-root .sim-hd .eb{margin-bottom:12px}
 .ap-root .sim-hd h3{margin:0;font:300 34px/1.1 var(--disp);letter-spacing:-.03em}
 .ap-root .sim-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px 18px}
@@ -500,3 +500,5 @@
 .ap-root.sim-on .dnav{opacity:0;pointer-events:none}
 .ap-root .cond{position:absolute;top:-16px;left:30px;font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#08090a;background:var(--ok);padding:7px 12px;border-radius:999px;box-shadow:0 8px 24px rgba(34,208,125,.3)}
 @media (max-width:640px){.ap-root .sim-grid{grid-template-columns:1fr}.ap-root .sim-res{grid-template-columns:1fr 1fr}}
+@media (max-height:760px){.ap-root .sim-card{padding:22px 26px;gap:14px}.ap-root .sim-hd h3{font-size:26px}.ap-root .sim .fi{height:44px;font-size:18px}.ap-root .sim-grid{gap:10px 14px}.ap-root .sim-res{padding:12px;gap:8px 14px}}
+@media (max-height:600px){.ap-root .sim{align-items:start;overflow:hidden}.ap-root .sim-card{transform-origin:top center;scale:.85}}
