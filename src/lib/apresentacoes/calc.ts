@@ -68,6 +68,8 @@ export const PREMISSAS_PADRAO: ApPremissas = {
   criativosParados: 5,
   semPublico: 5,
   teto: 200,
+  visitaReferencia: 5,
+  fechamentoReferencia: 8,
 };
 
 export const PREMISSAS_ROTULOS: Record<keyof ApPremissas, string> = {
@@ -85,9 +87,13 @@ export const PREMISSAS_ROTULOS: Record<keyof ApPremissas, string> = {
   criativosParados: "Ganho com criativos novos todo mês (%)",
   semPublico: "Ganho com anúncio por público (%)",
   teto: "Teto do multiplicador de vendas (%)",
+  visitaReferencia: "Sem vendas hoje: leads que visitam, se não informado (%)",
+  fechamentoReferencia: "Sem vendas hoje: visitas que viram venda (%)",
 };
 
-export const EDICOES_MODELO_PADRAO: ApEdicoes = { textos: {}, fotos: {}, ocultos: ["prova"] };
+export const REVELAR_PADRAO = ["virada", "servicos", "problemas", "inclui"];
+
+export const EDICOES_MODELO_PADRAO: ApEdicoes = { textos: {}, fotos: {}, ocultos: ["prova"], revelar: REVELAR_PADRAO };
 
 // ── Normalização (dados vindos do banco ou da API) ──────────────────────────
 
@@ -166,7 +172,7 @@ export function normalizarPremissas(raw: unknown): ApPremissas {
   return out;
 }
 
-export function normalizarEdicoes(raw: unknown, padrao: ApEdicoes = { textos: {}, fotos: {}, ocultos: [] }): ApEdicoes {
+export function normalizarEdicoes(raw: unknown, padrao: ApEdicoes = EDICOES_MODELO_PADRAO): ApEdicoes {
   const r = (raw && typeof raw === "object" ? raw : null) as Record<string, unknown> | null;
   if (!r) return structuredClone(padrao);
   const textos: ApEdicoes["textos"] = {};
@@ -201,7 +207,10 @@ export function normalizarEdicoes(raw: unknown, padrao: ApEdicoes = { textos: {}
   const ocultos = Array.isArray(r.ocultos)
     ? r.ocultos.filter((v): v is string => typeof v === "string" && /^[a-z0-9-]{1,30}$/.test(v)).slice(0, 60)
     : [...padrao.ocultos];
-  return { textos, fotos, ocultos };
+  const revelar = Array.isArray(r.revelar)
+    ? r.revelar.filter((v): v is string => typeof v === "string" && /^[a-z0-9-]{1,30}$/.test(v)).slice(0, 60)
+    : [...padrao.revelar];
+  return { textos, fotos, ocultos, revelar };
 }
 
 // ── Investimento ────────────────────────────────────────────────────────────
@@ -373,11 +382,23 @@ export function diagnosticar(d: ApDiag, p: ApPremissas = PREMISSAS_PADRAO): ApRe
   if (d.criativosPublico === "nao") mult *= 1 + p.semPublico / 100;
   mult = Math.min(mult, Math.max(1, p.teto / 100));
 
-  const temVendas = d.vendas !== null && d.vendas > 0 && d.ticket !== null && d.ticket > 0;
-  const vgvAtual = temVendas ? d.vendas! * d.ticket! : null;
-  const vgvPotencial = temVendas ? vgvAtual! * mult : null;
-  const perdaMes = temVendas ? vgvPotencial! - vgvAtual! : null;
-  const vendasExtras = temVendas ? d.vendas! * (mult - 1) : null;
+  // Vendas de hoje e vendas possíveis. Sem vendas informadas (ou zero), estima as
+  // vendas que os leads de hoje deveriam gerar pelas premissas de referência.
+  const ticket = d.ticket !== null && d.ticket > 0 ? d.ticket : null;
+  let vendasHoje: number | null = null;
+  let vendasPossiveis: number | null = null;
+  if (ticket && d.vendas !== null && d.vendas > 0) {
+    vendasHoje = d.vendas;
+    vendasPossiveis = d.vendas * mult;
+  } else if (ticket && leads) {
+    const base = leads * ((d.visitas ?? p.visitaReferencia) / 100) * (p.fechamentoReferencia / 100);
+    vendasHoje = d.vendas === 0 ? 0 : base;
+    vendasPossiveis = base * mult;
+  }
+  const vgvAtual = vendasHoje !== null && ticket ? vendasHoje * ticket : null;
+  const vgvPotencial = vendasPossiveis !== null && ticket ? vendasPossiveis * ticket : null;
+  const perdaMes = vgvAtual !== null && vgvPotencial !== null ? vgvPotencial - vgvAtual : null;
+  const vendasExtras = vendasHoje !== null && vendasPossiveis !== null ? vendasPossiveis - vendasHoje : null;
 
   problemas.sort((a, b) => b.gravidade - a.gravidade);
 

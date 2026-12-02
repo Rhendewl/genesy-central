@@ -44,7 +44,7 @@ export function linhaParaApresentacao(row: Record<string, unknown>): Apresentaca
     cliente: String(row.cliente ?? ""),
     dados: normalizarDados(row.dados),
     diag: normalizarDiag(row.diag),
-    edicoes: normalizarEdicoes(row.edicoes),
+    edicoes: normalizarEdicoes(row.edicoes, EDICOES_MODELO_PADRAO),
     created_at: String(row.created_at ?? ""),
     updated_at: String(row.updated_at ?? ""),
   };

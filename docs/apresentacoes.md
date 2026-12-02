@@ -13,11 +13,19 @@ Capa → combinado → quem somos (cases) → "lead não falta" → o que fazemo
 ## Diagnóstico
 - Perguntas só sobre o que a Genesy resolve: tráfego, criativos, landing pages e comercial (`src/lib/apresentacoes/calc.ts`, `diagnosticar`). Não mostra metas: cada problema traz o custo e "Como a Genesy resolve: <serviço>".
 - Nota de 0 a 100 por pilar; geral ponderada (comercial 35, tráfego 25, criativos 20, landing 20). ≥75 saudável, 50–74 atenção, <50 crítico.
-- **Vendas na mesa** = VGV atual (vendas × ticket) × (multiplicador − 1). O multiplicador soma os ganhos das **premissas** (só o dono vê, editáveis em "Premissas", valem para a conta toda) e tem teto (padrão 200% = dobro).
+- **Vendas na mesa** = VGV atual (vendas × ticket) × (multiplicador − 1). Sem vendas informadas ou com zero vendas, estima as vendas que os leads de hoje deveriam gerar: leads × visitas (% informado, ou a premissa de referência, 5%) × fechamento de referência (8%), e aplica o multiplicador. O multiplicador soma os ganhos das **premissas** (só o dono vê, editáveis em "Premissas", valem para a conta toda) e tem teto (padrão 200% = dobro).
 - Textos editáveis aceitam variáveis: `{cliente}`, `{decisor}`, `{inicio}`, `{hoje}`, `{nota}`, `{problemas}`, `{perda}`, `{perda_ano}`, `{mensal}`, `{integral}`, `{economia}`, `{desconto}`, `{parcela}`, `{parcelas}`, `{meses}`.
 
 ## Investimento
 Integral = mensal × meses × (1 − desconto). Economia em R$ e %, parcelas = integral ÷ parcelas (sem juros). Testes em `src/lib/apresentacoes/__tests__/calc.test.ts`.
+
+## Apresentando
+- Cursor quadrado de vidro (desfoca o que passa por baixo); no modo edição volta o cursor normal.
+- **Cards um a um**: nos slides com cards (combinado, quem somos, lead não falta, o que fazemos, onde a venda escapa, plano, incluso, investimento, próximos passos) os cards podem começar apagados e aparecer ao passar o mouse ou ao apertar a seta/espaço (a seta revela o próximo card antes de trocar de slide). Liga/desliga por slide no modo edição ("Cards um a um"). Padrão ligado em: lead não falta, o que fazemos, onde a venda escapa, incluso.
+- Movimento contínuo sutil: cards flutuam, barras respiram, funil e linha do plano têm brilho correndo.
+
+## PDF
+Botão **PDF** no palco e na lista: A4 escuro com capa e saúde da operação, todos os pontos onde a venda escapa, o que a Genesy vai fazer (serviços + incluso + plano de 90 dias) e investimento (mensal x integral, economia, parcelas, validade — padrão 7 dias se a ficha não tiver — início e próximos passos). Usa os textos editados da apresentação. Código: `src/lib/apresentacoes/pdf.ts` (jsPDF + TT Firs Neue).
 
 ## Edição
 Modo edição (botão Editar ou tecla E): clicar no texto edita ali mesmo; barra com alinhamento, A−/A+ e Restaurar; alça azul arrasta o elemento. Barra do slide: foto (esquerda, direita ou fundo, esmaecer e enquadrar), ocultar slide e restaurar textos. Edições ficam em `edicoes` ({textos, fotos, ocultos}).
