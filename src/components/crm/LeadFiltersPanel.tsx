@@ -106,8 +106,7 @@ export function LeadFiltersPanel({ leads, pipelineId, filters, onChange }: LeadF
           id={panelId}
           role="dialog"
           aria-label="Filtros de leads"
-          className="absolute right-0 top-full z-40 mt-2 max-h-[70vh] w-[min(92vw,380px)] overflow-y-auto rounded-2xl border border-[var(--glass-border)] p-4 shadow-2xl"
-          style={{ background: "var(--bg-modal, var(--background))" }}
+          className="lc-glass-popover absolute right-0 top-full z-40 mt-2 max-h-[70vh] w-[min(92vw,380px)] overflow-y-auto rounded-2xl p-4"
         >
           <div className="mb-3 flex items-center justify-between gap-2">
             <h3 className="text-sm font-semibold text-[var(--text-title)]">Filtrar leads</h3>
