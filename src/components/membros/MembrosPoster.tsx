@@ -1,4 +1,5 @@
 import { Lock } from "lucide-react";
+import { MembrosFitLine } from "./MembrosFitLine";
 
 export function MembrosProgress({ pct, className = "" }: { pct: number; className?: string }) {
   return (
@@ -46,16 +47,8 @@ export function MembrosPoster({
       <div className="mb-poster-shade" aria-hidden="true" />
       <div className="mb-poster-caption">
         {eyebrow && <span className="mb-poster-eyebrow">{eyebrow}</span>}
-        {menor && (
-          <span className="mb-poster-small" style={estiloMenor}>
-            {menor}
-          </span>
-        )}
-        {destaque && (
-          <span className="mb-poster-highlight" style={estiloDestaque}>
-            {destaque}
-          </span>
-        )}
+        {menor && <MembrosFitLine text={menor} className="mb-poster-small" style={estiloMenor} max={17} min={7.5} />}
+        {destaque && <MembrosFitLine text={destaque} className="mb-poster-highlight" style={estiloDestaque} max={34} min={10} />}
       </div>
       {(locked || rascunho) && (
         <span className="absolute right-3 top-3 z-[2] flex items-center gap-1 rounded-full border border-white/20 bg-black/60 px-2 py-1 text-[10px] font-semibold uppercase tracking-wider text-white backdrop-blur">
@@ -68,9 +61,9 @@ export function MembrosPoster({
 }
 
 /**
- * Texto da capa: uma linha menor e um destaque maior.
- * Os tamanhos têm piso legível; em vez de encolher demais, o texto quebra em
- * mais linhas (sem nunca partir uma palavra) e respeita a margem lateral.
+ * Texto da capa: uma linha menor e uma linha de destaque, cada uma sempre em
+ * uma linha só. A fonte diminui para caber (MembrosFitLine); a estimativa
+ * abaixo só evita um "pulo" antes do ajuste no navegador.
  */
 export function textoDaCapa(titulo: string, capaTexto?: string | null, capaDestaque?: string | null) {
   let menor = (capaTexto ?? "").trim();
@@ -81,15 +74,12 @@ export function textoDaCapa(titulo: string, capaTexto?: string | null, capaDesta
     menor = palavras.length ? palavras.join(" ") : "";
     if (menor === destaque) menor = "";
   }
-  const maiorPalavra = (texto: string) => Math.max(1, ...texto.split(/\s+/).map((p) => p.length));
-  // Destaque: entre 1.2rem e 2.1rem; diminui só o necessário para a maior palavra caber.
-  const destaqueCqw = Math.min(15, 132 / maiorPalavra(destaque));
-  // Menor: entre 0.85rem e 1.1rem.
-  const menorCqw = Math.min(7.6, 120 / maiorPalavra(menor));
+  const estimativa = (texto: string, larguraLetra: number, teto: number) =>
+    Math.min(teto, 82 / Math.max(1, texto.length * larguraLetra)).toFixed(2);
   return {
     menor,
     destaque,
-    estiloMenor: { fontSize: `clamp(0.85rem, ${menorCqw.toFixed(2)}cqw, 1.1rem)` },
-    estiloDestaque: { fontSize: `clamp(1.2rem, ${destaqueCqw.toFixed(2)}cqw, 2.1rem)` },
+    estiloMenor: { fontSize: `${estimativa(menor, 0.5, 7.6)}cqw` },
+    estiloDestaque: { fontSize: `${estimativa(destaque, 0.58, 15)}cqw` },
   };
 }

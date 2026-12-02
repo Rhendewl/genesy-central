@@ -678,11 +678,11 @@
 .mb-poster-highlight {
   display: block;
   max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
   font-family: "TT Firs Neue", var(--font-sans), system-ui, sans-serif;
   color: #fff;
-  overflow-wrap: normal;
-  word-break: normal;
-  text-wrap: balance;
+  white-space: nowrap;
   text-shadow: 0 2px 18px rgba(0, 0, 0, 0.55);
 }
 
