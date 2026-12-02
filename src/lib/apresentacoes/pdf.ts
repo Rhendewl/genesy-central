@@ -282,18 +282,20 @@ export function montarPdf(JsPdf: typeof JsPDF, e: PdfEntrada, a: Awaited<ReturnT
 
   // ── Página 3: o que a Genesy vai fazer ──────────────────────────────────
   y = novaPagina("O que a Genesy vai fazer");
-  y = cabecalho("O que a Genesy vai fazer.", "Quatro frentes trabalhando para o mesmo número: venda.", y);
+  y = cabecalho("O que a Genesy vai fazer.", `${vals.frentes} frentes trabalhando para o mesmo número: venda.`, y);
   const cw2 = (CW - 5) / 2;
-  const blocos = [1, 2, 3, 4].map((n) => ({
+  const blocos = (e.dados.social ? [1, 2, 3, 4, 5] : [1, 2, 3, 4]).map((n) => ({
     titulo: t(`svc.t${n}`),
     desc: t(`svc.s${n}`),
     itens: [1, 2, 3].map((j) => t(`inc.${n}.${j}`)),
   }));
-  for (let lin = 0; lin < 2; lin++) {
+  for (let lin = 0; lin < Math.ceil(blocos.length / 2); lin++) {
     const par = blocos.slice(lin * 2, lin * 2 + 2);
-    const hs = par.map((b) => 9 + altura(b.titulo, 12, cw2 - 12, 1.2, "bold") + 2 + altura(b.desc, 9, cw2 - 12) + 4 + b.itens.reduce((s, it) => s + altura(it, 9, cw2 - 18) + 2, 0) + 4);
+    const larg = par.length === 1 ? CW : cw2;
+    const hs = par.map((b) => 9 + altura(b.titulo, 12, larg - 12, 1.2, "bold") + 2 + altura(b.desc, 9, larg - 12) + 4 + b.itens.reduce((s, it) => s + altura(it, 9, larg - 18) + 2, 0) + 4);
     const h = Math.max(...hs);
     par.forEach((b, i) => {
+      const cw2 = larg;
       const x = M + i * (cw2 + 5);
       card(x, y, cw2, h);
       let yy = texto(b.titulo, x + 6, y + 7, 12, INK, "bold", cw2 - 12, 1.2);
@@ -311,6 +313,7 @@ export function montarPdf(JsPdf: typeof JsPDF, e: PdfEntrada, a: Awaited<ReturnT
   }
 
   y += 6;
+  if (y + 74 > H - 24) y = novaPagina("Plano de 90 dias");
   texto("Plano dos próximos 90 dias", M, y, 14, INK);
   y += 11;
   draw(LINE);

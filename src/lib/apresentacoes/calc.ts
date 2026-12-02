@@ -34,6 +34,8 @@ export const DADOS_VAZIOS: ApDados = {
   parcelas: 5,
   inicio: "",
   validade: "",
+  social: false,
+  modeloId: null,
 };
 
 export const DIAG_VAZIO: ApDiag = {
@@ -93,7 +95,10 @@ export const PREMISSAS_ROTULOS: Record<keyof ApPremissas, string> = {
 
 export const REVELAR_PADRAO = ["virada", "servicos", "problemas", "inclui"];
 
-export const EDICOES_MODELO_PADRAO: ApEdicoes = { textos: {}, fotos: {}, ocultos: ["prova"], revelar: REVELAR_PADRAO };
+export const EDICOES_MODELO_PADRAO: ApEdicoes = { textos: {}, fotos: {}, ocultos: ["prova"], revelar: REVELAR_PADRAO, midias: {} };
+
+/** Espaços de imagem dos slides e quantas imagens cada um aceita. */
+export const MIDIA_MAX: Record<string, number> = { criativos: 3, landing: 2, social: 9 };
 
 // ── Normalização (dados vindos do banco ou da API) ──────────────────────────
 
@@ -137,6 +142,8 @@ export function normalizarDados(raw: unknown): ApDados {
     parcelas: Math.round(num(r.parcelas, 1, 24) ?? 5),
     inicio: data(r.inicio),
     validade: data(r.validade),
+    social: r.social === true,
+    modeloId: typeof r.modeloId === "string" && /^[0-9a-f-]{36}$/i.test(r.modeloId) ? r.modeloId : null,
   };
 }
 
@@ -210,7 +217,15 @@ export function normalizarEdicoes(raw: unknown, padrao: ApEdicoes = EDICOES_MODE
   const revelar = Array.isArray(r.revelar)
     ? r.revelar.filter((v): v is string => typeof v === "string" && /^[a-z0-9-]{1,30}$/.test(v)).slice(0, 60)
     : [...padrao.revelar];
-  return { textos, fotos, ocultos, revelar };
+  const midias: ApEdicoes["midias"] = {};
+  const rawMidias = (r.midias && typeof r.midias === "object" ? r.midias : {}) as Record<string, unknown>;
+  for (const [slot, max] of Object.entries(MIDIA_MAX)) {
+    const lista = rawMidias[slot];
+    if (!Array.isArray(lista)) continue;
+    const urls = lista.map(urlSegura).filter((u): u is string => !!u).slice(0, max);
+    if (urls.length) midias[slot] = urls;
+  }
+  return { textos, fotos, ocultos, revelar, midias };
 }
 
 // ── Investimento ────────────────────────────────────────────────────────────
@@ -480,6 +495,8 @@ export function tokens(dados: ApDados, r: ApResultado, hoje = new Date()): Recor
     decisor: dados.decisor || `o time da ${cliente}`,
     inicio: dataPorExtenso(dados.inicio || proximaSegunda(hoje)),
     hoje: `${hoje.getDate()} de ${MESES[hoje.getMonth()]} de ${hoje.getFullYear()}`,
+    frentes: dados.social ? "Cinco" : "Quatro",
+    handle: `@${(dados.cliente || "cliente").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "").slice(0, 24) || "cliente"}`,
     nota: r.nota === null ? "—" : String(r.nota),
     problemas: String(r.problemas.length),
     perda: r.perdaMes === null ? "—" : brl(r.perdaMes),

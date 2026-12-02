@@ -19,9 +19,9 @@ interface Estado {
   premissas: ApPremissas;
 }
 
-/** Palco em tela cheia. id = "modelo" edita o modelo; qualquer outro, uma apresentação. */
-export function ApresentacaoPlayer({ id }: { id: string }) {
-  const modelo = id === "modelo";
+/** Palco em tela cheia: uma apresentação ou (tipo "modelo") a edição de um modelo. */
+export function ApresentacaoPlayer({ id, tipo = "apresentacao" }: { id: string; tipo?: "apresentacao" | "modelo" }) {
+  const modelo = tipo === "modelo";
   const router = useRouter();
   const host = useRef<HTMLDivElement>(null);
   const engine = useRef<ApEngine | null>(null);
@@ -52,7 +52,7 @@ export function ApresentacaoPlayer({ id }: { id: string }) {
     status("Salvando…");
     fila.current = fila.current.then(async () => {
       try {
-        await apApi(modelo ? "/modelo" : `/${id}`, modelo ? "PUT" : "PATCH", corpo);
+        await apApi(modelo ? `/modelos/${id}` : `/${id}`, "PATCH", corpo);
         status("Salvo");
       } catch (e) {
         if (partes.edicoes) sujo.current.edicoes = true;
@@ -70,8 +70,8 @@ export function ApresentacaoPlayer({ id }: { id: string }) {
     (async () => {
       try {
         if (modelo) {
-          const r = await apApi<{ modelo: ApModelo }>("/modelo");
-          estado.current = { dados: DADOS_EXEMPLO, diag: { ...DIAG_VAZIO }, edicoes: r.modelo.edicoes, premissas: r.modelo.premissas };
+          const r = await apApi<{ modelo: ApModelo; premissas: ApPremissas }>(`/modelos/${id}`);
+          estado.current = { dados: { ...DADOS_EXEMPLO, social: r.modelo.social }, diag: { ...DIAG_VAZIO }, edicoes: r.modelo.edicoes, premissas: r.premissas };
         } else {
           const r = await apApi<{ apresentacao: Apresentacao; premissas: ApPremissas }>(`/${id}`);
           estado.current = { dados: r.apresentacao.dados, diag: r.apresentacao.diag, edicoes: r.apresentacao.edicoes, premissas: r.premissas };
@@ -127,8 +127,15 @@ export function ApresentacaoPlayer({ id }: { id: string }) {
         ? undefined
         : async () => {
             try {
-              await apApi("/modelo", "PUT", { edicoes: s.edicoes });
-              toast.success("Textos, fotos e slides ocultos desta apresentação viraram o novo modelo.");
+              let alvo = s.dados.modeloId;
+              let nome = "";
+              const lista = await apApi<{ modelos: ApModelo[] }>("/modelo");
+              const m = lista.modelos.find((x) => x.id === alvo) ?? lista.modelos[0];
+              if (!m) throw new Error("Nenhum modelo encontrado");
+              alvo = m.id;
+              nome = m.nome;
+              await apApi(`/modelos/${alvo}`, "PATCH", { edicoes: s.edicoes });
+              toast.success(`Textos, fotos e imagens desta apresentação viraram o modelo "${nome}".`);
             } catch (e) {
               toast.error(e instanceof Error ? e.message : "Não foi possível salvar o modelo");
             }

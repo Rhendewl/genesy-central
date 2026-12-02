@@ -7,6 +7,15 @@ Módulo do dashboard (Dock → "Apresentações", só dono/admin/sócio) para ap
 - **Palco** (`/apresentacoes/[id]`, tela cheia, sem Dock): 21 slides 16:9 (1600x900 escalado à tela) com transições 3D e efeitos de entrada. Teclado: setas/espaço navegam, `E` liga a edição, `F` tela cheia, `Esc` sai da edição.
 - **Modelo** (`/apresentacoes/modelo`): o mesmo palco com dados de exemplo; o que for editado vira o padrão das próximas apresentações. Dentro de uma apresentação, em modo edição, "Salvar como modelo" copia os textos, fotos e slides ocultos dela para o modelo.
 
+## Modelos
+Vários modelos por conta (tabela `apresentacoes_modelos`; o antigo `apresentacoes_modelo` guarda só as premissas). Na primeira vez a conta ganha "Padrão" e "Com social media". Na lista: criar (a partir de outro), configurar (nome e social media), duplicar, excluir (sempre fica pelo menos um) e clicar para editar em `/apresentacoes/modelos/[id]`. Ao criar uma apresentação, a ficha pede o modelo e permite ligar/desligar social media. "Salvar como modelo" grava no modelo de origem da apresentação.
+
+## Social media
+Com social media ligado (ficha ou modelo): aparece o slide "Social media" (celular com grade de posts, 8 posts e 3 vídeos com IA por semana), o 5º card em "O que fazemos" ("Cinco frentes…"), a 5ª coluna em "O que está incluso" e o bloco no PDF. Sem social media esse slide fica fora da apresentação (no modo edição aparece marcado).
+
+## Imagens dos slides
+No modo edição: "Enviar criativos" (até 3, trocam os anúncios de exemplo), "Página no computador" e "Página no celular" (imagem comprida da landing page, que rola sozinha dentro das telas; se só houver uma, vale para as duas) e "Enviar posts" (até 9, na grade do slide de social media). Ficam em `edicoes.midias`.
+
 ## Slides
 Capa → combinado → quem somos (cases) → "lead não falta" → o que fazemos → tráfego → comercial → criativos → landing pages → diagnóstico (intro + 3 telas de perguntas preenchidas ao vivo) → saúde da operação (notas por pilar) → onde a venda escapa (problemas + serviço que resolve) → vendas na mesa → resultados (oculto por padrão; para depoimento) → plano de 90 dias → o que está incluso → investimento → próximos passos.
 

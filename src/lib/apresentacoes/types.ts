@@ -17,6 +17,10 @@ export interface ApDados {
   inicio: string;
   /** Proposta válida até (AAAA-MM-DD) ou vazio. */
   validade: string;
+  /** Inclui o serviço de social media (slide, incluso e PDF). */
+  social: boolean;
+  /** Modelo de onde a apresentação nasceu. */
+  modeloId: string | null;
 }
 
 export type Faixa<T extends string> = T | null;
@@ -92,6 +96,8 @@ export interface ApEdicoes {
   ocultos: string[];
   /** Slides em que os cards aparecem um de cada vez. */
   revelar: string[];
+  /** Imagens enviadas para os espaços dos slides (criativos, landing, social). */
+  midias: Record<string, string[]>;
 }
 
 export interface Apresentacao {
@@ -105,8 +111,11 @@ export interface Apresentacao {
 }
 
 export interface ApModelo {
+  id: string;
+  nome: string;
+  social: boolean;
   edicoes: ApEdicoes;
-  premissas: ApPremissas;
+  updated_at: string;
 }
 
 export type Pilar = "trafego" | "criativos" | "landing" | "comercial";

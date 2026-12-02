@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
-import { Copy, FileDown, LayoutTemplate, Play, Plus, SlidersHorizontal, Trash2 } from "lucide-react";
+import { Copy, FileDown, Pencil, Play, Plus, SlidersHorizontal, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
 import { Header } from "@/components/layout/Header";
 import { Button } from "@/components/ui/button";
@@ -60,12 +60,16 @@ export function ApresentacoesLista() {
   const [ficha, setFicha] = useState<FichaModo | null>(null);
   const [excluir, setExcluir] = useState<Apresentacao | null>(null);
   const [ocupado, setOcupado] = useState<string | null>(null);
+  const [modelos, setModelos] = useState<ApModelo[]>([]);
+  const [modeloModal, setModeloModal] = useState<{ modelo: ApModelo | null } | null>(null);
+  const [excluirModelo, setExcluirModelo] = useState<ApModelo | null>(null);
 
   const carregar = useCallback(async () => {
     try {
-      const [r, m] = await Promise.all([apApi<{ apresentacoes: Apresentacao[] }>(""), apApi<{ modelo: ApModelo }>("/modelo")]);
+      const [r, m] = await Promise.all([apApi<{ apresentacoes: Apresentacao[] }>(""), apApi<{ premissas: ApPremissas; modelos: ApModelo[] }>("/modelo")]);
       setLista(r.apresentacoes);
-      setPremissas(m.modelo.premissas);
+      setPremissas(m.premissas);
+      setModelos(m.modelos);
       setErro(null);
     } catch (e) {
       setErro(e instanceof Error ? e.message : "Não foi possível carregar");
@@ -84,7 +88,7 @@ export function ApresentacoesLista() {
       toast.success("Premissas salvas");
       return;
     }
-    const r = await apApi<{ apresentacao: Apresentacao }>("", "POST", { dados });
+    const r = await apApi<{ apresentacao: Apresentacao }>("", "POST", { dados, modeloId: dados.modeloId });
     setFicha(null);
     router.push(`/apresentacoes/${r.apresentacao.id}`);
   }
@@ -113,6 +117,38 @@ export function ApresentacoesLista() {
     }
   }
 
+  async function salvarModelo(nome: string, social: boolean, copiarDe: string | null) {
+    const atual = modeloModal?.modelo;
+    if (atual) {
+      const r = await apApi<{ modelo: ApModelo }>(`/modelos/${atual.id}`, "PATCH", { nome, social });
+      setModelos((l) => l.map((m) => (m.id === atual.id ? r.modelo : m)));
+    } else {
+      const r = await apApi<{ modelo: ApModelo }>("/modelos", "POST", { nome, social, copiarDe });
+      setModelos((l) => [...l, r.modelo]);
+    }
+    setModeloModal(null);
+  }
+
+  async function duplicarModelo(m: ApModelo) {
+    try {
+      const r = await apApi<{ modelo: ApModelo }>("/modelos", "POST", { nome: `${m.nome} (cópia)`.slice(0, 60), social: m.social, copiarDe: m.id });
+      setModelos((l) => [...l, r.modelo]);
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Não foi possível duplicar o modelo");
+    }
+  }
+
+  async function confirmarExclusaoModelo() {
+    if (!excluirModelo) return;
+    try {
+      await apApi(`/modelos/${excluirModelo.id}`, "DELETE");
+      setModelos((l) => l.filter((m) => m.id !== excluirModelo.id));
+      setExcluirModelo(null);
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Não foi possível excluir o modelo");
+    }
+  }
+
   async function confirmarExclusao() {
     if (!excluir) return;
     setOcupado(excluir.id);
@@ -138,9 +174,6 @@ export function ApresentacoesLista() {
               <>
                 <Button variant="outline" size="medium" signature icon={<SlidersHorizontal />} onClick={() => setFicha("premissas")}>
                   Premissas
-                </Button>
-                <Button variant="outline" size="medium" signature icon={<LayoutTemplate />} onClick={() => router.push("/apresentacoes/modelo")}>
-                  Modelo
                 </Button>
                 <Button size="medium" signature icon={<Plus />} onClick={() => setFicha("novo")}>
                   Nova apresentação
@@ -245,9 +278,63 @@ export function ApresentacoesLista() {
             </motion.button>
           </div>
         )}
+
+        {!erro && modelos.length > 0 && (
+          <section className="space-y-3 pt-6">
+            <div>
+              <h2 className="text-sm font-semibold text-[var(--text-title)]">Modelos</h2>
+              <p className="text-xs text-[var(--muted-foreground)]">Cada apresentação nova nasce de um modelo. Clique para editar textos, fotos e imagens.</p>
+            </div>
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+              {modelos.map((m, i) => (
+                <motion.div
+                  key={m.id}
+                  initial={{ opacity: 0, y: 14 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.5, delay: i * 0.05, ease: [0.2, 0.8, 0.2, 1] }}
+                  className="group relative overflow-hidden rounded-2xl border border-[var(--glass-border)] bg-[var(--glass-bg-soft)] p-4 backdrop-blur-xl transition duration-500 hover:-translate-y-0.5 hover:border-white/25"
+                >
+                  <Link href={`/apresentacoes/modelos/${m.id}`} className="absolute inset-0" aria-label={`Editar o modelo ${m.nome}`} />
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src="/g-cinza.svg" alt="" className="pointer-events-none absolute -right-3 -top-3 h-20 w-auto opacity-[.08] transition duration-500 group-hover:opacity-20" />
+                  <p className="ap-disp relative pr-10 text-lg leading-tight text-[var(--text-title)]">{m.nome}</p>
+                  <p className="relative mt-1 text-[11px] text-[var(--muted-foreground)]">{m.social ? "Com social media" : "Sem social media"} · editado em {quando(m.updated_at)}</p>
+                  <div className="relative mt-3 flex gap-1.5">
+                    <button type="button" className={iconBtn} title="Renomear e configurar" aria-label="Renomear e configurar" onClick={() => setModeloModal({ modelo: m })}>
+                      <Pencil size={13} />
+                    </button>
+                    <button type="button" className={iconBtn} title="Duplicar modelo" aria-label="Duplicar modelo" onClick={() => void duplicarModelo(m)}>
+                      <Copy size={13} />
+                    </button>
+                    {modelos.length > 1 && (
+                      <button type="button" className={`${iconBtn} hover:text-rose-400`} title="Excluir modelo" aria-label={`Excluir o modelo ${m.nome}`} onClick={() => setExcluirModelo(m)}>
+                        <Trash2 size={13} />
+                      </button>
+                    )}
+                  </div>
+                </motion.div>
+              ))}
+              <button
+                type="button"
+                onClick={() => setModeloModal({ modelo: null })}
+                className="flex min-h-[112px] items-center justify-center gap-2 rounded-2xl border border-dashed border-[var(--glass-border)] text-sm text-[var(--muted-foreground)] transition hover:border-white/35 hover:text-[var(--text-title)]"
+              >
+                <Plus size={16} /> Novo modelo
+              </button>
+            </div>
+          </section>
+        )}
       </div>
 
-      <FichaModal open={!!ficha} modo={ficha ?? "novo"} premissas={premissas} onClose={() => setFicha(null)} onSalvar={criar} />
+      <FichaModal open={!!ficha} modo={ficha ?? "novo"} premissas={premissas} modelos={modelos} onClose={() => setFicha(null)} onSalvar={criar} />
+      {modeloModal && <ModeloModal modelo={modeloModal.modelo} modelos={modelos} onClose={() => setModeloModal(null)} onSalvar={salvarModelo} />}
+      <ConfirmActionModal
+        open={!!excluirModelo}
+        title="Excluir modelo?"
+        description={`O modelo "${excluirModelo?.nome ?? ""}" será apagado. As apresentações já criadas a partir dele não mudam.`}
+        onCancel={() => setExcluirModelo(null)}
+        onConfirm={confirmarExclusaoModelo}
+      />
       <ConfirmActionModal
         open={!!excluir}
         title="Excluir apresentação?"
@@ -256,6 +343,83 @@ export function ApresentacoesLista() {
         onCancel={() => setExcluir(null)}
         onConfirm={confirmarExclusao}
       />
+    </div>
+  );
+}
+
+function ModeloModal({
+  modelo,
+  modelos,
+  onClose,
+  onSalvar,
+}: {
+  modelo: ApModelo | null;
+  modelos: ApModelo[];
+  onClose: () => void;
+  onSalvar: (nome: string, social: boolean, copiarDe: string | null) => Promise<void>;
+}) {
+  const [nome, setNome] = useState(modelo?.nome ?? "");
+  const [social, setSocial] = useState(modelo?.social ?? false);
+  const [copiarDe, setCopiarDe] = useState<string | null>(modelos[0]?.id ?? null);
+  const [salvando, setSalvando] = useState(false);
+  const input = "lc-form-control h-10 w-full rounded-xl px-3 text-sm";
+
+  async function salvar(e: React.FormEvent) {
+    e.preventDefault();
+    if (!nome.trim()) return toast.error("Dê um nome ao modelo.");
+    setSalvando(true);
+    try {
+      await onSalvar(nome.trim(), social, copiarDe);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Não foi possível salvar o modelo");
+    } finally {
+      setSalvando(false);
+    }
+  }
+
+  return (
+    <div className="lc-modal-backdrop fixed inset-0 z-[300] flex items-end justify-center sm:items-center sm:p-4" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+      <form onSubmit={salvar} className="lc-modal-panel w-full max-w-md rounded-t-2xl text-[var(--text-title)] sm:rounded-2xl">
+        <div className="flex items-center justify-between border-b border-[var(--border)] px-5 py-4">
+          <h2 className="text-base font-semibold">{modelo ? "Configurar modelo" : "Novo modelo"}</h2>
+          <button type="button" onClick={onClose} aria-label="Fechar" className="rounded-lg p-1.5 text-[var(--muted-foreground)] hover:bg-[var(--hover)]">
+            <X size={16} />
+          </button>
+        </div>
+        <div className="space-y-4 px-5 py-5">
+          <label className="block">
+            <span className="mb-1.5 block text-xs font-semibold">Nome</span>
+            <input className={input} value={nome} onChange={(e) => setNome(e.target.value)} placeholder="Ex.: Lançamentos com social media" autoFocus />
+          </label>
+          {!modelo && (
+            <label className="block">
+              <span className="mb-1.5 block text-xs font-semibold">Começar a partir de</span>
+              <select className={input} value={copiarDe ?? ""} onChange={(e) => setCopiarDe(e.target.value || null)}>
+                {modelos.map((m) => (
+                  <option key={m.id} value={m.id}>
+                    {m.nome}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+          <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-[var(--border)] px-3 py-2.5">
+            <input type="checkbox" className="mt-0.5 h-4 w-4 accent-[#22d07d]" checked={social} onChange={(e) => setSocial(e.target.checked)} />
+            <span>
+              <span className="block text-xs font-semibold">Inclui social media</span>
+              <span className="block text-[11px] leading-4 text-[var(--muted-foreground)]">Apresentações deste modelo já começam com o slide de social media e o serviço na proposta.</span>
+            </span>
+          </label>
+        </div>
+        <div className="flex justify-end gap-2 border-t border-[var(--border)] px-5 py-3.5">
+          <Button type="button" variant="outline" onClick={onClose}>
+            Cancelar
+          </Button>
+          <Button type="submit" loading={salvando}>
+            Salvar
+          </Button>
+        </div>
+      </form>
     </div>
   );
 }

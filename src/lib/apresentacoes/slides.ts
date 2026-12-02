@@ -12,6 +12,10 @@ export interface SlideDef {
   html: string;
   /** Slides do diagnóstico ao vivo (campos dentro do slide). */
   form?: boolean;
+  /** Espaço de imagens enviadas (ver MIDIA_MAX). */
+  midia?: string;
+  /** Só aparece quando a apresentação inclui social media. */
+  social?: boolean;
 }
 
 function attr(value: string): string {
@@ -33,6 +37,8 @@ const I = {
   comercial: svg('<path d="M4 5h16v10H8l-4 4z"/><path d="M8 9h8M8 12h5"/>'),
   criativo: svg('<rect x="4" y="4" width="16" height="16" rx="3"/><circle cx="9" cy="9" r="2"/><path d="M20 15l-5-5L5 20"/>'),
   landing: svg('<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M8 13h8M8 16h5"/>'),
+  social: svg('<rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M10.5 9.5l3.5 2.5-3.5 2.5z"/>'),
+  play: svg('<path d="M9 7l8 5-8 5z"/>'),
   ok: svg('<path d="M5 12l4 4 10-10"/>'),
   x: svg('<path d="M6 6l12 12M18 6L6 18"/>'),
   check: svg('<circle cx="12" cy="12" r="9"/><path d="M8 12l3 3 5-6"/>'),
@@ -94,6 +100,19 @@ export const TX: Record<string, string> = {
   "inc.4.1": "Página para lançamentos selecionados",
   "inc.4.2": "Formulário que qualifica",
   "inc.4.3": "Lead direto no CRM",
+  "svc.t5": "Social media",
+  "svc.s5": "Perfil ativo toda semana, com posts e vídeos que reforçam os lançamentos.",
+  "inc.h5": "Social media",
+  "inc.5.1": "8 posts por semana",
+  "inc.5.2": "3 vídeos com IA por semana",
+  "inc.5.3": "Calendário editorial mensal",
+  "soc.eb": "Social media",
+  "soc.t": "Um perfil que vende junto com o anúncio.",
+  "soc.b1": "8 posts por semana, planejados em calendário editorial",
+  "soc.b2": "3 vídeos com IA por semana para Reels e anúncios",
+  "soc.b3": "Conteúdo que reforça os lançamentos e aquece quem vê o anúncio",
+  "soc.c1": "8 posts por semana",
+  "soc.c2": "3 vídeos com IA",
   "inc.f": "Painel na plataforma Genesy · reunião semanal · WhatsApp direto com o time",
   "pla.t1": "Semana 1",
   "pla.s1": "Onboarding, CRM, pixel e scripts adaptados ao seu produto.",
@@ -178,10 +197,13 @@ export const SLIDES: SlideDef[] = [
     nome: "O que fazemos",
     html: `<div class="in">
       ${E("svc.eb", "O que fazemos", "eb", 0)}
-      ${E("svc.t", "Quatro frentes trabalhando para o mesmo número: venda.", "h2", 1)}
+      ${E("svc.t", "{frentes} frentes trabalhando para o mesmo número: venda.", "h2", 1)}
       <div class="arc">
-        ${["trafego", "comercial", "criativo", "landing"]
-          .map((ic, i) => `<div class="svc g" data-a data-r style="--d:${i + 2}"><div class="ico">${I[ic as keyof typeof I]}</div>${E(`svc.t${i + 1}`, TX[`svc.t${i + 1}`], "h3")}${E(`svc.s${i + 1}`, TX[`svc.s${i + 1}`])}</div>`)
+        ${["trafego", "comercial", "criativo", "landing", "social"]
+          .map(
+            (ic, i) =>
+              `<div class="svc g" data-a data-r${ic === "social" ? " data-social" : ""} style="--d:${i + 2}"><div class="ico">${I[ic as keyof typeof I]}</div>${E(`svc.t${i + 1}`, TX[`svc.t${i + 1}`], "h3")}${E(`svc.s${i + 1}`, TX[`svc.s${i + 1}`])}</div>`,
+          )
           .join("")}
       </div>
     </div>`,
@@ -251,6 +273,7 @@ export const SLIDES: SlideDef[] = [
   },
   {
     id: "criativos",
+    midia: "criativos",
     nome: "Criativos",
     html: `<div class="in"><div class="two">
       <div>
@@ -262,7 +285,7 @@ export const SLIDES: SlideDef[] = [
           ${E("cri.b3", "Um ângulo para cada público: morar, investir, morar fora")}
         </div>
       </div>
-      <div class="p3 deco" data-a style="--d:2"><div class="ads">
+      <div class="p3 deco" data-a style="--d:2"><div class="ads" data-midia="criativos">
         ${ad("linear-gradient(170deg,#1b2a36,#5f7d90 60%,#c9a98a)", "#0d1419", "JOÃO PESSOA · ALTIPLANO", "Seu apartamento a 4 minutos do mar", "2 e 3 quartos · 68 a 92 m²", "Entrada de R$ 29 mil")}
         ${ad("linear-gradient(170deg,#141b24,#3c5566 55%,#8fb6cf)", "#0a0f14", "RECIFE · BOA VIAGEM", "Invista onde o aluguel não para", "Studios de 28 m² com rooftop", "Parcelas de R$ 1.890")}
         ${ad("linear-gradient(170deg,#20242b,#6b6f78 55%,#d8c3a5)", "#101215", "FORTALEZA · MEIRELES", "Mora fora? Volte com a chave na mão", "3 suítes · vista para o mar", "Entrada em 36 meses")}
@@ -271,6 +294,7 @@ export const SLIDES: SlideDef[] = [
   },
   {
     id: "landing",
+    midia: "landing",
     nome: "Landing pages",
     html: `<div class="in"><div class="two">
       <div>
@@ -284,18 +308,44 @@ export const SLIDES: SlideDef[] = [
       </div>
       <div class="p3 deco" data-a style="--d:2"><div class="lpw">
         <div class="brw g"><div class="bar"><i></i><i></i><i></i><span>genesycompany.com/residencial-exemplo</span></div>
-          <div class="vp"><div class="pg">
+          <div class="vp" data-midia="landing-desk"><div class="pg">
             <div class="hero"><b>Residencial Exemplo</b><small>2 e 3 quartos a 4 minutos do mar</small><em>Quero a tabela</em></div>
             <div class="feat"><div><b>68 m²</b>a partir de</div><div><b>Rooftop</b>com piscina</div><div><b>2028</b>entrega</div></div>
             <div class="plant"></div>
             <div class="form"><i></i><i></i><i></i><em>Receber tabela no WhatsApp</em></div>
           </div></div>
         </div>
-        <div class="phone"><div class="vp"><div class="pg">
+        <div class="phone"><div class="vp" data-midia="landing-cel"><div class="pg">
           <div class="hero"><b>Residencial Exemplo</b><small>2 e 3 quartos a 4 minutos do mar</small><em>Quero a tabela</em></div>
           <div class="feat"><div><b>68 m²</b>a partir de</div><div><b>Rooftop</b>com piscina</div><div><b>2028</b>entrega</div></div>
           <div class="form"><i></i><i></i><em>Receber tabela</em></div>
         </div></div></div>
+      </div></div>
+    </div></div>`,
+  },
+  {
+    id: "social",
+    nome: "Social media",
+    midia: "social",
+    social: true,
+    html: `<div class="in"><div class="two">
+      <div>
+        ${E("soc.eb", TX["soc.eb"], "eb", 0)}
+        ${E("soc.t", TX["soc.t"], "h2", 1)}
+        <div class="bl" data-a style="--d:2">
+          ${E("soc.b1", TX["soc.b1"])}
+          ${E("soc.b2", TX["soc.b2"])}
+          ${E("soc.b3", TX["soc.b3"])}
+        </div>
+      </div>
+      <div class="p3 deco" data-a style="--d:2"><div class="soc">
+        <div class="sphone"><div class="sp-top"><span class="sp-av">${MONO}</span><div><b data-v="handle"></b><small>Perfil no Instagram</small></div></div>
+          <div class="sp-hl"><i></i><i></i><i></i><i></i></div>
+          <div class="sp-grid" data-midia="social"><i style="--t:0"></i><i style="--t:1"></i><i style="--t:2"></i><i style="--t:3"></i><i style="--t:4"></i><i style="--t:5"></i><i style="--t:6"></i><i style="--t:7"></i><i style="--t:8"></i></div>
+        </div>
+        <div class="schip g sc1">${I.criativo}${E("soc.c1", TX["soc.c1"])}</div>
+        <div class="schip g sc2">${I.play}${E("soc.c2", TX["soc.c2"])}</div>
+        <div class="sreel g"><span class="pl">${I.play}</span><i></i><i></i></div>
       </div></div>
     </div></div>`,
   },
@@ -440,10 +490,10 @@ export const SLIDES: SlideDef[] = [
       ${E("inc.eb", "O que está incluso", "eb", 0)}
       ${E("inc.t", "Tudo o que entra na operação.", "h2", 1)}
       <div class="inc">
-        ${[1, 2, 3, 4]
+        ${[1, 2, 3, 4, 5]
           .map(
             (n, i) =>
-              `<div class="g" data-a data-r style="--d:${i + 2}">${E(`inc.h${n}`, TX[`inc.h${n}`], "h3")}${[1, 2, 3]
+              `<div class="g" data-a data-r${n === 5 ? " data-social" : ""} style="--d:${i + 2}">${E(`inc.h${n}`, TX[`inc.h${n}`], "h3")}${[1, 2, 3]
                 .map((j) => `<div class="ck">${I.ok}${E(`inc.${n}.${j}`, TX[`inc.${n}.${j}`])}</div>`)
                 .join("")}</div>`,
           )

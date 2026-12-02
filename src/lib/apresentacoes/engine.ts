@@ -4,6 +4,7 @@
  * diagnóstico ao vivo e valores calculados.
  */
 import {
+  MIDIA_MAX,
   brl,
   calcularInvestimento,
   dataPorExtenso,
@@ -73,6 +74,8 @@ export class ApEngine {
     toast: HTMLElement;
     hideBtn: HTMLElement;
     revealBtn: HTMLElement;
+    mdCtl: HTMLElement;
+    mdBtns: HTMLElement;
     cur: HTMLElement;
     phCtl: HTMLElement;
     phAdd: HTMLElement;
@@ -88,7 +91,8 @@ export class ApEngine {
   private idleTimer = 0;
   private ro: ResizeObserver | null = null;
   private scale = 1;
-  private uploadTarget: "foto" | null = null;
+  private uploadTarget: { tipo: "foto" } | { tipo: "midia"; slot: string; indice?: number } | null = null;
+  private midiaPadrao = new Map<HTMLElement, string>();
   private off: (() => void)[] = [];
 
   constructor(root: HTMLElement, opts: EngineOpts) {
@@ -102,9 +106,14 @@ export class ApEngine {
 
   // ── API pública ──────────────────────────────────────────────────────────
   setDados(dados: ApDados) {
+    const curId = this.current().id;
     this.o.dados = dados;
+    this.el.wrap.classList.toggle("social", dados.social);
+    this.markHidden();
     this.recalc();
-    this.enterEffects(this.current());
+    const ord = this.order();
+    const k = ord.findIndex((s) => s.id === curId);
+    this.go(k >= 0 ? k : Math.min(this.idx, ord.length - 1), true);
   }
 
   setPremissas(p: ApPremissas) {
@@ -160,6 +169,12 @@ export class ApEngine {
           <label>Enquadrar <input type="range" min="0" max="100" data-ph="pos"></label>
           <button class="btn-g danger" data-act="ph-del">Remover</button>
         </span>
+        <span class="md-ctl" hidden>
+          <span class="sep"></span>
+          <strong class="md-lbl">Imagens</strong>
+          <span class="md-btns"></span>
+          <button class="btn-g danger" data-act="md-del">Remover imagens</button>
+        </span>
         <span class="sep"></span>
         <button class="btn-g" data-act="reveal" hidden title="Os cards começam apagados e aparecem quando você passa o mouse ou aperta a seta">Cards um a um</button>
         <button class="btn-g" data-act="hide-slide">Ocultar slide</button>
@@ -196,6 +211,8 @@ export class ApEngine {
       toast: q(".toast"),
       hideBtn: q('[data-act="hide-slide"]'),
       revealBtn: q('[data-act="reveal"]'),
+      mdCtl: q(".md-ctl"),
+      mdBtns: q(".md-btns"),
       cur: q(".cur"),
       phCtl: q(".ph-ctl"),
       phAdd: q('[data-act="ph-add"]'),
@@ -209,6 +226,9 @@ export class ApEngine {
 
     this.el.canvas.querySelectorAll<HTMLElement>(".ed").forEach((ed) => this.applyEd(ed));
     SLIDES.forEach((s) => this.applyFoto(s.id));
+    this.el.canvas.querySelectorAll<HTMLElement>("[data-midia]").forEach((box) => this.midiaPadrao.set(box, box.innerHTML));
+    this.el.wrap.classList.toggle("social", this.o.dados.social);
+    this.applyMidias();
     this.syncDiagInputs();
     this.bind();
   }
@@ -389,24 +409,41 @@ export class ApEngine {
 
     // Fotos
     on(this.el.file, "change", async () => {
-      const f = this.el.file.files?.[0];
+      const arquivos = Array.from(this.el.file.files ?? []);
       this.el.file.value = "";
-      if (!f || this.uploadTarget !== "foto") return;
+      const alvo = this.uploadTarget;
+      if (!arquivos.length || !alvo) return;
       const id = this.current().id;
       try {
-        this.toast("Enviando foto…");
-        const blob = await shrink(f, 2200, 0.86);
-        const src = await this.o.onUpload(blob, f.name.replace(/\.[a-z0-9]+$/i, "") + ".jpg");
-        const safe = urlSegura(src);
-        if (!safe) throw new Error("Endereço de imagem inválido");
-        const atual = this.o.edicoes.fotos[id];
-        this.o.edicoes.fotos[id] = { src: safe, lado: atual?.lado ?? "r", fade: atual?.fade ?? 45, pos: atual?.pos ?? 50 };
-        this.applyFoto(id);
+        if (alvo.tipo === "foto") {
+          this.toast("Enviando foto…");
+          const f = arquivos[0];
+          const src = await this.enviar(f, 2200);
+          const atual = this.o.edicoes.fotos[id];
+          this.o.edicoes.fotos[id] = { src, lado: atual?.lado ?? "r", fade: atual?.fade ?? 45, pos: atual?.pos ?? 50 };
+          this.applyFoto(id);
+          this.toast("Foto adicionada");
+        } else {
+          const max = MIDIA_MAX[alvo.slot] ?? 1;
+          const lista = arquivos.slice(0, alvo.indice === undefined ? max : 1);
+          this.toast(lista.length > 1 ? `Enviando ${lista.length} imagens…` : "Enviando imagem…");
+          const urls: string[] = [];
+          for (const f of lista) urls.push(await this.enviar(f, alvo.slot === "landing" ? 0 : 1800));
+          if (alvo.indice === undefined) {
+            this.o.edicoes.midias[alvo.slot] = urls;
+          } else {
+            const atual = [...(this.o.edicoes.midias[alvo.slot] ?? [])];
+            if (alvo.indice > atual.length) atual.length = alvo.indice;
+            atual[alvo.indice] = urls[0];
+            this.o.edicoes.midias[alvo.slot] = Array.from(atual, (u) => u ?? urls[0]);
+          }
+          this.applyMidias();
+          this.toast(urls.length > 1 ? "Imagens adicionadas" : "Imagem adicionada");
+        }
         this.syncStool();
         this.o.onChange("edicoes");
-        this.toast("Foto adicionada");
       } catch (err) {
-        this.toast(err instanceof Error ? err.message : "Não foi possível enviar a foto");
+        this.toast(err instanceof Error ? err.message : "Não foi possível enviar a imagem");
       }
     });
     const phRange = (k: "fade" | "pos", input: HTMLInputElement) => {
@@ -505,9 +542,28 @@ export class ApEngine {
         break;
       }
       case "ph-add":
-        this.uploadTarget = "foto";
+        this.uploadTarget = { tipo: "foto" };
+        this.el.file.multiple = false;
         this.el.file.click();
         break;
+      case "md-up": {
+        const slot = SLIDES.find((x) => x.id === id)?.midia;
+        if (!slot) break;
+        const indice = b.dataset.i === undefined ? undefined : Number(b.dataset.i);
+        this.uploadTarget = { tipo: "midia", slot, indice };
+        this.el.file.multiple = indice === undefined && (MIDIA_MAX[slot] ?? 1) > 1;
+        this.el.file.click();
+        break;
+      }
+      case "md-del": {
+        const slot = SLIDES.find((x) => x.id === id)?.midia;
+        if (!slot) break;
+        delete this.o.edicoes.midias[slot];
+        this.applyMidias();
+        this.syncStool();
+        this.o.onChange("edicoes");
+        break;
+      }
       case "ph-side": {
         const foto = this.o.edicoes.fotos[id];
         if (foto && v) {
@@ -531,7 +587,7 @@ export class ApEngine {
 
   // ── Navegação ────────────────────────────────────────────────────────────
   private order() {
-    return SLIDES.filter((s) => this.editing || !this.o.edicoes.ocultos.includes(s.id));
+    return SLIDES.filter((s) => this.editing || (!this.o.edicoes.ocultos.includes(s.id) && (!s.social || this.o.dados.social)));
   }
 
   private current() {
@@ -622,7 +678,51 @@ export class ApEngine {
 
   private markHidden() {
     this.el.canvas.querySelectorAll<HTMLElement>(".sl").forEach((sl) => {
-      sl.classList.toggle("hid-mark", this.editing && this.o.edicoes.ocultos.includes(sl.dataset.id as string));
+      const id = sl.dataset.id as string;
+      const soSocial = !!SLIDES.find((x) => x.id === id)?.social && !this.o.dados.social;
+      sl.classList.toggle("hid-mark", this.editing && this.o.edicoes.ocultos.includes(id));
+      sl.classList.toggle("soc-mark", this.editing && soSocial && !this.o.edicoes.ocultos.includes(id));
+    });
+  }
+
+  private async enviar(f: File, max: number) {
+    const blob = max ? await shrink(f, max, 0.86) : await shrinkLargura(f, 1400, 0.85);
+    const src = await this.o.onUpload(blob, f.name.replace(/\.[a-z0-9]+$/i, "") + ".jpg");
+    const safe = urlSegura(src);
+    if (!safe) throw new Error("Endereço de imagem inválido");
+    return safe;
+  }
+
+  /** Coloca as imagens enviadas nos espaços dos slides (ou volta ao exemplo). */
+  private applyMidias() {
+    const m = this.o.edicoes.midias;
+    const img = (u: string, cls = "") => `<img class="${cls}" src="${esc(u)}" alt="" draggable="false">`;
+    this.midiaPadrao.forEach((padrao, box) => {
+      const slot = box.dataset.midia as string;
+      let html: string | null = null;
+      if (slot === "criativos" && m.criativos?.length) {
+        html = m.criativos.map((u) => `<div class="ad ad-img">${img(u)}</div>`).join("");
+      } else if (slot === "landing-desk" && m.landing?.[0]) {
+        html = img(m.landing[0], "lpimg");
+      } else if (slot === "landing-cel" && (m.landing?.[1] || m.landing?.[0])) {
+        html = img((m.landing[1] || m.landing[0]) as string, "lpimg");
+      } else if (slot === "social" && m.social?.length) {
+        html = Array.from({ length: 9 }, (_, i) => (m.social[i] ? `<i class="tem" style="--t:${i}">${img(m.social[i])}</i>` : `<i style="--t:${i}"></i>`)).join("");
+      }
+      box.innerHTML = html ?? padrao;
+      box.classList.toggle("com-midia", html !== null);
+      box.closest(".sl")?.classList.toggle(`midia-${slot}`, html !== null);
+      box.querySelectorAll<HTMLImageElement>("img.lpimg").forEach((im) => {
+        const ajustar = () => {
+          const vh = box.clientHeight;
+          const h = im.clientHeight;
+          const fim = Math.max(0, h - vh);
+          im.style.setProperty("--fim", `${-fim}px`);
+          im.style.setProperty("--dur", `${Math.max(8, Math.min(40, fim / 80))}s`);
+        };
+        if (im.complete) ajustar();
+        else im.addEventListener("load", ajustar, { once: true });
+      });
     });
   }
 
@@ -704,6 +804,16 @@ export class ApEngine {
       this.el.phPos.value = String(f.pos);
       this.el.phCtl.querySelectorAll<HTMLElement>('[data-act="ph-side"]').forEach((b) => b.classList.toggle("on", b.dataset.v === f.lado));
     }
+    const slot = SLIDES.find((x) => x.id === id)?.midia;
+    this.el.mdCtl.hidden = !slot;
+    if (slot) {
+      const n = this.o.edicoes.midias[slot]?.length ?? 0;
+      this.el.mdBtns.innerHTML =
+        slot === "landing"
+          ? `<button class="btn-g" data-act="md-up" data-i="0">Página no computador</button><button class="btn-g" data-act="md-up" data-i="1">Página no celular</button>`
+          : `<button class="btn-g" data-act="md-up">${slot === "criativos" ? `Enviar criativos (até ${MIDIA_MAX[slot]})` : `Enviar posts (até ${MIDIA_MAX[slot]})`}</button>`;
+      (this.el.mdCtl.querySelector('[data-act="md-del"]') as HTMLElement).hidden = n === 0;
+    }
     const temCards = !!this.slideEl(id)?.querySelector("[data-r]");
     this.el.revealBtn.hidden = !temCards;
     const umAUm = this.o.edicoes.revelar.includes(id);
@@ -763,6 +873,8 @@ export class ApEngine {
       const src = d.logo ? urlSegura(d.logo) : null;
       logoBox.innerHTML = src ? `<img src="${esc(src)}" alt="">` : `<span class="cli">${esc(d.cliente || "Cliente")}</span>`;
     }
+
+    this.setV("handle", this.vals.handle ?? "");
 
     // Diagnóstico de tráfego
     this.setV("qual", this.o.diag.qualificados === null ? "—" : String(this.o.diag.qualificados));
@@ -907,6 +1019,18 @@ async function shrink(file: File, max: number, quality: number): Promise<Blob> {
   if (!/^image\/(jpeg|png|webp)$/.test(file.type)) return file;
   const bmp = await createImageBitmap(file);
   const s = Math.min(1, max / Math.max(bmp.width, bmp.height));
+  const c = document.createElement("canvas");
+  c.width = Math.round(bmp.width * s);
+  c.height = Math.round(bmp.height * s);
+  (c.getContext("2d") as CanvasRenderingContext2D).drawImage(bmp, 0, 0, c.width, c.height);
+  return new Promise((resolve) => c.toBlob((b) => resolve(b ?? file), "image/jpeg", quality));
+}
+
+/** Reduz pela largura (para imagens compridas, como a landing page inteira). */
+async function shrinkLargura(file: File, largura: number, quality: number): Promise<Blob> {
+  if (!/^image\/(jpeg|png|webp)$/.test(file.type)) return file;
+  const bmp = await createImageBitmap(file);
+  const s = Math.min(1, largura / bmp.width, 16000 / bmp.height);
   const c = document.createElement("canvas");
   c.width = Math.round(bmp.width * s);
   c.height = Math.round(bmp.height * s);

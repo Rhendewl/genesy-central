@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { EDICOES_MODELO_PADRAO, normalizarDados, normalizarDiag, normalizarEdicoes } from "@/lib/apresentacoes/calc";
-import { AP_COLUNAS, carregarModelo, erro, linhaParaApresentacao, requireApresentacoesAdmin } from "@/lib/apresentacoes/server";
+import { AP_COLUNAS, carregarPremissas, erro, linhaParaApresentacao, requireApresentacoesAdmin } from "@/lib/apresentacoes/server";
 
 export const dynamic = "force-dynamic";
 
@@ -15,8 +15,7 @@ export async function GET(_req: NextRequest, { params }: Ctx) {
   const { data, error } = await auth.db.from("apresentacoes").select(AP_COLUNAS).eq("owner_id", auth.ownerId).eq("id", params.id).maybeSingle();
   if (error) return erro(error.message);
   if (!data) return erro("Apresentação não encontrada", 404);
-  const modelo = await carregarModelo(auth.db, auth.ownerId);
-  return NextResponse.json({ apresentacao: linhaParaApresentacao(data), premissas: modelo.premissas });
+  return NextResponse.json({ apresentacao: linhaParaApresentacao(data), premissas: await carregarPremissas(auth.db, auth.ownerId) });
 }
 
 /** Atualiza só as partes enviadas: dados, diag e/ou edicoes. */
