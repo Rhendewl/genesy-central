@@ -42,7 +42,7 @@ const I = {
 };
 
 const LOGO = '<svg class="logo" viewBox="0 0 950.66 213.26" aria-label="Genesy"><use href="#ap-logo"/></svg>';
-const MONO = '<svg viewBox="-6 0 160 214" aria-hidden="true"><use href="#ap-mono"/></svg>';
+const MONO = '<svg viewBox="0 0 697 734.29" aria-hidden="true"><use href="#ap-mono"/></svg>';
 
 const city = (hue: string) => `<svg class="city" viewBox="0 0 290 220" preserveAspectRatio="none" aria-hidden="true">
   <g fill="${hue}"><rect x="10" y="90" width="44" height="130"/><rect x="62" y="40" width="56" height="180"/><rect x="126" y="70" width="40" height="150"/><rect x="172" y="20" width="62" height="200"/><rect x="240" y="100" width="44" height="120"/></g>

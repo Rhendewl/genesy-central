@@ -13,7 +13,7 @@ import type { ApDados, ApModelo, ApPremissas, Apresentacao } from "@/lib/apresen
 import { apApi } from "./api";
 import { FichaModal, type FichaModo } from "./FichaModal";
 
-const COR = { crit: "#e5806f", warn: "#d8b46a", ok: "#8fc9a9", none: "var(--muted-foreground)" } as const;
+const COR = { crit: "#ff4d4f", warn: "#ffb020", ok: "#22d07d", none: "var(--muted-foreground)" } as const;
 
 function quando(iso: string) {
   const d = new Date(iso);
