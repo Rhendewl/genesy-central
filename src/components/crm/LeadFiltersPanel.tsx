@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { Filter, X } from "lucide-react";
 import { useUsers } from "@/hooks/useUsers";
 import { useTags } from "@/hooks/useTags";
@@ -36,6 +37,10 @@ export function LeadFiltersPanel({ leads, pipelineId, filters, onChange }: LeadF
   const [open, setOpen] = useState(false);
   const panelId = useId();
   const rootRef = useRef<HTMLDivElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
+  // O painel vai para o <body>: dentro do .module-shell-bg (que já tem blur) o
+  // navegador não desfoca o que está atrás, e o vidro ficava transparente.
+  const [position, setPosition] = useState<{ top: number; right: number } | null>(null);
   const { profiles } = useUsers();
   const { origins } = useLeadOrigins();
   const { tags } = useTags("crm", pipelineId);
@@ -44,7 +49,7 @@ export function LeadFiltersPanel({ leads, pipelineId, filters, onChange }: LeadF
   useEffect(() => {
     if (!open) return;
     const close = (event: MouseEvent | KeyboardEvent) => {
-      if (event instanceof KeyboardEvent ? event.key === "Escape" : !rootRef.current?.contains(event.target as Node)) setOpen(false);
+      if (event instanceof KeyboardEvent ? event.key === "Escape" : !rootRef.current?.contains(event.target as Node) && !panelRef.current?.contains(event.target as Node)) setOpen(false);
     };
     document.addEventListener("mousedown", close);
     document.addEventListener("keydown", close);
@@ -84,6 +89,18 @@ export function LeadFiltersPanel({ leads, pipelineId, filters, onChange }: LeadF
     onChange({ ...filters, [key]: selected.includes(value) ? selected.filter(item => item !== value) : [...selected, value] });
   }
 
+  useLayoutEffect(() => {
+    if (!open) return;
+    const place = () => {
+      const rect = rootRef.current?.getBoundingClientRect();
+      if (rect) setPosition({ top: rect.bottom + 8, right: Math.max(8, window.innerWidth - rect.right) });
+    };
+    place();
+    window.addEventListener("resize", place);
+    window.addEventListener("scroll", place, true);
+    return () => { window.removeEventListener("resize", place); window.removeEventListener("scroll", place, true); };
+  }, [open]);
+
   // Campanha/formulário/etiqueta só aparecem quando algum lead da pipeline tem esse dado.
   const visibleSections = SECTIONS.filter(({ key }) =>
     key === "perfis" || key === "responsaveis" || options[key].some(option => option.value !== NONE) || filters[key].length > 0);
@@ -101,12 +118,14 @@ export function LeadFiltersPanel({ leads, pipelineId, filters, onChange }: LeadF
         <span className="hidden sm:inline">Filtros</span>
         {active > 0 && <span className="grid h-5 min-w-5 place-items-center rounded-full bg-sky-500 px-1 text-[10px] font-bold text-white" aria-label={`${active} filtros ativos`}>{active}</span>}
       </button>
-      {open && (
+      {open && position && createPortal(
         <div
+          ref={panelRef}
           id={panelId}
           role="dialog"
           aria-label="Filtros de leads"
-          className="lc-glass-popover absolute right-0 top-full z-40 mt-2 max-h-[70vh] w-[min(92vw,380px)] overflow-y-auto rounded-2xl p-4"
+          className="lc-glass-popover fixed z-[60] max-h-[70vh] w-[min(92vw,380px)] overflow-y-auto rounded-2xl p-4"
+          style={{ top: position.top, right: position.right }}
         >
           <div className="mb-3 flex items-center justify-between gap-2">
             <h3 className="text-sm font-semibold text-[var(--text-title)]">Filtrar leads</h3>
@@ -139,7 +158,8 @@ export function LeadFiltersPanel({ leads, pipelineId, filters, onChange }: LeadF
               </fieldset>
             ))}
           </div>
-        </div>
+        </div>,
+        document.body,
       )}
     </div>
   );
