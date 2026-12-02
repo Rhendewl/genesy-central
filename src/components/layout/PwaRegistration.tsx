@@ -2,15 +2,15 @@
 
 import { useEffect } from "react";
 import { usePathname } from "next/navigation";
-import { useIsMembrosSurface } from "@/components/membros/useIsMembrosSurface";
+import { useIsStandaloneSurface } from "@/components/layout/useIsStandaloneSurface";
 
 const PUSH_REFRESH_THROTTLE_MS = 5 * 60_000;
 const APP_VERSION_KEY = "genesy-pwa-version";
 
 export function PwaRegistration() {
   const pathname = usePathname();
-  const isMembros = useIsMembrosSurface();
-  const isPublicPage = isMembros || ["/simular/", "/form/", "/agendar/", "/analise-comercial/", "/coleta/"].some((prefix) => pathname?.startsWith(prefix));
+  const isStandalone = useIsStandaloneSurface();
+  const isPublicPage = isStandalone || ["/simular/", "/form/", "/agendar/", "/analise-comercial/", "/coleta/"].some((prefix) => pathname?.startsWith(prefix));
 
   useEffect(() => {
     if (isPublicPage) return;

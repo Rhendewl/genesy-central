@@ -35,6 +35,7 @@ export const LeadSource = {
   INDICACAO:         "indicacao",
   EMAIL_MARKETING:   "email_marketing",
   EVENTO:            "evento",
+  AO_VIVO:           "ao_vivo",
 } as const;
 
 export type LeadSourceValue = typeof LeadSource[keyof typeof LeadSource];
@@ -51,6 +52,7 @@ const ACTION_SOURCE_MAP: Partial<Record<string, ActionSource>> = {
   [LeadSource.INDICACAO]:         "other",
   [LeadSource.EMAIL_MARKETING]:   "email",
   [LeadSource.EVENTO]:            "other",
+  [LeadSource.AO_VIVO]:           "website",
 };
 
 /** Derives the platform-agnostic ActionSource from a lead's origin string. */

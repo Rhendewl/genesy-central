@@ -1,0 +1,90 @@
+// Leitura da página pública (aovivo.genesycompany.com). Sem login: o acesso à
+// sala é pelo token pessoal da inscrição.
+import { createAdminSupabaseClient } from "@/lib/supabase-admin";
+import { estadoAcesso } from "./agenda";
+import { EVENTO_COLUNAS, linhaParaEvento, type AvDb } from "./server";
+import type { AoVivoEvento, AoVivoSessao, EstadoAcesso } from "./types";
+
+/** O que a página pública pode ver do evento (sem CRM nem dados internos). */
+export interface EventoPublico {
+  slug: string;
+  titulo: string;
+  descricao: string;
+  apresentador_nome: string;
+  video_url: string;
+  video_duracao_seg: number;
+  tema_padrao: "claro" | "escuro";
+  selo: string;
+}
+
+export function eventoPublico(e: AoVivoEvento): EventoPublico {
+  return {
+    slug: e.slug,
+    titulo: e.titulo,
+    descricao: e.descricao,
+    apresentador_nome: e.apresentador_nome,
+    video_url: e.video_url,
+    video_duracao_seg: e.video_duracao_seg,
+    tema_padrao: e.tema_padrao,
+    selo: e.selo,
+  };
+}
+
+export async function eventoPorSlug(db: AvDb, slug: string, exigirPublicado = true): Promise<(AoVivoEvento & { owner_id: string }) | null> {
+  const { data } = await db.from("aovivo_eventos").select(`${EVENTO_COLUNAS}, owner_id`).eq("slug", slug).maybeSingle();
+  if (!data) return null;
+  if (exigirPublicado && data.publicado !== true) return null;
+  return { ...linhaParaEvento(data), owner_id: String(data.owner_id) };
+}
+
+export interface Inscricao {
+  id: string;
+  evento_id: string;
+  sessao_id: string;
+  nome: string;
+  entrou_em: string | null;
+  ultimo_ping: string | null;
+}
+
+export interface ContextoSala {
+  db: AvDb;
+  inscricao: Inscricao;
+  sessao: AoVivoSessao;
+  evento: AoVivoEvento & { owner_id: string };
+  estado: EstadoAcesso;
+  agoraMs: number;
+}
+
+export async function carregarPorToken(token: string): Promise<ContextoSala | null> {
+  if (!token || token.length < 16 || token.length > 64) return null;
+  const db = createAdminSupabaseClient();
+  const { data: ins } = await db
+    .from("aovivo_inscricoes")
+    .select("id, evento_id, sessao_id, nome, entrou_em, ultimo_ping")
+    .eq("token", token)
+    .maybeSingle();
+  if (!ins) return null;
+  const [{ data: sessao }, { data: ev }] = await Promise.all([
+    db.from("aovivo_sessoes").select("id, evento_id, inicio, fim").eq("id", ins.sessao_id).maybeSingle(),
+    db.from("aovivo_eventos").select(`${EVENTO_COLUNAS}, owner_id`).eq("id", ins.evento_id).maybeSingle(),
+  ]);
+  if (!sessao || !ev) return null;
+  const evento = { ...linhaParaEvento(ev), owner_id: String(ev.owner_id) };
+  const agoraMs = Date.now();
+  const estado = estadoAcesso({
+    inicioMs: Date.parse(sessao.inicio),
+    fimMs: Date.parse(sessao.fim),
+    agoraMs,
+    toleranciaMin: evento.tolerancia_min,
+    jaEntrou: Boolean(ins.entrou_em),
+  });
+  return { db, inscricao: ins as Inscricao, sessao: sessao as AoVivoSessao, evento, estado, agoraMs };
+}
+
+/** "Mariana Souza" → "Mariana S." */
+export function nomeCurto(nome: string): string {
+  const partes = nome.trim().split(/\s+/).filter(Boolean);
+  if (!partes.length) return "Participante";
+  const primeiro = partes[0].slice(0, 24);
+  return partes.length > 1 ? `${primeiro} ${partes[partes.length - 1][0].toUpperCase()}.` : primeiro;
+}
