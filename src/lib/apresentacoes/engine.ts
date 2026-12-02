@@ -1052,7 +1052,18 @@ export class ApEngine {
 
     // Vendas na mesa
     this.setV("perda-ano", r.perdaMes === null ? "—" : brl(r.perdaMes * 12));
-    this.setV("vendas-extras", r.vendasExtras === null ? "—" : `+${fmtNum(r.vendasExtras, 1)}`);
+    // Menos de 1 venda a mais por mês aparece somada em 12 meses (número inteiro).
+    const extras = r.vendasExtras;
+    const porMes = extras !== null && extras >= 1;
+    this.setV("vendas-extras-rot", porMes ? "Vendas a mais por mês com a operação ajustada" : "Vendas a mais em 12 meses com a operação ajustada");
+    this.setV(
+      "vendas-extras",
+      extras === null || extras <= 0
+        ? "—"
+        : porMes
+          ? `+${fmtNum(extras, 1)} ${extras < 1.95 ? "venda" : "vendas"}`
+          : `+${Math.max(1, Math.round(extras * 12))} ${Math.max(1, Math.round(extras * 12)) === 1 ? "venda" : "vendas"}`,
+    );
     this.setV("vgv-atual", din(r.vgvAtual));
     this.setV("vgv-pot", din(r.vgvPotencial));
     const maxH = 380;
