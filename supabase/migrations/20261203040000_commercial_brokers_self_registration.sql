@@ -11,3 +11,5 @@ COMMENT ON COLUMN public.commercial_brokers.email IS
   'Opcional. Sem e-mail, o corretor responde pelo link, mas não recebe os envios automáticos.';
 COMMENT ON COLUMN public.commercial_brokers.self_registered IS
   'true quando o corretor se identificou digitando o nome no formulário público.';
+
+NOTIFY pgrst, 'reload schema';
