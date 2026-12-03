@@ -1,18 +1,18 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { CalendarPlus, ChevronDown, Clock, Trash2, Users } from "lucide-react";
 import { toast } from "sonner";
 import { partesLocais, rotuloSessao } from "@/lib/aovivo/agenda";
 import { aoVivoApi, duracaoTexto, situacaoSessao, type SessaoNumeros } from "./api";
+import { Calendario } from "./Calendario";
 import { Roda } from "./Roda";
 import { Bloco } from "./ui";
 
 const HORAS = Array.from({ length: 24 }, (_, i) => String(i).padStart(2, "0"));
 const MINUTOS = Array.from({ length: 12 }, (_, i) => String(i * 5).padStart(2, "0"));
 const DURACOES = Array.from({ length: 17 }, (_, i) => 10 + i * 5); // 10 min a 1h30
-const SEMANA = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
 
 function primeiraMaiuscula(t: string) {
   return t.charAt(0).toUpperCase() + t.slice(1);
@@ -30,14 +30,12 @@ function somarMinutos(hora: string, minutos: number) {
   return `${String(Math.floor(total / 60) % 24).padStart(2, "0")}:${String(total % 60).padStart(2, "0")}`;
 }
 
-/** Próximos 21 dias (Fortaleza), para escolher o dia num toque. */
-function proximosDias() {
-  const hoje = partesLocais(new Date()).data;
-  return Array.from({ length: 21 }, (_, i) => {
-    const d = new Date(Date.parse(`${hoje}T12:00:00-03:00`) + i * 86400_000);
-    const data = partesLocais(d).data;
-    return { data, topo: i === 0 ? "Hoje" : i === 1 ? "Amanhã" : SEMANA[new Date(`${data}T12:00:00Z`).getUTCDay()], dia: data.slice(8, 10), mes: data.slice(5, 7) };
-  });
+const MESES_CURTOS = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
+const SEMANA_LONGA = ["Domingo", "Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado"];
+
+function dataPorExtenso(data: string) {
+  const d = new Date(`${data}T12:00:00Z`);
+  return `${SEMANA_LONGA[d.getUTCDay()]}, ${Number(data.slice(8, 10))} de ${MESES_CURTOS[Number(data.slice(5, 7)) - 1]}`;
 }
 
 interface Rascunho {
@@ -54,59 +52,36 @@ function duracaoPadrao(duracaoSeg: number) {
 
 function Editor({ inicial, salvando, onSalvar, onCancelar }: { inicial: Rascunho; salvando: boolean; onSalvar: (r: Rascunho) => void; onCancelar: () => void }) {
   const [r, setR] = useState(inicial);
-  const dias = useMemo(proximosDias, []);
   const termino = somarMinutos(`${r.hora}:${r.minuto}`, r.duracao);
-  const diaForaDaLista = !dias.some((d) => d.data === r.data);
 
   return (
     <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: "auto" }} exit={{ opacity: 0, height: 0 }} className="overflow-hidden">
       <div className="space-y-5 rounded-2xl border border-[var(--border)] bg-[var(--hover)] p-4">
-        <div>
-          <p className="mb-2 text-xs font-medium text-[var(--muted-foreground)]">Dia</p>
-          <div className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1">
-            {diaForaDaLista && (
-              <span className="flex w-14 shrink-0 flex-col items-center rounded-xl border border-[var(--text-title)] bg-[var(--hover)] py-2 text-[var(--text-title)]">
-                <span className="text-[10px]">Data</span>
-                <span className="text-base font-semibold tabular-nums">{r.data.slice(8, 10)}</span>
-                <span className="text-[10px] opacity-70">{r.data.slice(5, 7)}</span>
-              </span>
-            )}
-            {dias.map((d) => {
-              const ativo = d.data === r.data;
-              return (
-                <button
-                  key={d.data}
-                  type="button"
-                  onClick={() => setR({ ...r, data: d.data })}
-                  className="flex w-14 shrink-0 flex-col items-center rounded-xl border py-2 transition"
-                  style={{ borderColor: ativo ? "var(--text-title)" : "var(--border)", background: ativo ? "var(--hover)" : "transparent", color: ativo ? "var(--text-title)" : "var(--muted-foreground)" }}
-                >
-                  <span className="text-[10px]">{d.topo}</span>
-                  <span className="text-base font-semibold tabular-nums">{d.dia}</span>
-                  <span className="text-[10px] opacity-70">{d.mes}</span>
-                </button>
-              );
-            })}
-          </div>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-6">
+        <div className="flex flex-wrap items-start gap-x-8 gap-y-5">
           <div>
-            <p className="mb-2 text-xs font-medium text-[var(--muted-foreground)]">Começa às</p>
-            <div className="flex items-center gap-1">
-              <Roda rotulo="Hora de início" itens={HORAS} valor={r.hora} onChange={(hora) => setR({ ...r, hora })} />
-              <span className="text-xl font-semibold text-[var(--text-title)]">:</span>
-              <Roda rotulo="Minuto de início" itens={MINUTOS} valor={MINUTOS.includes(r.minuto) ? r.minuto : "00"} onChange={(minuto) => setR({ ...r, minuto })} />
+            <p className="mb-2 text-xs font-medium text-[var(--muted-foreground)]">Dia</p>
+            <Calendario valor={r.data} onChange={(data) => setR({ ...r, data })} />
+          </div>
+          <div className="flex flex-wrap items-start gap-6">
+            <div>
+              <p className="mb-2 text-xs font-medium text-[var(--muted-foreground)]">Começa às</p>
+              <div className="flex items-center gap-1">
+                <Roda rotulo="Hora de início" itens={HORAS} valor={r.hora} onChange={(hora) => setR({ ...r, hora })} />
+                <span className="text-xl font-semibold text-[var(--text-title)]">:</span>
+                <Roda rotulo="Minuto de início" itens={MINUTOS} valor={MINUTOS.includes(r.minuto) ? r.minuto : "00"} onChange={(minuto) => setR({ ...r, minuto })} />
+              </div>
+            </div>
+            <div>
+              <p className="mb-2 text-xs font-medium text-[var(--muted-foreground)]">Duração</p>
+              <Roda rotulo="Duração" itens={DURACOES} valor={r.duracao} onChange={(duracao) => setR({ ...r, duracao })} formatar={rotuloDuracao} largura={96} />
             </div>
           </div>
-          <div>
-            <p className="mb-2 text-xs font-medium text-[var(--muted-foreground)]">Duração</p>
-            <Roda rotulo="Duração" itens={DURACOES} valor={r.duracao} onChange={(duracao) => setR({ ...r, duracao })} formatar={rotuloDuracao} largura={96} />
-          </div>
-          <div className="flex flex-col gap-1">
-            <p className="text-xs text-[var(--muted-foreground)]">Termina por volta de</p>
-            <p className="text-3xl font-bold tabular-nums tracking-tight text-[var(--text-title)]">{termino}</p>
-          </div>
+        </div>
+        <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 rounded-xl bg-[var(--hover)] px-4 py-3">
+          <span className="text-xs text-[var(--muted-foreground)]">{dataPorExtenso(r.data)}, das</span>
+          <span className="text-lg font-semibold tabular-nums text-[var(--text-title)]">
+            {r.hora}:{r.minuto} às {termino}
+          </span>
         </div>
 
         <div className="flex justify-end gap-2">

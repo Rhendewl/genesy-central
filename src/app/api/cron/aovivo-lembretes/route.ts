@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { createAdminSupabaseClient } from "@/lib/supabase-admin";
+import { createAdminSupabaseClientSemCache } from "@/lib/supabase-admin";
 import { enviarLembretesAoVivo } from "@/lib/aovivo/lembretes";
 
 export const dynamic = "force-dynamic";
@@ -10,7 +10,7 @@ async function handle(request: NextRequest) {
   const received = request.headers.get("authorization")?.replace(/^Bearer\s+/i, "") ?? request.headers.get("x-cron-secret");
   if (!expected || received !== expected) return NextResponse.json({ error: "Não autorizado" }, { status: 401 });
   try {
-    return NextResponse.json(await enviarLembretesAoVivo(createAdminSupabaseClient()));
+    return NextResponse.json(await enviarLembretesAoVivo(createAdminSupabaseClientSemCache()));
   } catch (error) {
     return NextResponse.json({ error: error instanceof Error ? error.message : "Falha desconhecida" }, { status: 500 });
   }

@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { createAdminSupabaseClient } from "@/lib/supabase-admin";
+import { createAdminSupabaseClientSemCache } from "@/lib/supabase-admin";
 import { rotuloSessao } from "@/lib/aovivo/agenda";
 import { enviarParaCrm, novoToken, proximaSessao, telefoneNormalizado } from "@/lib/aovivo/server";
 import { eventoPorSlug } from "@/lib/aovivo/publico";
@@ -21,7 +21,7 @@ function variacoes(tel: string): string[] {
  * Quem já assistiu a uma sessão deste evento não entra de novo.
  */
 export async function POST(req: NextRequest, { params }: { params: { slug: string } }) {
-  const db = createAdminSupabaseClient();
+  const db = createAdminSupabaseClientSemCache();
   const evento = await eventoPorSlug(db, params.slug);
   if (!evento) return NextResponse.json({ error: "Evento não encontrado" }, { status: 404 });
   const body = (await req.json().catch(() => null)) as { nome?: string; whatsapp?: string; email?: string; site?: string } | null;
@@ -34,7 +34,7 @@ export async function POST(req: NextRequest, { params }: { params: { slug: strin
   const email = (body.email ?? "").trim().toLowerCase().slice(0, 200) || null;
   if (nome.length < 2) return NextResponse.json({ error: "Informe seu nome" }, { status: 400 });
   if (whatsapp.length < 12 || whatsapp.length > 13) return NextResponse.json({ error: "Informe um WhatsApp com DDD" }, { status: 400 });
-  if (email && !EMAIL.test(email)) return NextResponse.json({ error: "E-mail inválido" }, { status: 400 });
+  if (!email || !EMAIL.test(email)) return NextResponse.json({ error: "Informe um e-mail válido" }, { status: 400 });
 
   const sessao = await proximaSessao(db, evento.id);
   if (!sessao) return NextResponse.json({ error: "Esta transmissão não está no ar.", estado: "fora_do_ar" }, { status: 409 });

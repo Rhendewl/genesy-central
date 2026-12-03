@@ -1,12 +1,12 @@
 import { randomBytes } from "node:crypto";
 import { NextResponse } from "next/server";
 import { createServerSupabaseClient } from "@/lib/supabase-server";
-import { createAdminSupabaseClient } from "@/lib/supabase-admin";
+import { createAdminSupabaseClientSemCache } from "@/lib/supabase-admin";
 import { isAdministrativeMember } from "@/lib/user-access";
 import { LeadService } from "@/lib/crm/lead-service";
 import type { AoVivoContador, AoVivoEvento, AoVivoLembretes, AoVivoRoteiroItem, AoVivoSessao, ChatMensagem, Fixado } from "./types";
 
-export type AvDb = ReturnType<typeof createAdminSupabaseClient>;
+export type AvDb = ReturnType<typeof createAdminSupabaseClientSemCache>;
 
 export const EVENTO_COLUNAS =
   "id, slug, titulo, descricao, apresentador_nome, video_url, video_duracao_seg, tema_padrao, selo, lembretes, meta_pixel_id, webhook_chave, banner_url, beneficios, palavras_bloqueadas, contador, crm_pipeline_id, crm_stage_id, publicado, created_at, updated_at";
@@ -25,7 +25,7 @@ export async function requireAoVivoAdmin(): Promise<
     data: { user },
   } = await session.auth.getUser();
   if (!user) return { response: erro("Não autenticado", 401) };
-  const db = createAdminSupabaseClient();
+  const db = createAdminSupabaseClientSemCache();
   const { data } = await db
     .from("user_profiles")
     .select("owner_id, role, job_title, is_active, full_name")

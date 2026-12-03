@@ -8,6 +8,9 @@ import { carregarRoteiro } from "@/lib/aovivo/server";
 import type { Fixado } from "@/lib/aovivo/types";
 import { SalaAoVivo } from "@/components/aovivo/publico/SalaAoVivo";
 
+export const dynamic = "force-dynamic";
+export const fetchCache = "force-no-store";
+
 type Props = { params: { token: string } };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {

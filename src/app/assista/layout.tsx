@@ -1,7 +1,10 @@
 import type { Metadata, Viewport } from "next";
 import "./aovivo.css";
 
+// Sempre busca os dados na hora: mudanças no painel aparecem no próximo acesso.
 export const dynamic = "force-dynamic";
+export const fetchCache = "force-no-store";
+export const revalidate = 0;
 
 // Página pública sem a marca da plataforma: título vem do evento, ícone neutro.
 export const metadata: Metadata = {

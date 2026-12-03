@@ -6,7 +6,6 @@ import {
   Captions,
   CircleHelp,
   Copy,
-  Eye,
   Lock,
   LogOut,
   Maximize,
@@ -17,7 +16,6 @@ import {
   Pin,
   Send,
   Sun,
-  Users,
   VideoOff,
 } from "lucide-react";
 import type { EventoPublico } from "@/lib/aovivo/publico";
@@ -40,7 +38,7 @@ interface Props {
   oferta: Fixado | null;
 }
 
-type Aba = "chat" | "perguntas" | "pessoas";
+type Aba = "chat" | "perguntas";
 type Estado = EstadoAcesso | "saiu";
 
 interface Pergunta {
@@ -258,8 +256,6 @@ function Sala({
   const [telaCheia, setTelaCheia] = useState(false);
   const [mensagens, setMensagens] = useState<ChatMensagem[]>([]);
   const [fixado, setFixado] = useState<Fixado | null>(null);
-  const [presentes, setPresentes] = useState(0);
-  const [pessoas, setPessoas] = useState<string[]>([]);
   const [perguntas, setPerguntas] = useState<Pergunta[]>([]);
   const ultimoRef = useRef<number | null>(null);
   const salaRef = useRef<HTMLDivElement>(null);
@@ -283,7 +279,6 @@ function Sala({
   const atualizar = useCallback(async () => {
     const params = new URLSearchParams();
     if (ultimoRef.current) params.set("desde", String(ultimoRef.current));
-    if (abaRef.current === "pessoas") params.set("pessoas", "1");
     try {
       const res = await fetch(`/api/assista/sala/${token}?${params}`, { cache: "no-store" });
       if (!res.ok) return;
@@ -296,8 +291,6 @@ function Sala({
       estadoRef.current("sala");
       juntar(json.mensagens ?? []);
       setFixado(json.fixado ?? null);
-      setPresentes(json.presentes ?? 0);
-      if (Array.isArray(json.pessoas)) setPessoas(json.pessoas);
       if (Array.isArray(json.perguntas)) setPerguntas(json.perguntas);
     } catch {
       // sem conexão: tenta de novo no próximo ciclo
@@ -309,10 +302,6 @@ function Sala({
     const id = window.setInterval(() => void atualizar(), 4000);
     return () => window.clearInterval(id);
   }, [atualizar]);
-
-  useEffect(() => {
-    if (aba === "pessoas") void atualizar();
-  }, [aba, atualizar]);
 
   const alternarTelaCheia = useCallback(() => {
     if (document.fullscreenElement) void document.exitFullscreen();
@@ -345,8 +334,7 @@ function Sala({
     return () => window.clearTimeout(id);
   }, [aviso]);
   const bloqueado = () => setAviso("Recurso limitado pelo dono da sala");
-  // Número de quem está assistindo: sempre o real; o dono pode esconder ou só mostrar a partir de um mínimo.
-  const mostrarContador = evento.contador.mostrar && presentes >= evento.contador.minimo;
+
 
   // Atalhos: F tela cheia, C chat.
   useEffect(() => {
@@ -368,7 +356,6 @@ function Sala({
     { id: "cc", label: "Legendas", icone: <Captions size={20} />, trancado: true, acao: bloqueado },
     { id: "chat", label: "Chat", icone: <MessageSquare size={20} />, ativo: painelAberto && aba === "chat", acao: () => abrirAba("chat") },
     { id: "perguntas", label: "Perguntas", icone: <CircleHelp size={20} />, ativo: painelAberto && aba === "perguntas", acao: () => abrirAba("perguntas") },
-    { id: "pessoas", label: "Pessoas", icone: <Users size={20} />, ativo: painelAberto && aba === "pessoas", acao: () => abrirAba("pessoas") },
     { id: "tela", label: telaCheia ? "Sair da tela cheia" : "Tela cheia", icone: telaCheia ? <Minimize size={20} /> : <Maximize size={20} />, acao: alternarTelaCheia },
   ];
 
@@ -382,11 +369,6 @@ function Sala({
           )}
         </div>
         <div className="flex shrink-0 items-center gap-3">
-          {mostrarContador && (
-            <span className="flex items-center gap-1.5 text-[13px]" style={{ color: "var(--av-muted)" }}>
-              <Eye size={16} aria-hidden="true" /> {presentes} assistindo
-            </span>
-          )}
           <button type="button" onClick={alternarTema} aria-label="Alternar tema claro e escuro" className="flex h-9 w-9 items-center justify-center rounded-[10px] border" style={{ borderColor: "var(--av-border)" }}>
             {tema === "claro" ? <Moon size={17} /> : <Sun size={17} />}
           </button>
@@ -414,7 +396,7 @@ function Sala({
         {painelAberto && (
           <aside className="flex h-[46dvh] min-h-0 w-full shrink-0 flex-col overflow-hidden rounded-xl border lg:h-auto lg:w-[360px]" style={{ borderColor: "var(--av-border)", background: "var(--av-surface)" }}>
             <div className="flex shrink-0 border-b" style={{ borderColor: "var(--av-border)" }}>
-              {(["chat", "perguntas", "pessoas"] as Aba[]).map((a) => (
+              {(["chat", "perguntas"] as Aba[]).map((a) => (
                 <button
                   key={a}
                   type="button"
@@ -422,13 +404,12 @@ function Sala({
                   className="h-11 flex-1 border-b-2 text-sm font-semibold"
                   style={{ borderColor: aba === a ? "var(--av-accent)" : "transparent", color: aba === a ? "var(--av-text)" : "var(--av-muted)" }}
                 >
-                  {a === "chat" ? "Chat" : a === "perguntas" ? "Perguntas" : mostrarContador ? `Pessoas (${presentes})` : "Pessoas"}
+                  {a === "chat" ? "Chat" : "Perguntas"}
                 </button>
               ))}
             </div>
             {aba === "chat" && <PainelChat token={token} mensagens={mensagens} fixado={fixado} onEnviada={(m) => juntar([m])} onClique={() => registrarClique(token)} />}
             {aba === "perguntas" && <PainelPerguntas token={token} perguntas={perguntas} onEnviada={() => void atualizar()} />}
-            {aba === "pessoas" && <PainelPessoas pessoas={pessoas} apresentador={evento.apresentador_nome} />}
           </aside>
         )}
       </div>
@@ -609,32 +590,6 @@ function PainelPerguntas({ token, perguntas, onEnviada }: { token: string; pergu
           )}
         </div>
       ))}
-    </div>
-  );
-}
-
-function PainelPessoas({ pessoas, apresentador }: { pessoas: string[]; apresentador: string }) {
-  const lista = apresentador ? [`${apresentador}|Apresentador`, ...pessoas.map((p) => `${p}|`)] : pessoas.map((p) => `${p}|`);
-  return (
-    <div className="av-scroll flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto p-4">
-      {lista.map((item, i) => {
-        const [n, papel] = item.split("|");
-        const iniciais = n
-          .split(/\s+/)
-          .slice(0, 2)
-          .map((x) => x[0])
-          .join("")
-          .toUpperCase();
-        return (
-          <div key={`${n}-${i}`} className="flex items-center gap-2.5 text-sm">
-            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-bold text-white" style={{ background: `hsl(${(n.length * 47 + i * 13) % 360} 45% 42%)` }}>
-              {iniciais}
-            </span>
-            <span className="truncate">{n}</span>
-            {papel && <span className="text-xs" style={{ color: "var(--av-muted)" }}>{papel}</span>}
-          </div>
-        );
-      })}
     </div>
   );
 }

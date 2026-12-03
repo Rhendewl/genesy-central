@@ -1,6 +1,7 @@
 // Leitura da página pública (aovivo.genesycompany.com). Sem login: o acesso à
 // sala é pelo token pessoal da inscrição.
-import { createAdminSupabaseClient } from "@/lib/supabase-admin";
+import { unstable_noStore as semCache } from "next/cache";
+import { createAdminSupabaseClientSemCache } from "@/lib/supabase-admin";
 import { estadoAcesso } from "./agenda";
 import { EVENTO_COLUNAS, linhaParaEvento, type AvDb } from "./server";
 import type { AoVivoEvento, AoVivoSessao, EstadoAcesso } from "./types";
@@ -39,6 +40,7 @@ export function eventoPublico(e: AoVivoEvento): EventoPublico {
 }
 
 export async function eventoPorSlug(db: AvDb, slug: string, exigirPublicado = true): Promise<(AoVivoEvento & { owner_id: string }) | null> {
+  semCache();
   const { data } = await db.from("aovivo_eventos").select(`${EVENTO_COLUNAS}, owner_id`).eq("slug", slug).maybeSingle();
   if (!data) return null;
   if (exigirPublicado && data.publicado !== true) return null;
@@ -67,8 +69,9 @@ export interface ContextoSala {
 }
 
 export async function carregarPorToken(token: string): Promise<ContextoSala | null> {
+  semCache();
   if (!token || token.length < 16 || token.length > 64) return null;
-  const db = createAdminSupabaseClient();
+  const db = createAdminSupabaseClientSemCache();
   const { data: ins } = await db
     .from("aovivo_inscricoes")
     .select("id, evento_id, sessao_id, nome, whatsapp, entrou_em, ultimo_ping, assistiu_ate_seg, crm_lead_id")
