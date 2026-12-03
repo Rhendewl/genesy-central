@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { fotosEspiral, posicoesEspiral } from "../espiral";
 import { escolherFotos, lerPerfilInstagram, normalizarPost, type IgPost } from "../instagram";
 import { normalizarDados, normalizarEdicoes, tokens, diagnosticar, DIAG_VAZIO, PREMISSAS_PADRAO } from "../calc";
 
@@ -27,7 +28,7 @@ describe("escolherFotos", () => {
     p("e", "IMAGE", 5, "2026-11-05", null as unknown as string),
   ];
   it("capa prioriza fotos com mais interação e deixa vídeo por último", () => {
-    expect(escolherFotos(posts).capa.map((x) => x.id)).toEqual(["c", "d", "a"]);
+    expect(escolherFotos(posts).capa.map((x) => x.id)).toEqual(["c", "d", "a", "b"]);
   });
   it("vídeo completa a capa quando faltam fotos", () => {
     expect(escolherFotos([posts[0], posts[1]]).capa.map((x) => x.id)).toEqual(["a", "b"]);
@@ -39,7 +40,7 @@ describe("escolherFotos", () => {
       p("f3", "IMAGE", 300, "2026-10-03", undefined, "Aniversário da minha mãe"),
       p("pro", "IMAGE", 20, "2026-10-04", undefined, "Lançamento: apartamento de 3 quartos com suíte, decorado aberto"),
     ];
-    expect(escolherFotos(lista).capa.map((x) => x.id)).toEqual(["pro", "f1", "f2"]);
+    expect(escolherFotos(lista).capa.map((x) => x.id)).toEqual(["pro", "f1", "f2", "f3"]);
   });
   it("a nota da IA decide quando existe", () => {
     const lista = [p("a", "IMAGE", 500, "2026-10-01"), p("b", "IMAGE", 400, "2026-10-02"), p("c", "IMAGE", 10, "2026-10-03")];
@@ -71,8 +72,23 @@ describe("dados e mídias do Instagram", () => {
     expect(d.avatar).toBe("https://x/a.jpg");
     expect(tokens(d, diagnosticar(DIAG_VAZIO, PREMISSAS_PADRAO)).handle).toBe("@exalt.imoveis");
   });
-  it("aceita até 3 fotos de capa", () => {
-    const e = normalizarEdicoes({ midias: { capa: ["https://1", "https://2", "https://3", "https://4"] } });
-    expect(e.midias.capa).toHaveLength(3);
+  it("aceita até 7 fotos de capa", () => {
+    const e = normalizarEdicoes({ midias: { capa: Array.from({ length: 9 }, (_, i) => `https://${i}`) } });
+    expect(e.midias.capa).toHaveLength(7);
+  });
+});
+
+describe("espiral da capa", () => {
+  it("repete as fotos até 7 cards", () => {
+    expect(fotosEspiral(["a", "b", "c"])).toEqual(["a", "b", "c", "a", "b", "c", "a"]);
+    expect(fotosEspiral([])).toEqual([]);
+  });
+  it("o card do centro fica nítido e na frente; as pontas esmaecem", () => {
+    const pos = posicoesEspiral(7, 3, 0);
+    expect(pos[3].y).toBe(0);
+    expect(pos[3].opacidade).toBe(1);
+    expect(pos[3].blur).toBe(0);
+    expect(Math.max(...pos.map((p) => p.z))).toBe(pos[3].z);
+    expect(pos[0].opacidade).toBeLessThan(0.5);
   });
 });

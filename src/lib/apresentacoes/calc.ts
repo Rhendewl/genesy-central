@@ -105,7 +105,7 @@ export const REVELAR_PADRAO = ["virada", "servicos", "problemas", "inclui"];
 export const EDICOES_MODELO_PADRAO: ApEdicoes = { textos: {}, fotos: {}, ocultos: ["prova"], revelar: REVELAR_PADRAO, midias: {} };
 
 /** Espaços de imagem dos slides e quantas imagens cada um aceita. */
-export const MIDIA_MAX: Record<string, number> = { capa: 3, criativos: 3, landing: 2, social: 9 };
+export const MIDIA_MAX: Record<string, number> = { capa: 7, criativos: 3, landing: 2, social: 9 };
 
 // ── Normalização (dados vindos do banco ou da API) ──────────────────────────
 

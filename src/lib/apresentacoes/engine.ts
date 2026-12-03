@@ -18,6 +18,7 @@ import {
   tokens,
   urlSegura,
 } from "./calc";
+import { aplicarPosicoes, Espiral, fotosEspiral, posicoesEspiral } from "./espiral";
 import { LOGO_DEFS } from "./logo";
 import { SLIDES } from "./slides";
 import type { ApDados, ApDiag, ApEdicoes, ApFoto, ApPremissas, ApResultado, Pilar } from "./types";
@@ -307,9 +308,24 @@ export class ApEngine {
       canvas.style.setProperty("--my", (ny * GANHO).toFixed(3));
     });
 
-    // Capa com fotos: de tempos em tempos a de trás vem para a frente.
+    // Capa com 2 fotos: de tempos em tempos a de trás vem para a frente.
     const ciclo = window.setInterval(() => this.girarCapa(), 3600);
     this.off.push(() => window.clearInterval(ciclo));
+
+    // Capa com 3 ou mais fotos: espiral infinita, girando com o mouse.
+    const espiral = new Espiral();
+    const semMovimento = window.matchMedia?.("(prefers-reduced-motion: reduce)");
+    let rafEsp = 0;
+    const loopEsp = (t: number) => {
+      rafEsp = requestAnimationFrame(loopEsp);
+      const box = this.current().id === "capa" && !document.hidden ? this.slideEl("capa")?.querySelector<HTMLElement>(".panes.espiral") : null;
+      if (!box) return espiral.parar();
+      const cards = Array.from(box.querySelectorAll<HTMLElement>(".esp-card"));
+      const mx = parseFloat(canvas.style.getPropertyValue("--mx")) || 0;
+      espiral.quadro(cards, t, mx, !this.editing && !semMovimento?.matches);
+    };
+    rafEsp = requestAnimationFrame(loopEsp);
+    this.off.push(() => cancelAnimationFrame(rafEsp));
     // Cursor de vidro
     const cur = this.el.cur;
     let cx = -100;
@@ -904,7 +920,11 @@ export class ApEngine {
     this.midiaPadrao.forEach((padrao, box) => {
       const slot = box.dataset.midia as string;
       let html: string | null = null;
-      if (slot === "capa" && m.capa?.length) {
+      const espiral = slot === "capa" && (m.capa?.length ?? 0) >= 3;
+      box.classList.toggle("espiral", espiral);
+      if (espiral) {
+        html = `<div class="esp">${fotosEspiral(m.capa).map((u) => `<div class="esp-card">${img(u)}</div>`).join("")}</div>`;
+      } else if (slot === "capa" && m.capa?.length) {
         // A melhor foto fica na frente (p-3); sem foto, o painel volta ao desenho padrão.
         const tmp = document.createElement("div");
         tmp.innerHTML = padrao;
@@ -926,6 +946,10 @@ export class ApEngine {
       }
       box.innerHTML = html ?? padrao;
       box.classList.toggle("com-midia", html !== null);
+      if (espiral) {
+        const cards = Array.from(box.querySelectorAll<HTMLElement>(".esp-card"));
+        aplicarPosicoes(cards, posicoesEspiral(cards.length, 0, 0));
+      }
       box.closest(".sl")?.classList.toggle(`midia-${slot}`, html !== null);
       box.querySelectorAll<HTMLImageElement>("img.lpimg").forEach((im) => {
         const ajustar = () => {

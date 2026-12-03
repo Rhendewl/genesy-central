@@ -74,10 +74,13 @@ export function notaLegenda(legenda: string): number {
   return Math.min(prof, 4) - Math.min(pess, 4) * 1.5;
 }
 
+/** Fotos da capa (espiral). */
+export const CAPA_FOTOS = 7;
+
 const interacao = (p: IgPost) => p.curtidas + p.comentarios * 3;
 
 /** Candidatas à capa: fotos e carrosséis por interação; capa de vídeo só completa. */
-export function candidatasCapa(posts: IgPost[], n = 12): IgPost[] {
+export function candidatasCapa(posts: IgPost[], n = 14): IgPost[] {
   const comImagem = posts.filter((p) => p.imagem);
   const porScore = (a: IgPost, b: IgPost) => interacao(b) - interacao(a) || b.data.localeCompare(a.data);
   const fotos = comImagem.filter((p) => p.tipo !== "VIDEO").sort(porScore);
@@ -86,8 +89,8 @@ export function candidatasCapa(posts: IgPost[], n = 12): IgPost[] {
 }
 
 /**
- * Capa: na frente, a foto mais profissional (imóvel, lançamento, escritório,
- * retrato de trabalho); atrás, as 2 com mais interação. `notasIa` (0 a 10, por id)
+ * Capa: primeiro a foto mais profissional (imóvel, lançamento, escritório,
+ * retrato de trabalho); depois as 6 com mais interação. `notasIa` (0 a 10, por id)
  * vem da leitura das imagens; sem ela, vale a legenda. Grade: os 9 posts mais
  * recentes, como o perfil aparece hoje.
  */
@@ -99,7 +102,7 @@ export function escolherFotos(posts: IgPost[], notasIa?: Map<string, number>): {
   };
   const minimo = notasIa?.size ? 1 : 0.5;
   const pro = [...candidatas].filter((p) => nota(p) >= minimo).sort((a, b) => nota(b) - nota(a) || interacao(b) - interacao(a))[0];
-  const capa = pro ? [pro, ...candidatas.filter((p) => p !== pro)].slice(0, 3) : candidatas.slice(0, 3);
+  const capa = pro ? [pro, ...candidatas.filter((p) => p !== pro)].slice(0, CAPA_FOTOS) : candidatas.slice(0, CAPA_FOTOS);
   const grade = posts
     .filter((p) => p.imagem)
     .sort((a, b) => b.data.localeCompare(a.data))

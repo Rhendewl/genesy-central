@@ -30,6 +30,9 @@ Capa → combinado → quem somos (cases) → "lead não falta" → o que fazemo
 - **Vendas na mesa** = VGV atual (vendas × ticket) × (multiplicador − 1). Sem vendas informadas ou com zero vendas, estima as vendas que os leads de hoje deveriam gerar: leads × visitas (% informado, ou a premissa de referência, 5%) × fechamento de referência (8%), e aplica o multiplicador. O multiplicador soma os ganhos das **premissas** (só o dono vê, editáveis em "Premissas", valem para a conta toda) e tem teto (padrão 200% = dobro).
 - Textos editáveis aceitam variáveis: `{cliente}`, `{decisor}`, `{inicio}`, `{hoje}`, `{nota}`, `{problemas}`, `{perda}`, `{perda_ano}`, `{mensal}`, `{integral}`, `{economia}`, `{desconto}`, `{parcela}`, `{parcelas}`, `{meses}`.
 
+## Espiral de fotos da capa
+Com 3 ou mais fotos na capa (`edicoes.midias.capa`, até 7), os cards de vidro dão lugar a uma espiral infinita (`src/lib/apresentacoes/espiral.ts`, inspirada no InfiniteSpiral do React Bits e reescrita em DOM puro): as fotos sobem em hélice, o card do centro fica maior e nítido, as pontas esmaecem e desfocam, e a hélice gira com o mouse. Com menos de 7 fotos elas se repetem. Para no modo edição e com "reduzir movimento". Com 1 ou 2 fotos continua a pilha de cards. A busca no Instagram traz 7: a mais profissional primeiro e as 6 com mais interação.
+
 ## Perguntas condicionais
 O diagnóstico de tráfego começa com "Vocês investem em tráfego pago hoje?". Com "Sim" aparecem verba, leads e perfil; com "Não", só leads de qualquer origem e o card "Sem tráfego pago", e as perguntas de anúncio do slide de criativos somem. "Visitantes da página viram lead" só aparece com página própria. No HTML: `data-se="campo=valor"` ou `campo!=valor`. No cálculo, `diagEfetivo` ignora respostas escondidas, e sem tráfego entra o ponto "Nenhum investimento em tráfego pago". Diagnósticos antigos com verba viram `trafego: "sim"`.
 
