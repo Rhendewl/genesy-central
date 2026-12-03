@@ -22,6 +22,7 @@ export function PlayerSincronizado({ src, inicioMs, duracaoSeg, offsetMs, mudo, 
   const ref = useRef<HTMLVideoElement>(null);
   const [carregando, setCarregando] = useState(true);
   const [bloqueado, setBloqueado] = useState(false);
+  const [falhou, setFalhou] = useState(false);
   const fimRef = useRef(onFim);
   fimRef.current = onFim;
 
@@ -93,12 +94,18 @@ export function PlayerSincronizado({ src, inicioMs, duracaoSeg, offsetMs, mudo, 
       if (esperado() < duracaoSeg) window.setTimeout(alinhar, 400);
     };
     const aoTerminar = () => fimRef.current();
+    const aoFalhar = () => {
+      setCarregando(false);
+      setFalhou(true);
+    };
     video.addEventListener("loadedmetadata", aoCarregar);
+    video.addEventListener("error", aoFalhar);
     video.addEventListener("pause", aoPausar);
     video.addEventListener("ended", aoTerminar);
     const id = window.setInterval(alinhar, 3000);
     return () => {
       video.removeEventListener("loadedmetadata", aoCarregar);
+      video.removeEventListener("error", aoFalhar);
       video.removeEventListener("pause", aoPausar);
       video.removeEventListener("ended", aoTerminar);
       window.clearInterval(id);
@@ -118,8 +125,13 @@ export function PlayerSincronizado({ src, inicioMs, duracaoSeg, offsetMs, mudo, 
         controlsList="nodownload noplaybackrate noremoteplayback"
         onContextMenu={(e) => e.preventDefault()}
       />
+      {falhou && (
+        <div className="absolute inset-0 flex items-center justify-center px-6 text-center text-sm text-white/80">
+          Não foi possível carregar a transmissão. Atualize a página; se continuar, avise a equipe pelo chat.
+        </div>
+      )}
       {carregando && <div className="absolute inset-0 flex items-center justify-center text-sm text-white/70">Conectando à transmissão…</div>}
-      {(mudo || bloqueado) && !carregando && (
+      {(mudo || bloqueado) && !carregando && !falhou && (
         <button
           type="button"
           onClick={() => {
