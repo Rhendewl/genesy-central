@@ -4,12 +4,13 @@ import { createServerSupabaseClient } from "@/lib/supabase-server";
 import { createAdminSupabaseClientSemCache } from "@/lib/supabase-admin";
 import { isAdministrativeMember } from "@/lib/user-access";
 import { LeadService } from "@/lib/crm/lead-service";
+import { normalizarAudiencia } from "./audiencia";
 import type { AoVivoContador, AoVivoEvento, AoVivoLembretes, AoVivoRoteiroItem, AoVivoSessao, ChatMensagem, Fixado } from "./types";
 
 export type AvDb = ReturnType<typeof createAdminSupabaseClientSemCache>;
 
 export const EVENTO_COLUNAS =
-  "id, slug, titulo, descricao, apresentador_nome, video_url, video_duracao_seg, tema_padrao, selo, lembretes, meta_pixel_id, webhook_chave, banner_url, beneficios, palavras_bloqueadas, contador, crm_pipeline_id, crm_stage_id, publicado, created_at, updated_at";
+  "id, slug, titulo, descricao, apresentador_nome, video_url, video_duracao_seg, tema_padrao, selo, lembretes, meta_pixel_id, webhook_chave, banner_url, beneficios, palavras_bloqueadas, contador, demonstracao, audiencia_simulada, crm_pipeline_id, crm_stage_id, publicado, created_at, updated_at";
 export const ROTEIRO_COLUNAS = "id, evento_id, segundo, tipo, autor_tipo, autor_profile_id, autor_extra_id, autor_nome, selo, texto, botao_texto, botao_url";
 
 export function erro(mensagem: string, status = 500) {
@@ -74,6 +75,8 @@ export function linhaParaEvento(row: Record<string, unknown>): AoVivoEvento {
     beneficios: Array.isArray(row.beneficios) ? row.beneficios.filter((b): b is string => typeof b === "string") : [],
     palavras_bloqueadas: String(row.palavras_bloqueadas ?? ""),
     contador: normalizarContador(row.contador),
+    demonstracao: row.demonstracao === true,
+    audiencia_simulada: normalizarAudiencia(row.audiencia_simulada),
     crm_pipeline_id: (row.crm_pipeline_id as string | null) ?? null,
     crm_stage_id: (row.crm_stage_id as string | null) ?? null,
     publicado: row.publicado === true,
@@ -104,6 +107,8 @@ export function camposEvento(body: Record<string, unknown>): Record<string, unkn
   }
   if ("palavras_bloqueadas" in body) out.palavras_bloqueadas = texto(body.palavras_bloqueadas, 50000);
   if ("contador" in body) out.contador = normalizarContador(body.contador);
+  if ("demonstracao" in body) out.demonstracao = body.demonstracao === true;
+  if ("audiencia_simulada" in body) out.audiencia_simulada = normalizarAudiencia(body.audiencia_simulada);
   if ("meta_pixel_id" in body) {
     const id = texto(body.meta_pixel_id, 30).replace(/\D/g, "");
     out.meta_pixel_id = id || null;
@@ -289,7 +294,8 @@ export async function enviarParaCrm(
   evento: AoVivoEvento,
   pessoa: { nome: string; whatsapp: string; email: string | null; sessaoRotulo: string },
 ): Promise<string | null> {
-  if (!evento.crm_stage_id) return null;
+  // Evento de demonstração não cria registros no CRM.
+  if (!evento.crm_stage_id || evento.demonstracao) return null;
   try {
     const result = await new LeadService(db).createLead({
       user_id: ownerId,

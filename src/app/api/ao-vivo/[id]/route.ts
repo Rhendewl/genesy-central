@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { astraCallsConfig } from "@/lib/whatsapp-nurture/astracalls";
+import { validarAudiencia, type AudienciaSimulada } from "@/lib/aovivo/audiencia";
 import {
   EVENTO_COLUNAS,
   camposEvento,
@@ -122,6 +123,16 @@ export async function PATCH(req: NextRequest, { params }: Params) {
     } else {
       campos.crm_stage_id = null;
       campos.crm_pipeline_id = null;
+    }
+  }
+  // Simulação de audiência: só em evento de demonstração e com números coerentes.
+  if ("demonstracao" in campos || "audiencia_simulada" in campos) {
+    const demonstracao = (campos.demonstracao ?? evento.demonstracao) as boolean;
+    const audiencia = (campos.audiencia_simulada ?? evento.audiencia_simulada) as AudienciaSimulada;
+    if (audiencia.ativo && !demonstracao) campos.audiencia_simulada = { ...audiencia, ativo: false };
+    else if (audiencia.ativo) {
+      const problema = validarAudiencia(audiencia);
+      if (problema) return erro(problema, 400);
     }
   }
   if (campos.publicado === true) {

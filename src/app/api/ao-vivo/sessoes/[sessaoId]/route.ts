@@ -41,6 +41,8 @@ export async function GET(req: NextRequest, { params }: Params) {
     agora: new Date(agoraMs).toISOString(),
     sessao,
     evento: { id: evento.id, titulo: evento.titulo, slug: evento.slug, apresentador_nome: evento.apresentador_nome, video_duracao_seg: evento.video_duracao_seg },
+    // Modo de demonstração: a sala de controle mostra o número simulado à parte dos números reais.
+    audiencia: evento.demonstracao && evento.audiencia_simulada.ativo ? evento.audiencia_simulada : null,
     numeros: {
       inscritos: insc?.length ?? 0,
       entraram: (insc ?? []).filter((i) => i.entrou_em).length,

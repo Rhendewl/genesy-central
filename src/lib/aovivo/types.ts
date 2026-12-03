@@ -1,4 +1,5 @@
 // Tipos do módulo Ao Vivo (sessões programadas de um vídeo gravado).
+import type { AudienciaSimulada } from "./audiencia";
 
 export interface AoVivoLembretes {
   /** Liga o envio pelo WhatsApp. */
@@ -33,6 +34,10 @@ export interface AoVivoEvento {
   beneficios: string[];
   palavras_bloqueadas: string;
   contador: AoVivoContador;
+  /** Evento fictício para apresentar a plataforma: sem CRM, WhatsApp, pixel nem vendas. */
+  demonstracao: boolean;
+  /** Contador simulado (só aparece com demonstracao ligado). */
+  audiencia_simulada: AudienciaSimulada;
   crm_pipeline_id: string | null;
   crm_stage_id: string | null;
   publicado: boolean;

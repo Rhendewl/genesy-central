@@ -44,8 +44,10 @@ export async function POST(req: NextRequest, { params }: { params: { chave: stri
   const chave = params.chave;
   if (!chave || chave.length < 16) return NextResponse.json({ error: "Não encontrado" }, { status: 404 });
   const db = createAdminSupabaseClientSemCache();
-  const { data: evento } = await db.from("aovivo_eventos").select("id").eq("webhook_chave", chave).maybeSingle();
+  const { data: evento } = await db.from("aovivo_eventos").select("id, demonstracao").eq("webhook_chave", chave).maybeSingle();
   if (!evento) return NextResponse.json({ error: "Não encontrado" }, { status: 404 });
+  // Evento de demonstração não registra vendas.
+  if (evento.demonstracao) return NextResponse.json({ ok: true, ignorado: "demonstracao" });
 
   const texto = await req.text();
   let corpo: unknown = null;

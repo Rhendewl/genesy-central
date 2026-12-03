@@ -4,18 +4,20 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
-import { ArrowLeft, BarChart3, Copy, ExternalLink, ListVideo, MonitorPlay, Trash2, UploadCloud } from "lucide-react";
+import { ArrowLeft, BarChart3, Copy, ExternalLink, FlaskConical, ListVideo, MonitorPlay, Trash2, UploadCloud } from "lucide-react";
 import { toast } from "sonner";
 import { ConfirmActionModal } from "@/components/ui/ConfirmActionModal";
 import { SELOS_PRONTOS, formatarTempo, lerTempo, rotuloSessao } from "@/lib/aovivo/agenda";
 import { aoVivoUrlPublica } from "@/lib/aovivo/host";
 import { listaPalavras } from "@/lib/aovivo/moderacao";
+import type { AudienciaSimulada } from "@/lib/aovivo/audiencia";
 import type { AoVivoEvento, AoVivoLembretes } from "@/lib/aovivo/types";
 import { aoVivoApi, type EventoCompleto } from "./api";
 import { ResultadosTab } from "./ResultadosTab";
 import { RoteiroTab } from "./RoteiroTab";
 import { BannerUpload, ListaBeneficios } from "./CamposPagina";
 import { SessoesEditor } from "./SessoesEditor";
+import { SimulacaoAudiencia } from "./SimulacaoAudiencia";
 import { Bloco, IndicadorSalvo, LinhaOpcao, PreviaVideo, Segmentos } from "./ui";
 
 type Aba = "transmissao" | "roteiro" | "resultados";
@@ -155,6 +157,8 @@ export function EventoEditor({ id }: { id: string }) {
   const urlVenda = dados.evento.webhook_chave ? aoVivoUrlPublica(`api/assista/venda/${dados.evento.webhook_chave}`) : null;
   const lembretes = ev.lembretes;
   const mudarLembrete = (parcial: Partial<AoVivoLembretes>) => mudar({ lembretes: { ...lembretes, ...parcial } });
+  const mudarAudiencia = (parcial: Partial<AudienciaSimulada>) => mudar({ audiencia_simulada: { ...ev.audiencia_simulada, ...parcial } });
+  const duracaoTransmissaoSeg = proxima ? Math.round((Date.parse(proxima.fim) - Date.parse(proxima.inicio)) / 1000) : ev.video_duracao_seg || 3600;
 
   return (
     <div className="dashboard-geral-bg">
@@ -192,6 +196,11 @@ export function EventoEditor({ id }: { id: string }) {
               <span className="h-1.5 w-1.5 rounded-full" style={{ background: ev.publicado ? "#34d399" : "var(--muted-foreground)" }} />
               {ev.publicado ? "Publicado" : "Rascunho"}
             </button>
+            {ev.demonstracao && (
+              <span className="inline-flex items-center gap-1 rounded-full border border-dashed border-[var(--border)] px-3 py-1.5 text-xs text-[var(--muted-foreground)]" title="Evento de demonstração">
+                <FlaskConical size={12} /> Demonstração
+              </span>
+            )}
             <button
               type="button"
               disabled={!sujo || salvo === "salvando"}
@@ -351,6 +360,15 @@ export function EventoEditor({ id }: { id: string }) {
                     </div>
                   </Bloco>
 
+                  <SimulacaoAudiencia
+                    eventoId={id}
+                    demonstracao={ev.demonstracao}
+                    cfg={ev.audiencia_simulada}
+                    duracaoTransmissaoSeg={duracaoTransmissaoSeg}
+                    onDemonstracao={(v) => mudar({ demonstracao: v })}
+                    onChange={mudarAudiencia}
+                  />
+
                   <Bloco titulo="Moderação do chat" descricao="Entende disfarces como f4ke, v1ad0 e f a k e.">
                     <div className="space-y-4">
                       <label className="block">
@@ -368,8 +386,8 @@ export function EventoEditor({ id }: { id: string }) {
                     </div>
                   </Bloco>
 
-                  <Bloco titulo="Integrações">
-                    <div className="space-y-5">
+                  <Bloco titulo="Integrações" descricao={ev.demonstracao ? "Modo de demonstração: nada vai para o CRM e o WhatsApp, o pixel e as vendas ficam desligados." : undefined}>
+                    <div className={`space-y-5 ${ev.demonstracao ? "pointer-events-none opacity-45" : ""}`} aria-disabled={ev.demonstracao || undefined}>
                       <div>
                         <Rotulo dica="cada inscrição vira um lead">Enviar inscritos ao CRM</Rotulo>
                         <div className="grid gap-2 sm:grid-cols-2">
