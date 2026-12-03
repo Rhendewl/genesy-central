@@ -10,7 +10,7 @@ const sem_cache = { "Cache-Control": "no-store" };
 
 /**
  * Atualização da sala (a cada poucos segundos): estado, chat, oferta fixada,
- * quantas pessoas estão na sala e perguntas respondidas. Também marca presença.
+ * e perguntas respondidas. Também marca presença (só para o painel).
  */
 export async function GET(req: NextRequest, { params }: Params) {
   const ctx = await carregarPorToken(params.token);
@@ -42,29 +42,12 @@ export async function GET(req: NextRequest, { params }: Params) {
       .limit(60),
   ]);
 
-  let pessoas: string[] | undefined;
-  if (req.nextUrl.searchParams.get("pessoas") === "1") {
-    const decorrido = Math.floor((agoraMs - Date.parse(sessao.inicio)) / 1000);
-    const { data: presentes } = await db
-      .from("aovivo_inscricoes")
-      .select("nome")
-      .eq("sessao_id", sessao.id)
-      .gt("ultimo_ping", new Date(agoraMs - 45_000).toISOString())
-      .order("entrou_em")
-      .limit(300);
-    const equipe = Array.from(new Set(roteiro.filter((r) => r.autor_tipo === "membro" && r.segundo <= decorrido).map((r) => nomeCurto(r.autor_nome))));
-    pessoas = [...equipe, ...(presentes ?? []).map((p) => nomeCurto(String(p.nome)))];
-  }
-
   return NextResponse.json(
     {
       estado,
       agora: agoraIso,
       mensagens: feed.mensagens,
       fixado: feed.fixado,
-      // Equipe que já apareceu no chat também conta como presente.
-      presentes: feed.presentes,
-      pessoas,
       perguntas: (perguntas ?? []).map((p) => ({
         id: p.id,
         autor: nomeCurto(String(p.autor_nome)),

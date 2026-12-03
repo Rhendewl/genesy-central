@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
-import { ArrowLeft, BarChart3, Copy, ExternalLink, ListVideo, MonitorPlay, Trash2 } from "lucide-react";
+import { ArrowLeft, BarChart3, Copy, ExternalLink, ListVideo, MonitorPlay, Trash2, UploadCloud } from "lucide-react";
 import { toast } from "sonner";
 import { ConfirmActionModal } from "@/components/ui/ConfirmActionModal";
 import { SELOS_PRONTOS, formatarTempo, lerTempo, rotuloSessao } from "@/lib/aovivo/agenda";
@@ -48,7 +48,6 @@ export function EventoEditor({ id }: { id: string }) {
   const [seloLivre, setSeloLivre] = useState(false);
   const [excluir, setExcluir] = useState(false);
   const pendente = useRef<Record<string, unknown>>({});
-  const timer = useRef<number | null>(null);
 
   const carregar = useCallback(async () => {
     try {
@@ -77,32 +76,68 @@ export function EventoEditor({ id }: { id: string }) {
     window.history.replaceState(null, "", url);
   }
 
-  const enviar = useCallback(async () => {
+  const [sujo, setSujo] = useState(false);
+
+  /** Manda para o ar o que foi mudado no rascunho. */
+  const publicar = useCallback(async () => {
     const corpo = pendente.current;
-    pendente.current = {};
     if (!Object.keys(corpo).length) return;
     setSalvo("salvando");
     try {
       const json = await aoVivoApi<{ evento: AoVivoEvento }>(`/${id}`, "PATCH", corpo);
+      pendente.current = {};
+      setSujo(false);
       setDados((d) => (d ? { ...d, evento: json.evento } : d));
       setSalvo("salvo");
+      toast.success("Alterações publicadas");
     } catch (e) {
       setSalvo("erro");
-      toast.error(e instanceof Error ? e.message : "Não foi possível salvar");
-      if ("publicado" in corpo) setEv((r) => (r ? { ...r, publicado: !corpo.publicado } : r));
+      toast.error(e instanceof Error ? e.message : "Não foi possível publicar");
     }
   }, [id]);
 
-  /** Muda na tela na hora e salva sozinho logo depois. */
-  const mudar = useCallback(
-    (parcial: Partial<AoVivoEvento>, imediato = false) => {
-      setEv((r) => (r ? { ...r, ...parcial } : r));
-      pendente.current = { ...pendente.current, ...parcial };
-      if (timer.current) window.clearTimeout(timer.current);
-      timer.current = window.setTimeout(() => void enviar(), imediato ? 0 : 800);
+  /** Muda só na tela; vai para o ar no botão "Publicar alterações". */
+  const mudar = useCallback((parcial: Partial<AoVivoEvento>) => {
+    setEv((r) => (r ? { ...r, ...parcial } : r));
+    pendente.current = { ...pendente.current, ...parcial };
+    setSujo(true);
+    setSalvo("parado");
+  }, []);
+
+  /** Publicado / Rascunho vale na hora, sem esperar o botão. */
+  const alternarPublicado = useCallback(
+    async (valor: boolean) => {
+      setEv((r) => (r ? { ...r, publicado: valor } : r));
+      try {
+        const json = await aoVivoApi<{ evento: AoVivoEvento }>(`/${id}`, "PATCH", { publicado: valor });
+        setDados((d) => (d ? { ...d, evento: json.evento } : d));
+        toast.success(valor ? "Página publicada" : "Página fora do ar");
+      } catch (e) {
+        setEv((r) => (r ? { ...r, publicado: !valor } : r));
+        toast.error(e instanceof Error ? e.message : "Não foi possível mudar");
+      }
     },
-    [enviar],
+    [id],
   );
+
+  function descartar() {
+    if (!dados) return;
+    pendente.current = {};
+    setSujo(false);
+    setEv(dados.evento);
+    setDuracaoTexto(dados.evento.video_duracao_seg ? formatarTempo(dados.evento.video_duracao_seg) : "");
+  }
+
+  // Aviso ao sair da página com alterações não publicadas.
+  useEffect(() => {
+    if (!sujo) return;
+    const aviso = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = "";
+    };
+    window.addEventListener("beforeunload", aviso);
+    return () => window.removeEventListener("beforeunload", aviso);
+  }, [sujo]);
 
   if (!dados || !ev) {
     return (
@@ -119,7 +154,7 @@ export function EventoEditor({ id }: { id: string }) {
   const pipeline = dados.pipelines.find((p) => p.crm_stages.some((s) => s.id === ev.crm_stage_id)) ?? null;
   const urlVenda = dados.evento.webhook_chave ? aoVivoUrlPublica(`api/assista/venda/${dados.evento.webhook_chave}`) : null;
   const lembretes = ev.lembretes;
-  const mudarLembrete = (parcial: Partial<AoVivoLembretes>) => mudar({ lembretes: { ...lembretes, ...parcial } }, true);
+  const mudarLembrete = (parcial: Partial<AoVivoLembretes>) => mudar({ lembretes: { ...lembretes, ...parcial } });
 
   return (
     <div className="dashboard-geral-bg">
@@ -139,13 +174,13 @@ export function EventoEditor({ id }: { id: string }) {
             />
             <div className="flex flex-wrap items-center gap-3 text-xs text-[var(--muted-foreground)]">
               <span>{proxima ? (Date.parse(proxima.inicio) <= Date.now() ? "No ar agora" : `Próxima: ${rotuloSessao(proxima.inicio)}`) : "Nenhuma transmissão marcada"}</span>
-              <IndicadorSalvo estado={salvo} />
+              {sujo ? <span className="font-medium text-amber-400">Alterações não publicadas</span> : <IndicadorSalvo estado={salvo} />}
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
-              onClick={() => mudar({ publicado: !ev.publicado }, true)}
+              onClick={() => void alternarPublicado(!ev.publicado)}
               className="inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-xs font-semibold transition"
               style={{
                 borderColor: ev.publicado ? "rgba(52,211,153,.35)" : "var(--border)",
@@ -156,6 +191,14 @@ export function EventoEditor({ id }: { id: string }) {
             >
               <span className="h-1.5 w-1.5 rounded-full" style={{ background: ev.publicado ? "#34d399" : "var(--muted-foreground)" }} />
               {ev.publicado ? "Publicado" : "Rascunho"}
+            </button>
+            <button
+              type="button"
+              disabled={!sujo || salvo === "salvando"}
+              onClick={() => void publicar()}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--text-title)] px-3.5 py-1.5 text-xs font-semibold text-[var(--background)] transition hover:opacity-90 disabled:opacity-35"
+            >
+              <UploadCloud size={13} /> {salvo === "salvando" ? "Publicando…" : "Publicar alterações"}
             </button>
             <button
               type="button"
@@ -206,7 +249,7 @@ export function EventoEditor({ id }: { id: string }) {
                         onDuracao={(s) => {
                           if (s !== ev.video_duracao_seg) {
                             setDuracaoTexto(formatarTempo(s));
-                            mudar({ video_duracao_seg: s }, true);
+                            mudar({ video_duracao_seg: s });
                           }
                         }}
                       />
@@ -233,7 +276,7 @@ export function EventoEditor({ id }: { id: string }) {
                     <div className="space-y-4">
                       <div>
                         <Rotulo dica="opcional">Banner</Rotulo>
-                        <BannerUpload eventoId={id} valor={ev.banner_url} onChange={(url) => mudar({ banner_url: url }, true)} />
+                        <BannerUpload eventoId={id} valor={ev.banner_url} onChange={(url) => mudar({ banner_url: url })} />
                       </div>
                       <label className="block">
                         <Rotulo>Endereço</Rotulo>
@@ -270,7 +313,7 @@ export function EventoEditor({ id }: { id: string }) {
                                 type="button"
                                 onClick={() => {
                                   setSeloLivre(false);
-                                  mudar({ selo: s }, true);
+                                  mudar({ selo: s });
                                 }}
                                 className="rounded-full border px-3 py-1 text-xs transition"
                                 style={{ borderColor: ativo ? "var(--text-title)" : "var(--border)", color: ativo ? "var(--text-title)" : "var(--muted-foreground)", background: ativo ? "var(--hover)" : "transparent" }}
@@ -302,34 +345,15 @@ export function EventoEditor({ id }: { id: string }) {
                             { valor: "claro", rotulo: "Claro" },
                             { valor: "escuro", rotulo: "Escuro" },
                           ]}
-                          onChange={(v) => mudar({ tema_padrao: v }, true)}
+                          onChange={(v) => mudar({ tema_padrao: v })}
                         />
                       </div>
                     </div>
                   </Bloco>
 
-                  <Bloco titulo="Chat e público">
+                  <Bloco titulo="Moderação do chat" descricao="Entende disfarces como f4ke, v1ad0 e f a k e.">
                     <div className="space-y-4">
-                      <LinhaOpcao
-                        titulo="Mostrar quantas pessoas estão assistindo"
-                        descricao="Sempre o número real de quem está na sala"
-                        ligado={ev.contador.mostrar}
-                        onChange={(v) => mudar({ contador: { ...ev.contador, mostrar: v } }, true)}
-                      />
-                      {ev.contador.mostrar && (
-                        <label className="ml-3 flex flex-wrap items-center gap-2 border-l border-[var(--border)] pl-4 text-xs text-[var(--muted-foreground)]">
-                          Só mostrar a partir de
-                          <input
-                            type="number"
-                            min={0}
-                            className="lc-form-control h-8 w-20 rounded-lg px-2 text-sm"
-                            value={ev.contador.minimo}
-                            onChange={(e) => mudar({ contador: { ...ev.contador, minimo: Math.max(0, Number(e.target.value) || 0) } })}
-                          />
-                          pessoas (abaixo disso o número fica escondido)
-                        </label>
-                      )}
-                      <label className="block border-t border-[var(--border)] pt-4">
+                      <label className="block">
                         <Rotulo dica="separadas por vírgula">Palavras bloqueadas no chat</Rotulo>
                         <textarea
                           className="lc-form-control min-h-[110px] w-full rounded-xl px-3 py-2.5 text-sm leading-6"
@@ -356,7 +380,7 @@ export function EventoEditor({ id }: { id: string }) {
                             onChange={(e) => {
                               const p = dados.pipelines.find((x) => x.id === e.target.value);
                               const primeira = p?.crm_stages.filter((s) => s.is_active).sort((a, b) => a.order_index - b.order_index)[0];
-                              mudar({ crm_stage_id: primeira?.id ?? null }, true);
+                              mudar({ crm_stage_id: primeira?.id ?? null });
                             }}
                           >
                             <option value="">Não enviar</option>
@@ -367,7 +391,7 @@ export function EventoEditor({ id }: { id: string }) {
                             ))}
                           </select>
                           {pipeline && (
-                            <select aria-label="Etapa do CRM" className={campo} value={ev.crm_stage_id ?? ""} onChange={(e) => mudar({ crm_stage_id: e.target.value || null }, true)}>
+                            <select aria-label="Etapa do CRM" className={campo} value={ev.crm_stage_id ?? ""} onChange={(e) => mudar({ crm_stage_id: e.target.value || null })}>
                               {pipeline.crm_stages
                                 .filter((s) => s.is_active)
                                 .sort((a, b) => a.order_index - b.order_index)
@@ -437,6 +461,31 @@ export function EventoEditor({ id }: { id: string }) {
           </motion.div>
         </AnimatePresence>
       </div>
+
+      <AnimatePresence>
+        {sujo && (
+          <motion.div
+            initial={{ y: 80, opacity: 0 }}
+            animate={{ y: 0, opacity: 1 }}
+            exit={{ y: 80, opacity: 0 }}
+            transition={{ type: "spring", stiffness: 420, damping: 34 }}
+            className="fixed bottom-6 left-1/2 z-50 flex -translate-x-1/2 items-center gap-3 rounded-2xl border border-[var(--border)] bg-[var(--background)] py-2 pl-4 pr-2 shadow-2xl"
+          >
+            <span className="text-sm text-[var(--text-title)]">Alterações não publicadas</span>
+            <button type="button" onClick={descartar} className="rounded-xl px-3 py-2 text-xs text-[var(--muted-foreground)] hover:bg-[var(--hover)] hover:text-[var(--text-title)]">
+              Descartar
+            </button>
+            <button
+              type="button"
+              disabled={salvo === "salvando"}
+              onClick={() => void publicar()}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--text-title)] px-4 py-2 text-xs font-semibold text-[var(--background)] transition hover:opacity-90 disabled:opacity-50"
+            >
+              <UploadCloud size={14} /> {salvo === "salvando" ? "Publicando…" : "Publicar alterações"}
+            </button>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       <ConfirmActionModal
         open={excluir}

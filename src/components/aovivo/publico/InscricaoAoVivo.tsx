@@ -124,8 +124,8 @@ export function InscricaoAoVivo({ evento, base, sessao }: Props) {
               <input className="av-input font-normal" value={whatsapp} onChange={(e) => setWhatsapp(e.target.value)} inputMode="tel" autoComplete="tel" placeholder="(85) 9 9999-9999" required />
             </label>
             <label className="flex flex-col gap-1.5 text-sm font-semibold">
-              E-mail <span className="sr-only">(opcional)</span>
-              <input className="av-input font-normal" type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" placeholder="opcional" />
+              E-mail
+              <input className="av-input font-normal" type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" placeholder="seu@email.com" required />
             </label>
             <label className="absolute -left-[9999px]" aria-hidden="true">
               Site

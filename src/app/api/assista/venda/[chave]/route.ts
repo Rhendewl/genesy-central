@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { createAdminSupabaseClient } from "@/lib/supabase-admin";
+import { createAdminSupabaseClientSemCache } from "@/lib/supabase-admin";
 import { chaveTelefone } from "@/lib/aovivo/server";
 
 export const dynamic = "force-dynamic";
@@ -43,7 +43,7 @@ const RECUSADA = /refund|reembols|cancel|chargeback|recus|refused|declined|expir
 export async function POST(req: NextRequest, { params }: { params: { chave: string } }) {
   const chave = params.chave;
   if (!chave || chave.length < 16) return NextResponse.json({ error: "Não encontrado" }, { status: 404 });
-  const db = createAdminSupabaseClient();
+  const db = createAdminSupabaseClientSemCache();
   const { data: evento } = await db.from("aovivo_eventos").select("id").eq("webhook_chave", chave).maybeSingle();
   if (!evento) return NextResponse.json({ error: "Não encontrado" }, { status: 404 });
 
