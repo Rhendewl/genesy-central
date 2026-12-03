@@ -48,12 +48,19 @@ export interface MembroEquipe {
   avatar: string | null;
 }
 
+/** Alguém da equipe sem login na plataforma: só o nome. */
+export interface MembroExtra {
+  id: string;
+  nome: string;
+}
+
 export interface EventoCompleto {
   evento: AoVivoEvento;
   roteiro: AoVivoRoteiroItem[];
   sessoes: SessaoNumeros[];
   resultados: Numeros & { oferta_seg: number | null; retencao: { seg: number; pct: number }[] };
   equipe: MembroEquipe[];
+  equipe_extra: MembroExtra[];
   pipelines: Pipeline[];
   whatsapp_configurado: boolean;
 }

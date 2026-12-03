@@ -47,8 +47,10 @@ export interface AoVivoRoteiroItem {
   evento_id: string;
   segundo: number;
   tipo: RoteiroTipo;
-  autor_tipo: "apresentador" | "membro";
+  autor_tipo: "apresentador" | "membro" | "extra";
   autor_profile_id: string | null;
+  /** Membro da equipe sem login, cadastrado só pelo nome. */
+  autor_extra_id: string | null;
   autor_nome: string;
   selo: string | null;
   texto: string;
