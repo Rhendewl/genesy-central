@@ -3,7 +3,8 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { CalendarClock, Copy, Plus, Radio, Users } from "lucide-react";
+import { motion } from "framer-motion";
+import { CalendarClock, Copy, Plus, Radio } from "lucide-react";
 import { toast } from "sonner";
 import { Header } from "@/components/layout/Header";
 import { Button } from "@/components/ui/button";
@@ -52,7 +53,7 @@ export function AoVivoLista() {
         <div className="-mx-4 sm:-mx-6">
           <Header
             title="Ao Vivo"
-            subtitle="Sessões programadas do seu vídeo, com chat real, em aovivo.genesycompany.com"
+            subtitle="Transmissões do seu vídeo com chat real, em aovivo.genesycompany.com"
             actions={
               <Button size="sm" icon={<Plus />} onClick={() => setNovoAberto(true)}>
                 Novo evento
@@ -83,44 +84,61 @@ export function AoVivoLista() {
           </div>
         ) : (
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {eventos.map((e) => (
-              <div key={e.id} className="lc-card flex flex-col gap-4 p-5">
-                <div className="flex items-start justify-between gap-3">
-                  <Link href={`/ao-vivo/${e.id}`} className="min-w-0 text-[15px] font-semibold text-[var(--text-title)] hover:underline">
-                    {e.titulo || "Sem título"}
+            {eventos.map((e, i) => {
+              const noAr = e.proxima ? Date.parse(e.proxima) <= Date.now() : false;
+              return (
+                <motion.div
+                  key={e.id}
+                  initial={{ opacity: 0, y: 10 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ delay: i * 0.04 }}
+                  whileHover={{ y: -2 }}
+                  className="lc-card group flex flex-col gap-4 rounded-2xl p-5"
+                >
+                  <Link href={`/ao-vivo/${e.id}`} className="flex flex-col gap-3">
+                    <div className="flex items-start justify-between gap-3">
+                      <span className="min-w-0 text-[15px] font-semibold leading-snug text-[var(--text-title)]">{e.titulo || "Sem título"}</span>
+                      <StatusChip publicado={e.publicado} />
+                    </div>
+                    <div className="flex items-center gap-2 text-sm">
+                      {noAr ? (
+                        <span className="inline-flex items-center gap-1.5 font-semibold text-red-400">
+                          <span className="h-2 w-2 animate-pulse rounded-full bg-red-500" /> No ar agora
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center gap-2 text-[var(--muted-foreground)]">
+                          <CalendarClock size={15} />
+                          {e.proxima ? rotuloSessao(e.proxima) : "Nenhuma transmissão marcada"}
+                        </span>
+                      )}
+                    </div>
+                    <div className="flex gap-4 text-xs text-[var(--muted-foreground)]">
+                      <span>
+                        <b className="text-base tabular-nums text-[var(--text-title)]">{e.inscritos}</b> inscritos
+                      </span>
+                      <span>
+                        <b className="text-base tabular-nums text-[var(--text-title)]">{e.entraram}</b> assistiram
+                      </span>
+                    </div>
                   </Link>
-                  <StatusChip publicado={e.publicado} />
-                </div>
-                <div className="flex flex-col gap-2 text-xs text-[var(--muted-foreground)]">
-                  <span className="flex items-center gap-2">
-                    <CalendarClock size={14} />
-                    {e.publicado && e.proxima ? `Próxima: ${rotuloSessao(e.proxima)}` : e.publicado ? "Sem sessões na agenda" : "Rascunho"}
-                  </span>
-                  <span className="flex items-center gap-2">
-                    <Users size={14} />
-                    {e.inscritos} inscritos · {e.entraram} entraram
-                  </span>
-                </div>
-                <div className="mt-auto flex gap-2">
-                  <Link href={`/ao-vivo/${e.id}`} className="flex-1">
-                    <Button variant="outline" size="sm" fullWidth>
-                      Abrir
-                    </Button>
-                  </Link>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    icon={<Copy />}
-                    onClick={() => {
-                      void navigator.clipboard.writeText(aoVivoUrlPublica(e.slug));
-                      toast.success("Link de inscrição copiado");
-                    }}
-                  >
-                    Link
-                  </Button>
-                </div>
-              </div>
-            ))}
+                  <div className="mt-auto flex gap-2 border-t border-[var(--border)] pt-3">
+                    <Link href={`/ao-vivo/${e.id}?aba=roteiro`} className="lc-btn flex-1 px-3 py-1.5 text-center text-xs">
+                      Roteiro
+                    </Link>
+                    <button
+                      type="button"
+                      className="lc-btn inline-flex items-center gap-1.5 px-3 py-1.5 text-xs"
+                      onClick={() => {
+                        void navigator.clipboard.writeText(aoVivoUrlPublica(e.slug));
+                        toast.success("Link de inscrição copiado");
+                      }}
+                    >
+                      <Copy size={13} /> Link
+                    </button>
+                  </div>
+                </motion.div>
+              );
+            })}
           </div>
         )}
       </div>

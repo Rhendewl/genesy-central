@@ -20,13 +20,20 @@ export interface EventoResumo extends AoVivoEvento {
   proxima: string | null;
 }
 
-export interface SessaoNumeros {
-  id: string;
-  inicio: string;
-  fim: string;
+export interface Numeros {
   inscritos: number;
   entraram: number;
   presentes: number;
+  ate_oferta: number | null;
+  clicaram: number;
+  compraram: number;
+  receita: number;
+}
+
+export interface SessaoNumeros extends Numeros {
+  id: string;
+  inicio: string;
+  fim: string;
 }
 
 export interface Pipeline {
@@ -35,13 +42,20 @@ export interface Pipeline {
   crm_stages: { id: string; name: string; order_index: number; is_active: boolean }[];
 }
 
+export interface MembroEquipe {
+  id: string;
+  nome: string;
+  avatar: string | null;
+}
+
 export interface EventoCompleto {
   evento: AoVivoEvento;
   roteiro: AoVivoRoteiroItem[];
   sessoes: SessaoNumeros[];
-  proximas: string[];
-  equipe: { id: string; nome: string }[];
+  resultados: Numeros & { oferta_seg: number | null; retencao: { seg: number; pct: number }[] };
+  equipe: MembroEquipe[];
   pipelines: Pipeline[];
+  whatsapp_configurado: boolean;
 }
 
 export interface ControlePayload {
@@ -55,10 +69,40 @@ export interface ControlePayload {
   proximas: AoVivoRoteiroItem[];
 }
 
-export function situacaoSessao(inicio: string, fim: string, agoraMs = Date.now()): { rotulo: string; cor: string } {
+export function situacaoSessao(inicio: string, fim: string, agoraMs = Date.now()): { rotulo: "No ar" | "Agendada" | "Encerrada"; cor: string } {
   const i = Date.parse(inicio);
   const f = Date.parse(fim);
   if (agoraMs >= f) return { rotulo: "Encerrada", cor: "var(--muted-foreground)" };
   if (agoraMs >= i) return { rotulo: "No ar", cor: "#ef4444" };
   return { rotulo: "Agendada", cor: "#60a5fa" };
+}
+
+export function iniciais(nome: string): string {
+  return (
+    nome
+      .trim()
+      .split(/\s+/)
+      .slice(0, 2)
+      .map((p) => p[0] ?? "")
+      .join("")
+      .toUpperCase() || "?"
+  );
+}
+
+/** Cor estável por nome, para os avatares. */
+export function corDoNome(nome: string): string {
+  let h = 0;
+  for (const c of nome) h = (h * 31 + c.charCodeAt(0)) % 360;
+  return `hsl(${h} 55% 45%)`;
+}
+
+export function duracaoTexto(ms: number): string {
+  const min = Math.round(ms / 60000);
+  const h = Math.floor(min / 60);
+  const m = min % 60;
+  return h ? `${h}h${m ? String(m).padStart(2, "0") : ""}` : `${m} min`;
+}
+
+export function dinheiro(valor: number): string {
+  return valor.toLocaleString("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: 0 });
 }

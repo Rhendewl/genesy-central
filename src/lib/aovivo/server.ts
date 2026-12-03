@@ -4,13 +4,12 @@ import { createServerSupabaseClient } from "@/lib/supabase-server";
 import { createAdminSupabaseClient } from "@/lib/supabase-admin";
 import { isAdministrativeMember } from "@/lib/user-access";
 import { LeadService } from "@/lib/crm/lead-service";
-import { normalizarAgenda } from "./agenda";
-import type { AoVivoEvento, AoVivoRoteiroItem, AoVivoSessao, ChatMensagem, Fixado } from "./types";
+import type { AoVivoEvento, AoVivoLembretes, AoVivoRoteiroItem, AoVivoSessao, ChatMensagem, Fixado } from "./types";
 
 export type AvDb = ReturnType<typeof createAdminSupabaseClient>;
 
 export const EVENTO_COLUNAS =
-  "id, slug, titulo, descricao, apresentador_nome, video_url, video_duracao_seg, tema_padrao, selo, agenda, tolerancia_min, fechar_inscricao_min, crm_pipeline_id, crm_stage_id, publicado, created_at, updated_at";
+  "id, slug, titulo, descricao, apresentador_nome, video_url, video_duracao_seg, tema_padrao, selo, lembretes, meta_pixel_id, webhook_chave, crm_pipeline_id, crm_stage_id, publicado, created_at, updated_at";
 export const ROTEIRO_COLUNAS = "id, evento_id, segundo, tipo, autor_tipo, autor_profile_id, autor_nome, selo, texto, botao_texto, botao_url";
 
 export function erro(mensagem: string, status = 500) {
@@ -67,10 +66,10 @@ export function linhaParaEvento(row: Record<string, unknown>): AoVivoEvento {
     video_url: String(row.video_url ?? ""),
     video_duracao_seg: Number(row.video_duracao_seg ?? 0) || 0,
     tema_padrao: row.tema_padrao === "escuro" ? "escuro" : "claro",
-    selo: String(row.selo ?? "Estreia"),
-    agenda: normalizarAgenda(row.agenda),
-    tolerancia_min: Number(row.tolerancia_min ?? 20),
-    fechar_inscricao_min: Number(row.fechar_inscricao_min ?? 10),
+    selo: String(row.selo ?? ""),
+    lembretes: normalizarLembretes(row.lembretes),
+    meta_pixel_id: (row.meta_pixel_id as string | null) || null,
+    webhook_chave: (row.webhook_chave as string | null) || null,
     crm_pipeline_id: (row.crm_pipeline_id as string | null) ?? null,
     crm_stage_id: (row.crm_stage_id as string | null) ?? null,
     publicado: row.publicado === true,
@@ -88,13 +87,27 @@ export function camposEvento(body: Record<string, unknown>): Record<string, unkn
   if ("video_url" in body) out.video_url = texto(body.video_url, 1000);
   if ("video_duracao_seg" in body) out.video_duracao_seg = inteiro(body.video_duracao_seg, 0, 6 * 3600, 0);
   if ("tema_padrao" in body) out.tema_padrao = body.tema_padrao === "escuro" ? "escuro" : "claro";
-  if ("selo" in body) out.selo = texto(body.selo, 24, "Estreia");
-  if ("agenda" in body) out.agenda = normalizarAgenda(body.agenda);
-  if ("tolerancia_min" in body) out.tolerancia_min = inteiro(body.tolerancia_min, 0, 240, 20);
-  if ("fechar_inscricao_min" in body) out.fechar_inscricao_min = inteiro(body.fechar_inscricao_min, 0, 240, 10);
+  if ("selo" in body) out.selo = texto(body.selo, 24);
+  if ("lembretes" in body) out.lembretes = normalizarLembretes(body.lembretes);
+  if ("meta_pixel_id" in body) {
+    const id = texto(body.meta_pixel_id, 30).replace(/\D/g, "");
+    out.meta_pixel_id = id || null;
+  }
   if ("publicado" in body) out.publicado = body.publicado === true;
   if ("slug" in body) out.slug = slugificar(String(body.slug ?? ""));
   return out;
+}
+
+export function normalizarLembretes(raw: unknown): AoVivoLembretes {
+  const l = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
+  const flag = (v: unknown, padrao: boolean) => (typeof v === "boolean" ? v : padrao);
+  return {
+    ativo: flag(l.ativo, false),
+    confirmacao: flag(l.confirmacao, true),
+    dia: flag(l.dia, true),
+    hora: flag(l.hora, true),
+    inicio: flag(l.inicio, true),
+  };
 }
 
 export function linhaParaRoteiro(row: Record<string, unknown>): AoVivoRoteiroItem {
@@ -187,33 +200,40 @@ export function novoToken(): string {
   return randomBytes(18).toString("base64url");
 }
 
-/** Cria (ou reaproveita) a sessão de um evento num horário. */
-export async function garantirSessao(db: AvDb, evento: AoVivoEvento, inicio: Date): Promise<AoVivoSessao | null> {
-  const duracao = Math.max(60, evento.video_duracao_seg) * 1000;
-  const inicioIso = inicio.toISOString();
-  const { data: existente } = await db
+/** Próxima sessão do evento que ainda não terminou (a que está no ar conta). */
+export async function proximaSessao(db: AvDb, eventoId: string, agoraMs = Date.now()): Promise<AoVivoSessao | null> {
+  const { data } = await db
     .from("aovivo_sessoes")
     .select("id, evento_id, inicio, fim")
-    .eq("evento_id", evento.id)
-    .eq("inicio", inicioIso)
+    .eq("evento_id", eventoId)
+    .gt("fim", new Date(agoraMs).toISOString())
+    .order("inicio")
+    .limit(1)
     .maybeSingle();
-  if (existente) return existente as AoVivoSessao;
-  const { data, error } = await db
-    .from("aovivo_sessoes")
-    .insert({ evento_id: evento.id, inicio: inicioIso, fim: new Date(inicio.getTime() + duracao).toISOString() })
-    .select("id, evento_id, inicio, fim")
-    .single();
-  if (error) {
-    // Corrida com outra inscrição no mesmo horário: lê de novo.
-    const { data: de_novo } = await db
-      .from("aovivo_sessoes")
-      .select("id, evento_id, inicio, fim")
-      .eq("evento_id", evento.id)
-      .eq("inicio", inicioIso)
-      .maybeSingle();
-    return (de_novo as AoVivoSessao | null) ?? null;
+  return (data as AoVivoSessao | null) ?? null;
+}
+
+/** Telefone brasileiro só com dígitos e DDI 55. */
+export function telefoneNormalizado(valor: string): string {
+  let d = valor.replace(/\D/g, "").replace(/^0+/, "");
+  if (d.length === 10 || d.length === 11) d = `55${d}`;
+  return d;
+}
+
+/** DDD + 8 últimos dígitos: ignora o nono dígito na comparação. */
+export function chaveTelefone(valor: string | null | undefined): string {
+  const d = telefoneNormalizado(String(valor ?? ""));
+  return d.length >= 12 ? `${d.slice(2, 4)}${d.slice(-8)}` : d;
+}
+
+/** Nota no lead do CRM (perguntas feitas na transmissão). Nunca lança erro. */
+export async function notaNoLead(db: AvDb, ownerId: string, leadId: string | null, corpo: string) {
+  if (!leadId) return;
+  try {
+    await db.from("crm_lead_notes").insert({ lead_id: leadId, owner_id: ownerId, author_name: "Ao Vivo", body: corpo.slice(0, 9000) });
+  } catch (e) {
+    console.error("[ao-vivo] falha ao gravar nota no lead", e);
   }
-  return data as AoVivoSessao;
 }
 
 /** Cria o lead no CRM, se o evento tiver etapa configurada. Não bloqueia a inscrição. */

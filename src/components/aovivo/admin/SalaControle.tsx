@@ -104,9 +104,9 @@ export function SalaControle({ sessaoId }: { sessaoId: string }) {
             title="Sala de controle"
             subtitle={`${dados.evento.titulo} · sessão de ${rotuloSessao(dados.sessao.inicio, agoraMs)}`}
             actions={
-              <Link href={`/ao-vivo/${dados.evento.id}?aba=sessoes`}>
+              <Link href={`/ao-vivo/${dados.evento.id}?aba=resultados`}>
                 <Button variant="outline" size="sm" icon={<ArrowLeft />}>
-                  Sessões
+                  Resultados
                 </Button>
               </Link>
             }

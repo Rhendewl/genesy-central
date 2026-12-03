@@ -15,6 +15,7 @@ export interface EventoPublico {
   video_duracao_seg: number;
   tema_padrao: "claro" | "escuro";
   selo: string;
+  meta_pixel_id: string | null;
 }
 
 export function eventoPublico(e: AoVivoEvento): EventoPublico {
@@ -27,6 +28,7 @@ export function eventoPublico(e: AoVivoEvento): EventoPublico {
     video_duracao_seg: e.video_duracao_seg,
     tema_padrao: e.tema_padrao,
     selo: e.selo,
+    meta_pixel_id: e.meta_pixel_id,
   };
 }
 
@@ -42,8 +44,11 @@ export interface Inscricao {
   evento_id: string;
   sessao_id: string;
   nome: string;
+  whatsapp: string;
   entrou_em: string | null;
   ultimo_ping: string | null;
+  assistiu_ate_seg: number;
+  crm_lead_id: string | null;
 }
 
 export interface ContextoSala {
@@ -60,7 +65,7 @@ export async function carregarPorToken(token: string): Promise<ContextoSala | nu
   const db = createAdminSupabaseClient();
   const { data: ins } = await db
     .from("aovivo_inscricoes")
-    .select("id, evento_id, sessao_id, nome, entrou_em, ultimo_ping")
+    .select("id, evento_id, sessao_id, nome, whatsapp, entrou_em, ultimo_ping, assistiu_ate_seg, crm_lead_id")
     .eq("token", token)
     .maybeSingle();
   if (!ins) return null;
@@ -71,13 +76,7 @@ export async function carregarPorToken(token: string): Promise<ContextoSala | nu
   if (!sessao || !ev) return null;
   const evento = { ...linhaParaEvento(ev), owner_id: String(ev.owner_id) };
   const agoraMs = Date.now();
-  const estado = estadoAcesso({
-    inicioMs: Date.parse(sessao.inicio),
-    fimMs: Date.parse(sessao.fim),
-    agoraMs,
-    toleranciaMin: evento.tolerancia_min,
-    jaEntrou: Boolean(ins.entrou_em),
-  });
+  const estado = estadoAcesso({ inicioMs: Date.parse(sessao.inicio), fimMs: Date.parse(sessao.fim), agoraMs });
   return { db, inscricao: ins as Inscricao, sessao: sessao as AoVivoSessao, evento, estado, agoraMs };
 }
 

@@ -3,47 +3,58 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, CalendarClock, Copy, ExternalLink, ListVideo, Settings2, Trash2, Users } from "lucide-react";
+import { AnimatePresence, motion } from "framer-motion";
+import { ArrowLeft, BarChart3, Copy, ExternalLink, ListVideo, MonitorPlay, Trash2 } from "lucide-react";
 import { toast } from "sonner";
-import { Header } from "@/components/layout/Header";
-import { Button } from "@/components/ui/button";
-import { Switch } from "@/components/ui/Switch";
 import { ConfirmActionModal } from "@/components/ui/ConfirmActionModal";
-import { Field, StatusChip, inputClass, textareaClass } from "@/components/membros/admin/shared";
-import { formatarTempo, lerTempo, rotuloSessao } from "@/lib/aovivo/agenda";
+import { SELOS_PRONTOS, formatarTempo, lerTempo, rotuloSessao } from "@/lib/aovivo/agenda";
 import { aoVivoUrlPublica } from "@/lib/aovivo/host";
-import type { AoVivoAgenda, AoVivoEvento } from "@/lib/aovivo/types";
+import type { AoVivoEvento, AoVivoLembretes } from "@/lib/aovivo/types";
 import { aoVivoApi, type EventoCompleto } from "./api";
+import { ResultadosTab } from "./ResultadosTab";
 import { RoteiroTab } from "./RoteiroTab";
-import { SessoesTab } from "./SessoesTab";
+import { SessoesEditor } from "./SessoesEditor";
+import { Bloco, IndicadorSalvo, LinhaOpcao, PreviaVideo, Segmentos } from "./ui";
 
-type Aba = "geral" | "agenda" | "roteiro" | "sessoes";
+type Aba = "transmissao" | "roteiro" | "resultados";
 
-const ABAS: { key: Aba; label: string; icon: typeof Settings2 }[] = [
-  { key: "geral", label: "Geral", icon: Settings2 },
-  { key: "agenda", label: "Agenda e acesso", icon: CalendarClock },
+const ABAS: { key: Aba; label: string; icon: typeof ListVideo }[] = [
+  { key: "transmissao", label: "Transmissão", icon: MonitorPlay },
   { key: "roteiro", label: "Roteiro", icon: ListVideo },
-  { key: "sessoes", label: "Sessões", icon: Users },
+  { key: "resultados", label: "Resultados", icon: BarChart3 },
 ];
 
-const DIAS = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
+const campo = "lc-form-control h-10 w-full rounded-xl px-3 text-sm";
+
+function Rotulo({ children, dica }: { children: React.ReactNode; dica?: string }) {
+  return (
+    <span className="mb-1.5 block text-xs font-medium text-[var(--muted-foreground)]">
+      {children}
+      {dica && <span className="ml-1 font-normal opacity-70">· {dica}</span>}
+    </span>
+  );
+}
 
 export function EventoEditor({ id }: { id: string }) {
   const router = useRouter();
   const [dados, setDados] = useState<EventoCompleto | null>(null);
   const [erro, setErro] = useState<string | null>(null);
-  const [aba, setAba] = useState<Aba>("geral");
-  const [rascunho, setRascunho] = useState<AoVivoEvento | null>(null);
+  const [aba, setAba] = useState<Aba>("transmissao");
+  const [ev, setEv] = useState<AoVivoEvento | null>(null);
+  const [salvo, setSalvo] = useState<"parado" | "salvando" | "salvo" | "erro">("parado");
   const [duracaoTexto, setDuracaoTexto] = useState("");
-  const [salvando, setSalvando] = useState(false);
+  const [seloLivre, setSeloLivre] = useState(false);
   const [excluir, setExcluir] = useState(false);
+  const pendente = useRef<Record<string, unknown>>({});
+  const timer = useRef<number | null>(null);
 
   const carregar = useCallback(async () => {
     try {
       const json = await aoVivoApi<EventoCompleto>(`/${id}`);
       setDados(json);
-      setRascunho((atual) => atual ?? json.evento);
+      setEv((atual) => atual ?? json.evento);
       setDuracaoTexto((atual) => atual || (json.evento.video_duracao_seg ? formatarTempo(json.evento.video_duracao_seg) : ""));
+      setSeloLivre((atual) => atual || (Boolean(json.evento.selo) && !SELOS_PRONTOS.includes(json.evento.selo)));
       setErro(null);
     } catch (e) {
       setErro(e instanceof Error ? e.message : "Erro ao carregar");
@@ -53,343 +64,338 @@ export function EventoEditor({ id }: { id: string }) {
   useEffect(() => {
     void carregar();
     const inicial = new URLSearchParams(window.location.search).get("aba");
-    if (inicial === "agenda" || inicial === "roteiro" || inicial === "sessoes") setAba(inicial);
+    if (inicial === "roteiro" || inicial === "resultados") setAba(inicial);
   }, [carregar]);
 
   function trocarAba(nova: Aba) {
     setAba(nova);
     const url = new URL(window.location.href);
-    if (nova === "geral") url.searchParams.delete("aba");
+    if (nova === "transmissao") url.searchParams.delete("aba");
     else url.searchParams.set("aba", nova);
     window.history.replaceState(null, "", url);
   }
 
-  function mudar<K extends keyof AoVivoEvento>(campo: K, valor: AoVivoEvento[K]) {
-    setRascunho((r) => (r ? { ...r, [campo]: valor } : r));
-  }
-  function mudarAgenda(parcial: Partial<AoVivoAgenda>) {
-    setRascunho((r) => (r ? { ...r, agenda: { ...r.agenda, ...parcial } } : r));
-  }
-
-  async function salvar(extra?: Partial<AoVivoEvento>) {
-    if (!rascunho) return;
-    const duracao = duracaoTexto.trim() ? lerTempo(duracaoTexto) : 0;
-    if (duracao === null) {
-      toast.error("Duração inválida. Use o formato 1:12:30 ou 72:30.");
-      return;
-    }
-    setSalvando(true);
+  const enviar = useCallback(async () => {
+    const corpo = pendente.current;
+    pendente.current = {};
+    if (!Object.keys(corpo).length) return;
+    setSalvo("salvando");
     try {
-      const corpo = {
-        titulo: rascunho.titulo,
-        slug: rascunho.slug,
-        descricao: rascunho.descricao,
-        apresentador_nome: rascunho.apresentador_nome,
-        video_url: rascunho.video_url,
-        video_duracao_seg: duracao,
-        tema_padrao: rascunho.tema_padrao,
-        selo: rascunho.selo,
-        agenda: rascunho.agenda,
-        tolerancia_min: rascunho.tolerancia_min,
-        fechar_inscricao_min: rascunho.fechar_inscricao_min,
-        crm_stage_id: rascunho.crm_stage_id,
-        publicado: rascunho.publicado,
-        ...extra,
-      };
       const json = await aoVivoApi<{ evento: AoVivoEvento }>(`/${id}`, "PATCH", corpo);
-      setRascunho(json.evento);
-      toast.success("Salvo");
-      await carregar();
+      setDados((d) => (d ? { ...d, evento: json.evento } : d));
+      setSalvo("salvo");
     } catch (e) {
+      setSalvo("erro");
       toast.error(e instanceof Error ? e.message : "Não foi possível salvar");
-    } finally {
-      setSalvando(false);
+      if ("publicado" in corpo) setEv((r) => (r ? { ...r, publicado: !corpo.publicado } : r));
     }
-  }
+  }, [id]);
 
-  if (!dados || !rascunho) {
+  /** Muda na tela na hora e salva sozinho logo depois. */
+  const mudar = useCallback(
+    (parcial: Partial<AoVivoEvento>, imediato = false) => {
+      setEv((r) => (r ? { ...r, ...parcial } : r));
+      pendente.current = { ...pendente.current, ...parcial };
+      if (timer.current) window.clearTimeout(timer.current);
+      timer.current = window.setTimeout(() => void enviar(), imediato ? 0 : 800);
+    },
+    [enviar],
+  );
+
+  if (!dados || !ev) {
     return (
       <div className="dashboard-geral-bg">
         <div className="mx-auto max-w-6xl px-4 pt-10 sm:px-6">
-          {erro ? <div className="lc-card p-8 text-center text-sm text-[var(--muted-foreground)]">{erro}</div> : <div className="lc-card h-72 animate-pulse" />}
+          {erro ? <div className="lc-card p-8 text-center text-sm text-[var(--muted-foreground)]">{erro}</div> : <div className="lc-card h-72 animate-pulse rounded-2xl" />}
         </div>
       </div>
     );
   }
 
   const urlPublica = aoVivoUrlPublica(dados.evento.slug);
-  const pipeline = dados.pipelines.find((p) => p.crm_stages.some((s) => s.id === rascunho.crm_stage_id)) ?? null;
+  const proxima = dados.sessoes.find((s) => Date.parse(s.fim) > Date.now());
+  const pipeline = dados.pipelines.find((p) => p.crm_stages.some((s) => s.id === ev.crm_stage_id)) ?? null;
+  const urlVenda = dados.evento.webhook_chave ? aoVivoUrlPublica(`api/assista/venda/${dados.evento.webhook_chave}`) : null;
+  const lembretes = ev.lembretes;
+  const mudarLembrete = (parcial: Partial<AoVivoLembretes>) => mudar({ lembretes: { ...lembretes, ...parcial } }, true);
 
   return (
     <div className="dashboard-geral-bg">
-      <div className="mx-auto max-w-6xl space-y-6 px-4 pb-28 sm:px-6">
-        <div className="-mx-4 sm:-mx-6">
-          <Header
-            title={dados.evento.titulo || "Evento"}
-            subtitle={urlPublica.replace(/^https:\/\//, "")}
-            actions={
-              <>
-                <Link href="/ao-vivo">
-                  <Button variant="outline" size="sm" icon={<ArrowLeft />}>
-                    Eventos
-                  </Button>
-                </Link>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  icon={<Copy />}
-                  onClick={() => {
-                    void navigator.clipboard.writeText(urlPublica);
-                    toast.success("Link de inscrição copiado");
-                  }}
-                >
-                  Copiar link
-                </Button>
-                <a href={`/assista/${dados.evento.slug}`} target="_blank" rel="noreferrer" className="hidden sm:block">
-                  <Button variant="outline" size="sm" icon={<ExternalLink />}>
-                    Ver página
-                  </Button>
-                </a>
-              </>
-            }
-          />
+      <div className="mx-auto max-w-6xl space-y-6 px-4 pb-28 pt-4 sm:px-6 sm:pt-6">
+        {/* Cabeçalho */}
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div className="min-w-0 flex-1 space-y-1.5">
+            <Link href="/ao-vivo" className="inline-flex items-center gap-1 text-xs text-[var(--muted-foreground)] hover:text-[var(--text-title)]">
+              <ArrowLeft size={13} /> Ao Vivo
+            </Link>
+            <input
+              aria-label="Nome da aula"
+              value={ev.titulo}
+              onChange={(e) => mudar({ titulo: e.target.value })}
+              className="w-full bg-transparent text-xl font-bold tracking-tight text-[var(--text-title)] outline-none sm:text-2xl"
+              style={{ letterSpacing: "-0.02em" }}
+            />
+            <div className="flex flex-wrap items-center gap-3 text-xs text-[var(--muted-foreground)]">
+              <span>{proxima ? (Date.parse(proxima.inicio) <= Date.now() ? "No ar agora" : `Próxima: ${rotuloSessao(proxima.inicio)}`) : "Nenhuma transmissão marcada"}</span>
+              <IndicadorSalvo estado={salvo} />
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => mudar({ publicado: !ev.publicado }, true)}
+              className="inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-xs font-semibold transition"
+              style={{
+                borderColor: ev.publicado ? "rgba(52,211,153,.35)" : "var(--border)",
+                color: ev.publicado ? "#34d399" : "var(--muted-foreground)",
+                background: ev.publicado ? "rgba(52,211,153,.08)" : "transparent",
+              }}
+              title={ev.publicado ? "Clique para tirar do ar" : "Clique para publicar"}
+            >
+              <span className="h-1.5 w-1.5 rounded-full" style={{ background: ev.publicado ? "#34d399" : "var(--muted-foreground)" }} />
+              {ev.publicado ? "Publicado" : "Rascunho"}
+            </button>
+            <button
+              type="button"
+              className="lc-btn inline-flex items-center gap-1.5 px-3 py-1.5 text-xs"
+              onClick={() => {
+                void navigator.clipboard.writeText(urlPublica);
+                toast.success("Link de inscrição copiado");
+              }}
+            >
+              <Copy size={13} /> Copiar link
+            </button>
+            <a href={`/assista/${dados.evento.slug}`} target="_blank" rel="noreferrer" className="lc-btn inline-flex items-center gap-1.5 px-3 py-1.5 text-xs">
+              <ExternalLink size={13} /> Ver página
+            </a>
+          </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-3">
-          <StatusChip publicado={dados.evento.publicado} />
-          <span className="text-xs text-[var(--muted-foreground)]">
-            {dados.evento.publicado
-              ? dados.proximas[0]
-                ? `Próxima sessão aberta: ${rotuloSessao(dados.proximas[0])}`
-                : "Nenhuma sessão na agenda"
-              : "Rascunho: a página de inscrição não abre até publicar"}
-          </span>
-        </div>
-
-        <div className="flex gap-1 overflow-x-auto border-b border-[var(--border)]">
+        {/* Abas */}
+        <div className="flex gap-1 overflow-x-auto">
           {ABAS.map(({ key, label, icon: Icon }) => (
             <button
               key={key}
               type="button"
               onClick={() => trocarAba(key)}
-              className="-mb-px flex shrink-0 items-center gap-2 border-b-2 px-4 py-3 text-sm transition"
-              style={{
-                borderColor: aba === key ? "var(--text-title)" : "transparent",
-                color: aba === key ? "var(--text-title)" : "var(--muted-foreground)",
-              }}
+              className="relative flex shrink-0 items-center gap-2 rounded-xl px-4 py-2.5 text-sm transition"
+              style={{ color: aba === key ? "var(--text-title)" : "var(--muted-foreground)" }}
             >
-              <Icon size={15} />
-              {label}
-              {key === "roteiro" ? <span className="rounded-full bg-[var(--hover)] px-1.5 text-[11px] tabular-nums">{dados.roteiro.length}</span> : null}
+              {aba === key && <motion.span layoutId="aovivo-aba" className="absolute inset-0 rounded-xl bg-[var(--hover)]" transition={{ type: "spring", stiffness: 500, damping: 40 }} />}
+              <Icon size={15} className="relative" />
+              <span className="relative">{label}</span>
+              {key === "roteiro" && <span className="relative rounded-full bg-[var(--card)] px-1.5 text-[11px] tabular-nums">{dados.roteiro.length}</span>}
             </button>
           ))}
         </div>
 
-        {aba === "geral" && (
-          <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
-            <div className="lc-card space-y-5 p-5 sm:p-6">
-              <Field label="Nome da aula">
-                <input className={`${inputClass} w-full`} value={rascunho.titulo} onChange={(e) => mudar("titulo", e.target.value)} />
-              </Field>
-              <Field label="Endereço" hint="Só letras minúsculas, números e hífen.">
-                <div className="flex items-center gap-2">
-                  <span className="shrink-0 text-sm text-[var(--muted-foreground)]">aovivo.genesycompany.com/</span>
-                  <input className={`${inputClass} w-full`} value={rascunho.slug} onChange={(e) => mudar("slug", e.target.value.toLowerCase())} />
-                </div>
-              </Field>
-              <Field label="Descrição na página de inscrição">
-                <textarea className={`${textareaClass} w-full`} value={rascunho.descricao} onChange={(e) => mudar("descricao", e.target.value)} />
-              </Field>
-              <Field label="Nome do apresentador" hint="Aparece no vídeo e nas mensagens do roteiro enviadas como apresentador.">
-                <input className={`${inputClass} w-full`} value={rascunho.apresentador_nome} onChange={(e) => mudar("apresentador_nome", e.target.value)} />
-              </Field>
-              <Field label="Link do vídeo" hint="Link direto do arquivo MP4 ou da playlist HLS (.m3u8), como os do Bunny Stream ou Panda Video. Links do YouTube não servem porque não deixam travar o avanço.">
-                <input className={`${inputClass} w-full`} value={rascunho.video_url} onChange={(e) => mudar("video_url", e.target.value.trim())} placeholder="https://…/video.m3u8" />
-              </Field>
-              <Field label="Duração do vídeo" hint="Preenchida sozinha quando o vídeo carrega na prévia. A sessão termina quando o vídeo acaba.">
-                <input className={`${inputClass} w-40`} value={duracaoTexto} onChange={(e) => setDuracaoTexto(e.target.value)} placeholder="1:12:30" />
-              </Field>
-            </div>
+        <AnimatePresence mode="wait">
+          <motion.div key={aba} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.18 }}>
+            {aba === "transmissao" && (
+              <div className="grid gap-6 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]">
+                <div className="space-y-6">
+                  <SessoesEditor eventoId={id} sessoes={dados.sessoes} duracaoSeg={ev.video_duracao_seg} onMudou={() => void carregar()} />
 
-            <div className="space-y-6">
-              <div className="lc-card space-y-3 p-5">
-                <span className="block text-xs font-semibold text-[var(--text-title)]">Prévia do vídeo</span>
-                <PreviaVideo
-                  url={rascunho.video_url}
-                  onDuracao={(s) => {
-                    if (!duracaoTexto) setDuracaoTexto(formatarTempo(s));
-                  }}
-                />
-              </div>
-              <div className="lc-card space-y-4 p-5">
-                <Field label="Tema padrão da página">
-                  <select className={`${inputClass} w-full`} value={rascunho.tema_padrao} onChange={(e) => mudar("tema_padrao", e.target.value === "escuro" ? "escuro" : "claro")}>
-                    <option value="claro">Claro (a pessoa pode trocar)</option>
-                    <option value="escuro">Escuro (a pessoa pode trocar)</option>
-                  </select>
-                </Field>
-                <Field label="Selo ao lado do título" hint="Ex.: Estreia. Deixe vazio para não mostrar.">
-                  <input className={`${inputClass} w-full`} value={rascunho.selo} onChange={(e) => mudar("selo", e.target.value)} />
-                </Field>
-                <Field label="Inscritos vão para o CRM" hint="Cada inscrição vira um lead nesta etapa, com origem Ao Vivo.">
-                  <div className="space-y-2">
-                    <select
-                      className={`${inputClass} w-full`}
-                      value={pipeline?.id ?? ""}
-                      onChange={(e) => {
-                        const p = dados.pipelines.find((x) => x.id === e.target.value);
-                        const primeira = p?.crm_stages.filter((s) => s.is_active).sort((a, b) => a.order_index - b.order_index)[0];
-                        mudar("crm_stage_id", primeira?.id ?? null);
-                      }}
-                    >
-                      <option value="">Não enviar ao CRM</option>
-                      {dados.pipelines.map((p) => (
-                        <option key={p.id} value={p.id}>
-                          {p.name}
-                        </option>
-                      ))}
-                    </select>
-                    {pipeline && (
-                      <select className={`${inputClass} w-full`} value={rascunho.crm_stage_id ?? ""} onChange={(e) => mudar("crm_stage_id", e.target.value || null)}>
-                        {pipeline.crm_stages
-                          .filter((s) => s.is_active)
-                          .sort((a, b) => a.order_index - b.order_index)
-                          .map((s) => (
-                            <option key={s.id} value={s.id}>
-                              {s.name}
-                            </option>
-                          ))}
-                      </select>
-                    )}
-                  </div>
-                </Field>
-                <div className="flex items-center justify-between gap-3 border-t border-[var(--border)] pt-4">
-                  <span className="text-sm text-[var(--text-title)]">Publicado</span>
-                  <Switch checked={rascunho.publicado} onChange={(v) => mudar("publicado", v)} label="Publicado" />
-                </div>
-              </div>
-              <div className="flex gap-2">
-                <Button className="flex-1" loading={salvando} onClick={() => void salvar()}>
-                  Salvar
-                </Button>
-                <Button variant="danger" icon={<Trash2 />} onClick={() => setExcluir(true)} aria-label="Excluir evento" />
-              </div>
-            </div>
-          </div>
-        )}
-
-        {aba === "agenda" && (
-          <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
-            <div className="lc-card space-y-6 p-5 sm:p-6">
-              <div className="flex gap-2">
-                {(["fixos", "intervalo"] as const).map((m) => (
-                  <button
-                    key={m}
-                    type="button"
-                    onClick={() => mudarAgenda({ modo: m })}
-                    className="rounded-lg border px-3 py-1.5 text-sm transition"
-                    style={{
-                      borderColor: rascunho.agenda.modo === m ? "var(--text-title)" : "var(--border)",
-                      color: rascunho.agenda.modo === m ? "var(--text-title)" : "var(--muted-foreground)",
-                    }}
-                  >
-                    {m === "fixos" ? "Horários fixos" : "A cada X minutos"}
-                  </button>
-                ))}
-              </div>
-
-              <Field label="Dias da semana">
-                <div className="flex flex-wrap gap-2">
-                  {DIAS.map((d, i) => {
-                    const ativo = rascunho.agenda.dias.includes(i);
-                    return (
-                      <button
-                        key={d}
-                        type="button"
-                        onClick={() => mudarAgenda({ dias: ativo ? rascunho.agenda.dias.filter((x) => x !== i) : [...rascunho.agenda.dias, i].sort() })}
-                        className="h-9 w-12 rounded-lg border text-sm transition"
-                        style={{ borderColor: ativo ? "var(--text-title)" : "var(--border)", color: ativo ? "var(--text-title)" : "var(--muted-foreground)", background: ativo ? "var(--hover)" : "transparent" }}
-                      >
-                        {d}
-                      </button>
-                    );
-                  })}
-                </div>
-              </Field>
-
-              {rascunho.agenda.modo === "fixos" ? (
-                <Field label="Horários (Fortaleza)">
-                  <div className="flex flex-wrap items-center gap-2">
-                    {rascunho.agenda.horarios.map((h, i) => (
-                      <div key={`${h}-${i}`} className="flex items-center gap-1">
+                  <Bloco titulo="Vídeo" descricao="Link direto do MP4 ou da playlist HLS (.m3u8), como os do Bunny Stream ou Panda Video. YouTube não serve.">
+                    <div className="space-y-4">
+                      <input aria-label="Link do vídeo" className={campo} value={ev.video_url} onChange={(e) => mudar({ video_url: e.target.value.trim() })} placeholder="https://…/video.m3u8" />
+                      <PreviaVideo
+                        url={ev.video_url}
+                        onDuracao={(s) => {
+                          if (s !== ev.video_duracao_seg) {
+                            setDuracaoTexto(formatarTempo(s));
+                            mudar({ video_duracao_seg: s }, true);
+                          }
+                        }}
+                      />
+                      <label className="flex flex-wrap items-center gap-3 text-xs text-[var(--muted-foreground)]">
+                        Duração
                         <input
-                          type="time"
-                          className={`${inputClass} w-28`}
-                          value={h}
-                          onChange={(e) => mudarAgenda({ horarios: rascunho.agenda.horarios.map((x, j) => (j === i ? e.target.value : x)) })}
+                          className="lc-form-control h-8 w-28 rounded-lg px-2 text-sm"
+                          value={duracaoTexto}
+                          placeholder="1:12:30"
+                          onChange={(e) => {
+                            setDuracaoTexto(e.target.value);
+                            const s = lerTempo(e.target.value);
+                            if (s !== null) mudar({ video_duracao_seg: s });
+                          }}
                         />
-                        <button type="button" aria-label="Remover horário" className="rounded-lg p-1.5 text-[var(--muted-foreground)] hover:bg-[var(--hover)]" onClick={() => mudarAgenda({ horarios: rascunho.agenda.horarios.filter((_, j) => j !== i) })}>
-                          <Trash2 size={14} />
-                        </button>
-                      </div>
-                    ))}
-                    <Button variant="outline" size="sm" onClick={() => mudarAgenda({ horarios: [...rascunho.agenda.horarios, "20:00"] })}>
-                      + horário
-                    </Button>
-                  </div>
-                </Field>
-              ) : (
-                <div className="grid gap-4 sm:grid-cols-3">
-                  <Field label="A cada (minutos)">
-                    <input type="number" min={15} className={`${inputClass} w-full`} value={rascunho.agenda.intervaloMin} onChange={(e) => mudarAgenda({ intervaloMin: Number(e.target.value) })} />
-                  </Field>
-                  <Field label="Primeira sessão">
-                    <input type="time" className={`${inputClass} w-full`} value={rascunho.agenda.janelaInicio} onChange={(e) => mudarAgenda({ janelaInicio: e.target.value })} />
-                  </Field>
-                  <Field label="Última sessão até">
-                    <input type="time" className={`${inputClass} w-full`} value={rascunho.agenda.janelaFim} onChange={(e) => mudarAgenda({ janelaFim: e.target.value })} />
-                  </Field>
+                        <span className="opacity-70">preenchida sozinha quando o vídeo carrega</span>
+                      </label>
+                    </div>
+                  </Bloco>
                 </div>
-              )}
 
-              <div className="grid gap-4 border-t border-[var(--border)] pt-5 sm:grid-cols-2">
-                <Field label="Entrada permitida até (min após o início)" hint="Depois disso, a pessoa é convidada para a próxima sessão. Quem já entrou pode voltar se a conexão cair.">
-                  <input type="number" min={0} className={`${inputClass} w-full`} value={rascunho.tolerancia_min} onChange={(e) => mudar("tolerancia_min", Number(e.target.value))} />
-                </Field>
-                <Field label="Fechar inscrição (min antes)">
-                  <input type="number" min={0} className={`${inputClass} w-full`} value={rascunho.fechar_inscricao_min} onChange={(e) => mudar("fechar_inscricao_min", Number(e.target.value))} />
-                </Field>
-              </div>
-            </div>
-            <div className="space-y-4">
-              <div className="lc-card space-y-2 p-5">
-                <span className="block text-xs font-semibold text-[var(--text-title)]">Próximas sessões abertas</span>
-                {dados.proximas.length ? (
-                  dados.proximas.map((p) => (
-                    <p key={p} className="text-sm text-[var(--text-title)]">
-                      {rotuloSessao(p)}
-                    </p>
-                  ))
-                ) : (
-                  <p className="text-xs text-[var(--muted-foreground)]">Nenhuma. Confira dias e horários.</p>
-                )}
-                <p className="pt-1 text-[11px] text-[var(--muted-foreground)]">Atualiza depois de salvar.</p>
-              </div>
-              <Button fullWidth loading={salvando} onClick={() => void salvar()}>
-                Salvar agenda
-              </Button>
-            </div>
-          </div>
-        )}
+                <div className="space-y-6">
+                  <Bloco titulo="Página">
+                    <div className="space-y-4">
+                      <label className="block">
+                        <Rotulo>Endereço</Rotulo>
+                        <div className="flex items-center rounded-xl border border-[var(--border)] pl-3 focus-within:border-[var(--text-title)]">
+                          <span className="shrink-0 text-xs text-[var(--muted-foreground)]">aovivo.genesycompany.com/</span>
+                          <input className="h-10 w-full bg-transparent px-1 text-sm text-[var(--text-title)] outline-none" value={ev.slug} onChange={(e) => mudar({ slug: e.target.value.toLowerCase() })} />
+                        </div>
+                      </label>
+                      <label className="block">
+                        <Rotulo>Apresentador</Rotulo>
+                        <input className={campo} value={ev.apresentador_nome} onChange={(e) => mudar({ apresentador_nome: e.target.value })} />
+                      </label>
+                      <label className="block">
+                        <Rotulo dica="aparece na inscrição">Descrição</Rotulo>
+                        <textarea className="lc-form-control min-h-[96px] w-full rounded-xl px-3 py-2.5 text-sm leading-6" value={ev.descricao} onChange={(e) => mudar({ descricao: e.target.value })} />
+                      </label>
+                    </div>
+                  </Bloco>
 
-        {aba === "roteiro" && <RoteiroTab evento={dados.evento} roteiro={dados.roteiro} equipe={dados.equipe} onMudou={carregar} />}
-        {aba === "sessoes" && <SessoesTab sessoes={dados.sessoes} proximas={dados.proximas} />}
+                  <Bloco titulo="Sala">
+                    <div className="space-y-5">
+                      <div>
+                        <Rotulo>Selo ao lado do título</Rotulo>
+                        <div className="flex flex-wrap gap-1.5">
+                          {[...SELOS_PRONTOS, ""].map((s) => {
+                            const ativo = !seloLivre && ev.selo === s;
+                            return (
+                              <button
+                                key={s || "nenhum"}
+                                type="button"
+                                onClick={() => {
+                                  setSeloLivre(false);
+                                  mudar({ selo: s }, true);
+                                }}
+                                className="rounded-full border px-3 py-1 text-xs transition"
+                                style={{ borderColor: ativo ? "var(--text-title)" : "var(--border)", color: ativo ? "var(--text-title)" : "var(--muted-foreground)", background: ativo ? "var(--hover)" : "transparent" }}
+                              >
+                                {s || "Sem selo"}
+                              </button>
+                            );
+                          })}
+                          <button
+                            type="button"
+                            onClick={() => setSeloLivre(true)}
+                            className="rounded-full border px-3 py-1 text-xs transition"
+                            style={{ borderColor: seloLivre ? "var(--text-title)" : "var(--border)", color: seloLivre ? "var(--text-title)" : "var(--muted-foreground)" }}
+                          >
+                            Outro…
+                          </button>
+                        </div>
+                        {seloLivre && <input autoFocus aria-label="Texto do selo" maxLength={24} className={`${campo} mt-2`} value={ev.selo} onChange={(e) => mudar({ selo: e.target.value })} placeholder="Ex.: Aula 2" />}
+                        <div className="mt-3 flex items-center gap-2 rounded-xl bg-white px-3 py-2.5">
+                          <span className="truncate text-sm font-semibold text-slate-900">{ev.titulo || "Título da aula"}</span>
+                          {ev.selo && <span className="shrink-0 rounded bg-red-600 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-white">● {ev.selo}</span>}
+                        </div>
+                      </div>
+                      <div>
+                        <Rotulo dica="a pessoa pode trocar">Tema da página</Rotulo>
+                        <Segmentos
+                          valor={ev.tema_padrao}
+                          opcoes={[
+                            { valor: "claro", rotulo: "Claro" },
+                            { valor: "escuro", rotulo: "Escuro" },
+                          ]}
+                          onChange={(v) => mudar({ tema_padrao: v }, true)}
+                        />
+                      </div>
+                    </div>
+                  </Bloco>
+
+                  <Bloco titulo="Integrações">
+                    <div className="space-y-5">
+                      <div>
+                        <Rotulo dica="cada inscrição vira um lead">Enviar inscritos ao CRM</Rotulo>
+                        <div className="grid gap-2 sm:grid-cols-2">
+                          <select
+                            aria-label="Pipeline do CRM"
+                            className={campo}
+                            value={pipeline?.id ?? ""}
+                            onChange={(e) => {
+                              const p = dados.pipelines.find((x) => x.id === e.target.value);
+                              const primeira = p?.crm_stages.filter((s) => s.is_active).sort((a, b) => a.order_index - b.order_index)[0];
+                              mudar({ crm_stage_id: primeira?.id ?? null }, true);
+                            }}
+                          >
+                            <option value="">Não enviar</option>
+                            {dados.pipelines.map((p) => (
+                              <option key={p.id} value={p.id}>
+                                {p.name}
+                              </option>
+                            ))}
+                          </select>
+                          {pipeline && (
+                            <select aria-label="Etapa do CRM" className={campo} value={ev.crm_stage_id ?? ""} onChange={(e) => mudar({ crm_stage_id: e.target.value || null }, true)}>
+                              {pipeline.crm_stages
+                                .filter((s) => s.is_active)
+                                .sort((a, b) => a.order_index - b.order_index)
+                                .map((s) => (
+                                  <option key={s.id} value={s.id}>
+                                    {s.name}
+                                  </option>
+                                ))}
+                            </select>
+                          )}
+                        </div>
+                        <p className="mt-1.5 text-[11px] text-[var(--muted-foreground)]">As perguntas feitas na sala entram como nota no lead.</p>
+                      </div>
+
+                      <div className="border-t border-[var(--border)] pt-4">
+                        <LinhaOpcao
+                          titulo="Lembretes no WhatsApp"
+                          descricao={dados.whatsapp_configurado ? "Enviados pelo número da nutrição do site, com o link pessoal." : "O WhatsApp da plataforma (AstraCalls) não está configurado."}
+                          ligado={lembretes.ativo}
+                          desativado={!dados.whatsapp_configurado}
+                          onChange={(v) => mudarLembrete({ ativo: v })}
+                        />
+                        {lembretes.ativo && (
+                          <div className="ml-3 mt-1 border-l border-[var(--border)] pl-2">
+                            <LinhaOpcao titulo="Confirmação da inscrição" ligado={lembretes.confirmacao} onChange={(v) => mudarLembrete({ confirmacao: v })} />
+                            <LinhaOpcao titulo="Um dia antes" descricao="Só para quem se inscreveu com antecedência" ligado={lembretes.dia} onChange={(v) => mudarLembrete({ dia: v })} />
+                            <LinhaOpcao titulo="Uma hora antes" ligado={lembretes.hora} onChange={(v) => mudarLembrete({ hora: v })} />
+                            <LinhaOpcao titulo="Quando começar" descricao="Só para quem ainda não entrou" ligado={lembretes.inicio} onChange={(v) => mudarLembrete({ inicio: v })} />
+                          </div>
+                        )}
+                      </div>
+
+                      <label className="block border-t border-[var(--border)] pt-4">
+                        <Rotulo dica="Lead na inscrição, ViewContent na sala, InitiateCheckout no botão da oferta">Pixel do Meta</Rotulo>
+                        <input className={campo} inputMode="numeric" value={ev.meta_pixel_id ?? ""} onChange={(e) => mudar({ meta_pixel_id: e.target.value })} placeholder="ID do pixel" />
+                      </label>
+
+                      {urlVenda && (
+                        <div className="border-t border-[var(--border)] pt-4">
+                          <Rotulo dica="cole no webhook do seu checkout">Vendas</Rotulo>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              void navigator.clipboard.writeText(urlVenda);
+                              toast.success("Endereço do webhook copiado");
+                            }}
+                            className="flex w-full items-center gap-2 rounded-xl border border-dashed border-[var(--border)] px-3 py-2.5 text-left text-xs text-[var(--muted-foreground)] transition hover:bg-[var(--hover)]"
+                          >
+                            <Copy size={13} className="shrink-0" />
+                            <span className="truncate">{urlVenda}</span>
+                          </button>
+                          <p className="mt-1.5 text-[11px] text-[var(--muted-foreground)]">Hotmart, Kiwify, Eduzz e outros: a compra aprovada é ligada à inscrição pelo e-mail ou WhatsApp.</p>
+                        </div>
+                      )}
+                    </div>
+                  </Bloco>
+
+                  <button type="button" onClick={() => setExcluir(true)} className="inline-flex items-center gap-1.5 text-xs text-[var(--muted-foreground)] hover:text-red-400">
+                    <Trash2 size={13} /> Excluir evento
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {aba === "roteiro" && <RoteiroTab evento={ev} roteiro={dados.roteiro} equipe={dados.equipe} onMudou={carregar} />}
+            {aba === "resultados" && <ResultadosTab dados={dados} />}
+          </motion.div>
+        </AnimatePresence>
       </div>
 
       <ConfirmActionModal
         open={excluir}
         title="Excluir evento?"
-        description="Apaga o evento, o roteiro, as sessões, inscrições e mensagens. Os leads que já foram para o CRM continuam lá. Não dá para desfazer."
+        description="Apaga o evento, o roteiro, as transmissões, inscrições e mensagens. Os leads que já foram para o CRM continuam lá. Não dá para desfazer."
         confirmLabel="Excluir"
         onCancel={() => setExcluir(false)}
         onConfirm={async () => {
@@ -401,65 +407,6 @@ export function EventoEditor({ id }: { id: string }) {
           }
         }}
       />
-    </div>
-  );
-}
-
-/** Prévia simples (com controles) para conferir o link e ler a duração. */
-export function PreviaVideo({
-  url,
-  onDuracao,
-  onTempo,
-  videoRef,
-}: {
-  url: string;
-  onDuracao?: (s: number) => void;
-  onTempo?: (s: number) => void;
-  videoRef?: React.RefObject<HTMLVideoElement>;
-}) {
-  const interno = useRef<HTMLVideoElement>(null);
-  const ref = videoRef ?? interno;
-  const [falhou, setFalhou] = useState(false);
-  const ehHls = /\.m3u8(\?|$)/i.test(url);
-
-  useEffect(() => {
-    setFalhou(false);
-    const el = ref.current;
-    if (!el || !url || !ehHls || el.canPlayType("application/vnd.apple.mpegurl")) return;
-    let destruir: (() => void) | null = null;
-    let cancelado = false;
-    void import("hls.js").then(({ default: Hls }) => {
-      if (cancelado || !Hls.isSupported()) return;
-      const hls = new Hls();
-      hls.loadSource(url);
-      hls.attachMedia(el);
-      destruir = () => hls.destroy();
-    });
-    return () => {
-      cancelado = true;
-      destruir?.();
-    };
-  }, [url, ehHls, ref]);
-
-  if (!url) return <div className="flex aspect-video items-center justify-center rounded-xl bg-[var(--hover)] text-xs text-[var(--muted-foreground)]">Cole o link do vídeo</div>;
-  return (
-    <div className="space-y-2">
-      <video
-        ref={ref}
-        key={url}
-        src={ehHls ? undefined : url}
-        controls
-        playsInline
-        preload="metadata"
-        className="aspect-video w-full rounded-xl bg-black"
-        onLoadedMetadata={(e) => {
-          const d = e.currentTarget.duration;
-          if (Number.isFinite(d) && d > 0) onDuracao?.(Math.round(d));
-        }}
-        onTimeUpdate={(e) => onTempo?.(e.currentTarget.currentTime)}
-        onError={() => setFalhou(true)}
-      />
-      {falhou && <p className="text-[11px] text-amber-500">Não consegui abrir esse link. Confira se é o link direto do arquivo ou da playlist .m3u8.</p>}
     </div>
   );
 }

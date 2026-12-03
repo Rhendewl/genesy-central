@@ -1,29 +1,32 @@
 "use client";
 
-import { useState } from "react";
-import { Moon, Sun } from "lucide-react";
+import { useEffect, useState } from "react";
+import { CalendarClock, Moon, Radio, Sun, VideoOff } from "lucide-react";
 import type { EventoPublico } from "@/lib/aovivo/publico";
+import { iniciarPixel, rastrear } from "./pixel";
 import { useTema } from "./useTema";
 
 interface Props {
   evento: EventoPublico;
-  sessoes: { inicio: string; rotulo: string }[];
   base: string;
+  sessao: { rotulo: string; noAr: boolean } | null;
 }
 
 function primeiraMaiuscula(t: string) {
   return t.charAt(0).toUpperCase() + t.slice(1);
 }
 
-export function InscricaoAoVivo({ evento, sessoes, base }: Props) {
+export function InscricaoAoVivo({ evento, base, sessao }: Props) {
   const { tema, alternar } = useTema(evento.tema_padrao);
   const [nome, setNome] = useState("");
   const [whatsapp, setWhatsapp] = useState("");
   const [email, setEmail] = useState("");
   const [site, setSite] = useState("");
-  const [inicio, setInicio] = useState(sessoes[0]?.inicio ?? "");
   const [enviando, setEnviando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
+  const [foraDoAr, setForaDoAr] = useState(!sessao);
+
+  useEffect(() => iniciarPixel(evento.meta_pixel_id), [evento.meta_pixel_id]);
 
   async function enviar(e: React.FormEvent) {
     e.preventDefault();
@@ -33,10 +36,16 @@ export function InscricaoAoVivo({ evento, sessoes, base }: Props) {
       const res = await fetch(`/api/assista/${encodeURIComponent(evento.slug)}/inscricao`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ nome, whatsapp, email, inicio, site }),
+        body: JSON.stringify({ nome, whatsapp, email, site }),
       });
-      const json = (await res.json().catch(() => ({}))) as { token?: string; error?: string };
+      const json = (await res.json().catch(() => ({}))) as { token?: string; error?: string; estado?: string };
+      if (json.estado === "ja_assistiu" || json.estado === "fora_do_ar") {
+        setForaDoAr(true);
+        setEnviando(false);
+        return;
+      }
       if (!res.ok || !json.token) throw new Error(json.error ?? "Não foi possível concluir. Tente de novo.");
+      rastrear("Lead");
       window.location.href = `${base}/s/${json.token}`;
     } catch (err) {
       setErro(err instanceof Error ? err.message : "Não foi possível concluir.");
@@ -46,7 +55,7 @@ export function InscricaoAoVivo({ evento, sessoes, base }: Props) {
 
   return (
     <div className="av-root" data-tema={tema}>
-      <div className="mx-auto flex max-w-[520px] flex-col gap-6 px-5 py-10 sm:py-16">
+      <div className="mx-auto flex max-w-[480px] flex-col gap-6 px-5 py-10 sm:py-16">
         <div className="flex items-start justify-between gap-4">
           <div className="space-y-2">
             {evento.apresentador_nome && <p className="text-sm" style={{ color: "var(--av-muted)" }}>com {evento.apresentador_nome}</p>}
@@ -58,12 +67,35 @@ export function InscricaoAoVivo({ evento, sessoes, base }: Props) {
         </div>
         {evento.descricao && <p className="whitespace-pre-line text-[15px] leading-relaxed" style={{ color: "var(--av-muted)" }}>{evento.descricao}</p>}
 
-        {sessoes.length === 0 ? (
-          <div className="rounded-xl border p-5 text-sm" style={{ borderColor: "var(--av-border)", color: "var(--av-muted)" }}>
-            Nenhuma sessão aberta para inscrição no momento.
+        {foraDoAr ? (
+          <div className="flex items-center gap-3 rounded-xl border p-5" style={{ borderColor: "var(--av-border)", background: "var(--av-surface)" }}>
+            <VideoOff size={22} style={{ color: "var(--av-muted)" }} aria-hidden="true" />
+            <div>
+              <p className="font-semibold">Esta transmissão não está no ar</p>
+              <p className="text-sm" style={{ color: "var(--av-muted)" }}>Não há uma sessão disponível para você agora.</p>
+            </div>
           </div>
         ) : (
           <form onSubmit={enviar} className="flex flex-col gap-4 rounded-2xl border p-5 sm:p-6" style={{ borderColor: "var(--av-border)", background: "var(--av-surface)" }}>
+            {sessao && (
+              <div className="flex items-center gap-2.5 rounded-[10px] px-3.5 py-3 text-[15px]" style={{ background: "var(--av-input)", border: "1px solid var(--av-border)" }}>
+                {sessao.noAr ? (
+                  <>
+                    <Radio size={18} className="shrink-0 text-red-600" aria-hidden="true" />
+                    <span>
+                      <b>No ar agora.</b> Entre e assista do ponto em que está.
+                    </span>
+                  </>
+                ) : (
+                  <>
+                    <CalendarClock size={18} className="shrink-0" style={{ color: "var(--av-accent)" }} aria-hidden="true" />
+                    <span>
+                      Transmissão <b>{sessao.rotulo}</b>
+                    </span>
+                  </>
+                )}
+              </div>
+            )}
             <label className="flex flex-col gap-1.5 text-sm font-semibold">
               Nome
               <input className="av-input font-normal" value={nome} onChange={(e) => setNome(e.target.value)} autoComplete="name" required />
@@ -80,26 +112,15 @@ export function InscricaoAoVivo({ evento, sessoes, base }: Props) {
               Site
               <input tabIndex={-1} autoComplete="off" value={site} onChange={(e) => setSite(e.target.value)} />
             </label>
-            <fieldset className="flex flex-col gap-2">
-              <legend className="mb-1.5 text-sm font-semibold">Sessão</legend>
-              {sessoes.map((s) => (
-                <label
-                  key={s.inicio}
-                  className="flex min-h-[46px] cursor-pointer items-center gap-3 rounded-[10px] border px-3.5 text-[15px]"
-                  style={{ borderColor: inicio === s.inicio ? "var(--av-accent)" : "var(--av-border)", borderWidth: inicio === s.inicio ? 2 : 1, background: "var(--av-input)" }}
-                >
-                  <input type="radio" name="sessao" value={s.inicio} checked={inicio === s.inicio} onChange={() => setInicio(s.inicio)} className="accent-[var(--av-accent)]" />
-                  {primeiraMaiuscula(s.rotulo)}
-                </label>
-              ))}
-            </fieldset>
             {erro && <p className="text-sm text-red-600" role="alert">{erro}</p>}
             <button type="submit" className="av-btn mt-1 w-full" disabled={enviando}>
-              {enviando ? "Reservando…" : "Garantir minha vaga"}
+              {enviando ? "Entrando…" : sessao?.noAr ? "Entrar na transmissão" : "Garantir minha vaga"}
             </button>
-            <p className="text-xs" style={{ color: "var(--av-muted)" }}>
-              Você recebe um link só seu, válido para a sessão escolhida.
-            </p>
+            {sessao && !sessao.noAr && (
+              <p className="text-xs" style={{ color: "var(--av-muted)" }}>
+                {primeiraMaiuscula("você recebe um link só seu para entrar na hora da transmissão.")}
+              </p>
+            )}
           </form>
         )}
       </div>

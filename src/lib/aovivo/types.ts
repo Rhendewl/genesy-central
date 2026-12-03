@@ -1,18 +1,12 @@
 // Tipos do módulo Ao Vivo (sessões programadas de um vídeo gravado).
 
-export type AgendaModo = "fixos" | "intervalo";
-
-export interface AoVivoAgenda {
-  modo: AgendaModo;
-  /** Dias da semana (0 = domingo … 6 = sábado). */
-  dias: number[];
-  /** Horários "HH:MM" (modo fixos). */
-  horarios: string[];
-  /** Minutos entre sessões (modo intervalo). */
-  intervaloMin: number;
-  /** Janela do modo intervalo, "HH:MM". */
-  janelaInicio: string;
-  janelaFim: string;
+export interface AoVivoLembretes {
+  /** Liga o envio pelo WhatsApp. */
+  ativo: boolean;
+  confirmacao: boolean;
+  dia: boolean;
+  hora: boolean;
+  inicio: boolean;
 }
 
 export interface AoVivoEvento {
@@ -25,9 +19,9 @@ export interface AoVivoEvento {
   video_duracao_seg: number;
   tema_padrao: "claro" | "escuro";
   selo: string;
-  agenda: AoVivoAgenda;
-  tolerancia_min: number;
-  fechar_inscricao_min: number;
+  lembretes: AoVivoLembretes;
+  meta_pixel_id: string | null;
+  webhook_chave: string | null;
   crm_pipeline_id: string | null;
   crm_stage_id: string | null;
   publicado: boolean;
@@ -78,4 +72,4 @@ export interface Fixado {
   botaoUrl: string | null;
 }
 
-export type EstadoAcesso = "espera" | "sala" | "atrasado" | "encerrada";
+export type EstadoAcesso = "espera" | "sala" | "encerrada";

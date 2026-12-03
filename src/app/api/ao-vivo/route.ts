@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { AGENDA_PADRAO, sessoesAbertas } from "@/lib/aovivo/agenda";
-import { EVENTO_COLUNAS, erro, linhaParaEvento, requireAoVivoAdmin, slugificar } from "@/lib/aovivo/server";
+import { EVENTO_COLUNAS, erro, linhaParaEvento, novoToken, requireAoVivoAdmin, slugificar } from "@/lib/aovivo/server";
 
 export const dynamic = "force-dynamic";
 
@@ -23,13 +22,22 @@ export async function GET() {
       contagem.set(i.evento_id, c);
     }
   }
-  const agora = Date.now();
+  const proximas = new Map<string, string>();
+  if (ids.length) {
+    const { data: sess } = await db
+      .from("aovivo_sessoes")
+      .select("evento_id, inicio")
+      .in("evento_id", ids)
+      .gt("fim", new Date().toISOString())
+      .order("inicio");
+    for (const s of sess ?? []) if (!proximas.has(s.evento_id)) proximas.set(s.evento_id, s.inicio);
+  }
   return NextResponse.json({
     eventos: eventos.map((e) => ({
       ...e,
       inscritos: contagem.get(e.id)?.inscritos ?? 0,
       entraram: contagem.get(e.id)?.entraram ?? 0,
-      proxima: sessoesAbertas(e, agora, 1)[0]?.toISOString() ?? null,
+      proxima: proximas.get(e.id) ?? null,
     })),
   });
 }
@@ -51,7 +59,7 @@ export async function POST(req: NextRequest) {
   }
   const { data, error } = await db
     .from("aovivo_eventos")
-    .insert({ owner_id: ownerId, titulo, slug, agenda: AGENDA_PADRAO })
+    .insert({ owner_id: ownerId, titulo, slug, selo: "Ao vivo", webhook_chave: novoToken() + novoToken() })
     .select(EVENTO_COLUNAS)
     .single();
   if (error) return erro(error.message);

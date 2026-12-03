@@ -10,7 +10,10 @@ import { SalaAoVivo } from "@/components/aovivo/publico/SalaAoVivo";
 
 type Props = { params: { token: string } };
 
-export const metadata: Metadata = { title: "Ao Vivo", robots: { index: false, follow: false } };
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const ctx = await carregarPorToken(params.token);
+  return { title: ctx?.evento.titulo || "Transmissão", robots: { index: false, follow: false } };
+}
 
 export default async function SalaPage({ params }: Props) {
   const ctx = await carregarPorToken(params.token);
