@@ -38,6 +38,8 @@ export type Faixa<T extends string> = T | null;
 
 /** Respostas do diagnóstico, preenchidas ao vivo na reunião. */
 export interface ApDiag {
+  /** Investe em tráfego pago hoje? Com "nao", as perguntas de anúncio ficam de fora. */
+  trafego: Faixa<"sim" | "nao">;
   investimento: number | null;
   leads: number | null;
   /** De cada 10 leads, quantos têm perfil de compra (0 a 10). */

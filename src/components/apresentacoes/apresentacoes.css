@@ -129,13 +129,6 @@
 .ap-root .p-3{--px:0px;--py:90px;--pz:60px;--pk:26px;z-index:3}
 .ap-root .pane.pm{justify-content:center;align-items:center;background:linear-gradient(160deg,rgba(26,30,34,.92),rgba(10,12,14,.9))}
 .ap-root .pm svg{width:150px;height:auto}
-/* capa com fotos: a de trás vem para a frente, em arco pela esquerda */
-.ap-root .pane.vem{animation:ap-vem 1.25s cubic-bezier(.45,0,.2,1) both,ap-fl 7s ease-in-out infinite;animation-delay:0s,var(--fd,0s)}
-@keyframes ap-vem{
-  0%{z-index:1;transform:translate3d(calc(170px + var(--mx) * -10px),calc(-30px + var(--my) * -7px),-200px)}
-  34%{z-index:4}
-  48%{transform:translate3d(calc(-170px + var(--mx) * 18px),50px,170px) rotateY(12deg)}
-  100%{z-index:4;transform:translate3d(calc(var(--mx) * 26px),calc(90px + var(--my) * 18px),60px)}}
 .ap-root .pane.pfoto{padding:0;overflow:hidden;background:#0b0d0f}
 .ap-root .pane.pfoto img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:inherit}
 .ap-root .pane.pfoto::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;background:linear-gradient(180deg,rgba(255,255,255,.08),transparent 30%,transparent 62%,rgba(5,6,7,.5));box-shadow:inset 0 0 0 1px rgba(255,255,255,.1)}
@@ -475,15 +468,16 @@
 .ap-root .sl.on .sp-grid i,.ap-root.editing .sp-grid i{opacity:1;transform:none}
 .ap-root .sp-grid img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .ap-root .schip{position:absolute;display:flex;align-items:center;gap:12px;padding:14px 18px;font-size:16px;font-weight:600;white-space:nowrap;animation:ap-fl 6s ease-in-out infinite}
+.ap-root .sgrow{position:absolute;right:-90px;top:0;width:210px;padding:20px 20px 18px;display:flex;flex-direction:column;gap:14px;transform:translateZ(150px);animation:ap-fl 7s ease-in-out infinite;animation-delay:-1.5s}
+.ap-root .sgrow .up{width:52px;height:52px;border-radius:16px;display:grid;place-items:center;background:rgba(34,208,125,.14);border:1px solid rgba(34,208,125,.45);box-shadow:0 0 28px rgba(34,208,125,.25)}
+.ap-root .sgrow .up svg{width:26px;height:26px;stroke:var(--ok);fill:none;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;animation:ap-sobe 2.4s ease-in-out infinite}
+.ap-root .sgrow .ed{font-size:17px;font-weight:600;line-height:1.3;color:var(--ink,#eef2f4)}
+@keyframes ap-sobe{0%,100%{translate:0 3px}50%{translate:0 -3px}}
+.ap-root [data-se].cond-off{display:none!important}
 .ap-root .schip svg{width:22px;height:22px;stroke:#cfe0ea;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 .ap-root .sc1{left:-40px;top:140px;transform:translateZ(90px)}
 .ap-root .sc2{right:-30px;bottom:150px;transform:translateZ(120px);animation-delay:-3s}
-.ap-root .sreel{position:absolute;right:-10px;top:30px;width:120px;height:200px;padding:0;overflow:hidden;transform:translateZ(150px);animation:ap-fl 7s ease-in-out infinite;animation-delay:-1.5s;
   background:linear-gradient(170deg,rgba(95,125,144,.5),rgba(10,12,14,.9))}
-.ap-root .sreel .pl{position:absolute;left:50%;top:42%;translate:-50% -50%;width:44px;height:44px;border-radius:14px;display:grid;place-items:center;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.4);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
-.ap-root .sreel .pl svg{width:18px;height:18px;fill:#fff;stroke:none}
-.ap-root .sreel i{position:absolute;left:12px;height:6px;border-radius:9px;background:rgba(255,255,255,.25)}
-.ap-root .sreel i:nth-of-type(1){bottom:28px;width:70px}.ap-root .sreel i:nth-of-type(2){bottom:16px;width:46px}
 
 /* imagens enviadas */
 .ap-root .ad.ad-img{background:#0b0e11}
