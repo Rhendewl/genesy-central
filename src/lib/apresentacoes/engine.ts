@@ -13,6 +13,7 @@ import {
   lerNumeroBR,
   PILAR_NOME,
   preencher,
+  ritmoVendas,
   STATUS_ROTULO,
   statusDaNota,
   tokens,
@@ -1245,20 +1246,32 @@ export class ApEngine {
 
     this.setV("probs-nota", r.problemas.length > 6 ? `Mostrando os 6 mais graves de ${r.problemas.length}.` : "");
 
-    // Vendas na mesa
-    this.setV("perda-ano", r.perdaMes === null ? "—" : brl(r.perdaMes * 12));
-    // Menos de 1 venda a mais por mês aparece somada em 12 meses (número inteiro).
-    const extras = r.vendasExtras;
-    const porMes = extras !== null && extras >= 1;
-    this.setV("vendas-extras-rot", porMes ? "Vendas a mais por mês com a operação ajustada" : "Vendas a mais em 12 meses com a operação ajustada");
+    // Vendas na mesa: hoje × operação ajustada (a partir do mês seguinte ao ajuste) × verba perdida.
+    const aPartir = `A partir do ${r.mesesAjuste + 1}º mês, com a operação ajustada`;
+    const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+    this.setV("ritmo-hoje", r.vendasHoje === null ? "—" : cap(ritmoVendas(r.vendasHoje)));
+    this.setV("ritmo-hoje-vgv", r.vgvAtual === null ? "" : `${brl(r.vgvAtual)} por mês em VGV`);
+    this.setV("ritmo-ajust-rot", aPartir);
+    this.setV("ritmo-ajust", r.vendasPossiveis === null ? "—" : cap(ritmoVendas(r.vendasPossiveis)));
     this.setV(
-      "vendas-extras",
-      extras === null || extras <= 0
-        ? "—"
-        : porMes
-          ? `+${fmtNum(extras, 1)} ${extras < 1.95 ? "venda" : "vendas"}`
-          : `+${Math.max(1, Math.round(extras * 12))} ${Math.max(1, Math.round(extras * 12)) === 1 ? "venda" : "vendas"}`,
+      "ritmo-ajust-vgv",
+      r.vgvPotencial === null ? "" : `${brl(r.vgvPotencial)} por mês em VGV`,
     );
+    const semTrafego = this.o.diag.trafego === "nao";
+    this.setV("verba-rot", semTrafego ? "Tráfego pago" : this.o.diag.vendas === 0 ? "Verba de anúncio sem nenhuma venda" : "Verba de anúncio em leads sem perfil");
+    this.setV(
+      "verba-perdida",
+      semTrafego ? "Sem anúncio hoje" : r.verbaDesperdicada === null ? "—" : `${brl(r.verbaDesperdicada)} por mês`,
+    );
+    this.setV(
+      "verba-sub",
+      semTrafego
+        ? r.leadsNovos
+          ? `Com ${brl(this.o.diag.investimentoPrevisto ?? 0)} por mês, cerca de ${fmtNum(r.leadsNovos, 0)} leads novos.`
+          : "Os leads dependem de indicação e portais. Informe a verba prevista no diagnóstico de tráfego."
+        : "",
+    );
+    this.setV("vgv-pot-rot", `VGV por mês a partir do ${r.mesesAjuste + 1}º mês`);
     this.setV("vgv-atual", din(r.vgvAtual));
     this.setV("vgv-pot", din(r.vgvPotencial));
     const maxH = 380;

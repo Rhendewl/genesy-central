@@ -319,7 +319,9 @@
 .ap-root .blist{display:flex;flex-direction:column;gap:12px}
 .ap-root .blist .g{padding:18px 22px}
 .ap-root .blist small{display:block;font-size:14px;color:var(--steel)}
-.ap-root .blist b{display:block;font:300 34px/1.1 var(--disp);letter-spacing:-.03em;margin-top:4px;white-space:nowrap}
+.ap-root .blist b{display:block;font:300 30px/1.12 var(--disp);letter-spacing:-.03em;margin-top:4px}
+.ap-root .blist em{display:block;font-style:normal;font-size:15px;color:var(--soft);margin-top:6px}
+.ap-root .blist em:empty{display:none}
 .ap-root .cubes{position:relative;height:500px;padding-bottom:70px;display:flex;align-items:flex-end;justify-content:center;gap:150px;transform-style:preserve-3d;transform:rotateX(-12deg) rotateY(calc(-26deg + var(--mx)*8deg));transition:transform .6s;scale:.78}
 .ap-root .cw{position:relative;display:flex;flex-direction:column;align-items:center;transform-style:preserve-3d}
 .ap-root .cw .lb{position:absolute;bottom:calc(var(--h) + 30px);width:260px;text-align:center;opacity:0;transition:opacity .8s 1.4s}
