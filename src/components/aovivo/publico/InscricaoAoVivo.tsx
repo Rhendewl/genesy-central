@@ -5,6 +5,7 @@ import { CalendarClock, CircleCheck, Moon, Radio, Sun, VideoOff } from "lucide-r
 import type { EventoPublico } from "@/lib/aovivo/publico";
 import { iniciarPixel, rastrear } from "./pixel";
 import { useTema } from "./useTema";
+import { mascaraTelefone } from "@/lib/aovivo/mascara";
 
 interface Props {
   evento: EventoPublico;
@@ -55,13 +56,12 @@ export function InscricaoAoVivo({ evento, base, sessao }: Props) {
 
   return (
     <div className="av-root" data-tema={tema}>
-      {evento.banner_url && (
-        <div className="mx-auto w-full max-w-[960px] sm:px-5 sm:pt-6">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={evento.banner_url} alt="" className="aspect-[3/1] w-full object-cover sm:rounded-2xl" />
-        </div>
-      )}
-      <div className={`mx-auto flex max-w-[480px] flex-col gap-6 px-5 ${evento.banner_url ? "py-8" : "py-10 sm:py-16"}`}>
+      <div className={`mx-auto flex max-w-[480px] flex-col gap-6 px-5 ${evento.banner_url ? "py-6 sm:py-10" : "py-10 sm:py-16"}`}>
+        {evento.banner_url && (
+          // Banner na proporção original, inteiro e na largura do formulário.
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={evento.banner_url} alt="" className="block h-auto w-full rounded-2xl" />
+        )}
         <div className="flex items-start justify-between gap-4">
           <div className="space-y-2">
             {evento.apresentador_nome && <p className="text-sm" style={{ color: "var(--av-muted)" }}>com {evento.apresentador_nome}</p>}
@@ -121,7 +121,21 @@ export function InscricaoAoVivo({ evento, base, sessao }: Props) {
             </label>
             <label className="flex flex-col gap-1.5 text-sm font-semibold">
               WhatsApp
-              <input className="av-input font-normal" value={whatsapp} onChange={(e) => setWhatsapp(e.target.value)} inputMode="tel" autoComplete="tel" placeholder="(85) 9 9999-9999" required />
+              <input
+                className="av-input font-normal"
+                value={whatsapp}
+                onChange={(e) => {
+                  setWhatsapp(mascaraTelefone(e.target.value));
+                  e.target.setCustomValidity("");
+                }}
+                onInvalid={(e) => e.currentTarget.setCustomValidity("Informe o WhatsApp com DDD")}
+                inputMode="tel"
+                autoComplete="tel-national"
+                placeholder="(85) 99999-9999"
+                pattern="\(\d{2}\) \d{4,5}-\d{4}"
+                maxLength={15}
+                required
+              />
             </label>
             <label className="flex flex-col gap-1.5 text-sm font-semibold">
               E-mail
@@ -132,7 +146,7 @@ export function InscricaoAoVivo({ evento, base, sessao }: Props) {
               <input tabIndex={-1} autoComplete="off" value={site} onChange={(e) => setSite(e.target.value)} />
             </label>
             {erro && <p className="text-sm text-red-600" role="alert">{erro}</p>}
-            <button type="submit" className="av-btn mt-1 w-full" disabled={enviando}>
+            <button type="submit" className="av-btn-cta mt-1 w-full" disabled={enviando}>
               {enviando ? "Entrando…" : sessao?.noAr ? "Entrar na transmissão" : "Garantir minha vaga"}
             </button>
             {sessao && !sessao.noAr && (

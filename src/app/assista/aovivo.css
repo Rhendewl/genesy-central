@@ -57,6 +57,44 @@
 }
 .av-btn:hover { background: var(--av-accent-hover); }
 .av-btn:disabled { opacity: 0.6; cursor: default; }
+/* Botão principal da inscrição: verde em gradiente, lido bem nos dois temas. */
+.av-btn-cta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 50px;
+  padding: 0 20px;
+  border-radius: 12px;
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: 0.005em;
+  color: #fff;
+  text-shadow: 0 1px 1px rgba(0, 0, 0, 0.18);
+  background: linear-gradient(135deg, #16a34a 0%, #15803d 55%, #047857 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.22),
+    0 1px 2px rgba(4, 120, 87, 0.3),
+    0 8px 22px -6px rgba(22, 163, 74, 0.55);
+  transition: transform 0.15s, box-shadow 0.15s, filter 0.15s;
+}
+.av-btn-cta:hover {
+  filter: brightness(1.07);
+  transform: translateY(-1px);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.25),
+    0 2px 4px rgba(4, 120, 87, 0.3),
+    0 12px 28px -6px rgba(22, 163, 74, 0.65);
+}
+.av-btn-cta:active { transform: translateY(0); filter: brightness(0.97); }
+.av-btn-cta:focus-visible { outline: 3px solid color-mix(in srgb, #16a34a 45%, transparent); outline-offset: 2px; }
+.av-btn-cta:disabled { opacity: 0.65; cursor: default; transform: none; filter: none; }
+.av-root[data-tema="escuro"] .av-btn-cta {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.2),
+    0 0 0 1px rgba(34, 197, 94, 0.35),
+    0 10px 28px -6px rgba(34, 197, 94, 0.45);
+}
 .av-btn-ghost {
   display: inline-flex;
   align-items: center;

@@ -10,7 +10,7 @@ export type AvDb = ReturnType<typeof createAdminSupabaseClientSemCache>;
 
 export const EVENTO_COLUNAS =
   "id, slug, titulo, descricao, apresentador_nome, video_url, video_duracao_seg, tema_padrao, selo, lembretes, meta_pixel_id, webhook_chave, banner_url, beneficios, palavras_bloqueadas, contador, crm_pipeline_id, crm_stage_id, publicado, created_at, updated_at";
-export const ROTEIRO_COLUNAS = "id, evento_id, segundo, tipo, autor_tipo, autor_profile_id, autor_nome, selo, texto, botao_texto, botao_url";
+export const ROTEIRO_COLUNAS = "id, evento_id, segundo, tipo, autor_tipo, autor_profile_id, autor_extra_id, autor_nome, selo, texto, botao_texto, botao_url";
 
 export function erro(mensagem: string, status = 500) {
   return NextResponse.json({ error: mensagem }, { status });
@@ -137,8 +137,9 @@ export function linhaParaRoteiro(row: Record<string, unknown>): AoVivoRoteiroIte
     evento_id: String(row.evento_id),
     segundo: Number(row.segundo ?? 0) || 0,
     tipo,
-    autor_tipo: row.autor_tipo === "membro" ? "membro" : "apresentador",
+    autor_tipo: row.autor_tipo === "membro" || row.autor_tipo === "extra" ? row.autor_tipo : "apresentador",
     autor_profile_id: (row.autor_profile_id as string | null) ?? null,
+    autor_extra_id: (row.autor_extra_id as string | null) ?? null,
     autor_nome: String(row.autor_nome ?? ""),
     selo: (row.selo as string | null) || null,
     texto: String(row.texto ?? ""),
@@ -148,8 +149,9 @@ export function linhaParaRoteiro(row: Record<string, unknown>): AoVivoRoteiroIte
 }
 
 /**
- * Valida um item do roteiro vindo do painel. O autor só pode ser o
- * apresentador do evento ou alguém ativo da equipe da conta (com login).
+ * Valida um item do roteiro vindo do painel. O autor é o apresentador do
+ * evento, alguém ativo da equipe da conta (com login) ou um membro da equipe
+ * cadastrado só pelo nome (sem login).
  */
 export async function validarRoteiro(
   db: AvDb,
@@ -163,10 +165,23 @@ export async function validarRoteiro(
   const msg = texto(body.texto, 500);
   if (tipo !== "desafixar" && !msg) return { ok: false, error: "Escreva a mensagem" };
 
-  let autorTipo: "apresentador" | "membro" = "apresentador";
+  let autorTipo: "apresentador" | "membro" | "extra" = "apresentador";
   let autorNome = evento.apresentador_nome || "Apresentador";
   let autorProfileId: string | null = null;
-  if (body.autor_tipo === "membro") {
+  let autorExtraId: string | null = null;
+  if (body.autor_tipo === "extra") {
+    const extraId = typeof body.autor_extra_id === "string" ? body.autor_extra_id : "";
+    const { data: extra } = await db
+      .from("aovivo_equipe_extra")
+      .select("id, nome")
+      .eq("id", extraId)
+      .eq("owner_id", ownerId)
+      .maybeSingle();
+    if (!extra) return { ok: false, error: "Escolha um nome da equipe" };
+    autorTipo = "extra";
+    autorNome = String(extra.nome).trim();
+    autorExtraId = String(extra.id);
+  } else if (body.autor_tipo === "membro") {
     const profileId = typeof body.autor_profile_id === "string" ? body.autor_profile_id : "";
     const { data: membro } = await db
       .from("user_profiles")
@@ -197,6 +212,7 @@ export async function validarRoteiro(
       tipo,
       autor_tipo: autorTipo,
       autor_profile_id: autorProfileId,
+      autor_extra_id: autorExtraId,
       autor_nome: autorNome,
       selo,
       texto: tipo === "desafixar" ? "" : msg,
@@ -204,6 +220,16 @@ export async function validarRoteiro(
       botao_url: botaoUrl,
     },
   };
+}
+
+export interface MembroExtra {
+  id: string;
+  nome: string;
+}
+
+export async function carregarEquipeExtra(db: AvDb, ownerId: string): Promise<MembroExtra[]> {
+  const { data } = await db.from("aovivo_equipe_extra").select("id, nome").eq("owner_id", ownerId).order("nome").limit(200);
+  return (data ?? []).map((r) => ({ id: String(r.id), nome: String(r.nome) }));
 }
 
 export async function carregarEventoDoDono(db: AvDb, ownerId: string, id: string): Promise<AoVivoEvento | null> {
