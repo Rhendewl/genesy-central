@@ -98,6 +98,9 @@ export class ApEngine {
   private scale = 1;
   private uploadTarget: { tipo: "foto" } | { tipo: "midia"; slot: string; indice?: number } | null = null;
   private midiaPadrao = new Map<HTMLElement, string>();
+  /** Prévia local (blob:) enquanto a imagem sobe; nunca é salva. */
+  private previas: Record<string, string[]> = {};
+  private fotoTemp: Record<string, ApFoto> = {};
   private off: (() => void)[] = [];
 
   constructor(root: HTMLElement, opts: EngineOpts) {
@@ -485,36 +488,61 @@ export class ApEngine {
       const alvo = this.uploadTarget;
       if (!arquivos.length || !alvo) return;
       const id = this.current().id;
+      // A imagem aparece na hora (prévia local) e sobe em segundo plano; quando a
+      // versão do servidor carrega, a prévia é trocada por ela e a edição é salva.
+      const locais: string[] = [];
       try {
         if (alvo.tipo === "foto") {
-          this.toast("Enviando foto…");
           const f = arquivos[0];
-          const src = await this.enviar(f, 2200);
+          const local = URL.createObjectURL(f);
+          locais.push(local);
           const atual = this.o.edicoes.fotos[id];
-          this.o.edicoes.fotos[id] = { src, lado: atual?.lado ?? "r", fade: atual?.fade ?? 45, pos: atual?.pos ?? 50 };
+          this.fotoTemp[id] = { src: local, lado: atual?.lado ?? "r", fade: atual?.fade ?? 45, pos: atual?.pos ?? 50 };
           this.applyFoto(id);
-          this.toast("Foto adicionada");
+          this.toast("Enviando foto…");
+          const src = await this.enviar(f, 2200);
+          await precarregar(src);
+          this.o.edicoes.fotos[id] = { ...this.fotoTemp[id], src };
+          delete this.fotoTemp[id];
+          this.applyFoto(id);
+          this.toast("Foto salva");
         } else {
-          const max = MIDIA_MAX[alvo.slot] ?? 1;
-          const lista = arquivos.slice(0, alvo.indice === undefined ? max : 1);
-          this.toast(lista.length > 1 ? `Enviando ${lista.length} imagens…` : "Enviando imagem…");
-          const urls: string[] = [];
-          for (const f of lista) urls.push(await this.enviar(f, alvo.slot === "landing" ? 0 : 1800));
-          if (alvo.indice === undefined) {
-            this.o.edicoes.midias[alvo.slot] = urls;
-          } else {
-            const atual = [...(this.o.edicoes.midias[alvo.slot] ?? [])];
-            if (alvo.indice > atual.length) atual.length = alvo.indice;
-            atual[alvo.indice] = urls[0];
-            this.o.edicoes.midias[alvo.slot] = Array.from(atual, (u) => u ?? urls[0]);
-          }
+          const slot = alvo.slot;
+          const indice = alvo.indice;
+          const max = MIDIA_MAX[slot] ?? 1;
+          const lista = arquivos.slice(0, indice === undefined ? max : 1);
+          lista.forEach((f) => locais.push(URL.createObjectURL(f)));
+          const base = [...(this.o.edicoes.midias[slot] ?? [])];
+          // Sem posição definida, as novas entram depois das que já existem (até o máximo).
+          const montar = (novas: string[]) => {
+            if (indice === undefined) return [...base, ...novas].slice(-max);
+            const a = [...base];
+            if (indice > a.length) a.length = indice;
+            a[indice] = novas[0];
+            return Array.from(a, (u) => u ?? novas[0]);
+          };
+          this.previas[slot] = montar(locais);
           this.applyMidias();
-          this.toast(urls.length > 1 ? "Imagens adicionadas" : "Imagem adicionada");
+          this.syncStool();
+          this.toast(lista.length > 1 ? `Enviando ${lista.length} imagens…` : "Enviando imagem…");
+          const urls = await Promise.all(lista.map((f) => this.enviar(f, slot === "landing" ? 0 : 1800)));
+          await Promise.all(urls.map((u) => precarregar(u)));
+          this.o.edicoes.midias[slot] = montar(urls);
+          delete this.previas[slot];
+          this.applyMidias();
+          this.toast(urls.length > 1 ? "Imagens salvas" : "Imagem salva");
         }
         this.syncStool();
         this.o.onChange("edicoes");
       } catch (err) {
+        if (alvo.tipo === "foto") delete this.fotoTemp[id];
+        else delete this.previas[alvo.slot];
+        this.applyFoto(id);
+        this.applyMidias();
+        this.syncStool();
         this.toast(err instanceof Error ? err.message : "Não foi possível enviar a imagem");
+      } finally {
+        window.setTimeout(() => locais.forEach((u) => URL.revokeObjectURL(u)), 1000);
       }
     });
     const phRange = (k: "fade" | "pos", input: HTMLInputElement) => {
@@ -863,8 +891,11 @@ export class ApEngine {
   }
 
   private async enviar(f: File, max: number) {
-    const blob = max ? await shrink(f, max, 0.86) : await shrinkLargura(f, 1400, 0.85);
-    const src = await this.o.onUpload(blob, f.name.replace(/\.[a-z0-9]+$/i, "") + ".jpg");
+    // JPG/WebP leves sobem como estão; o resto é reduzido no navegador antes.
+    const leve = /^image\/(jpeg|webp)$/.test(f.type) && f.size < 450_000;
+    const blob = leve ? f : max ? await shrink(f, max, 0.86) : await shrinkLargura(f, 1400, 0.85);
+    const ext = blob.type === "image/webp" ? ".webp" : blob.type === "image/png" ? ".png" : ".jpg";
+    const src = await this.o.onUpload(blob, f.name.replace(/\.[a-z0-9]+$/i, "") + ext);
     const safe = urlSegura(src);
     if (!safe) throw new Error("Endereço de imagem inválido");
     return safe;
@@ -915,7 +946,7 @@ export class ApEngine {
 
   /** Coloca as imagens enviadas nos espaços dos slides (ou volta ao exemplo). */
   private applyMidias() {
-    const m = this.o.edicoes.midias;
+    const m = { ...this.o.edicoes.midias, ...this.previas };
     const img = (u: string, cls = "") => `<img class="${cls}" src="${esc(u)}" alt="" draggable="false">`;
     this.midiaPadrao.forEach((padrao, box) => {
       const slot = box.dataset.midia as string;
@@ -1018,7 +1049,7 @@ export class ApEngine {
     const sl = this.slideEl(id);
     if (!sl) return;
     const ph = sl.querySelector(".ph") as HTMLElement;
-    const f = this.o.edicoes.fotos[id];
+    const f = this.fotoTemp[id] ?? this.o.edicoes.fotos[id];
     sl.classList.toggle("has-ph", !!f);
     if (!f) {
       ph.hidden = true;
@@ -1050,7 +1081,7 @@ export class ApEngine {
       this.el.mdBtns.innerHTML =
         slot === "landing"
           ? `<button class="btn-g" data-act="md-up" data-i="0">Página no computador</button><button class="btn-g" data-act="md-up" data-i="1">Página no celular</button>`
-          : `<button class="btn-g" data-act="md-up">${slot === "criativos" ? "Enviar criativos" : slot === "capa" ? "Enviar fotos do cliente" : "Enviar posts"} (até ${MIDIA_MAX[slot]})</button>`;
+          : `<button class="btn-g" data-act="md-up">${slot === "criativos" ? "Adicionar criativos" : slot === "capa" ? "Adicionar fotos do cliente" : "Adicionar posts"} (${n} de ${MIDIA_MAX[slot]})</button>`;
       (this.el.mdCtl.querySelector('[data-act="md-del"]') as HTMLElement).hidden = n === 0;
     }
     const temCards = !!this.slideEl(id)?.querySelector("[data-r]");
@@ -1281,6 +1312,19 @@ export class ApEngine {
       requestAnimationFrame(tick);
     });
   }
+}
+
+/** Espera a imagem enviada carregar (troca a prévia local sem piscar). */
+function precarregar(url: string, ms = 8000): Promise<void> {
+  return new Promise((resolve) => {
+    const img = new Image();
+    const t = window.setTimeout(resolve, ms);
+    img.onload = img.onerror = () => {
+      window.clearTimeout(t);
+      resolve();
+    };
+    img.src = url;
+  });
 }
 
 async function shrink(file: File, max: number, quality: number): Promise<Blob> {

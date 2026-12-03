@@ -43,6 +43,23 @@ interface IgResultado {
 
 const LINK_RECONECTAR = `/api/meta/auth?ig=1&return_to=${encodeURIComponent("/marketing/trafego")}`;
 
+/** Logo raster pesado vira WebP de até 800px (mantém transparência). SVG e arquivos leves sobem como estão. */
+async function reduzirLogo(file: File): Promise<Blob> {
+  if (!/^image\/(png|jpeg|webp)$/.test(file.type) || file.size < 300_000) return file;
+  try {
+    const bmp = await createImageBitmap(file);
+    const s = Math.min(1, 800 / Math.max(bmp.width, bmp.height));
+    const c = document.createElement("canvas");
+    c.width = Math.round(bmp.width * s);
+    c.height = Math.round(bmp.height * s);
+    (c.getContext("2d") as CanvasRenderingContext2D).drawImage(bmp, 0, 0, c.width, c.height);
+    const b = await new Promise<Blob | null>((r) => c.toBlob(r, "image/webp", 0.9));
+    return b && b.size < file.size ? b : file;
+  } catch {
+    return file;
+  }
+}
+
 async function buscarInstagram(perfil: string): Promise<IgResultado> {
   const res = await fetch("/api/apresentacoes/instagram", {
     method: "POST",
@@ -92,6 +109,7 @@ export function FichaModal({
   const [salvando, setSalvando] = useState(false);
   const [enviandoLogo, setEnviandoLogo] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
+  const [logoPrevia, setLogoPrevia] = useState<string | null>(null);
   const [igTxt, setIgTxt] = useState("");
   const [ig, setIg] = useState<IgResultado | null>(null);
   const [igBuscando, setIgBuscando] = useState(false);
@@ -125,13 +143,19 @@ export function FichaModal({
   async function enviarLogo(file: File | undefined) {
     if (!file) return;
     if (!file.type.startsWith("image/")) return toast.error("Envie uma imagem (PNG, SVG, JPG ou WebP).");
+    // Aparece na hora; a versão do servidor entra quando termina de subir.
+    const local = URL.createObjectURL(file);
+    setLogoPrevia(local);
     setEnviandoLogo(true);
     try {
-      set("logo", await enviarImagem(file, file.name));
+      const arquivo = await reduzirLogo(file);
+      set("logo", await enviarImagem(arquivo, arquivo === file ? file.name : file.name.replace(/\.[a-z0-9]+$/i, "") + ".webp"));
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Não foi possível enviar o logo");
     } finally {
       setEnviandoLogo(false);
+      setLogoPrevia(null);
+      window.setTimeout(() => URL.revokeObjectURL(local), 1000);
     }
   }
 
@@ -253,7 +277,7 @@ export function FichaModal({
                 <div className="sm:col-span-2">
                   <span className="mb-1.5 block text-xs font-semibold">Logo do cliente (opcional)</span>
                   <div className="flex items-center gap-3">
-                    {d.logo && <img src={d.logo} alt="" className="h-10 max-w-[140px] rounded-lg bg-[var(--hover)] object-contain p-1" />}
+                    {(logoPrevia || d.logo) && <img src={logoPrevia ?? d.logo ?? ""} alt="" className="h-10 max-w-[140px] rounded-lg bg-[var(--hover)] object-contain p-1" />}
                     <Button type="button" variant="outline" size="sm" icon={enviandoLogo ? <Loader2 className="animate-spin" /> : <ImagePlus />} onClick={() => fileRef.current?.click()}>
                       {d.logo ? "Trocar logo" : "Enviar logo"}
                     </Button>
@@ -398,7 +422,7 @@ export function FichaModal({
           <Button type="button" variant="outline" onClick={onClose}>
             Cancelar
           </Button>
-          <Button type="submit" loading={salvando}>
+          <Button type="submit" loading={salvando || enviandoLogo}>
             {modo === "novo" ? "Criar e apresentar" : "Salvar"}
           </Button>
         </div>
