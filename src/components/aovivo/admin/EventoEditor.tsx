@@ -474,7 +474,7 @@ export function EventoEditor({ id }: { id: string }) {
               </div>
             )}
 
-            {aba === "roteiro" && <RoteiroTab evento={ev} roteiro={dados.roteiro} equipe={dados.equipe} onMudou={carregar} />}
+            {aba === "roteiro" && <RoteiroTab evento={ev} roteiro={dados.roteiro} equipe={dados.equipe} equipeExtra={dados.equipe_extra ?? []} onMudou={carregar} />}
             {aba === "resultados" && <ResultadosTab dados={dados} />}
           </motion.div>
         </AnimatePresence>

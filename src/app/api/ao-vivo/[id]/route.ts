@@ -5,6 +5,7 @@ import {
   EVENTO_COLUNAS,
   camposEvento,
   carregarEventoDoDono,
+  carregarEquipeExtra,
   carregarRoteiro,
   erro,
   linhaParaEvento,
@@ -34,8 +35,9 @@ export async function GET(_req: NextRequest, { params }: Params) {
   const evento = await carregarEventoDoDono(db, ownerId, params.id);
   if (!evento) return erro("Evento não encontrado", 404);
 
-  const [roteiro, { data: sessoes }, { data: equipe }, { data: pipelines }, { data: insc }] = await Promise.all([
+  const [roteiro, equipeExtra, { data: sessoes }, { data: equipe }, { data: pipelines }, { data: insc }] = await Promise.all([
     carregarRoteiro(db, evento.id),
+    carregarEquipeExtra(db, ownerId),
     db.from("aovivo_sessoes").select("id, inicio, fim").eq("evento_id", evento.id).order("inicio").limit(200),
     db.from("user_profiles").select("id, full_name, avatar_url, is_active").eq("owner_id", ownerId).eq("is_active", true).order("full_name"),
     db
@@ -84,6 +86,7 @@ export async function GET(_req: NextRequest, { params }: Params) {
     sessoes: (sessoes ?? []).map((s) => ({ ...s, ...numeros(linhas.filter((i) => i.sessao_id === s.id)) })),
     resultados: { ...numeros(linhas), oferta_seg: ofertaSeg, retencao },
     equipe: (equipe ?? []).map((p) => ({ id: String(p.id), nome: String(p.full_name ?? "").trim() || "Sem nome", avatar: (p.avatar_url as string | null) ?? null })),
+    equipe_extra: equipeExtra,
     pipelines: pipelines ?? [],
     whatsapp_configurado: Boolean(astraCallsConfig()),
   });

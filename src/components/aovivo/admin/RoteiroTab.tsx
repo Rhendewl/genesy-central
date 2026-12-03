@@ -2,23 +2,26 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { Copy, CornerDownLeft, Link2, Pencil, Pin, PinOff, RotateCcw, Trash2, X } from "lucide-react";
+import { Copy, CornerDownLeft, Link2, Pencil, Pin, PinOff, Plus, RotateCcw, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
 import { formatarTempo, lerTempo } from "@/lib/aovivo/agenda";
 import type { AoVivoEvento, AoVivoRoteiroItem, RoteiroTipo } from "@/lib/aovivo/types";
-import { aoVivoApi, type MembroEquipe } from "./api";
+import { aoVivoApi, type MembroEquipe, type MembroExtra } from "./api";
 import { Avatar, Bloco, PreviaVideo, Segmentos } from "./ui";
 
 interface Props {
   evento: AoVivoEvento;
   roteiro: AoVivoRoteiroItem[];
   equipe: MembroEquipe[];
+  equipeExtra: MembroExtra[];
   onMudou: () => Promise<void> | void;
 }
 
 type Selo = "" | "Equipe" | "Apresentador";
 
-export function RoteiroTab({ evento, roteiro, equipe, onMudou }: Props) {
+const PREFIXO_EXTRA = "extra:";
+
+export function RoteiroTab({ evento, roteiro, equipe, equipeExtra, onMudou }: Props) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const listaRef = useRef<HTMLDivElement>(null);
   const textoRef = useRef<HTMLTextAreaElement>(null);
@@ -34,10 +37,22 @@ export function RoteiroTab({ evento, roteiro, equipe, onMudou }: Props) {
   const [botaoUrl, setBotaoUrl] = useState("");
   const [editando, setEditando] = useState<AoVivoRoteiroItem | null>(null);
   const [salvando, setSalvando] = useState(false);
+  const [extras, setExtras] = useState<MembroExtra[]>(equipeExtra);
+  const [novoNome, setNovoNome] = useState<string | null>(null);
+  const [addNome, setAddNome] = useState(false);
+
+  useEffect(() => setExtras(equipeExtra), [equipeExtra]);
 
   const duracao = Math.max(1, evento.video_duracao_seg);
   const nomeApresentador = evento.apresentador_nome || "Apresentador";
-  const remetentes = useMemo(() => [{ id: "apresentador", nome: nomeApresentador, avatar: null as string | null, papel: "Apresentador" }, ...equipe.map((m) => ({ ...m, papel: "Equipe" }))], [equipe, nomeApresentador]);
+  const remetentes = useMemo(
+    () => [
+      { id: "apresentador", nome: nomeApresentador, avatar: null as string | null, extra: false },
+      ...equipe.map((m) => ({ ...m, extra: false })),
+      ...extras.map((m) => ({ id: PREFIXO_EXTRA + m.id, nome: m.nome, avatar: null as string | null, extra: true })),
+    ],
+    [equipe, extras, nomeApresentador],
+  );
   const segundoAlvo = seguir ? Math.floor(tempo) : lerTempo(tempoTexto);
   const ultimoPassado = roteiro.reduce((acc, r, i) => (r.segundo <= tempo ? i : acc), -1);
 
@@ -72,7 +87,13 @@ export function RoteiroTab({ evento, roteiro, equipe, onMudou }: Props) {
   function editar(item: AoVivoRoteiroItem, duplicar = false) {
     setEditando(duplicar ? null : item);
     setModo(item.tipo);
-    setAutor(item.autor_tipo === "membro" && item.autor_profile_id ? item.autor_profile_id : "apresentador");
+    setAutor(
+      item.autor_tipo === "membro" && item.autor_profile_id
+        ? item.autor_profile_id
+        : item.autor_tipo === "extra" && item.autor_extra_id
+          ? PREFIXO_EXTRA + item.autor_extra_id
+          : "apresentador",
+    );
     setSelo(item.selo === "Equipe" || item.selo === "Apresentador" ? item.selo : "");
     setTexto(item.texto);
     setBotaoTexto(item.botao_texto ?? "Quero garantir minha vaga");
@@ -97,8 +118,9 @@ export function RoteiroTab({ evento, roteiro, equipe, onMudou }: Props) {
       const corpo = {
         segundo: segundoAlvo,
         tipo: modo,
-        autor_tipo: autor === "apresentador" ? "apresentador" : "membro",
-        autor_profile_id: autor === "apresentador" ? null : autor,
+        autor_tipo: autor === "apresentador" ? "apresentador" : autor.startsWith(PREFIXO_EXTRA) ? "extra" : "membro",
+        autor_profile_id: autor === "apresentador" || autor.startsWith(PREFIXO_EXTRA) ? null : autor,
+        autor_extra_id: autor.startsWith(PREFIXO_EXTRA) ? autor.slice(PREFIXO_EXTRA.length) : null,
         selo: selo || null,
         texto,
         botao_texto: botaoTexto,
@@ -114,6 +136,36 @@ export function RoteiroTab({ evento, roteiro, equipe, onMudou }: Props) {
       toast.error(e instanceof Error ? e.message : "Não foi possível salvar");
     } finally {
       setSalvando(false);
+    }
+  }
+
+  async function adicionarNome() {
+    const nome = (novoNome ?? "").replace(/\s+/g, " ").trim();
+    if (!nome) {
+      setNovoNome(null);
+      return;
+    }
+    setAddNome(true);
+    try {
+      const { membro } = await aoVivoApi<{ membro: MembroExtra }>("/equipe-extra", "POST", { nome });
+      setExtras((atual) => (atual.some((m) => m.id === membro.id) ? atual : [...atual, membro].sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"))));
+      setAutor(PREFIXO_EXTRA + membro.id);
+      setNovoNome(null);
+      window.setTimeout(() => textoRef.current?.focus(), 30);
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Não foi possível adicionar");
+    } finally {
+      setAddNome(false);
+    }
+  }
+
+  async function removerNome(m: MembroExtra) {
+    try {
+      await aoVivoApi(`/equipe-extra/${m.id}`, "DELETE");
+      setExtras((atual) => atual.filter((x) => x.id !== m.id));
+      if (autor === PREFIXO_EXTRA + m.id) setAutor("apresentador");
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Não foi possível remover");
     }
   }
 
@@ -182,22 +234,67 @@ export function RoteiroTab({ evento, roteiro, equipe, onMudou }: Props) {
 
             {modo !== "desafixar" && (
               <div className="space-y-3">
-                <div className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1">
+                <div className="-mx-1 flex flex-wrap gap-1.5 px-1">
                   {remetentes.map((r) => {
                     const ativo = autor === r.id;
+                    const extra = r.extra ? extras.find((m) => PREFIXO_EXTRA + m.id === r.id) : undefined;
                     return (
-                      <button
+                      <div
                         key={r.id}
-                        type="button"
-                        onClick={() => setAutor(r.id)}
-                        className="flex shrink-0 items-center gap-2 rounded-full border py-1 pl-1 pr-3 text-xs transition"
+                        className="group flex shrink-0 items-center rounded-full border text-xs transition"
                         style={{ borderColor: ativo ? "var(--text-title)" : "var(--border)", background: ativo ? "var(--hover)" : "transparent", color: ativo ? "var(--text-title)" : "var(--muted-foreground)" }}
                       >
-                        <Avatar nome={r.nome} foto={r.avatar} tamanho={22} />
-                        {r.nome}
-                      </button>
+                        <button type="button" onClick={() => setAutor(r.id)} className={`flex items-center gap-2 py-1 pl-1 ${extra ? "pr-1.5" : "pr-3"}`}>
+                          <Avatar nome={r.nome} foto={r.avatar} tamanho={22} />
+                          {r.nome}
+                        </button>
+                        {extra && (
+                          <button
+                            type="button"
+                            onClick={() => void removerNome(extra)}
+                            aria-label={`Remover ${extra.nome}`}
+                            title="Remover nome"
+                            className="mr-1 rounded-full p-0.5 opacity-40 transition hover:bg-[var(--border)] hover:opacity-100 group-hover:opacity-80"
+                          >
+                            <X size={12} />
+                          </button>
+                        )}
+                      </div>
                     );
                   })}
+                  {novoNome === null ? (
+                    <button
+                      type="button"
+                      onClick={() => setNovoNome("")}
+                      className="flex shrink-0 items-center gap-1.5 rounded-full border border-dashed border-[var(--border)] px-3 py-1 text-xs text-[var(--muted-foreground)] transition hover:border-[var(--text-title)] hover:text-[var(--text-title)]"
+                    >
+                      <Plus size={13} /> Membro da equipe
+                    </button>
+                  ) : (
+                    <form
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        void adicionarNome();
+                      }}
+                      className="flex shrink-0 items-center gap-1 rounded-full border border-[var(--text-title)] py-0.5 pl-3 pr-0.5"
+                    >
+                      <input
+                        autoFocus
+                        aria-label="Nome do membro da equipe"
+                        value={novoNome}
+                        maxLength={60}
+                        disabled={addNome}
+                        onChange={(e) => setNovoNome(e.target.value)}
+                        onKeyDown={(e) => e.key === "Escape" && setNovoNome(null)}
+                        onBlur={() => !addNome && !novoNome.trim() && setNovoNome(null)}
+                        placeholder="Nome de quem da equipe"
+                        className="w-40 bg-transparent text-xs text-[var(--text-title)] outline-none placeholder:text-[var(--muted-foreground)]"
+                      />
+                      <button type="submit" disabled={addNome} className="rounded-full bg-[var(--text-title)] px-2.5 py-1 text-[11px] font-semibold text-[var(--background,#000)] disabled:opacity-50">
+                        Adicionar
+                      </button>
+                    </form>
+                  )}
                 </div>
                 <div className="flex items-center gap-2 text-xs text-[var(--muted-foreground)]">
                   Selo
