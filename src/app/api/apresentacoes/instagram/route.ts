@@ -2,22 +2,36 @@ import { createHash } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { decryptToken } from "@/lib/crypto";
 import { BUCKET_APRESENTACOES, erro, requireApresentacoesAdmin, type ApDb } from "@/lib/apresentacoes/server";
-import { buscarPerfil, contasInstagram, escolherFotos, IgErro, lerPerfilInstagram } from "@/lib/apresentacoes/instagram";
+import { buscarPerfil, candidatasCapa, contasInstagram, escolherFotos, IgErro, lerPerfilInstagram } from "@/lib/apresentacoes/instagram";
+import { notasProfissionais, type ImagemParaIa } from "@/lib/apresentacoes/instagram-ia";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
 const MAX_BYTES = 8 * 1024 * 1024;
 
-/** Copia a imagem do CDN do Instagram (URLs expiram) para o bucket do módulo. */
-async function guardar(db: ApDb, ownerId: string, perfil: string, url: string): Promise<string | null> {
+type Baixada = { buf: Buffer; tipo: string };
+
+async function baixar(url: string): Promise<Baixada | null> {
   try {
     const res = await fetch(url, { cache: "no-store" });
     if (!res.ok) return null;
-    const tipo = res.headers.get("content-type") ?? "image/jpeg";
+    const tipo = (res.headers.get("content-type") ?? "image/jpeg").split(";")[0].trim();
     if (!tipo.startsWith("image/")) return null;
     const buf = Buffer.from(await res.arrayBuffer());
     if (!buf.length || buf.length > MAX_BYTES) return null;
+    return { buf, tipo };
+  } catch {
+    return null;
+  }
+}
+
+/** Copia a imagem do CDN do Instagram (URLs expiram) para o bucket do módulo. */
+async function guardar(db: ApDb, ownerId: string, perfil: string, url: string, pronta?: Baixada | null): Promise<string | null> {
+  try {
+    const baixada = pronta ?? (await baixar(url));
+    if (!baixada) return null;
+    const { buf, tipo } = baixada;
     const ext = tipo.includes("png") ? "png" : tipo.includes("webp") ? "webp" : "jpg";
     const nome = createHash("sha1").update(url.split("?")[0]).digest("hex").slice(0, 20);
     const path = `${ownerId}/instagram/${perfil}/${nome}.${ext}`;
@@ -82,11 +96,23 @@ export async function POST(req: NextRequest) {
         continue;
       }
       const dados = await buscarPerfil(conta.id, perfil, token);
-      const { capa, grade } = escolherFotos(dados.posts);
-      if (!capa.length) return erro("Esse perfil não tem fotos públicas para usar.", 404);
+      const candidatas = candidatasCapa(dados.posts);
+      if (!candidatas.length) return erro("Esse perfil não tem fotos públicas para usar.", 404);
+
+      // Baixa as candidatas à capa e pede à IA a nota de "foto profissional" de cada uma.
+      const baixadas = new Map<string, Baixada | null>();
+      const arquivos = await emLotes(candidatas, 4, (p) => baixar(p.imagem as string));
+      candidatas.forEach((p, i) => baixadas.set(p.imagem as string, arquivos[i]));
+      const paraIa: ImagemParaIa[] = candidatas.flatMap((p, i) => {
+        const a = arquivos[i];
+        const tipo = a?.tipo === "image/png" || a?.tipo === "image/webp" || a?.tipo === "image/gif" ? a.tipo : "image/jpeg";
+        return a && a.buf.length < 3_500_000 ? [{ id: p.id, legenda: p.legenda, base64: a.buf.toString("base64"), tipo }] : [];
+      });
+      const notas = await notasProfissionais(paraIa);
+      const { capa, grade } = escolherFotos(dados.posts, notas ?? undefined);
 
       const urls = Array.from(new Set([...capa, ...grade].map((p) => p.imagem as string)));
-      const guardadas = await emLotes(urls, 4, (u) => guardar(db, ownerId, dados.username, u));
+      const guardadas = await emLotes(urls, 4, (u) => guardar(db, ownerId, dados.username, u, baixadas.get(u)));
       const mapa = new Map(urls.map((u, i) => [u, guardadas[i]]));
       const pegar = (lista: typeof capa) => lista.map((p) => mapa.get(p.imagem as string)).filter((u): u is string => !!u);
       const avatar = dados.avatar ? await guardar(db, ownerId, dados.username, dados.avatar) : null;

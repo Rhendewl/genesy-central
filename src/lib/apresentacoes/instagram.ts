@@ -27,6 +27,7 @@ export interface IgPost {
   curtidas: number;
   comentarios: number;
   data: string;
+  legenda: string;
 }
 
 interface IgMediaBruta {
@@ -37,6 +38,7 @@ interface IgMediaBruta {
   like_count?: number;
   comments_count?: number;
   timestamp?: string;
+  caption?: string;
   children?: { data?: { media_type?: string; media_url?: string; thumbnail_url?: string }[] };
 }
 
@@ -55,22 +57,53 @@ export function normalizarPost(m: IgMediaBruta): IgPost {
     curtidas: Math.max(0, m.like_count ?? 0),
     comentarios: Math.max(0, m.comments_count ?? 0),
     data: m.timestamp ?? "",
+    legenda: (m.caption ?? "").slice(0, 400),
   };
 }
 
-/**
- * Capa: as 3 fotos com mais interação (fotos e carrosséis primeiro; capa de
- * vídeo só completa se faltar). Grade: os 9 posts mais recentes, como o perfil
- * aparece hoje.
- */
-export function escolherFotos(posts: IgPost[]): { capa: IgPost[]; grade: IgPost[] } {
+const PROFISSIONAL =
+  /im[óo]ve(l|is)|apartamento|ap\b|casa (à|a) venda|lan[çc]amento|empreendimento|decorado|planta|m²|m2\b|quartos?|su[íi]tes?|vagas?|condom[íi]nio|loteamento|lotes?\b|obra|entrega das chaves|chaves|corretor|corretora|imobili[áa]ria|incorporadora|construtora|creci|vendid[oa]|venda|investimento|financiamento|valoriza|escrit[óo]rio|reuni[ãa]o|equipe|time|evento|palestra|treinamento|cliente|neg[óo]cio|mercado|stand|plant[ãa]o/i;
+const PESSOAL =
+  /fam[íi]lia|filh[oa]s?|esposa|marido|namorad[oa]|m[ãa]e\b|pai\b|beb[êe]|anivers[áa]rio|parab[ée]ns|f[ée]rias|viagem|praia|amor|casamento|natal|ano novo|domingo|churrasco|pet\b|cachorr|gat[oa]|gratid[ãa]o|nossa casa/i;
+
+/** Quanto a legenda soa profissional (positivo) ou pessoal (negativo). */
+export function notaLegenda(legenda: string): number {
+  const t = legenda.toLowerCase();
+  const prof = (t.match(new RegExp(PROFISSIONAL.source, "gi")) ?? []).length;
+  const pess = (t.match(new RegExp(PESSOAL.source, "gi")) ?? []).length;
+  return Math.min(prof, 4) - Math.min(pess, 4) * 1.5;
+}
+
+const interacao = (p: IgPost) => p.curtidas + p.comentarios * 3;
+
+/** Candidatas à capa: fotos e carrosséis por interação; capa de vídeo só completa. */
+export function candidatasCapa(posts: IgPost[], n = 12): IgPost[] {
   const comImagem = posts.filter((p) => p.imagem);
-  const score = (p: IgPost) => p.curtidas + p.comentarios * 3;
-  const porScore = (a: IgPost, b: IgPost) => score(b) - score(a) || b.data.localeCompare(a.data);
+  const porScore = (a: IgPost, b: IgPost) => interacao(b) - interacao(a) || b.data.localeCompare(a.data);
   const fotos = comImagem.filter((p) => p.tipo !== "VIDEO").sort(porScore);
   const videos = comImagem.filter((p) => p.tipo === "VIDEO").sort(porScore);
-  const capa = [...fotos, ...videos].slice(0, 3);
-  const grade = [...comImagem].sort((a, b) => b.data.localeCompare(a.data)).slice(0, 9);
+  return [...fotos, ...videos].slice(0, n);
+}
+
+/**
+ * Capa: na frente, a foto mais profissional (imóvel, lançamento, escritório,
+ * retrato de trabalho); atrás, as 2 com mais interação. `notasIa` (0 a 10, por id)
+ * vem da leitura das imagens; sem ela, vale a legenda. Grade: os 9 posts mais
+ * recentes, como o perfil aparece hoje.
+ */
+export function escolherFotos(posts: IgPost[], notasIa?: Map<string, number>): { capa: IgPost[]; grade: IgPost[] } {
+  const candidatas = candidatasCapa(posts);
+  const nota = (p: IgPost) => {
+    const ia = notasIa?.get(p.id);
+    return ia === undefined ? notaLegenda(p.legenda) : ia - 5 + notaLegenda(p.legenda) * 0.3;
+  };
+  const minimo = notasIa?.size ? 1 : 0.5;
+  const pro = [...candidatas].filter((p) => nota(p) >= minimo).sort((a, b) => nota(b) - nota(a) || interacao(b) - interacao(a))[0];
+  const capa = pro ? [pro, ...candidatas.filter((p) => p !== pro)].slice(0, 3) : candidatas.slice(0, 3);
+  const grade = posts
+    .filter((p) => p.imagem)
+    .sort((a, b) => b.data.localeCompare(a.data))
+    .slice(0, 9);
   return { capa, grade };
 }
 
@@ -125,7 +158,7 @@ export interface IgPerfil {
 
 export async function buscarPerfil(igUserId: string, perfil: string, token: string): Promise<IgPerfil> {
   const media =
-    "media.limit(40){id,media_type,media_url,thumbnail_url,like_count,comments_count,timestamp,children{media_type,media_url,thumbnail_url}}";
+    "media.limit(40){id,caption,media_type,media_url,thumbnail_url,like_count,comments_count,timestamp,children{media_type,media_url,thumbnail_url}}";
   const campos = `business_discovery.username(${perfil}){username,name,profile_picture_url,followers_count,${media}}`;
   const r = await graph<{
     business_discovery?: {
