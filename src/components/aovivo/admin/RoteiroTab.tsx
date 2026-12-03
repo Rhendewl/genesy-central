@@ -22,6 +22,7 @@ export function RoteiroTab({ evento, roteiro, equipe, onMudou }: Props) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const listaRef = useRef<HTMLDivElement>(null);
   const textoRef = useRef<HTMLTextAreaElement>(null);
+  const buscaPorCodigo = useRef(false);
   const [tempo, setTempo] = useState(0);
   const [seguir, setSeguir] = useState(true);
   const [tempoTexto, setTempoTexto] = useState("00:00");
@@ -49,8 +50,17 @@ export function RoteiroTab({ evento, roteiro, equipe, onMudou }: Props) {
 
   function irPara(seg: number) {
     const v = videoRef.current;
+    buscaPorCodigo.current = true;
+    window.setTimeout(() => (buscaPorCodigo.current = false), 600);
     if (v) v.currentTime = seg;
     setTempo(seg);
+  }
+
+  /** Arrastou a barra do vídeo: o minuto da ação passa a seguir o vídeo de novo. */
+  function aoBuscar(seg: number) {
+    if (buscaPorCodigo.current) return;
+    setTempo(seg);
+    setSeguir(true);
   }
 
   function limpar() {
@@ -122,8 +132,18 @@ export function RoteiroTab({ evento, roteiro, equipe, onMudou }: Props) {
       {/* Vídeo, linha do tempo e caixa de escrever */}
       <div className="space-y-4">
         <Bloco>
-          <PreviaVideo url={evento.video_url} videoRef={videoRef} onTempo={setTempo} />
-          <LinhaDoTempo duracao={duracao} tempo={tempo} roteiro={roteiro} selecionado={editando?.id ?? null} onIr={irPara} onEscolher={(r) => editar(r)} />
+          <PreviaVideo url={evento.video_url} videoRef={videoRef} onTempo={setTempo} onBusca={aoBuscar} />
+          <LinhaDoTempo
+            duracao={duracao}
+            tempo={tempo}
+            roteiro={roteiro}
+            selecionado={editando?.id ?? null}
+            onIr={(s) => {
+              irPara(s);
+              setSeguir(true);
+            }}
+            onEscolher={(r) => editar(r)}
+          />
         </Bloco>
 
         <Bloco>

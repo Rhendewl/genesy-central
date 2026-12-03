@@ -59,7 +59,13 @@ export interface ResultadoLembretes {
   falhas: number;
 }
 
-export async function enviarLembretesAoVivo(db: AvDb, agoraMs = Date.now(), limite = 30): Promise<ResultadoLembretes> {
+/** Mesmo ritmo da nutrição do site: o número já foi restringido por excesso (padrão 1 por minuto). */
+function limitePorMinuto(): number {
+  const n = Number(process.env.WHATSAPP_MAX_PER_MINUTE ?? 1);
+  return Number.isFinite(n) && n >= 1 ? Math.floor(n) : 1;
+}
+
+export async function enviarLembretesAoVivo(db: AvDb, agoraMs = Date.now(), limite = limitePorMinuto()): Promise<ResultadoLembretes> {
   const config = astraCallsConfig();
   if (!config) return { ativo: false, motivo: "WhatsApp (AstraCalls) não configurado", enviados: 0, falhas: 0 };
 
@@ -87,26 +93,34 @@ export async function enviarLembretesAoVivo(db: AvDb, agoraMs = Date.now(), limi
 
   let enviados = 0;
   let falhas = 0;
-  for (const ins of inscricoes ?? []) {
+
+  // Monta a fila e manda primeiro o que tem hora marcada (início, 1 hora antes).
+  const PRIORIDADE: Record<TipoLembrete, number> = { inicio: 0, hora: 1, confirmacao: 2, dia: 3 };
+  const fila = (inscricoes ?? [])
+    .map((ins) => {
+      const sessao = sessoes.find((s) => s.id === ins.sessao_id);
+      const evento = sessao && ativos.find((e) => e.id === sessao.evento_id);
+      if (!sessao || !evento) return null;
+      const enviadosAntes: string[] = Array.isArray(ins.lembretes_enviados) ? ins.lembretes_enviados : [];
+      const devidos = lembretesDevidos(
+        {
+          inicioMs: Date.parse(sessao.inicio),
+          fimMs: Date.parse(sessao.fim),
+          criadoMs: Date.parse(ins.created_at),
+          entrou: Boolean(ins.entrou_em),
+          enviados: enviadosAntes,
+          ativos: normalizarLembretes(evento.lembretes),
+        },
+        agoraMs,
+      );
+      const tipo = escolherLembrete(devidos);
+      return tipo ? { ins, sessao, evento, enviadosAntes, devidos, tipo } : null;
+    })
+    .filter((x): x is NonNullable<typeof x> => x !== null)
+    .sort((a, b) => PRIORIDADE[a.tipo] - PRIORIDADE[b.tipo]);
+
+  for (const { ins, sessao, evento, enviadosAntes, devidos, tipo } of fila) {
     if (enviados + falhas >= limite) break;
-    const sessao = sessoes.find((s) => s.id === ins.sessao_id);
-    const evento = sessao && ativos.find((e) => e.id === sessao.evento_id);
-    if (!sessao || !evento) continue;
-    const cfg = normalizarLembretes(evento.lembretes);
-    const enviadosAntes: string[] = Array.isArray(ins.lembretes_enviados) ? ins.lembretes_enviados : [];
-    const devidos = lembretesDevidos(
-      {
-        inicioMs: Date.parse(sessao.inicio),
-        fimMs: Date.parse(sessao.fim),
-        criadoMs: Date.parse(ins.created_at),
-        entrou: Boolean(ins.entrou_em),
-        enviados: enviadosAntes,
-        ativos: cfg,
-      },
-      agoraMs,
-    );
-    const tipo = escolherLembrete(devidos);
-    if (!tipo) continue;
 
     // Marca antes de enviar: se o envio falhar no meio, não repete a mensagem.
     const marcados = Array.from(new Set([...enviadosAntes, ...devidos]));

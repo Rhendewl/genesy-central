@@ -9,10 +9,12 @@ import { toast } from "sonner";
 import { ConfirmActionModal } from "@/components/ui/ConfirmActionModal";
 import { SELOS_PRONTOS, formatarTempo, lerTempo, rotuloSessao } from "@/lib/aovivo/agenda";
 import { aoVivoUrlPublica } from "@/lib/aovivo/host";
+import { listaPalavras } from "@/lib/aovivo/moderacao";
 import type { AoVivoEvento, AoVivoLembretes } from "@/lib/aovivo/types";
 import { aoVivoApi, type EventoCompleto } from "./api";
 import { ResultadosTab } from "./ResultadosTab";
 import { RoteiroTab } from "./RoteiroTab";
+import { BannerUpload, ListaBeneficios } from "./CamposPagina";
 import { SessoesEditor } from "./SessoesEditor";
 import { Bloco, IndicadorSalvo, LinhaOpcao, PreviaVideo, Segmentos } from "./ui";
 
@@ -227,8 +229,12 @@ export function EventoEditor({ id }: { id: string }) {
                 </div>
 
                 <div className="space-y-6">
-                  <Bloco titulo="Página">
+                  <Bloco titulo="Página de inscrição">
                     <div className="space-y-4">
+                      <div>
+                        <Rotulo dica="opcional">Banner</Rotulo>
+                        <BannerUpload eventoId={id} valor={ev.banner_url} onChange={(url) => mudar({ banner_url: url }, true)} />
+                      </div>
                       <label className="block">
                         <Rotulo>Endereço</Rotulo>
                         <div className="flex items-center rounded-xl border border-[var(--border)] pl-3 focus-within:border-[var(--text-title)]">
@@ -244,6 +250,10 @@ export function EventoEditor({ id }: { id: string }) {
                         <Rotulo dica="aparece na inscrição">Descrição</Rotulo>
                         <textarea className="lc-form-control min-h-[96px] w-full rounded-xl px-3 py-2.5 text-sm leading-6" value={ev.descricao} onChange={(e) => mudar({ descricao: e.target.value })} />
                       </label>
+                      <div>
+                        <Rotulo dica="até 10, aparecem com um check">O que a pessoa vai aprender / ganhar</Rotulo>
+                        <ListaBeneficios valor={ev.beneficios} onChange={(b) => mudar({ beneficios: b })} />
+                      </div>
                     </div>
                   </Bloco>
 
@@ -295,6 +305,42 @@ export function EventoEditor({ id }: { id: string }) {
                           onChange={(v) => mudar({ tema_padrao: v }, true)}
                         />
                       </div>
+                    </div>
+                  </Bloco>
+
+                  <Bloco titulo="Chat e público">
+                    <div className="space-y-4">
+                      <LinhaOpcao
+                        titulo="Mostrar quantas pessoas estão assistindo"
+                        descricao="Sempre o número real de quem está na sala"
+                        ligado={ev.contador.mostrar}
+                        onChange={(v) => mudar({ contador: { ...ev.contador, mostrar: v } }, true)}
+                      />
+                      {ev.contador.mostrar && (
+                        <label className="ml-3 flex flex-wrap items-center gap-2 border-l border-[var(--border)] pl-4 text-xs text-[var(--muted-foreground)]">
+                          Só mostrar a partir de
+                          <input
+                            type="number"
+                            min={0}
+                            className="lc-form-control h-8 w-20 rounded-lg px-2 text-sm"
+                            value={ev.contador.minimo}
+                            onChange={(e) => mudar({ contador: { ...ev.contador, minimo: Math.max(0, Number(e.target.value) || 0) } })}
+                          />
+                          pessoas (abaixo disso o número fica escondido)
+                        </label>
+                      )}
+                      <label className="block border-t border-[var(--border)] pt-4">
+                        <Rotulo dica="separadas por vírgula">Palavras bloqueadas no chat</Rotulo>
+                        <textarea
+                          className="lc-form-control min-h-[110px] w-full rounded-xl px-3 py-2.5 text-sm leading-6"
+                          value={ev.palavras_bloqueadas}
+                          onChange={(e) => mudar({ palavras_bloqueadas: e.target.value })}
+                          placeholder="golpe, pirâmide, reembolso, não funciona"
+                        />
+                        <span className="mt-1.5 block text-[11px] leading-4 text-[var(--muted-foreground)]">
+                          {listaPalavras(ev.palavras_bloqueadas).length} palavras. A mensagem com alguma delas aparece só para quem enviou; no painel ela fica marcada como oculta.
+                        </span>
+                      </label>
                     </div>
                   </Bloco>
 

@@ -16,6 +16,9 @@ export interface EventoPublico {
   tema_padrao: "claro" | "escuro";
   selo: string;
   meta_pixel_id: string | null;
+  banner_url: string | null;
+  beneficios: string[];
+  contador: { mostrar: boolean; minimo: number };
 }
 
 export function eventoPublico(e: AoVivoEvento): EventoPublico {
@@ -29,6 +32,9 @@ export function eventoPublico(e: AoVivoEvento): EventoPublico {
     tema_padrao: e.tema_padrao,
     selo: e.selo,
     meta_pixel_id: e.meta_pixel_id,
+    banner_url: e.banner_url,
+    beneficios: e.beneficios,
+    contador: e.contador,
   };
 }
 
