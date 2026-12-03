@@ -345,6 +345,8 @@ function Sala({
     return () => window.clearTimeout(id);
   }, [aviso]);
   const bloqueado = () => setAviso("Recurso limitado pelo dono da sala");
+  // Número de quem está assistindo: sempre o real; o dono pode esconder ou só mostrar a partir de um mínimo.
+  const mostrarContador = evento.contador.mostrar && presentes >= evento.contador.minimo;
 
   // Atalhos: F tela cheia, C chat.
   useEffect(() => {
@@ -380,9 +382,11 @@ function Sala({
           )}
         </div>
         <div className="flex shrink-0 items-center gap-3">
-          <span className="flex items-center gap-1.5 text-[13px]" style={{ color: "var(--av-muted)" }}>
-            <Eye size={16} aria-hidden="true" /> {presentes} assistindo
-          </span>
+          {mostrarContador && (
+            <span className="flex items-center gap-1.5 text-[13px]" style={{ color: "var(--av-muted)" }}>
+              <Eye size={16} aria-hidden="true" /> {presentes} assistindo
+            </span>
+          )}
           <button type="button" onClick={alternarTema} aria-label="Alternar tema claro e escuro" className="flex h-9 w-9 items-center justify-center rounded-[10px] border" style={{ borderColor: "var(--av-border)" }}>
             {tema === "claro" ? <Moon size={17} /> : <Sun size={17} />}
           </button>
@@ -418,7 +422,7 @@ function Sala({
                   className="h-11 flex-1 border-b-2 text-sm font-semibold"
                   style={{ borderColor: aba === a ? "var(--av-accent)" : "transparent", color: aba === a ? "var(--av-text)" : "var(--av-muted)" }}
                 >
-                  {a === "chat" ? "Chat" : a === "perguntas" ? "Perguntas" : `Pessoas (${presentes})`}
+                  {a === "chat" ? "Chat" : a === "perguntas" ? "Perguntas" : mostrarContador ? `Pessoas (${presentes})` : "Pessoas"}
                 </button>
               ))}
             </div>

@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { listaPalavras, temPalavraBloqueada } from "@/lib/aovivo/moderacao";
 import { carregarRoteiro, montarFeed, notaNoLead } from "@/lib/aovivo/server";
 import { carregarPorToken, nomeCurto } from "@/lib/aovivo/publico";
 
@@ -102,7 +103,16 @@ export async function POST(req: NextRequest, { params }: Params) {
 
   const { data, error } = await db
     .from("aovivo_mensagens")
-    .insert({ sessao_id: sessao.id, inscricao_id: inscricao.id, tipo, autor_nome: nomeCurto(inscricao.nome), autor_tipo: "participante", texto })
+    .insert({
+      sessao_id: sessao.id,
+      inscricao_id: inscricao.id,
+      tipo,
+      autor_nome: nomeCurto(inscricao.nome),
+      autor_tipo: "participante",
+      texto,
+      // Para quem enviou, parece enviada normalmente; os outros não veem.
+      oculta: tipo === "chat" && temPalavraBloqueada(texto, listaPalavras(ctx.evento.palavras_bloqueadas)),
+    })
     .select("id, created_at, autor_nome")
     .single();
   if (error) return NextResponse.json({ error: "Não foi possível enviar" }, { status: 500 });

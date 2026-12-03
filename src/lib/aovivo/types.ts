@@ -9,6 +9,13 @@ export interface AoVivoLembretes {
   inicio: boolean;
 }
 
+export interface AoVivoContador {
+  /** Mostra quantas pessoas estão assistindo (sempre o número real). */
+  mostrar: boolean;
+  /** Só mostra a partir deste número de pessoas. */
+  minimo: number;
+}
+
 export interface AoVivoEvento {
   id: string;
   slug: string;
@@ -22,6 +29,10 @@ export interface AoVivoEvento {
   lembretes: AoVivoLembretes;
   meta_pixel_id: string | null;
   webhook_chave: string | null;
+  banner_url: string | null;
+  beneficios: string[];
+  palavras_bloqueadas: string;
+  contador: AoVivoContador;
   crm_pipeline_id: string | null;
   crm_stage_id: string | null;
   publicado: boolean;
@@ -63,6 +74,8 @@ export interface ChatMensagem {
   programada?: boolean;
   /** Só no painel / para a própria pessoa. */
   minha?: boolean;
+  /** Só no painel: tinha palavra bloqueada e só quem enviou vê. */
+  oculta?: boolean;
 }
 
 export interface Fixado {

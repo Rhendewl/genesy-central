@@ -4,12 +4,12 @@ import { createServerSupabaseClient } from "@/lib/supabase-server";
 import { createAdminSupabaseClient } from "@/lib/supabase-admin";
 import { isAdministrativeMember } from "@/lib/user-access";
 import { LeadService } from "@/lib/crm/lead-service";
-import type { AoVivoEvento, AoVivoLembretes, AoVivoRoteiroItem, AoVivoSessao, ChatMensagem, Fixado } from "./types";
+import type { AoVivoContador, AoVivoEvento, AoVivoLembretes, AoVivoRoteiroItem, AoVivoSessao, ChatMensagem, Fixado } from "./types";
 
 export type AvDb = ReturnType<typeof createAdminSupabaseClient>;
 
 export const EVENTO_COLUNAS =
-  "id, slug, titulo, descricao, apresentador_nome, video_url, video_duracao_seg, tema_padrao, selo, lembretes, meta_pixel_id, webhook_chave, crm_pipeline_id, crm_stage_id, publicado, created_at, updated_at";
+  "id, slug, titulo, descricao, apresentador_nome, video_url, video_duracao_seg, tema_padrao, selo, lembretes, meta_pixel_id, webhook_chave, banner_url, beneficios, palavras_bloqueadas, contador, crm_pipeline_id, crm_stage_id, publicado, created_at, updated_at";
 export const ROTEIRO_COLUNAS = "id, evento_id, segundo, tipo, autor_tipo, autor_profile_id, autor_nome, selo, texto, botao_texto, botao_url";
 
 export function erro(mensagem: string, status = 500) {
@@ -70,6 +70,10 @@ export function linhaParaEvento(row: Record<string, unknown>): AoVivoEvento {
     lembretes: normalizarLembretes(row.lembretes),
     meta_pixel_id: (row.meta_pixel_id as string | null) || null,
     webhook_chave: (row.webhook_chave as string | null) || null,
+    banner_url: (row.banner_url as string | null) || null,
+    beneficios: Array.isArray(row.beneficios) ? row.beneficios.filter((b): b is string => typeof b === "string") : [],
+    palavras_bloqueadas: String(row.palavras_bloqueadas ?? ""),
+    contador: normalizarContador(row.contador),
     crm_pipeline_id: (row.crm_pipeline_id as string | null) ?? null,
     crm_stage_id: (row.crm_stage_id as string | null) ?? null,
     publicado: row.publicado === true,
@@ -89,6 +93,17 @@ export function camposEvento(body: Record<string, unknown>): Record<string, unkn
   if ("tema_padrao" in body) out.tema_padrao = body.tema_padrao === "escuro" ? "escuro" : "claro";
   if ("selo" in body) out.selo = texto(body.selo, 24);
   if ("lembretes" in body) out.lembretes = normalizarLembretes(body.lembretes);
+  if ("banner_url" in body) {
+    const url = texto(body.banner_url, 1000);
+    out.banner_url = /^https:\/\//i.test(url) ? url : null;
+  }
+  if ("beneficios" in body) {
+    out.beneficios = Array.isArray(body.beneficios)
+      ? body.beneficios.map((b) => texto(b, 160)).filter(Boolean).slice(0, 10)
+      : [];
+  }
+  if ("palavras_bloqueadas" in body) out.palavras_bloqueadas = texto(body.palavras_bloqueadas, 50000);
+  if ("contador" in body) out.contador = normalizarContador(body.contador);
   if ("meta_pixel_id" in body) {
     const id = texto(body.meta_pixel_id, 30).replace(/\D/g, "");
     out.meta_pixel_id = id || null;
@@ -96,6 +111,11 @@ export function camposEvento(body: Record<string, unknown>): Record<string, unkn
   if ("publicado" in body) out.publicado = body.publicado === true;
   if ("slug" in body) out.slug = slugificar(String(body.slug ?? ""));
   return out;
+}
+
+export function normalizarContador(raw: unknown): AoVivoContador {
+  const c = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
+  return { mostrar: c.mostrar !== false, minimo: inteiro(c.minimo, 0, 10000, 0) };
 }
 
 export function normalizarLembretes(raw: unknown): AoVivoLembretes {
@@ -296,7 +316,7 @@ export async function montarFeed(
 
   let consulta = db
     .from("aovivo_mensagens")
-    .select("id, inscricao_id, autor_nome, autor_tipo, selo, texto, created_at")
+    .select("id, inscricao_id, autor_nome, autor_tipo, selo, texto, oculta, created_at")
     .eq("sessao_id", sessao.id)
     .eq("tipo", "chat")
     .order("created_at", { ascending: false })
@@ -311,14 +331,18 @@ export async function montarFeed(
       .gt("ultimo_ping", new Date(opcoes.agoraMs - JANELA_PRESENCA_MS).toISOString()),
   ]);
 
-  const mensagens: ChatMensagem[] = (reais ?? []).map((m) => ({
-    id: String(m.id),
-    autor: String(m.autor_nome ?? ""),
-    selo: (m.selo as string | null) || null,
-    texto: String(m.texto ?? ""),
-    em: String(m.created_at),
-    ...(opcoes.inscricaoId && m.inscricao_id === opcoes.inscricaoId ? { minha: true } : {}),
-  }));
+  // Mensagem com palavra bloqueada: só quem enviou (e o painel) vê.
+  const mensagens: ChatMensagem[] = (reais ?? [])
+    .filter((m) => !m.oculta || opcoes.painel || (opcoes.inscricaoId && m.inscricao_id === opcoes.inscricaoId))
+    .map((m) => ({
+      id: String(m.id),
+      autor: String(m.autor_nome ?? ""),
+      selo: (m.selo as string | null) || null,
+      texto: String(m.texto ?? ""),
+      em: String(m.created_at),
+      ...(opcoes.inscricaoId && m.inscricao_id === opcoes.inscricaoId ? { minha: true } : {}),
+      ...(opcoes.painel && m.oculta ? { oculta: true } : {}),
+    }));
 
   let fixado: Fixado | null = null;
   for (const item of roteiro) {

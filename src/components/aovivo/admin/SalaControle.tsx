@@ -162,6 +162,7 @@ export function SalaControle({ sessaoId }: { sessaoId: string }) {
                     <b className="text-[var(--text-title)]">{m.autor}</b>
                     {m.selo && <span className="rounded bg-[var(--hover)] px-1 text-[10px] font-semibold uppercase">{m.selo}</span>}
                     {m.programada && <span className="rounded border border-[var(--border)] px-1 text-[10px] font-semibold uppercase">Programada</span>}
+                    {m.oculta && <span className="rounded bg-red-500/15 px-1 text-[10px] font-semibold uppercase text-red-400">Oculta · palavra bloqueada</span>}
                     {hora(m.em)}
                   </p>
                   <p className="break-words text-sm text-[var(--text-title)]">{m.texto}</p>

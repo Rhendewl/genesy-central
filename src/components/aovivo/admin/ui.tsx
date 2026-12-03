@@ -95,12 +95,15 @@ export function PreviaVideo({
   url,
   onDuracao,
   onTempo,
+  onBusca,
   videoRef,
   className = "",
 }: {
   url: string;
   onDuracao?: (s: number) => void;
   onTempo?: (s: number) => void;
+  /** Quando a pessoa arrasta a barra do próprio vídeo. */
+  onBusca?: (s: number) => void;
   videoRef?: React.RefObject<HTMLVideoElement>;
   className?: string;
 }) {
@@ -151,6 +154,10 @@ export function PreviaVideo({
           if (Number.isFinite(d) && d > 0) onDuracao?.(Math.round(d));
         }}
         onTimeUpdate={(e) => onTempo?.(e.currentTarget.currentTime)}
+        onSeeking={(e) => {
+          onTempo?.(e.currentTarget.currentTime);
+          onBusca?.(e.currentTarget.currentTime);
+        }}
         onSeeked={(e) => onTempo?.(e.currentTarget.currentTime)}
         onError={() => setFalhou(true)}
       />
@@ -174,8 +181,16 @@ export function LinhaOpcao({ titulo, descricao, ligado, onChange, desativado }: 
         <span className="block text-sm text-[var(--text-title)]">{titulo}</span>
         {descricao && <span className="block text-[11px] leading-4 text-[var(--muted-foreground)]">{descricao}</span>}
       </span>
-      <span className="relative h-5 w-9 shrink-0 rounded-full transition-colors" style={{ background: ligado ? "var(--primary)" : "rgba(127,127,127,.28)" }}>
-        <span className="absolute top-0.5 h-4 w-4 rounded-full bg-white transition-all" style={{ left: ligado ? 18 : 2 }} />
+      <span
+        aria-hidden="true"
+        className="relative h-6 w-11 shrink-0 rounded-full border transition-colors duration-200"
+        style={{ background: ligado ? "#10b981" : "rgba(127,127,127,.18)", borderColor: ligado ? "#10b981" : "var(--border)" }}
+      >
+        <motion.span
+          className="absolute top-[2px] h-[18px] w-[18px] rounded-full bg-white shadow"
+          animate={{ left: ligado ? 22 : 2 }}
+          transition={{ type: "spring", stiffness: 600, damping: 35 }}
+        />
       </span>
     </button>
   );

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { CalendarClock, Moon, Radio, Sun, VideoOff } from "lucide-react";
+import { CalendarClock, CircleCheck, Moon, Radio, Sun, VideoOff } from "lucide-react";
 import type { EventoPublico } from "@/lib/aovivo/publico";
 import { iniciarPixel, rastrear } from "./pixel";
 import { useTema } from "./useTema";
@@ -55,7 +55,13 @@ export function InscricaoAoVivo({ evento, base, sessao }: Props) {
 
   return (
     <div className="av-root" data-tema={tema}>
-      <div className="mx-auto flex max-w-[480px] flex-col gap-6 px-5 py-10 sm:py-16">
+      {evento.banner_url && (
+        <div className="mx-auto w-full max-w-[960px] sm:px-5 sm:pt-6">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={evento.banner_url} alt="" className="aspect-[3/1] w-full object-cover sm:rounded-2xl" />
+        </div>
+      )}
+      <div className={`mx-auto flex max-w-[480px] flex-col gap-6 px-5 ${evento.banner_url ? "py-8" : "py-10 sm:py-16"}`}>
         <div className="flex items-start justify-between gap-4">
           <div className="space-y-2">
             {evento.apresentador_nome && <p className="text-sm" style={{ color: "var(--av-muted)" }}>com {evento.apresentador_nome}</p>}
@@ -66,6 +72,16 @@ export function InscricaoAoVivo({ evento, base, sessao }: Props) {
           </button>
         </div>
         {evento.descricao && <p className="whitespace-pre-line text-[15px] leading-relaxed" style={{ color: "var(--av-muted)" }}>{evento.descricao}</p>}
+        {evento.beneficios.length > 0 && (
+          <ul className="flex flex-col gap-2.5">
+            {evento.beneficios.map((b, i) => (
+              <li key={i} className="flex items-start gap-2.5 text-[15px] leading-snug">
+                <CircleCheck size={19} className="mt-px shrink-0 text-emerald-600" aria-hidden="true" />
+                <span>{b}</span>
+              </li>
+            ))}
+          </ul>
+        )}
 
         {foraDoAr ? (
           <div className="flex items-center gap-3 rounded-xl border p-5" style={{ borderColor: "var(--av-border)", background: "var(--av-surface)" }}>
@@ -78,10 +94,13 @@ export function InscricaoAoVivo({ evento, base, sessao }: Props) {
         ) : (
           <form onSubmit={enviar} className="flex flex-col gap-4 rounded-2xl border p-5 sm:p-6" style={{ borderColor: "var(--av-border)", background: "var(--av-surface)" }}>
             {sessao && (
-              <div className="flex items-center gap-2.5 rounded-[10px] px-3.5 py-3 text-[15px]" style={{ background: "var(--av-input)", border: "1px solid var(--av-border)" }}>
+              <div
+                className="flex items-center gap-2.5 rounded-[10px] px-3.5 py-3 text-[15px]"
+                style={sessao.noAr ? { background: "#dc2626", color: "#fff" } : { background: "var(--av-input)", border: "1px solid var(--av-border)" }}
+              >
                 {sessao.noAr ? (
                   <>
-                    <Radio size={18} className="shrink-0 text-red-600" aria-hidden="true" />
+                    <Radio size={18} className="shrink-0 animate-pulse" aria-hidden="true" />
                     <span>
                       <b>No ar agora.</b> Entre e assista do ponto em que está.
                     </span>
