@@ -333,6 +333,9 @@ export function FichaModal({
                   <Campo label="Parcelas sem juros (máximo)">
                     <input className={input} inputMode="numeric" value={d.parcelas} onChange={(e) => set("parcelas", Math.max(1, Math.round(lerNumeroBR(e.target.value) ?? 1)))} />
                   </Campo>
+                  <Campo label="Participação na comissão (%)" hint="Opcional. Sobre as vendas de leads gerados pela Genesy; aparece junto ao preço.">
+                    <input className={input} inputMode="decimal" value={d.comissao || ""} onChange={(e) => set("comissao", Math.min(100, lerNumeroBR(e.target.value) ?? 0))} placeholder="Sem participação" />
+                  </Campo>
                   <Campo label="Data de início sugerida" hint="Vazio = próxima segunda-feira.">
                     <input className={input} type="date" value={d.inicio} onChange={(e) => set("inicio", e.target.value)} />
                   </Campo>
@@ -346,6 +349,7 @@ export function FichaModal({
                     ["Integral", brl(inv.integral)],
                     ["Economia", `${brl(inv.economia)} (${fmtNum(inv.desconto, 1)}%)`],
                     [`${inv.parcelas}x sem juros`, brl(inv.parcela, true)],
+                    ...(d.comissao > 0 ? [["Comissão", `+ ${fmtNum(d.comissao, 1)}%`]] : []),
                   ].map(([l, v]) => (
                     <div key={l}>
                       <span className="block text-[11px] text-[var(--muted-foreground)]">{l}</span>

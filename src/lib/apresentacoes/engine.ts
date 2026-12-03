@@ -215,13 +215,15 @@ export class ApEngine {
             <label>Desconto no pagamento integral (%)<input class="fi" data-s="desconto" inputmode="decimal" autocomplete="off"></label>
             <label>Meses no integral<input class="fi" data-s="meses" inputmode="numeric" autocomplete="off"></label>
             <label>Parcelas sem juros<input class="fi" data-s="parcelas" inputmode="numeric" autocomplete="off"></label>
-            <label class="full">Condição válida até<input class="fi" type="date" data-s="validade"></label>
+            <label>Participação na comissão (%)<input class="fi" data-s="comissao" inputmode="decimal" autocomplete="off" placeholder="Sem"></label>
+            <label>Condição válida até<input class="fi" type="date" data-s="validade"></label>
           </div>
           <div class="sim-res">
             <div><small>No mensal</small><b data-sr="total"></b></div>
             <div><small>Integral</small><b data-sr="integral" class="sv"></b></div>
             <div><small>Economia</small><b data-sr="eco" class="ok"></b></div>
             <div><small>Parcelado</small><b data-sr="parc"></b></div>
+            <div><small>Comissão</small><b data-sr="com"></b></div>
           </div>
           <div class="sim-act">
             <button type="button" class="btn-g" data-act="sim-reset">Voltar à oferta original</button>
@@ -716,6 +718,7 @@ export class ApEngine {
       desconto: Math.min(90, Math.max(0, n("desconto"))),
       meses: Math.max(1, Math.min(36, dig("meses") || 1)),
       parcelas: Math.max(1, Math.min(24, dig("parcelas") || 1)),
+      comissao: Math.min(100, Math.max(0, n("comissao"))),
       validade: /^\d{4}-\d{2}-\d{2}$/.test(this.simInput("validade").value) ? this.simInput("validade").value : "",
     };
   }
@@ -727,6 +730,7 @@ export class ApEngine {
     this.simInput("desconto").value = d.desconto ? fmtNum(d.desconto, 1) : "";
     this.simInput("meses").value = String(d.meses);
     this.simInput("parcelas").value = String(d.parcelas);
+    this.simInput("comissao").value = d.comissao ? fmtNum(d.comissao, 1) : "";
     this.simInput("validade").value = d.validade;
     (this.el.sim.querySelector('[data-act="sim-reset"]') as HTMLElement).hidden = !d.ofertaOriginal;
     this.previewSim();
@@ -748,6 +752,8 @@ export class ApEngine {
     set("integral", brl(inv.integral));
     set("eco", inv.economia > 0 ? `${brl(inv.economia)} (${fmtNum(inv.desconto, 1)}%)` : "—");
     set("parc", inv.parcelas > 1 ? `${inv.parcelas}x de ${brl(inv.parcela, true)}` : "À vista");
+    const com = this.lerSim().comissao;
+    set("com", com > 0 ? `+ ${fmtNum(com, 1)}%` : "Sem");
   }
 
   private aplicarOferta(dados: ApDados) {
@@ -766,7 +772,7 @@ export class ApEngine {
       return;
     }
     const d = this.o.dados;
-    const original = d.ofertaOriginal ?? { mensal: d.mensal, desconto: d.desconto, meses: d.meses, parcelas: d.parcelas, validade: d.validade };
+    const original = d.ofertaOriginal ?? { mensal: d.mensal, desconto: d.desconto, meses: d.meses, parcelas: d.parcelas, comissao: d.comissao, validade: d.validade };
     this.aplicarOferta({ ...d, ...novo, ofertaAjustada: true, ofertaOriginal: original });
     this.toast("Condição atualizada");
   }
@@ -1175,6 +1181,16 @@ export class ApEngine {
     if (anchor) {
       anchor.hidden = r.perdaMes === null;
       anchor.innerHTML = r.perdaMes === null ? "" : `Hoje ficam <b>${esc(brl(r.perdaMes))}</b> em vendas na mesa por mês.`;
+    }
+    const pc = d.comissao > 0 ? fmtNum(d.comissao, 1) : "";
+    this.el.canvas.querySelectorAll<HTMLElement>('[data-v="comis"]').forEach((n) => {
+      n.hidden = !pc;
+      n.innerHTML = pc ? `<b>+ ${esc(pc)}%</b> da comissão` : "";
+    });
+    const nota = this.el.canvas.querySelector<HTMLElement>('[data-v="comis-nota"]');
+    if (nota) {
+      nota.hidden = !pc;
+      nota.innerHTML = pc ? `Nos dois formatos, mais <b>${esc(pc)}% da comissão</b> das vendas fechadas com leads gerados pela Genesy.` : "";
     }
     this.setV("validade", d.validade ? `Condição válida até ${dataPorExtenso(d.validade)}.` : "");
     this.el.canvas.querySelectorAll<HTMLElement>('[data-v="cond"]').forEach((n) => (n.hidden = !d.ofertaAjustada));

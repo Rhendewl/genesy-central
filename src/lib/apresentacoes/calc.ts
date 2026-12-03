@@ -31,6 +31,7 @@ export const DADOS_VAZIOS: ApDados = {
   logo: null,
   mensal: 0,
   desconto: 0,
+  comissao: 0,
   meses: 4,
   parcelas: 5,
   inicio: "",
@@ -146,6 +147,7 @@ export function normalizarDados(raw: unknown): ApDados {
     desconto: num(r.desconto, 0, 90) ?? 0,
     meses: Math.round(num(r.meses, 1, 36) ?? 4),
     parcelas: Math.round(num(r.parcelas, 1, 24) ?? 5),
+    comissao: num(r.comissao, 0, 100) ?? 0,
     inicio: data(r.inicio),
     validade: data(r.validade),
     instagram: typeof r.instagram === "string" && /^[a-z0-9._]{1,30}$/i.test(r.instagram.replace(/^@/, "")) ? r.instagram.replace(/^@/, "").toLowerCase() : "",
@@ -165,6 +167,7 @@ export function normalizarOferta(raw: unknown): ApOferta | null {
     desconto: num(r.desconto, 0, 90) ?? 0,
     meses: Math.round(num(r.meses, 1, 36) ?? 4),
     parcelas: Math.round(num(r.parcelas, 1, 24) ?? 5),
+    comissao: num(r.comissao, 0, 100) ?? 0,
     validade: data(r.validade),
   };
 }
@@ -557,6 +560,7 @@ export function tokens(dados: ApDados, r: ApResultado, hoje = new Date()): Recor
     parcela: brl(inv.parcela, true),
     parcelas: String(inv.parcelas),
     meses: String(inv.meses),
+    comissao: dados.comissao > 0 ? `${fmtNum(dados.comissao, 1)}%` : "",
   };
 }
 

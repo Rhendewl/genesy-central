@@ -520,6 +520,7 @@ export const SLIDES: SlideDef[] = [
         <div class="pc g" data-a data-r style="--d:3">
           ${E("inv.l1", "Mensal", "lb")}
           <div class="val"><span data-v="mensal">—</span><small> /mês</small></div>
+          <div class="plus" data-v="comis" hidden></div>
           <div class="st2" data-v="total-mensal"></div>
         </div>
         <div class="pc g best" data-a data-r style="--d:4"><span class="halo"></span>${E("inv.badge", "Melhor condição", "badge")}
@@ -527,10 +528,12 @@ export const SLIDES: SlideDef[] = [
           <div class="lb" data-v="lb-integral"></div>
           <div class="st2"><s data-v="riscado"></s></div>
           <div class="val sv" data-v="integral">—</div>
+          <div class="plus" data-v="comis" hidden></div>
           <div class="eco" data-v="eco"></div>
           <div class="parc" data-v="parc"></div>
         </div>
       </div>
+      <div class="comis-nota" data-v="comis-nota" hidden></div>
       <div class="foot" data-v="validade" style="margin-top:28px"></div>
     </div>`,
   },
