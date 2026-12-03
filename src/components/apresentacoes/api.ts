@@ -1,7 +1,5 @@
 "use client";
 
-import { getSupabaseClient } from "@/lib/supabase";
-
 export async function apApi<T = Record<string, unknown>>(path: string, method = "GET", body?: unknown): Promise<T> {
   const response = await fetch(`/api/apresentacoes${path}`, {
     method,
@@ -17,15 +15,43 @@ export async function apApi<T = Record<string, unknown>>(path: string, method = 
   return json;
 }
 
-/** Envia uma imagem direto ao Storage (bucket público do módulo) e devolve a URL pública. */
+/**
+ * Envia uma imagem direto ao Storage (bucket público do módulo) e devolve a URL pública.
+ *
+ * PUT direto na URL assinada, sem o cliente Supabase do navegador: ele confere e
+ * renova a sessão de login antes de cada envio e, quando essa conferência trava,
+ * a imagem demorava ou nem chegava. O token da URL já autoriza o envio.
+ */
 export async function enviarImagem(arquivo: Blob, nome: string): Promise<string> {
   const prep = await apApi<{ bucket: string; path: string; token: string; publicUrl: string }>("/upload", "POST", { nome });
-  const { error } = await getSupabaseClient()
-    .storage.from(prep.bucket)
-    .uploadToSignedUrl(prep.path, prep.token, arquivo, { contentType: arquivo.type || "image/jpeg", upsert: false });
-  if (error) {
-    const grande = /exceed|too large|payload|413|maximum/i.test(error.message);
-    throw new Error(grande ? "Imagem maior que o limite do servidor de arquivos." : error.message);
+  const origem = new URL(prep.publicUrl).origin;
+  const caminho = prep.path.split("/").map(encodeURIComponent).join("/");
+  const url = `${origem}/storage/v1/object/upload/sign/${prep.bucket}/${caminho}?token=${encodeURIComponent(prep.token)}`;
+  let ultimoErro = "Não foi possível enviar a imagem";
+  for (let tentativa = 0; tentativa < 2; tentativa++) {
+    const ctrl = new AbortController();
+    const limite = window.setTimeout(() => ctrl.abort(), 45_000);
+    try {
+      const res = await fetch(url, {
+        method: "PUT",
+        // Nome único por envio: o navegador pode guardar a imagem por 1 ano.
+        headers: { "Content-Type": arquivo.type || "image/jpeg", "x-upsert": "false", "cache-control": "max-age=31536000" },
+        body: arquivo,
+        signal: ctrl.signal,
+      });
+      if (res.ok) return prep.publicUrl;
+      const txt = await res.text().catch(() => "");
+      if (res.status === 413 || /exceed|too large|payload|maximum/i.test(txt)) throw new Error("Imagem maior que o limite do servidor de arquivos.");
+      // Repetição de um envio que já tinha chegado.
+      if (res.status === 409 || /already exists|Duplicate/i.test(txt)) return prep.publicUrl;
+      ultimoErro = txt.slice(0, 160) || `Servidor de arquivos respondeu ${res.status}`;
+    } catch (e) {
+      if (e instanceof Error && /maior que o limite/.test(e.message)) throw e;
+      ultimoErro = ctrl.signal.aborted ? "O envio da imagem demorou demais. Verifique a internet e tente de novo." : "Falha de rede ao enviar a imagem.";
+    } finally {
+      window.clearTimeout(limite);
+    }
   }
-  return prep.publicUrl;
+  throw new Error(ultimoErro);
 }
+
