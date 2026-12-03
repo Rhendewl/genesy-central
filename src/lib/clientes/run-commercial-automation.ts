@@ -108,7 +108,6 @@ async function processClient(db: SupabaseClient, settings: AutomationSettings, t
   if (clientError || brokersError || collectionQueryError) throw new Error((clientError ?? brokersError ?? collectionQueryError)!.message);
   if (!client) throw new Error("Cliente não encontrado");
   if (!settings.public_slug) return defer("Configure o link público antes de ativar a automação.");
-  if (!brokers?.length) return defer("Cadastre ao menos um corretor ativo com e-mail.");
 
   if (lastCollection) {
     const snapshot = lastCollection.meta_snapshot as Record<string, unknown> | null;
@@ -229,11 +228,12 @@ async function processClient(db: SupabaseClient, settings: AutomationSettings, t
   const developments = Array.from(groups.values()).sort((a, b) => b.leads - a.leads || a.name.localeCompare(b.name));
   if (!developments.length) return defer("Nenhum empreendimento com leads foi identificado pelo padrão configurado.");
 
-  const participatingBrokers = brokers.filter((broker) => {
+  const participatingBrokers = (brokers ?? []).filter((broker) => {
     const brokerAccountIds = broker.meta_account_ids?.length ? broker.meta_account_ids : accountIds;
     return developments.some((development) => development.platformAccountIds?.some((accountId) => brokerAccountIds.includes(accountId)));
   });
-  if (!participatingBrokers.length) return defer("Nenhum corretor está associado às contas que tiveram campanhas elegíveis.");
+  // O link fixo funciona sem cadastro: a coleta é criada mesmo sem corretor com e-mail; só quem tem e-mail recebe o envio.
+  const emailRecipients = participatingBrokers.filter((broker): broker is typeof broker & { email: string } => Boolean(broker.email));
 
   const lastSlot = lastCollection ? inferCommercialAutomationSlot(lastCollection.name, lastCollection.meta_snapshot as Record<string, unknown>) : null;
   const slot = nextCommercialAutomationSlot(lastSlot);
@@ -253,7 +253,7 @@ async function processClient(db: SupabaseClient, settings: AutomationSettings, t
     status: "published",
     automation_key: automationKey,
     developments,
-    meta_snapshot: { accounts: accountIds, questions: template.questions, logic_rules: template.logicRules, generated_at: new Date().toISOString(), campaign_filter: "lead_generation_only", automation: true, automation_template_slot: slot, active_days: activeDays, minimum_active_days: settings.minimum_active_days, minimum_leads: settings.minimum_leads, broker_ids: participatingBrokers.map((broker) => broker.id), broker_account_ids: Object.fromEntries(participatingBrokers.map((broker) => [broker.id, broker.meta_account_ids?.length ? broker.meta_account_ids : accountIds])), email_recipients: participatingBrokers.map((broker) => ({ broker_id: broker.id, email: broker.email })) },
+    meta_snapshot: { accounts: accountIds, questions: template.questions, logic_rules: template.logicRules, generated_at: new Date().toISOString(), campaign_filter: "lead_generation_only", automation: true, automation_template_slot: slot, active_days: activeDays, minimum_active_days: settings.minimum_active_days, minimum_leads: settings.minimum_leads, broker_ids: participatingBrokers.map((broker) => broker.id), broker_account_ids: Object.fromEntries(participatingBrokers.map((broker) => [broker.id, broker.meta_account_ids?.length ? broker.meta_account_ids : accountIds])), email_recipients: emailRecipients.map((broker) => ({ broker_id: broker.id, email: broker.email })) },
   }).select("id,name").single();
   const { data: existingCollection } = collectionError?.code === "23505"
     ? await db.from("commercial_collections").select("id,name").eq("automation_key", automationKey).maybeSingle()
@@ -263,19 +263,21 @@ async function processClient(db: SupabaseClient, settings: AutomationSettings, t
 
   await db.from("commercial_collections").update({ status: "closed" }).eq("client_id", settings.client_id).eq("status", "published").neq("id", collection.id);
 
-  const { error: deliveryError } = await db.from("commercial_collection_deliveries").upsert(participatingBrokers.map((broker) => ({
+  const { error: deliveryError } = emailRecipients.length ? await db.from("commercial_collection_deliveries").upsert(emailRecipients.map((broker) => ({
     user_id: settings.user_id,
     collection_id: collection.id,
     broker_id: broker.id,
     recipient_email: broker.email,
     delivery_type: "automatic",
-  })), { onConflict: "collection_id,broker_id", ignoreDuplicates: true });
+  })), { onConflict: "collection_id,broker_id", ignoreDuplicates: true }) : { error: null };
   if (deliveryError) throw new Error(deliveryError.message);
   const delivery = await sendPendingDeliveries({ db, collection, clientName: client.name, publicSlug: settings.public_slug });
   const status = delivery.failed ? "partial" : "sent";
   const reason = delivery.failed
     ? `Coleta criada; ${delivery.sent} e-mail(s) enviado(s) e ${delivery.failed} pendente(s).`
-    : `Coleta criada automaticamente e enviada para ${delivery.sent} corretor(es) à fila do provedor.`;
+    : emailRecipients.length
+      ? `Coleta criada automaticamente e enviada para ${delivery.sent} corretor(es) à fila do provedor.`
+      : "Coleta criada automaticamente. Nenhum corretor com e-mail: compartilhe o link fixo.";
   await recordStatus(db, settings.id, status, reason, true);
   return { clientId: settings.client_id, status, reason, collectionId: collection.id };
 

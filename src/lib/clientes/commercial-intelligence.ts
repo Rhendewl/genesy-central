@@ -7,6 +7,30 @@ const LEAD_GENERATION_OBJECTIVES = new Set(["leads", "conversoes", "vendas"]);
 
 const QUESTION_WEIGHTS = { ignore: 0, low: 1, medium: 2, high: 3, critical: 5 } as const;
 
+export const COMMERCIAL_BROKER_NAME_MIN_LENGTH = 3;
+export const COMMERCIAL_BROKER_NAME_MAX_LENGTH = 80;
+
+/** Nome digitado pelo corretor no link público: sem espaços sobrando. */
+export function cleanCommercialBrokerName(value: unknown): string {
+  return typeof value === "string" ? value.replace(/\s+/g, " ").trim() : "";
+}
+
+/** Chave de comparação: ignora maiúsculas, acentos e espaços extras. */
+export function commercialBrokerNameKey(value: unknown): string {
+  return cleanCommercialBrokerName(value).normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+}
+
+export function isValidCommercialBrokerName(value: unknown): boolean {
+  const name = cleanCommercialBrokerName(value);
+  return name.length >= COMMERCIAL_BROKER_NAME_MIN_LENGTH && name.length <= COMMERCIAL_BROKER_NAME_MAX_LENGTH && /[A-Za-z\u00C0-\u024F]/.test(name);
+}
+
+/** Corretor já existente com o mesmo nome (o corretor digitou em vez de escolher na lista). */
+export function findCommercialBrokerByName<T extends { name: string }>(brokers: T[], name: unknown): T | undefined {
+  const key = commercialBrokerNameKey(name);
+  return key ? brokers.find((broker) => commercialBrokerNameKey(broker.name) === key) : undefined;
+}
+
 export const DEFAULT_COMMERCIAL_TEMPLATES: Array<{
   name: string;
   description: string;

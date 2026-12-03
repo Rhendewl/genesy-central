@@ -2,9 +2,9 @@
 
 import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { ArrowLeft, ArrowRight, Building2, Check, Loader2, Search, SkipForward, Star } from "lucide-react";
+import { ArrowLeft, ArrowRight, Building2, Check, Loader2, Search, SkipForward, Star, UserPlus } from "lucide-react";
 import type { FormStep, LogicRule } from "@/types";
-import { COMMERCIAL_LONG_TEXT_MIN_LENGTH, isCommercialAnswerValid } from "@/lib/clientes/commercial-intelligence";
+import { COMMERCIAL_BROKER_NAME_MAX_LENGTH, COMMERCIAL_LONG_TEXT_MIN_LENGTH, cleanCommercialBrokerName, commercialBrokerNameKey, findCommercialBrokerByName, isCommercialAnswerValid, isValidCommercialBrokerName } from "@/lib/clientes/commercial-intelligence";
 import { commercialQuestionPath, nextCommercialQuestionIndex } from "@/lib/clientes/commercial-question-logic";
 
 type PublicCollection = { id: string; name: string; clientName?: string; period_end?: string; developments: Array<{ name: string }>; questions: FormStep[]; logicRules: LogicRule[] };
@@ -14,6 +14,7 @@ export function CommercialCollectionPublic({ slug }: { slug: string }) {
   const [collection, setCollection] = useState<PublicCollection | null>(null);
   const [brokers, setBrokers] = useState<Broker[]>([]);
   const [brokerId, setBrokerId] = useState("");
+  const [typedName, setTypedName] = useState("");
   const [identified, setIdentified] = useState(false);
   const [developmentIndex, setDevelopmentIndex] = useState(0);
   const [questionIndex, setQuestionIndex] = useState(0);
@@ -30,9 +31,16 @@ export function CommercialCollectionPublic({ slug }: { slug: string }) {
   useEffect(() => {
     fetch(`/api/commercial-collections/${slug}`).then(async (response) => {
       const json = await response.json(); if (!response.ok) throw new Error(json.error);
-      setCollection(json.collection); setBrokers(json.brokers);
-      const remembered = localStorage.getItem(`genesy-commercial-broker:${json.collection.clientName ?? json.collection.id}`);
-      if (remembered && json.brokers.some((broker: Broker) => broker.id === remembered)) setBrokerId(remembered);
+      const loadedBrokers = json.brokers as Broker[];
+      const storageKey = json.collection.clientName ?? json.collection.id;
+      // Quem já respondeu neste aparelho volta com o nome preenchido (e no topo da lista).
+      const rememberedId = localStorage.getItem(`genesy-commercial-broker:${storageKey}`);
+      const rememberedName = localStorage.getItem(`genesy-commercial-broker-name:${storageKey}`) ?? "";
+      const remembered = loadedBrokers.find((broker) => broker.id === rememberedId) ?? findCommercialBrokerByName(loadedBrokers, rememberedName);
+      setCollection(json.collection);
+      setBrokers(remembered ? [remembered, ...loadedBrokers.filter((broker) => broker.id !== remembered.id)] : loadedBrokers);
+      if (remembered) setBrokerId(remembered.id);
+      else if (rememberedName) setTypedName(rememberedName);
     }).catch((reason) => setError(reason instanceof Error ? reason.message : "Não foi possível abrir a coleta")).finally(() => setLoading(false));
   }, [slug]);
 
@@ -42,11 +50,36 @@ export function CommercialCollectionPublic({ slug }: { slug: string }) {
 
   const development = collection?.developments[developmentIndex];
   const question = collection?.questions[questionIndex];
-  const brokerName = brokers.find((broker) => broker.id === brokerId)?.name;
+  const brokerName = brokers.find((broker) => broker.id === brokerId)?.name ?? cleanCommercialBrokerName(typedName);
+  const storageKey = collection?.clientName ?? collection?.id ?? "";
   const totalSteps = collection ? collection.developments.length * collection.questions.length : 0;
   const currentStep = collection ? developmentIndex * collection.questions.length + questionIndex + 1 : 0;
   const progress = totalSteps ? Math.round((currentStep / totalSteps) * 100) : 0;
   const currentValid = question ? isAnswerValid(question, answers[question.id]) : false;
+
+  function rememberBroker(broker?: { id: string; name: string }) {
+    if (!storageKey) return;
+    if (broker?.id) {
+      setBrokerId(broker.id);
+      setBrokers((current) => current.some((item) => item.id === broker.id) ? current : [{ id: broker.id, name: broker.name, developmentNames: collection?.developments.map((item) => item.name) ?? [] }, ...current]);
+      localStorage.setItem(`genesy-commercial-broker:${storageKey}`, broker.id);
+    }
+    const name = broker?.name ?? brokerName;
+    if (name) localStorage.setItem(`genesy-commercial-broker-name:${storageKey}`, name);
+  }
+
+  function identify() {
+    if (!collection) return;
+    const selectedBroker = brokers.find((broker) => broker.id === brokerId) ?? findCommercialBrokerByName(brokers, typedName);
+    if (!selectedBroker && !isValidCommercialBrokerName(typedName)) return;
+    if (selectedBroker) {
+      setBrokerId(selectedBroker.id);
+      setCollection((current) => current ? { ...current, developments: current.developments.filter((development) => selectedBroker.developmentNames.includes(development.name)) } : current);
+    }
+    localStorage.setItem(`genesy-commercial-broker-name:${storageKey}`, selectedBroker?.name ?? cleanCommercialBrokerName(typedName));
+    setIdentified(true);
+    setShowDevelopmentIntro(true);
+  }
 
   function advance(nextAnswers = answers) {
     if (!collection || !question || !isAnswerValid(question, nextAnswers[question.id])) return;
@@ -83,12 +116,12 @@ export function CommercialCollectionPublic({ slug }: { slug: string }) {
     const response = await fetch(`/api/commercial-collections/${slug}`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ action: "skip", broker_id: brokerId, development_name: development?.name }),
+      body: JSON.stringify({ action: "skip", broker_id: brokerId || undefined, broker_name: brokerName, development_name: development?.name }),
     });
     const json = await response.json();
     setSaving(false);
     if (!response.ok) { setError(json.error ?? "Não foi possível registrar a não participação"); return; }
-    localStorage.setItem(`genesy-commercial-broker:${collection.clientName ?? collection.id}`, brokerId);
+    rememberBroker(json.broker);
     setAnswers({});
     setQuestionIndex(0);
     setQuestionHistory([]);
@@ -103,15 +136,15 @@ export function CommercialCollectionPublic({ slug }: { slug: string }) {
 
   async function submit(finalAnswers = answers) {
     const allValid = collection && commercialQuestionPath(collection.questions, collection.logicRules, finalAnswers).every((item) => isAnswerValid(item, finalAnswers[item.id]));
-    if (!collection || !development || !brokerId || !allValid) return;
+    if (!collection || !development || !brokerName || !allValid) return;
     setSaving(true); setError("");
     let respondentKey = localStorage.getItem("genesy-commercial-respondent-key");
     if (!respondentKey) { respondentKey = crypto.randomUUID(); localStorage.setItem("genesy-commercial-respondent-key", respondentKey); }
-    const response = await fetch(`/api/commercial-collections/${slug}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ broker_id: brokerId, development_name: development.name, answers: finalAnswers, respondent_key: respondentKey }) });
+    const response = await fetch(`/api/commercial-collections/${slug}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ broker_id: brokerId || undefined, broker_name: brokerName, development_name: development.name, answers: finalAnswers, respondent_key: respondentKey }) });
     const json = await response.json(); setSaving(false);
     if (!response.ok) { setError(json.error ?? "Não foi possível salvar"); return; }
     setSubmittedDevelopments((value) => value + 1);
-    localStorage.setItem(`genesy-commercial-broker:${collection.clientName ?? collection.id}`, brokerId);
+    rememberBroker(json.broker);
     if (developmentIndex + 1 >= collection.developments.length) setDone(true);
     else { setDevelopmentIndex((value) => value + 1); setQuestionIndex(0); setQuestionHistory([]); setAnswers({}); setShowDevelopmentIntro(true); window.scrollTo({ top: 0, behavior: "smooth" }); }
   }
@@ -121,7 +154,7 @@ export function CommercialCollectionPublic({ slug }: { slug: string }) {
   if (!collection) return null;
   if (done) return <BrandShell><div className="w-full max-w-md rounded-3xl border border-white/10 bg-white/[.045] p-8 text-center shadow-2xl backdrop-blur-xl"><BrandMark /><div className="mx-auto mt-8 grid h-14 w-14 place-items-center rounded-full border border-emerald-300/25 bg-emerald-400/10 text-emerald-300"><Check /></div><h1 className="mt-5 text-2xl font-semibold">{submittedDevelopments ? "Feedback enviado" : "Formulário encerrado"}</h1><p className="mt-2 text-sm leading-6 text-[#8d969c]">{submittedDevelopments ? `Obrigado, ${brokerName}. Suas respostas já fazem parte da Análise Comercial.` : `Tudo certo, ${brokerName}. Nenhuma resposta foi registrada.`}</p></div></BrandShell>;
 
-  if (!identified) return <BrandShell><div className="w-full max-w-md"><div className="mb-7 text-center"><BrandMark /><h1 className="mt-6 text-2xl font-semibold">Antes de começar, quem é você?</h1><p className="mt-2 text-sm text-[#8d969c]">Selecione seu nome para vincular corretamente as respostas.</p></div><section className="rounded-3xl border border-white/10 bg-white/[.045] p-6 shadow-[0_28px_90px_rgba(0,0,0,.48)] backdrop-blur-xl"><BrokerChooser brokers={brokers} value={brokerId} onChange={setBrokerId} /><button disabled={!brokerId} onClick={() => { const selectedBroker = brokers.find((broker) => broker.id === brokerId); if (selectedBroker) setCollection((current) => current ? { ...current, developments: current.developments.filter((development) => selectedBroker.developmentNames.includes(development.name)) } : current); setIdentified(true); setShowDevelopmentIntro(true); }} className="mt-5 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-[#c3c9cd]/20 bg-[#b0b8c1] px-5 py-3 text-sm font-semibold text-[#08090a] shadow-[0_1px_10px_rgba(176,184,193,.10)] transition hover:bg-[#c3c9cd] active:bg-[#a4adb4] disabled:opacity-40">Continuar <ArrowRight size={16} /></button></section></div></BrandShell>;
+  if (!identified) return <BrandShell><div className="w-full max-w-md"><div className="mb-7 text-center"><BrandMark /><h1 className="mt-6 text-2xl font-semibold">Antes de começar, quem é você?</h1><p className="mt-2 text-sm text-[#8d969c]">{brokers.length ? "Escolha seu nome ou digite, se for a primeira vez. Nas próximas, ele já vem preenchido." : "Digite seu nome. Nas próximas vezes, ele já vem preenchido."}</p></div><section className="rounded-3xl border border-white/10 bg-white/[.045] p-6 shadow-[0_28px_90px_rgba(0,0,0,.48)] backdrop-blur-xl"><BrokerChooser brokers={brokers} value={brokerId} onChange={(id) => setBrokerId(id)} typedName={typedName} onTypedNameChange={(name) => { setTypedName(name); setBrokerId(""); }} onSubmit={identify} /><button disabled={!brokerId && !isValidCommercialBrokerName(typedName)} onClick={identify} className="mt-5 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-[#c3c9cd]/20 bg-[#b0b8c1] px-5 py-3 text-sm font-semibold text-[#08090a] shadow-[0_1px_10px_rgba(176,184,193,.10)] transition hover:bg-[#c3c9cd] active:bg-[#a4adb4] disabled:opacity-40">Continuar <ArrowRight size={16} /></button></section></div></BrandShell>;
 
   if (showDevelopmentIntro && development) return <BrandShell><motion.div initial={{ y: 14 }} animate={{ y: 0 }} className="w-full max-w-lg text-center"><BrandMark /><p className="mt-8 text-[10px] font-semibold uppercase tracking-[.28em] text-[#8d969c]">{developmentIndex === 0 ? "Vamos começar" : "Próxima campanha"}</p><h1 className="mt-5 text-2xl font-semibold leading-tight text-[#f2f3f4] sm:text-4xl">{developmentIndex === 0 ? <>Ok, vamos começar pela campanha do <span className="text-[#b8c0c5]">{development.name}</span>.</> : <>Agora você responderá sobre a campanha do <span className="text-[#b8c0c5]">{development.name}</span>.</>}</h1><p className="mx-auto mt-4 max-w-md text-sm leading-6 text-[#7f898f]">Responda às perguntas a seguir com base na sua experiência com este empreendimento.</p><div className="mx-auto mt-8 flex max-w-sm flex-col gap-3"><button type="button" onClick={() => setShowDevelopmentIntro(false)} className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-full border border-[#c3c9cd]/20 bg-[#b0b8c1] px-6 py-3 text-sm font-semibold text-[#08090a] shadow-[0_1px_10px_rgba(176,184,193,.10)] transition hover:bg-[#c3c9cd] active:bg-[#a4adb4]">Responder sobre este empreendimento <ArrowRight size={16} /></button><button type="button" onClick={skipDevelopment} className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-full border border-rose-400/20 bg-gradient-to-r from-rose-950/70 via-rose-900/55 to-red-950/70 px-5 py-3 text-xs font-medium text-rose-100 shadow-[0_12px_34px_rgba(244,63,94,.10)] transition hover:border-rose-300/35 hover:brightness-110"><SkipForward size={14} />{developmentIndex + 1 >= collection.developments.length ? "Não participo desta campanha · Encerrar" : "Não participo desta campanha · Pular"}</button></div></motion.div></BrandShell>;
 
@@ -133,7 +166,7 @@ export function CommercialCollectionPublic({ slug }: { slug: string }) {
         <div className="mb-6 flex items-center justify-between gap-3"><span className="text-[10px] font-semibold uppercase tracking-[.16em] text-[#8d969c]">Pergunta {questionIndex + 1} de {collection.questions.length}</span><span className="text-[10px] text-[#707b82]">{progress}% concluído</span></div>
         <div className="min-h-[260px] overflow-hidden"><AnimatePresence mode="wait">{question && <motion.div key={`${development?.name}-${question.id}`} initial={{ opacity: 0, x: 22 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -22 }} transition={{ duration: 0.2 }}><p className="mb-4 text-[10px] font-semibold uppercase tracking-[.22em] text-[#aeb7bd]">Campanha · {development?.name}</p><Question question={question} value={answers[question.id]} onChange={(value) => setAnswers((current) => ({ ...current, [question.id]: value }))} onAutoAdvance={question.type === "rating" || question.type === "single_choice" ? answerAndAdvance : undefined} /></motion.div>}</AnimatePresence></div>
         {error && <p className="mt-5 text-sm text-rose-300">{error}</p>}
-        <div className="mt-8 flex items-center justify-between gap-3"><button type="button" disabled={!questionHistory.length || saving} onClick={() => { const previous = questionHistory.at(-1); if (previous === undefined) return; setQuestionHistory((history) => history.slice(0, -1)); setQuestionIndex(previous); setError(""); }} className="inline-flex items-center gap-2 rounded-xl px-3 py-2 text-sm text-[#8d969c] disabled:invisible"><ArrowLeft size={16} /> Voltar</button>{question && question.type !== "rating" && question.type !== "single_choice" && <button type="button" disabled={!brokerId || !currentValid || saving} onClick={() => advance()} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-[#c3c9cd]/20 bg-[#b0b8c1] px-5 py-3 text-sm font-semibold text-[#08090a] transition hover:bg-[#c3c9cd] active:bg-[#a4adb4] disabled:cursor-not-allowed disabled:opacity-40">{saving ? <Loader2 size={16} className="animate-spin" /> : nextCommercialQuestionIndex(collection.questions, collection.logicRules, questionIndex, answers) < 0 && developmentIndex + 1 === collection.developments.length ? <Check size={16} /> : <ArrowRight size={16} />}{nextCommercialQuestionIndex(collection.questions, collection.logicRules, questionIndex, answers) < 0 && developmentIndex + 1 === collection.developments.length ? "Enviar respostas" : "Continuar"}</button>}</div>
+        <div className="mt-8 flex items-center justify-between gap-3"><button type="button" disabled={!questionHistory.length || saving} onClick={() => { const previous = questionHistory.at(-1); if (previous === undefined) return; setQuestionHistory((history) => history.slice(0, -1)); setQuestionIndex(previous); setError(""); }} className="inline-flex items-center gap-2 rounded-xl px-3 py-2 text-sm text-[#8d969c] disabled:invisible"><ArrowLeft size={16} /> Voltar</button>{question && question.type !== "rating" && question.type !== "single_choice" && <button type="button" disabled={!brokerName || !currentValid || saving} onClick={() => advance()} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-[#c3c9cd]/20 bg-[#b0b8c1] px-5 py-3 text-sm font-semibold text-[#08090a] transition hover:bg-[#c3c9cd] active:bg-[#a4adb4] disabled:cursor-not-allowed disabled:opacity-40">{saving ? <Loader2 size={16} className="animate-spin" /> : nextCommercialQuestionIndex(collection.questions, collection.logicRules, questionIndex, answers) < 0 && developmentIndex + 1 === collection.developments.length ? <Check size={16} /> : <ArrowRight size={16} />}{nextCommercialQuestionIndex(collection.questions, collection.logicRules, questionIndex, answers) < 0 && developmentIndex + 1 === collection.developments.length ? "Enviar respostas" : "Continuar"}</button>}</div>
       </section>
     </div>
   </main>;
@@ -181,16 +214,18 @@ function BrandMark({ align = "center" }: { align?: "center" | "left" }) {
   return <img src="/genesy-logoname.svg" alt="Genesy" className={`h-auto w-28 ${align === "center" ? "mx-auto" : ""}`} />;
 }
 
-function BrokerChooser({ brokers, value, onChange }: { brokers: Broker[]; value: string; onChange: (id: string) => void }) {
-  const [query, setQuery] = useState("");
-  const key = query.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
-  const visible = key ? brokers.filter((broker) => broker.name.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().includes(key)) : brokers;
+function BrokerChooser({ brokers, value, onChange, typedName, onTypedNameChange, onSubmit }: { brokers: Broker[]; value: string; onChange: (id: string) => void; typedName: string; onTypedNameChange: (name: string) => void; onSubmit: () => void }) {
+  const key = commercialBrokerNameKey(typedName);
+  const visible = key ? brokers.filter((broker) => commercialBrokerNameKey(broker.name).includes(key)) : brokers;
+  const exactMatch = findCommercialBrokerByName(brokers, typedName);
+  const isNewName = !value && !exactMatch && isValidCommercialBrokerName(typedName);
+  const hasBrokers = brokers.length > 0;
   return <div>
-    <span className="mb-2 block text-xs font-medium text-[#c3c9cd]">Corretor</span>
-    {brokers.length > 6 && <div className="mb-2 flex items-center gap-2 rounded-xl border border-white/10 bg-[#101214] px-3"><Search size={15} className="text-[#707b82]" /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Buscar seu nome" aria-label="Buscar seu nome" className="min-h-11 min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-[#596168]" /></div>}
-    <div role="radiogroup" aria-label="Corretor" className="max-h-[46dvh] space-y-2 overflow-y-auto pr-0.5">
+    <label htmlFor="commercial-broker-name" className="mb-2 block text-xs font-medium text-[#c3c9cd]">{hasBrokers ? "Corretor" : "Seu nome"}</label>
+    <div className="mb-2 flex items-center gap-2 rounded-xl border border-white/10 bg-[#101214] px-3 transition focus-within:border-[#9ca7ad]">{hasBrokers && <Search size={15} className="text-[#707b82]" />}<input id="commercial-broker-name" value={typedName} onChange={(event) => onTypedNameChange(event.target.value.slice(0, COMMERCIAL_BROKER_NAME_MAX_LENGTH))} onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); onSubmit(); } }} placeholder={hasBrokers ? "Busque ou digite seu nome" : "Nome e sobrenome"} autoComplete="name" autoFocus={!hasBrokers && !typedName} className="min-h-11 min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-[#596168]" /></div>
+    {(hasBrokers || isNewName) && <div role="radiogroup" aria-label="Corretor" className="max-h-[46dvh] space-y-2 overflow-y-auto pr-0.5">
       {visible.map((broker) => {
-        const selected = broker.id === value;
+        const selected = broker.id === value || (!value && broker.id === exactMatch?.id);
         const initials = broker.name.split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]).join("").toUpperCase();
         return <button key={broker.id} type="button" role="radio" aria-checked={selected} onClick={() => onChange(broker.id)} className={`flex min-h-14 w-full items-center gap-3 rounded-xl border px-3 text-left text-sm transition-colors ${selected ? "border-[#aeb7bd] bg-white/10 text-white" : "border-white/10 bg-white/[.025] text-[#c3c9cd] hover:border-white/25 hover:bg-white/[.045]"}`}>
           <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-full text-xs font-semibold ${selected ? "bg-[#b0b8c1] text-[#08090a]" : "bg-white/[.06] text-[#aeb7bd]"}`}>{initials}</span>
@@ -198,7 +233,8 @@ function BrokerChooser({ brokers, value, onChange }: { brokers: Broker[]; value:
           {selected && <Check size={16} className="shrink-0 text-[#e4e7e9]" />}
         </button>;
       })}
-      {!visible.length && <p className="py-6 text-center text-xs text-[#8d969c]">Nenhum nome encontrado.</p>}
-    </div>
+      {isNewName && <div className="flex min-h-14 w-full items-center gap-3 rounded-xl border border-[#aeb7bd] bg-white/10 px-3 text-left text-sm text-white"><span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-[#b0b8c1] text-[#08090a]"><UserPlus size={15} /></span><span className="min-w-0 flex-1"><span className="block truncate font-medium">{cleanCommercialBrokerName(typedName)}</span><span className="block text-[11px] text-[#8d969c]">{hasBrokers ? "Primeira vez? Continue com este nome." : "Continue com este nome."}</span></span><Check size={16} className="shrink-0 text-[#e4e7e9]" /></div>}
+      {hasBrokers && !visible.length && !isNewName && <p className="py-6 text-center text-xs text-[#8d969c]">Nenhum nome encontrado. Digite seu nome completo para continuar.</p>}
+    </div>}
   </div>;
 }

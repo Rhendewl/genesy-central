@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildCommercialDiagnosis, calculateCommercialScore, DEFAULT_CAMPAIGN_PARSER, extractDevelopmentName, filterLeadGenerationDevelopments, isCommercialAnswerValid, resolveCommercialCollectionBrokerIds } from "../commercial-intelligence";
+import { buildCommercialDiagnosis, calculateCommercialScore, cleanCommercialBrokerName, commercialBrokerNameKey, DEFAULT_CAMPAIGN_PARSER, findCommercialBrokerByName, isValidCommercialBrokerName, extractDevelopmentName, filterLeadGenerationDevelopments, isCommercialAnswerValid, resolveCommercialCollectionBrokerIds } from "../commercial-intelligence";
 
 describe("commercial intelligence campaign parser", () => {
   it("extracts the first meaningful bracket", () => {
@@ -99,5 +99,28 @@ describe("commercial collection participation", () => {
       created_at: "2026-09-10T10:00:00Z",
       meta_snapshot: { email_recipients: [{ broker_id: "broker-later", email: "broker@example.com" }] },
     }, brokers)).toEqual(["broker-later"]);
+  });
+});
+
+describe("commercial broker self-identification", () => {
+  it("cleans extra spaces from the typed name", () => {
+    expect(cleanCommercialBrokerName("  Maria   Souza ")).toBe("Maria Souza");
+    expect(cleanCommercialBrokerName(undefined)).toBe("");
+  });
+
+  it("matches a typed name to an existing broker ignoring case and accents", () => {
+    const brokers = [{ id: "1", name: "João Pedro" }, { id: "2", name: "Simone Dotta" }];
+    expect(commercialBrokerNameKey(" JOAO  pedro")).toBe("joao pedro");
+    expect(findCommercialBrokerByName(brokers, "joao pedro")?.id).toBe("1");
+    expect(findCommercialBrokerByName(brokers, "Simone")).toBeUndefined();
+    expect(findCommercialBrokerByName(brokers, "")).toBeUndefined();
+  });
+
+  it("accepts real names and rejects empty or symbolic ones", () => {
+    expect(isValidCommercialBrokerName("Ana")).toBe(true);
+    expect(isValidCommercialBrokerName("Élia Prado")).toBe(true);
+    expect(isValidCommercialBrokerName("Jo")).toBe(false);
+    expect(isValidCommercialBrokerName("123")).toBe(false);
+    expect(isValidCommercialBrokerName("a".repeat(81))).toBe(false);
   });
 });
