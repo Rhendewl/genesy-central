@@ -87,6 +87,11 @@ export interface ApPremissas {
   cplReferencia: number;
   /** Meses até a operação ficar ajustada (os ganhos valem a partir daí). */
   mesesAjuste: number;
+  /** Média da Genesy: vendas por ano vindas do tráfego com a operação ajustada (faixa). */
+  vendasAnoMin: number;
+  vendasAnoMax: number;
+  /** Comissão de mercado por venda (%), para imobiliária e corretor. */
+  comissaoMercado: number;
 }
 
 export interface ApEdicaoTexto {
@@ -174,6 +179,11 @@ export interface ApResultado {
   /** Vendas por mês hoje e com a operação ajustada (podem ser frações: 0,5 = 1 a cada 2 meses). */
   vendasHoje: number | null;
   vendasPossiveis: number | null;
+  /** Faixa de vendas por mês com a operação ajustada (média da Genesy ou funil, o maior). */
+  vendasPossiveisMin: number | null;
+  vendasPossiveisMax: number | null;
+  vgvPotencialMin: number | null;
+  vgvPotencialMax: number | null;
   /** Verba de anúncio por mês que não vira venda (sem perfil, ou toda a verba quando não há venda). */
   verbaDesperdicada: number | null;
   /** Leads novos por mês com o anúncio (quando hoje não há tráfego e há verba prevista). */

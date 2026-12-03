@@ -82,6 +82,9 @@ export const PREMISSAS_PADRAO: ApPremissas = {
   fechamentoReferencia: 8,
   cplReferencia: 40,
   mesesAjuste: 3,
+  vendasAnoMin: 8,
+  vendasAnoMax: 12,
+  comissaoMercado: 5,
 };
 
 export const PREMISSAS_ROTULOS: Record<keyof ApPremissas, string> = {
@@ -103,6 +106,9 @@ export const PREMISSAS_ROTULOS: Record<keyof ApPremissas, string> = {
   fechamentoReferencia: "Visitas que viram venda numa operação ajustada (% mínimo)",
   cplReferencia: "Custo por lead esperado com anúncio da Genesy (R$)",
   mesesAjuste: "Meses até a operação ficar ajustada",
+  vendasAnoMin: "Vendas por ano vindas do tráfego, operação ajustada (mínimo)",
+  vendasAnoMax: "Vendas por ano vindas do tráfego, operação ajustada (máximo)",
+  comissaoMercado: "Comissão por venda para imobiliária e corretor (%)",
 };
 
 export const REVELAR_PADRAO = ["virada", "servicos", "problemas", "inclui"];
@@ -207,7 +213,7 @@ export function normalizarPremissas(raw: unknown): ApPremissas {
   const r = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
   const out = { ...PREMISSAS_PADRAO };
   (Object.keys(PREMISSAS_PADRAO) as (keyof ApPremissas)[]).forEach((key) => {
-    const v = num(r[key], 0, key === "teto" ? 1000 : key === "cplReferencia" ? 5000 : key === "mesesAjuste" ? 12 : 300);
+    const v = num(r[key], 0, key === "teto" ? 1000 : key === "cplReferencia" ? 5000 : key === "mesesAjuste" ? 12 : key === "comissaoMercado" ? 100 : 300);
     if (v !== null) out[key] = v;
   });
   if (out.teto < 100) out.teto = 100;
@@ -361,9 +367,45 @@ export function ritmoVendas(porMes: number | null): string {
   if (porMes === null || !Number.isFinite(porMes) || porMes <= 0.001) return "nenhuma venda";
   if (porMes >= 1.05) return `${fmtNum(porMes, porMes < 10 ? 1 : 0)} vendas por mês`;
   if (porMes >= 0.95) return "1 venda por mês";
-  if (porMes >= 0.6) return `cerca de ${Math.round(porMes * 3)} vendas por trimestre`;
-  const cada = Math.max(2, Math.round(1 / porMes));
-  return cada > 36 ? "menos de 1 venda a cada 3 anos" : `1 venda a cada ${cada} meses`;
+  const ano = Math.round(porMes * 12);
+  return ano < 1 ? "menos de 1 venda por ano" : ano === 1 ? "1 venda por ano" : `${ano} vendas por ano`;
+}
+
+/** Faixa de vendas: "8 a 12 vendas por ano", "2 a 3 vendas por mês" (mesma unidade nas duas pontas). */
+export function faixaVendas(min: number | null, max: number | null): string {
+  if (min === null || max === null) return ritmoVendas(min ?? max);
+  if (Math.abs(max - min) < 0.01) return ritmoVendas(min);
+  if (min >= 0.95) {
+    const fa = fmtNum(min, min < 10 ? 1 : 0);
+    const fb = fmtNum(max, max < 10 ? 1 : 0);
+    return fa === fb ? ritmoVendas(max) : `${fa} a ${fb} vendas por mês`;
+  }
+  const a = Math.max(1, Math.round(min * 12));
+  const b = Math.round(max * 12);
+  return a === b ? ritmoVendas(min) : `${a} a ${b} vendas por ano`;
+}
+
+/** Valor curto para títulos: "R$ 667 mil", "R$ 1,2 milhão". */
+export function brlCurto(v: number): string {
+  const a = Math.abs(v);
+  if (a >= 1_000_000) {
+    const m = v / 1_000_000;
+    return `R$ ${fmtNum(m, m < 10 ? 1 : 0)} ${Math.abs(m) < 2 ? "milhão" : "milhões"}`;
+  }
+  if (a >= 10_000) return `R$ ${fmtNum(Math.round(v / 1000), 0)} mil`;
+  return brl(v);
+}
+
+/**
+ * Quanto uma venda deixa para o cliente e quantas mensalidades da Genesy paga.
+ * Imobiliária e corretor: a comissão; incorporadora e construtora: o VGV.
+ */
+export function retornoVenda(dados: Pick<ApDados, "tipo" | "mensal">, ticket: number | null, p: ApPremissas = PREMISSAS_PADRAO) {
+  if (!ticket || ticket <= 0) return null;
+  const porComissao = !/incorporadora|construtora/i.test(dados.tipo);
+  const valor = porComissao ? (ticket * p.comissaoMercado) / 100 : ticket;
+  const meses = dados.mensal > 0 ? valor / dados.mensal : null;
+  return { porComissao, valor, meses };
 }
 
 export function diagnosticar(bruto: ApDiag, p: ApPremissas = PREMISSAS_PADRAO): ApResultado {
@@ -516,6 +558,7 @@ export function diagnosticar(bruto: ApDiag, p: ApPremissas = PREMISSAS_PADRAO): 
   let vendasHoje: number | null = null;
   let vendasPossiveis: number | null = null;
   let taxas: ApResultado["taxas"] = null;
+  let funil = 0;
   if (leads || leadsNovos) {
     const l = leads ?? 0;
     const visitaHoje = (d.visitas ?? p.visitaReferencia) / 100;
@@ -525,7 +568,7 @@ export function diagnosticar(bruto: ApDiag, p: ApPremissas = PREMISSAS_PADRAO): 
     vendasHoje = d.vendas !== null ? d.vendas : visitasMes * fechamentoHoje;
     const visitaAjustada = Math.min(0.3, Math.max(visitaHoje * mult, p.visitaReferencia / 100));
     const fechamentoAjustado = Math.max(fechamentoHoje, fechRef);
-    const funil = (l + (leadsNovos ?? 0)) * visitaAjustada * fechamentoAjustado;
+    funil = (l + (leadsNovos ?? 0)) * visitaAjustada * fechamentoAjustado;
     // Nunca abaixo do que já vende hoje com os ganhos de processo aplicados.
     vendasPossiveis = Math.max(funil, vendasHoje * mult, vendasHoje);
     taxas = { visitaHoje: visitaHoje * 100, visitaAjustada: visitaAjustada * 100, fechamentoHoje: fechamentoHoje * 100, fechamentoAjustado: fechamentoAjustado * 100 };
@@ -533,8 +576,25 @@ export function diagnosticar(bruto: ApDiag, p: ApPremissas = PREMISSAS_PADRAO): 
     vendasHoje = d.vendas;
     vendasPossiveis = d.vendas * mult;
   }
+  // Média da Genesy com a operação ajustada (vendas vindas do tráfego): é o piso do
+  // cenário ajustado. Sem tráfego hoje, essas vendas somam às que já existem.
+  const anoMin = Math.max(0, Math.min(p.vendasAnoMin, p.vendasAnoMax));
+  const anoMax = Math.max(p.vendasAnoMin, p.vendasAnoMax);
+  let vendasPossiveisMin: number | null = null;
+  let vendasPossiveisMax: number | null = null;
+  if (vendasHoje !== null || leads || d.trafego) {
+    const hoje = vendasHoje ?? 0;
+    const piso = (ano: number) => (d.trafego === "nao" ? hoje + ano / 12 : ano / 12);
+    const proprio = Math.max(funil, hoje * mult, hoje);
+    vendasPossiveisMin = Math.max(proprio, piso(anoMin));
+    vendasPossiveisMax = Math.max(proprio, piso(anoMax));
+    vendasPossiveis = (vendasPossiveisMin + vendasPossiveisMax) / 2;
+    if (vendasHoje === null) vendasHoje = 0;
+  }
   const vgvAtual = vendasHoje !== null && ticket ? vendasHoje * ticket : null;
   const vgvPotencial = vendasPossiveis !== null && ticket ? vendasPossiveis * ticket : null;
+  const vgvPotencialMin = vendasPossiveisMin !== null && ticket ? vendasPossiveisMin * ticket : null;
+  const vgvPotencialMax = vendasPossiveisMax !== null && ticket ? vendasPossiveisMax * ticket : null;
   const perdaMes = vgvAtual !== null && vgvPotencial !== null ? vgvPotencial - vgvAtual : null;
   const vendasExtras = vendasHoje !== null && vendasPossiveis !== null ? vendasPossiveis - vendasHoje : null;
   // Verba que não vira venda: sem venda nenhuma, a verba toda; senão, a parte que vai para leads sem perfil.
@@ -570,6 +630,10 @@ export function diagnosticar(bruto: ApDiag, p: ApPremissas = PREMISSAS_PADRAO): 
     vendasExtras,
     vendasHoje,
     vendasPossiveis,
+    vendasPossiveisMin,
+    vendasPossiveisMax,
+    vgvPotencialMin,
+    vgvPotencialMax,
     verbaDesperdicada,
     leadsNovos,
     taxas,
@@ -630,7 +694,7 @@ export function tokens(dados: ApDados, r: ApResultado, hoje = new Date()): Recor
     handle: dados.instagram ? `@${dados.instagram}` : `@${(dados.cliente || "cliente").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "").slice(0, 24) || "cliente"}`,
     nota: r.nota === null ? "—" : String(r.nota),
     problemas: String(r.problemas.length),
-    perda: r.perdaMes === null ? "—" : brl(r.perdaMes),
+    perda: r.perdaMes === null ? "—" : brlCurto(r.perdaMes),
     perda_ano: r.perdaMes === null ? "—" : brl(r.perdaMes * 12),
     ajuste: `${r.mesesAjuste} ${r.mesesAjuste === 1 ? "mês" : "meses"}`,
     mensal: brl(inv.mensal),

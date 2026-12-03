@@ -455,14 +455,14 @@ export const SLIDES: SlideDef[] = [
       ${E("cus.t", "Hoje, cerca de {perda} em vendas ficam na mesa por mês.", "h2", 1)}
       <div class="costw">
         <div class="blist">
-          <div class="g" data-a style="--d:2"><small>Vendas hoje</small><b data-v="ritmo-hoje">—</b><em data-v="ritmo-hoje-vgv"></em></div>
-          <div class="g" data-a style="--d:3"><small data-v="ritmo-ajust-rot">Com a operação ajustada</small><b data-v="ritmo-ajust">—</b><em data-v="ritmo-ajust-vgv"></em></div>
-          <div class="g" data-a style="--d:4"><small data-v="verba-rot">Verba de anúncio que não vira venda</small><b data-v="verba-perdida">—</b><em data-v="verba-sub"></em></div>
-          ${E("cus.n", "Estimativa com os números desta reunião. A operação leva cerca de {ajuste} para ficar ajustada; o ganho vale a partir daí.", "note", 5)}
+          <div class="g" data-a style="--d:2"><small>Hoje</small><b data-v="ritmo-hoje">—</b><em data-v="ritmo-hoje-vgv"></em></div>
+          <div class="g destaque" data-a style="--d:3"><small data-v="ritmo-ajust-rot">Com a operação ajustada</small><b data-v="ritmo-ajust">—</b><em data-v="ritmo-ajust-vgv"></em></div>
+          <div class="g" data-a style="--d:4"><small data-v="retorno-rot">Uma venda paga</small><b data-v="retorno">—</b><em data-v="retorno-sub"></em></div>
+          ${E("cus.n", "Média da Genesy com a operação ajustada, que leva cerca de {ajuste} para amadurecer. Estimativa com os números desta reunião.", "note", 5)}
         </div>
-        <div class="p3"><div class="cubes" data-v="cubes">
+        <div class="p3"><div class="rampa" data-a style="--d:6"><span><b>Meses 1 a <i data-v="ajuste-n">3</i></b>Ajuste da operação</span><span class="on"><b data-v="ajuste-a-partir">A partir do 4º mês</b><i data-v="rampa-faixa">Operação ajustada</i></span></div><div class="cubes" data-v="cubes">
           <div class="cw"><div class="lb"><small>Hoje</small><b data-v="vgv-atual">—</b></div><div class="cub dim" data-v="cub-a"><i class="fr"></i><i class="rt"></i><i class="tp"></i></div><div class="nm">VGV por mês hoje</div></div>
-          <div class="cw"><div class="lb"><small>Com a operação ajustada</small><b data-v="vgv-pot">—</b></div><div class="cub" data-v="cub-b"><i class="fr"></i><i class="rt"></i><i class="tp"></i></div><div class="nm" data-v="vgv-pot-rot">VGV por mês possível</div></div>
+          <div class="cw"><div class="lb"><small>Com a operação ajustada, em média</small><b data-v="vgv-pot">—</b></div><div class="cub" data-v="cub-b"><i class="fr"></i><i class="rt"></i><i class="tp"></i></div><div class="nm" data-v="vgv-pot-rot">VGV por mês possível</div></div>
         </div></div>
       </div>
     </div>`,

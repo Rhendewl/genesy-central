@@ -8,6 +8,9 @@ import {
   normalizarDiag,
   normalizarEdicoes,
   ritmoVendas,
+  faixaVendas,
+  brlCurto,
+  retornoVenda,
   herdarImagens,
   preencher,
   proximaSegunda,
@@ -194,38 +197,44 @@ describe("imagens herdadas do modelo", () => {
   });
 });
 
-describe("funil de vendas (operação ajustada)", () => {
+describe("operação ajustada: funil e média da Genesy", () => {
   const base = { ...DIAG_VAZIO, trafego: "nao" as const, leads: 20, visitas: 1, vendas: 0, ticket: 800000, resposta: "1h" as const, registro: "planilha" as const, landing: "nao" as const };
   it("a operação ajustada não fica presa na taxa de visitas ruim do cliente", () => {
     const r = diagnosticar(base);
-    // 20 leads × 5% (referência, não 1%) × 8% = 0,08 venda por mês
     expect(r.taxas?.visitaAjustada).toBe(5);
-    expect(r.vendasPossiveis).toBeCloseTo(0.08, 5);
-    expect(r.vgvPotencial).toBeCloseTo(64000, 0);
   });
-  it("sem tráfego hoje, a verba prevista traz leads novos", () => {
-    const r = diagnosticar({ ...base, investimentoPrevisto: 5000 }, { ...PREMISSAS_PADRAO, cplReferencia: 40 });
-    expect(r.leadsNovos).toBe(125);
-    // (20 + 125) × 5% × 8% = 0,58 venda por mês
-    expect(r.vendasPossiveis).toBeCloseTo(0.58, 5);
-    expect(r.perdaMes).toBeCloseTo(464000, 0);
+  it("sem tráfego hoje: 8 a 12 vendas por ano a partir do ajuste (média da Genesy)", () => {
+    const r = diagnosticar(base);
+    expect(r.vendasPossiveisMin).toBeCloseTo(8 / 12, 5);
+    expect(r.vendasPossiveisMax).toBeCloseTo(1, 5);
+    expect(faixaVendas(r.vendasPossiveisMin, r.vendasPossiveisMax)).toBe("8 a 12 vendas por ano");
+    expect(r.perdaMes).toBeCloseTo(800000 * (10 / 12), 0);
+    expect(brlCurto(r.perdaMes ?? 0)).toBe("R$ 667 mil");
+  });
+  it("sem tráfego, as vendas do anúncio somam às que já existem", () => {
+    const r = diagnosticar({ ...base, vendas: 1 });
+    expect(r.vendasPossiveisMin).toBeCloseTo(1 + 8 / 12, 5);
+  });
+  it("operação grande: o funil do próprio cliente vale quando passa da média", () => {
+    const r = diagnosticar({ ...DIAG_VAZIO, trafego: "sim", investimento: 10000, leads: 300, qualificados: 3, visitas: 2, vendas: 1, ticket: 600000 });
+    expect(r.vendasPossiveisMin).toBeGreaterThan(1);
+    expect(r.verbaDesperdicada).toBe(7000);
   });
   it("com tráfego e nenhuma venda, toda a verba é desperdiçada", () => {
     const r = diagnosticar({ ...DIAG_VAZIO, trafego: "sim", investimento: 8000, leads: 200, qualificados: 4, visitas: 3, vendas: 0, ticket: 500000 });
     expect(r.verbaDesperdicada).toBe(8000);
   });
-  it("com vendas, o fechamento do cliente é mantido e a verba sem perfil é o desperdício", () => {
-    const r = diagnosticar({ ...DIAG_VAZIO, trafego: "sim", investimento: 10000, leads: 300, qualificados: 3, visitas: 2, vendas: 1, ticket: 600000 });
-    expect(r.taxas?.fechamentoHoje).toBeCloseTo(100 / 6, 3);
-    expect(r.verbaDesperdicada).toBe(7000);
-    expect(r.vendasPossiveis).toBeGreaterThan(1);
+  it("uma venda paga meses de Genesy (comissão para imobiliária, VGV para construtora)", () => {
+    expect(retornoVenda({ tipo: "Imobiliária", mensal: 5000 }, 800000)).toEqual({ porComissao: true, valor: 40000, meses: 8 });
+    expect(retornoVenda({ tipo: "Construtora", mensal: 5000 }, 800000)?.porComissao).toBe(false);
   });
   it("ritmo em linguagem de reunião", () => {
     expect(ritmoVendas(2.5)).toBe("2,5 vendas por mês");
     expect(ritmoVendas(1)).toBe("1 venda por mês");
-    expect(ritmoVendas(0.8)).toBe("cerca de 2 vendas por trimestre");
-    expect(ritmoVendas(0.5)).toBe("1 venda a cada 2 meses");
-    expect(ritmoVendas(0.08)).toBe("1 venda a cada 13 meses");
+    expect(ritmoVendas(10 / 12)).toBe("10 vendas por ano");
     expect(ritmoVendas(0)).toBe("nenhuma venda");
+    expect(brlCurto(1_250_000)).toBe("R$ 1,3 milhão");
+    expect(faixaVendas(0.96, 1)).toBe("1 venda por mês");
+    expect(faixaVendas(1.5, 2.5)).toBe("1,5 a 2,5 vendas por mês");
   });
 });
