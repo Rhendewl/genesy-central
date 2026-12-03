@@ -288,7 +288,7 @@ export function FichaModal({
                     </Button>
                   </div>
                   <span className="mt-1 block text-[11px] leading-4 text-[var(--muted-foreground)]">
-                    As 3 fotos com mais curtidas vão para a capa e os 9 posts mais recentes para a grade de social media. Funciona com perfis comerciais e de criador.
+                    7 fotos vão para a espiral da capa (a mais profissional primeiro, depois as de mais curtidas) e os 9 posts mais recentes para a grade de social media. Funciona com perfis comerciais e de criador.
                   </span>
                   {igErro && (
                     <p className="mt-2 rounded-xl border border-[rgba(255,92,92,.35)] bg-[rgba(255,92,92,.08)] px-3 py-2 text-xs leading-5">
@@ -305,9 +305,9 @@ export function FichaModal({
                   )}
                   {ig && (
                     <div className="mt-3 flex items-center gap-3">
-                      <div className="flex gap-2">
+                      <div className="flex flex-wrap gap-1.5">
                         {ig.capa.map((u) => (
-                          <img key={u} src={u} alt="" className="h-20 w-16 rounded-lg object-cover" />
+                          <img key={u} src={u} alt="" className="h-14 w-11 rounded-md object-cover" />
                         ))}
                       </div>
                       <span className="text-[11px] leading-4 text-[var(--muted-foreground)]">
