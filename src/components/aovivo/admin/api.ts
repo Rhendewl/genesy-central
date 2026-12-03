@@ -1,5 +1,6 @@
 "use client";
 
+import type { AudienciaSimulada } from "@/lib/aovivo/audiencia";
 import type { AoVivoEvento, AoVivoRoteiroItem, ChatMensagem, Fixado } from "@/lib/aovivo/types";
 
 export async function aoVivoApi<T = Record<string, unknown>>(path: string, method = "GET", body?: unknown): Promise<T> {
@@ -62,6 +63,7 @@ export interface ControlePayload {
   agora: string;
   sessao: { id: string; evento_id: string; inicio: string; fim: string };
   evento: { id: string; titulo: string; slug: string; apresentador_nome: string; video_duracao_seg: number };
+  audiencia: AudienciaSimulada | null;
   numeros: { inscritos: number; entraram: number; presentes: number };
   mensagens: ChatMensagem[];
   fixado: Fixado | null;

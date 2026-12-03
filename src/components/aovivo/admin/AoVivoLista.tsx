@@ -98,7 +98,10 @@ export function AoVivoLista() {
                   <Link href={`/ao-vivo/${e.id}`} className="flex flex-col gap-3">
                     <div className="flex items-start justify-between gap-3">
                       <span className="min-w-0 text-[15px] font-semibold leading-snug text-[var(--text-title)]">{e.titulo || "Sem título"}</span>
-                      <StatusChip publicado={e.publicado} />
+                      <span className="flex shrink-0 flex-col items-end gap-1">
+                        <StatusChip publicado={e.publicado} />
+                        {e.demonstracao && <span className="rounded-full border border-dashed border-[var(--border)] px-2 py-0.5 text-[10px] text-[var(--muted-foreground)]">Demonstração</span>}
+                      </span>
                     </div>
                     <div className="flex items-center gap-2 text-sm">
                       {noAr ? (

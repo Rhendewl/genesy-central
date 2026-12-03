@@ -69,7 +69,7 @@ export async function enviarLembretesAoVivo(db: AvDb, agoraMs = Date.now(), limi
   const config = astraCallsConfig();
   if (!config) return { ativo: false, motivo: "WhatsApp (AstraCalls) não configurado", enviados: 0, falhas: 0 };
 
-  const { data: eventos } = await db.from("aovivo_eventos").select("id, slug, titulo, lembretes").eq("publicado", true);
+  const { data: eventos } = await db.from("aovivo_eventos").select("id, slug, titulo, lembretes").eq("publicado", true).eq("demonstracao", false);
   const ativos = (eventos ?? []).filter((e) => normalizarLembretes(e.lembretes).ativo);
   if (!ativos.length) return { ativo: true, enviados: 0, falhas: 0 };
 

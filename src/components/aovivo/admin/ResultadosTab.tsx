@@ -26,6 +26,11 @@ export function ResultadosTab({ dados }: { dados: EventoCompleto }) {
 
   return (
     <div className="space-y-6">
+      {dados.evento.demonstracao && (
+        <p className="rounded-xl border border-dashed border-[var(--border)] px-4 py-2.5 text-xs text-[var(--muted-foreground)]">
+          Evento de demonstração: estes números são só das pessoas que entraram de verdade. A audiência simulada não é gravada e não aparece aqui.
+        </p>
+      )}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
         {[
           { rotulo: "Inscritos", valor: String(r.inscritos), sub: "" },
