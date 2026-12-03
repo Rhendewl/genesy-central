@@ -10,7 +10,9 @@ import {
   dataPorExtenso,
   diagnosticar,
   fmtNum,
-  ritmoVendas,
+  brlCurto,
+  faixaVendas,
+  retornoVenda,
   PILAR_NOME,
   preencher,
   STATUS_ROTULO,
@@ -240,19 +242,26 @@ export function montarPdf(JsPdf: typeof JsPDF, e: PdfEntrada, a: Awaited<ReturnT
   y += hCard + 8;
   const cw3 = (CW - 8) / 3;
   const numeros: [string, string, RGB][] = [
-    ["Vendas na mesa por mês", r.perdaMes === null ? "—" : brl(r.perdaMes), COR.crit],
+    ["Vendas na mesa por mês", r.perdaMes === null ? "—" : brlCurto(r.perdaMes), COR.crit],
     [
       `A partir do ${r.mesesAjuste + 1}º mês, ajustada`,
-      r.vendasPossiveis === null ? "—" : ritmoVendas(r.vendasPossiveis).replace(/^./, (c) => c.toUpperCase()),
-      INK,
+      r.vendasPossiveisMin === null ? "—" : faixaVendas(r.vendasPossiveisMin, r.vendasPossiveisMax).replace(/^./, (c) => c.toUpperCase()),
+      COR.ok,
     ],
-    e.diag.trafego === "nao"
-      ? ["Tráfego pago", r.leadsNovos ? `+${fmtNum(r.leadsNovos, 0)} leads/mês` : "Não investe hoje", r.leadsNovos ? INK : COR.crit]
-      : [
-          e.diag.vendas === 0 ? "Verba de anúncio sem venda" : "Verba em leads sem perfil",
-          r.verbaDesperdicada === null ? "—" : `${brl(r.verbaDesperdicada)}/mês`,
-          COR.crit,
-        ],
+    (() => {
+      const ret = retornoVenda(e.dados, e.diag.ticket, e.premissas);
+      if (ret && ret.meses !== null && ret.meses >= 1) {
+        const m = Math.floor(ret.meses);
+        return ["Uma venda paga", `${m} ${m === 1 ? "mês" : "meses"} de Genesy`, INK] as [string, string, RGB];
+      }
+      return e.diag.trafego === "nao"
+        ? (["Tráfego pago", "Não investe hoje", COR.crit] as [string, string, RGB])
+        : ([
+            e.diag.vendas === 0 ? "Verba de anúncio sem venda" : "Verba em leads sem perfil",
+            r.verbaDesperdicada === null ? "—" : `${brl(r.verbaDesperdicada)}/mês`,
+            COR.crit,
+          ] as [string, string, RGB]);
+    })(),
   ];
   numeros.forEach(([l, v, c], i) => {
     const x = M + i * (cw3 + 4);
@@ -262,7 +271,7 @@ export function montarPdf(JsPdf: typeof JsPDF, e: PdfEntrada, a: Awaited<ReturnT
   });
   y += 32;
   texto(
-    `Estimativa feita com os números informados na reunião. A operação leva cerca de ${r.mesesAjuste} meses para ficar ajustada; o ganho vale a partir daí.`,
+    `Média da Genesy com a operação ajustada, que leva cerca de ${r.mesesAjuste} meses para amadurecer. Estimativa com os números informados na reunião.`,
     M,
     y,
     7.5,
@@ -358,7 +367,7 @@ export function montarPdf(JsPdf: typeof JsPDF, e: PdfEntrada, a: Awaited<ReturnT
   if (r.perdaMes !== null) {
     font(10, SOFT);
     const a1 = "Hoje ficam ";
-    const a2 = brl(r.perdaMes);
+    const a2 = brlCurto(r.perdaMes);
     doc.text(a1, M, y - 3, { baseline: "top" });
     font(10, COR.crit, "bold");
     doc.text(a2, M + doc.getTextWidth(a1) + 0.2, y - 3, { baseline: "top" });

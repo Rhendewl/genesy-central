@@ -322,6 +322,14 @@
 .ap-root .blist b{display:block;font:300 30px/1.12 var(--disp);letter-spacing:-.03em;margin-top:4px}
 .ap-root .blist em{display:block;font-style:normal;font-size:15px;color:var(--soft);margin-top:6px}
 .ap-root .blist em:empty{display:none}
+.ap-root .blist .destaque{border-color:rgba(34,208,125,.35);background:linear-gradient(160deg,rgba(34,208,125,.10),rgba(255,255,255,.03))}
+.ap-root .blist .destaque b{color:var(--ok)}
+.ap-root .rampa{display:flex;gap:10px;justify-content:center;margin:0 auto 6px;max-width:560px}
+.ap-root .rampa span{flex:1;display:flex;flex-direction:column;gap:3px;padding:12px 16px;border-radius:14px;border:1px solid var(--line2);background:rgba(255,255,255,.03);font-size:14px;color:var(--steel)}
+.ap-root .rampa span b{font-weight:600;color:var(--soft);font-size:15px}
+.ap-root .rampa span i{font-style:normal}
+.ap-root .rampa span.on{border-color:rgba(34,208,125,.4);background:rgba(34,208,125,.08);color:var(--ok)}
+.ap-root .rampa span.on b{color:var(--ink)}
 .ap-root .cubes{position:relative;height:500px;padding-bottom:70px;display:flex;align-items:flex-end;justify-content:center;gap:150px;transform-style:preserve-3d;transform:rotateX(-12deg) rotateY(calc(-26deg + var(--mx)*8deg));transition:transform .6s;scale:.78}
 .ap-root .cw{position:relative;display:flex;flex-direction:column;align-items:center;transform-style:preserve-3d}
 .ap-root .cw .lb{position:absolute;bottom:calc(var(--h) + 30px);width:260px;text-align:center;opacity:0;transition:opacity .8s 1.4s}

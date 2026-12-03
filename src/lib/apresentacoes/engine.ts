@@ -12,7 +12,10 @@ import {
   fmtNum,
   lerNumeroBR,
   PILAR_NOME,
+  brlCurto,
+  faixaVendas,
   preencher,
+  retornoVenda,
   ritmoVendas,
   STATUS_ROTULO,
   statusDaNota,
@@ -1246,34 +1249,49 @@ export class ApEngine {
 
     this.setV("probs-nota", r.problemas.length > 6 ? `Mostrando os 6 mais graves de ${r.problemas.length}.` : "");
 
-    // Vendas na mesa: hoje × operação ajustada (a partir do mês seguinte ao ajuste) × verba perdida.
-    const aPartir = `A partir do ${r.mesesAjuste + 1}º mês, com a operação ajustada`;
+    // Vendas na mesa: hoje × operação ajustada (média da Genesy, a partir do mês seguinte ao ajuste) × retorno de uma venda.
     const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+    const dg = this.o.diag;
+    const faixa = faixaVendas(r.vendasPossiveisMin, r.vendasPossiveisMax);
     this.setV("ritmo-hoje", r.vendasHoje === null ? "—" : cap(ritmoVendas(r.vendasHoje)));
-    this.setV("ritmo-hoje-vgv", r.vgvAtual === null ? "" : `${brl(r.vgvAtual)} por mês em VGV`);
-    this.setV("ritmo-ajust-rot", aPartir);
-    this.setV("ritmo-ajust", r.vendasPossiveis === null ? "—" : cap(ritmoVendas(r.vendasPossiveis)));
+    const desperdicio =
+      dg.trafego === "nao"
+        ? "Sem tráfego pago: os leads dependem de indicação e portais."
+        : r.verbaDesperdicada
+          ? `${brl(r.verbaDesperdicada)} por mês em anúncio ${dg.vendas === 0 ? "sem nenhuma venda" : "para leads sem perfil"}.`
+          : "";
+    this.setV("ritmo-hoje-vgv", [r.vgvAtual === null ? "" : `${brl(r.vgvAtual)} por mês em VGV.`, desperdicio].filter(Boolean).join(" "));
+    this.setV("ritmo-ajust-rot", `A partir do ${r.mesesAjuste + 1}º mês, com a operação ajustada`);
+    this.setV("ritmo-ajust", r.vendasPossiveisMin === null ? "—" : cap(faixa));
     this.setV(
       "ritmo-ajust-vgv",
-      r.vgvPotencial === null ? "" : `${brl(r.vgvPotencial)} por mês em VGV`,
+      r.vgvPotencialMin === null || r.vgvPotencialMax === null
+        ? ""
+        : r.vgvPotencialMin === r.vgvPotencialMax
+          ? `${brlCurto(r.vgvPotencialMin)} por mês em VGV.`
+          : `De ${brlCurto(r.vgvPotencialMin)} a ${brlCurto(r.vgvPotencialMax)} por mês em VGV.`,
     );
-    const semTrafego = this.o.diag.trafego === "nao";
-    this.setV("verba-rot", semTrafego ? "Tráfego pago" : this.o.diag.vendas === 0 ? "Verba de anúncio sem nenhuma venda" : "Verba de anúncio em leads sem perfil");
-    this.setV(
-      "verba-perdida",
-      semTrafego ? "Sem anúncio hoje" : r.verbaDesperdicada === null ? "—" : `${brl(r.verbaDesperdicada)} por mês`,
-    );
-    this.setV(
-      "verba-sub",
-      semTrafego
-        ? r.leadsNovos
-          ? `Com ${brl(this.o.diag.investimentoPrevisto ?? 0)} por mês, cerca de ${fmtNum(r.leadsNovos, 0)} leads novos.`
-          : "Os leads dependem de indicação e portais. Informe a verba prevista no diagnóstico de tráfego."
-        : "",
-    );
+    const ret = retornoVenda(d, dg.ticket, this.o.premissas);
+    this.setV("retorno-rot", ret?.porComissao ? "Uma venda, só na comissão, paga" : "Uma venda paga");
+    if (ret && ret.meses !== null) {
+      const m = Math.floor(ret.meses);
+      this.setV("retorno", m >= 1 ? `${fmtNum(m, 0)} ${m === 1 ? "mês" : "meses"} de Genesy` : `${fmtNum(ret.meses * 100, 0)}% de um mês de Genesy`);
+      this.setV(
+        "retorno-sub",
+        ret.porComissao
+          ? `Comissão de ${brl(ret.valor)} (${fmtNum(this.o.premissas.comissaoMercado, 1)}%) numa venda de ${brl(dg.ticket ?? 0)}.`
+          : `Uma venda de ${brl(ret.valor)} contra ${brl(d.mensal)} por mês de investimento.`,
+      );
+    } else {
+      this.setV("retorno", ret ? brl(ret.valor) : "—");
+      this.setV("retorno-sub", ret ? (ret.porComissao ? "de comissão em cada venda." : "em VGV em cada venda.") : "Informe o ticket médio no diagnóstico.");
+    }
+    this.setV("ajuste-n", String(r.mesesAjuste));
+    this.setV("ajuste-a-partir", `A partir do ${r.mesesAjuste + 1}º mês`);
+    this.setV("rampa-faixa", r.vendasPossiveisMin === null ? "Operação ajustada" : cap(faixa));
     this.setV("vgv-pot-rot", `VGV por mês a partir do ${r.mesesAjuste + 1}º mês`);
     this.setV("vgv-atual", din(r.vgvAtual));
-    this.setV("vgv-pot", din(r.vgvPotencial));
+    this.setV("vgv-pot", r.vgvPotencial === null ? "—" : brlCurto(r.vgvPotencial));
     const maxH = 380;
     const a = r.vgvAtual ?? 1;
     const b = r.vgvPotencial ?? 1.6;
@@ -1300,7 +1318,7 @@ export class ApEngine {
     const anchor = this.el.canvas.querySelector<HTMLElement>('[data-v="anchor"]');
     if (anchor) {
       anchor.hidden = r.perdaMes === null;
-      anchor.innerHTML = r.perdaMes === null ? "" : `Hoje ficam <b>${esc(brl(r.perdaMes))}</b> em vendas na mesa por mês.`;
+      anchor.innerHTML = r.perdaMes === null ? "" : `Hoje ficam cerca de <b>${esc(brlCurto(r.perdaMes))}</b> em vendas na mesa por mês.`;
     }
     const pc = d.comissao > 0 ? fmtNum(d.comissao, 1) : "";
     this.el.canvas.querySelectorAll<HTMLElement>('[data-v="comis"]').forEach((n) => {
