@@ -33,6 +33,9 @@ Capa → combinado → quem somos (cases) → "lead não falta" → o que fazemo
 ## Perguntas condicionais
 O diagnóstico de tráfego começa com "Vocês investem em tráfego pago hoje?". Com "Sim" aparecem verba, leads e perfil; com "Não", só leads de qualquer origem e o card "Sem tráfego pago", e as perguntas de anúncio do slide de criativos somem. "Visitantes da página viram lead" só aparece com página própria. No HTML: `data-se="campo=valor"` ou `campo!=valor`. No cálculo, `diagEfetivo` ignora respostas escondidas, e sem tráfego entra o ponto "Nenhum investimento em tráfego pago". Diagnósticos antigos com verba viram `trafego: "sim"`.
 
+## Participação na comissão
+Campo opcional "Participação na comissão (%)" na ficha e no simulador (`dados.comissao`, 0 = sem; entra em `ApOferta`, então "Voltar à oferta original" também restaura). Com valor, o slide de investimento mostra "+ X% da comissão" nos dois cartões de preço e a nota "Nos dois formatos, mais X% da comissão das vendas fechadas com leads gerados pela Genesy."; o PDF repete nos cartões e no quadro da validade. Token `{comissao}` disponível para textos.
+
 ## Investimento
 Integral = mensal × meses × (1 − desconto). Economia em R$ e %, parcelas = integral ÷ parcelas (sem juros). Testes em `src/lib/apresentacoes/__tests__/calc.test.ts`.
 

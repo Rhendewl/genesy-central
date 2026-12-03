@@ -13,6 +13,8 @@ export interface ApDados {
   meses: number;
   /** Máximo de parcelas sem juros do integral. */
   parcelas: number;
+  /** Participação na comissão das vendas de leads gerados pela Genesy, em % (0 = sem). */
+  comissao: number;
   /** Data de início sugerida (AAAA-MM-DD) ou vazio para a próxima segunda. */
   inicio: string;
   /** Proposta válida até (AAAA-MM-DD) ou vazio. */
@@ -32,7 +34,7 @@ export interface ApDados {
 }
 
 /** Campos da oferta (os mesmos da ficha). */
-export type ApOferta = Pick<ApDados, "mensal" | "desconto" | "meses" | "parcelas" | "validade">;
+export type ApOferta = Pick<ApDados, "mensal" | "desconto" | "meses" | "parcelas" | "comissao" | "validade">;
 
 export type Faixa<T extends string> = T | null;
 

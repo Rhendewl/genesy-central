@@ -156,3 +156,14 @@ describe("diagnóstico condicional", () => {
   });
 });
 
+
+describe("comissão na oferta", () => {
+  it("guarda a % e limita entre 0 e 100", () => {
+    expect(normalizarDados({ comissao: 5 }).comissao).toBe(5);
+    expect(normalizarDados({ comissao: 150 }).comissao).toBe(100);
+    expect(normalizarDados({}).comissao).toBe(0);
+  });
+  it("a oferta original guarda a comissão", () => {
+    expect(normalizarDados({ ofertaOriginal: { mensal: 3000, comissao: 3 } }).ofertaOriginal?.comissao).toBe(3);
+  });
+});

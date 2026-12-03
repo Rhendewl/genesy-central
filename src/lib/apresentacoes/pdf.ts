@@ -362,6 +362,8 @@ export function montarPdf(JsPdf: typeof JsPDF, e: PdfEntrada, a: Awaited<ReturnT
   font(10, STEEL);
   doc.text("/mês", M + 6 + wvm + 1.5, y + 22, { baseline: "top" });
   texto(`${inv.meses} meses no mensal: ${brl(inv.totalMensal)}`, M + 6, y + 31, 9, STEEL, "normal", wl - 12);
+  const comis = e.dados.comissao > 0 ? `+ ${fmtNum(e.dados.comissao, 1)}% da comissão` : "";
+  if (comis) texto(comis, M + 6, y + 40, 11, INK, "bold", wl - 12);
 
   const xr = M + wl + 5;
   card(xr, y, wr, hp, SILVER);
@@ -393,12 +395,17 @@ export function montarPdf(JsPdf: typeof JsPDF, e: PdfEntrada, a: Awaited<ReturnT
     doc.text(eco, xr + 10, y + 35, { baseline: "top" });
   }
   if (inv.parcelas > 1) texto(`ou ${inv.parcelas}x de ${brl(inv.parcela, true)} sem juros`, xr + 6, y + 46, 10.5, INK, "normal", wr - 12);
+  if (comis) texto(comis, xr + 6, y + 53.5, 11, INK, "bold", wr - 12);
 
   y += hp + 8;
   const validade = dataPorExtenso(e.dados.validade || isoMaisDias(7));
-  card(M, y, CW, 20);
+  card(M, y, CW, comis ? 27 : 20);
   texto(`Condição válida até ${validade}.`, M + 6, y + 5, 11, INK, "bold", CW - 12);
   texto(`Início sugerido: segunda-feira, ${vals.inicio}.`, M + 6, y + 11.5, 9, SOFT, "normal", CW - 12);
+  if (comis) {
+    texto(`Nos dois formatos, mais ${fmtNum(e.dados.comissao, 1)}% da comissão das vendas fechadas com leads gerados pela Genesy.`, M + 6, y + 18, 9, SOFT, "normal", CW - 12);
+    y += 7;
+  }
 
   y += 30;
   texto("Próximos passos", M, y, 14, INK);
