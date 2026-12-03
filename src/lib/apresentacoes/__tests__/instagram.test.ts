@@ -16,8 +16,8 @@ describe("lerPerfilInstagram", () => {
 });
 
 describe("escolherFotos", () => {
-  const p = (id: string, tipo: IgPost["tipo"], curtidas: number, data: string, imagem = `https://cdn/${id}.jpg`): IgPost => ({
-    id, tipo, imagem, curtidas, comentarios: 0, data,
+  const p = (id: string, tipo: IgPost["tipo"], curtidas: number, data: string, imagem = `https://cdn/${id}.jpg`, legenda = ""): IgPost => ({
+    id, tipo, imagem, curtidas, comentarios: 0, data, legenda,
   });
   const posts = [
     p("a", "IMAGE", 10, "2026-11-01"),
@@ -31,6 +31,24 @@ describe("escolherFotos", () => {
   });
   it("vídeo completa a capa quando faltam fotos", () => {
     expect(escolherFotos([posts[0], posts[1]]).capa.map((x) => x.id)).toEqual(["a", "b"]);
+  });
+  it("põe na frente a foto profissional pela legenda", () => {
+    const lista = [
+      p("f1", "IMAGE", 500, "2026-10-01", undefined, "Domingo em família com meus filhos ❤️"),
+      p("f2", "IMAGE", 400, "2026-10-02", undefined, "Férias na praia"),
+      p("f3", "IMAGE", 300, "2026-10-03", undefined, "Aniversário da minha mãe"),
+      p("pro", "IMAGE", 20, "2026-10-04", undefined, "Lançamento: apartamento de 3 quartos com suíte, decorado aberto"),
+    ];
+    expect(escolherFotos(lista).capa.map((x) => x.id)).toEqual(["pro", "f1", "f2"]);
+  });
+  it("a nota da IA decide quando existe", () => {
+    const lista = [p("a", "IMAGE", 500, "2026-10-01"), p("b", "IMAGE", 400, "2026-10-02"), p("c", "IMAGE", 10, "2026-10-03")];
+    const notas = new Map([["a", 1], ["b", 2], ["c", 9]]);
+    expect(escolherFotos(lista, notas).capa.map((x) => x.id)).toEqual(["c", "a", "b"]);
+  });
+  it("sem foto profissional fica a ordem por interação", () => {
+    const lista = [p("a", "IMAGE", 500, "2026-10-01"), p("b", "IMAGE", 400, "2026-10-02"), p("c", "IMAGE", 10, "2026-10-03")];
+    expect(escolherFotos(lista, new Map([["a", 2], ["b", 2], ["c", 3]])).capa.map((x) => x.id)).toEqual(["a", "b", "c"]);
   });
   it("grade traz os mais recentes com imagem", () => {
     expect(escolherFotos(posts).grade.map((x) => x.id)).toEqual(["d", "c", "b", "a"]);

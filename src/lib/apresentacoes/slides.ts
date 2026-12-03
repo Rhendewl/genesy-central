@@ -145,7 +145,7 @@ export const SLIDES: SlideDef[] = [
       <div class="pane g p-1"><span class="eyebrow">Diagnóstico</span><i class="ln"></i><i class="ln m"></i><i class="ln s"></i>
         <div class="mini-bars"><i style="--h:40%"></i><i style="--h:62%"></i><i style="--h:48%"></i><i style="--h:80%"></i><i style="--h:70%"></i><i style="--h:96%"></i></div></div>
       <div class="pane g p-2"><span class="eyebrow">Plano 90 dias</span><i class="ln"></i><i class="ln s"></i><i class="ln m"></i><i class="ln"></i><i class="ln s"></i></div>
-      <div class="pane g p-3">${MONO}</div>
+      <div class="pane g p-3 pm">${MONO}</div>
     </div>`,
   },
   {
