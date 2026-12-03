@@ -1,43 +1,20 @@
 import { describe, expect, it } from "vitest";
-import { estadoAcesso, formatarTempo, lerTempo, normalizarAgenda, proximosInicios, rotuloSessao } from "../agenda";
+import { estadoAcesso, formatarTempo, instanteLocal, lerTempo, partesLocais, rotuloSessao } from "../agenda";
 
-describe("agenda do Ao Vivo", () => {
-  it("gera os próximos horários fixos no fuso de Fortaleza", () => {
-    const agenda = normalizarAgenda({ modo: "fixos", dias: [1, 2, 3, 4, 5], horarios: ["20:00", "14:00"] });
-    // Quarta, 02/12/2026 15:00 em Fortaleza = 18:00 UTC
-    const desde = Date.parse("2026-12-02T18:00:00Z");
-    const lista = proximosInicios(agenda, desde, 3).map((d) => d.toISOString());
-    expect(lista).toEqual([
-      "2026-12-02T23:00:00.000Z", // hoje 20:00
-      "2026-12-03T17:00:00.000Z", // quinta 14:00
-      "2026-12-03T23:00:00.000Z", // quinta 20:00
-    ]);
+describe("datas do Ao Vivo", () => {
+  it("converte data e hora de Fortaleza para UTC e volta", () => {
+    const d = instanteLocal("2026-12-04", "20:00");
+    expect(d?.toISOString()).toBe("2026-12-04T23:00:00.000Z");
+    expect(partesLocais("2026-12-04T23:00:00.000Z")).toEqual({ data: "2026-12-04", hora: "20:00" });
+    expect(instanteLocal("2026-12-04", "25:00")).toBeNull();
   });
 
-  it("pula dias fora da agenda", () => {
-    const agenda = normalizarAgenda({ modo: "fixos", dias: [1], horarios: ["20:00"] });
-    const desde = Date.parse("2026-12-02T18:00:00Z"); // quarta
-    expect(proximosInicios(agenda, desde, 1)[0].toISOString()).toBe("2026-12-07T23:00:00.000Z"); // segunda
-  });
-
-  it("gera sessões a cada X minutos dentro da janela", () => {
-    const agenda = normalizarAgenda({ modo: "intervalo", dias: [0, 1, 2, 3, 4, 5, 6], intervaloMin: 30, janelaInicio: "09:00", janelaFim: "10:00" });
-    const desde = Date.parse("2026-12-02T12:10:00Z"); // 09:10 local
-    expect(proximosInicios(agenda, desde, 2).map((d) => d.toISOString())).toEqual([
-      "2026-12-02T12:30:00.000Z",
-      "2026-12-02T13:00:00.000Z",
-    ]);
-  });
-
-  it("decide o acesso: espera, sala, atrasado e encerrada", () => {
+  it("decide o acesso: espera, sala e encerrada", () => {
     const inicioMs = Date.parse("2026-12-02T23:00:00Z");
     const fimMs = inicioMs + 72 * 60_000;
-    const base = { inicioMs, fimMs, toleranciaMin: 20, jaEntrou: false };
-    expect(estadoAcesso({ ...base, agoraMs: inicioMs - 1000 })).toBe("espera");
-    expect(estadoAcesso({ ...base, agoraMs: inicioMs + 10 * 60_000 })).toBe("sala");
-    expect(estadoAcesso({ ...base, agoraMs: inicioMs + 30 * 60_000 })).toBe("atrasado");
-    expect(estadoAcesso({ ...base, jaEntrou: true, agoraMs: inicioMs + 30 * 60_000 })).toBe("sala");
-    expect(estadoAcesso({ ...base, jaEntrou: true, agoraMs: fimMs })).toBe("encerrada");
+    expect(estadoAcesso({ inicioMs, fimMs, agoraMs: inicioMs - 1000 })).toBe("espera");
+    expect(estadoAcesso({ inicioMs, fimMs, agoraMs: inicioMs + 50 * 60_000 })).toBe("sala");
+    expect(estadoAcesso({ inicioMs, fimMs, agoraMs: fimMs })).toBe("encerrada");
   });
 
   it("lê e formata tempos do vídeo", () => {

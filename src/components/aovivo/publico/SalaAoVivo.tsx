@@ -3,12 +3,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   CalendarPlus,
+  Captions,
   CircleHelp,
   Copy,
   Eye,
+  Lock,
   LogOut,
   Maximize,
   MessageSquare,
+  MicOff,
   Minimize,
   Moon,
   Pin,
@@ -16,11 +19,10 @@ import {
   Sun,
   Users,
   VideoOff,
-  Volume2,
-  VolumeX,
 } from "lucide-react";
 import type { EventoPublico } from "@/lib/aovivo/publico";
 import type { ChatMensagem, EstadoAcesso, Fixado } from "@/lib/aovivo/types";
+import { iniciarPixel, rastrear } from "./pixel";
 import { PlayerSincronizado } from "./PlayerSincronizado";
 import { useTema } from "./useTema";
 
@@ -58,6 +60,12 @@ function horaCurta(iso: string) {
   return new Date(iso).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit", timeZone: "America/Fortaleza" });
 }
 
+/** Clique no botão da oferta: conta no painel e avisa o pixel. Não atrasa a abertura do link. */
+function registrarClique(token: string) {
+  rastrear("InitiateCheckout");
+  void fetch(`/api/assista/sala/${token}/clique`, { method: "POST", keepalive: true }).catch(() => undefined);
+}
+
 export function SalaAoVivo(props: Props) {
   const { token, base, evento, inicio, fim, rotulo, nome } = props;
   const { tema, alternar } = useTema(evento.tema_padrao);
@@ -80,6 +88,7 @@ export function SalaAoVivo(props: Props) {
   }, [estado, inicioMs]);
 
   const encerrar = useCallback(() => setEstado("encerrada"), []);
+  useEffect(() => iniciarPixel(evento.meta_pixel_id), [evento.meta_pixel_id]);
 
   return (
     <div className="av-root" data-tema={tema}>
@@ -117,18 +126,13 @@ export function SalaAoVivo(props: Props) {
               </button>
             </Aviso>
           )}
-          {estado === "atrasado" && (
-            <Aviso titulo="Esta sessão já começou" texto="A entrada fecha alguns minutos depois do início para ninguém pegar a aula pela metade. Você pode entrar na próxima sessão com os mesmos dados.">
-              <ProximaSessao token={token} base={base} />
-            </Aviso>
-          )}
           {estado === "encerrada" && (
-            <Aviso titulo="Esta transmissão foi encerrada" texto={`A sessão de ${rotulo.replace(/^(hoje|amanhã) às /, "$1, às ")} terminou e este link não abre mais.`}>
+            <Aviso titulo="Esta transmissão não está no ar" texto={jaEntrou ? "A transmissão terminou e este link não abre mais." : `A sessão de ${rotulo} já terminou.`}>
               {jaEntrou && props.oferta ? (
                 <div className="flex flex-col gap-3 rounded-xl border p-4" style={{ borderColor: "var(--av-border)", background: "var(--av-surface)" }}>
                   <p className="text-[15px]">{props.oferta.texto}</p>
                   {props.oferta.botaoUrl && (
-                    <a href={props.oferta.botaoUrl} target="_blank" rel="noopener noreferrer" className="av-btn w-full">
+                    <a href={props.oferta.botaoUrl} target="_blank" rel="noopener noreferrer" className="av-btn w-full" onClick={() => registrarClique(token)}>
                       {props.oferta.botaoTexto || "Quero garantir minha vaga"}
                     </a>
                   )}
@@ -258,7 +262,8 @@ function Sala({
   const [pessoas, setPessoas] = useState<string[]>([]);
   const [perguntas, setPerguntas] = useState<Pergunta[]>([]);
   const ultimoRef = useRef<number | null>(null);
-  const palcoRef = useRef<HTMLDivElement>(null);
+  const salaRef = useRef<HTMLDivElement>(null);
+  const [aviso, setAviso] = useState<string | null>(null);
   const abaRef = useRef(aba);
   abaRef.current = aba;
   const estadoRef = useRef(onEstado);
@@ -311,7 +316,7 @@ function Sala({
 
   const alternarTelaCheia = useCallback(() => {
     if (document.fullscreenElement) void document.exitFullscreen();
-    else void palcoRef.current?.requestFullscreen?.();
+    else void salaRef.current?.requestFullscreen?.();
   }, []);
 
   useEffect(() => {
@@ -328,23 +333,37 @@ function Sala({
     });
   }, []);
 
-  // Atalhos: M som, F tela cheia, C chat.
+  // Entrou na sala: conta para o pixel uma vez.
+  useEffect(() => {
+    rastrear("ViewContent", { content_name: evento.titulo });
+  }, [evento.titulo]);
+
+  // Aviso curto quando a pessoa tenta um recurso bloqueado.
+  useEffect(() => {
+    if (!aviso) return;
+    const id = window.setTimeout(() => setAviso(null), 2600);
+    return () => window.clearTimeout(id);
+  }, [aviso]);
+  const bloqueado = () => setAviso("Recurso limitado pelo dono da sala");
+
+  // Atalhos: F tela cheia, C chat.
   useEffect(() => {
     const aoTeclar = (e: KeyboardEvent) => {
       const alvo = e.target as HTMLElement | null;
       if (alvo && (alvo.tagName === "INPUT" || alvo.tagName === "TEXTAREA" || alvo.isContentEditable)) return;
       if (e.metaKey || e.ctrlKey || e.altKey) return;
       const k = e.key.toLowerCase();
-      if (k === "m") setMudo((m) => !m);
-      else if (k === "f") alternarTelaCheia();
+      if (k === "f") alternarTelaCheia();
       else if (k === "c") abrirAba("chat");
     };
     window.addEventListener("keydown", aoTeclar);
     return () => window.removeEventListener("keydown", aoTeclar);
   }, [alternarTelaCheia, abrirAba]);
 
-  const ferramentas: { id: string; label: string; icone: React.ReactNode; ativo?: boolean; acao: () => void }[] = [
-    { id: "som", label: mudo ? "Ativar som" : "Silenciar", icone: mudo ? <VolumeX size={20} /> : <Volume2 size={20} />, acao: () => setMudo((m) => !m) },
+  const ferramentas: { id: string; label: string; icone: React.ReactNode; ativo?: boolean; trancado?: boolean; acao: () => void }[] = [
+    { id: "mic", label: "Microfone", icone: <MicOff size={20} />, trancado: true, acao: bloqueado },
+    { id: "cam", label: "Câmera", icone: <VideoOff size={20} />, trancado: true, acao: bloqueado },
+    { id: "cc", label: "Legendas", icone: <Captions size={20} />, trancado: true, acao: bloqueado },
     { id: "chat", label: "Chat", icone: <MessageSquare size={20} />, ativo: painelAberto && aba === "chat", acao: () => abrirAba("chat") },
     { id: "perguntas", label: "Perguntas", icone: <CircleHelp size={20} />, ativo: painelAberto && aba === "perguntas", acao: () => abrirAba("perguntas") },
     { id: "pessoas", label: "Pessoas", icone: <Users size={20} />, ativo: painelAberto && aba === "pessoas", acao: () => abrirAba("pessoas") },
@@ -352,7 +371,7 @@ function Sala({
   ];
 
   return (
-    <div className="flex h-dvh flex-col">
+    <div ref={salaRef} className="relative flex h-dvh flex-col" style={{ background: "var(--av-bg)" }}>
       <header className="flex h-14 shrink-0 items-center justify-between gap-3 border-b px-4" style={{ borderColor: "var(--av-border)" }}>
         <div className="flex min-w-0 items-center gap-3">
           <span className="truncate text-sm font-semibold sm:text-[15px]">{evento.titulo}</span>
@@ -371,7 +390,7 @@ function Sala({
       </header>
 
       <div className="flex min-h-0 flex-1 flex-col gap-3 p-3 lg:flex-row">
-        <div ref={palcoRef} className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden rounded-xl bg-black">
+        <div className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden rounded-xl bg-black">
           <div className="aspect-video max-h-full w-full">
             <PlayerSincronizado
               src={evento.video_url}
@@ -403,7 +422,7 @@ function Sala({
                 </button>
               ))}
             </div>
-            {aba === "chat" && <PainelChat token={token} mensagens={mensagens} fixado={fixado} onEnviada={(m) => juntar([m])} />}
+            {aba === "chat" && <PainelChat token={token} mensagens={mensagens} fixado={fixado} onEnviada={(m) => juntar([m])} onClique={() => registrarClique(token)} />}
             {aba === "perguntas" && <PainelPerguntas token={token} perguntas={perguntas} onEnviada={() => void atualizar()} />}
             {aba === "pessoas" && <PainelPessoas pessoas={pessoas} apresentador={evento.apresentador_nome} />}
           </aside>
@@ -411,11 +430,25 @@ function Sala({
       </div>
 
       <footer className="flex shrink-0 items-center justify-between gap-2 border-t px-3 py-1.5" style={{ borderColor: "var(--av-border)" }}>
-        <span className="hidden text-xs lg:block" style={{ color: "var(--av-muted)" }}>Atalhos: M som · F tela cheia · C chat</span>
+        <span className="hidden text-xs lg:block" style={{ color: "var(--av-muted)" }}>Atalhos: F tela cheia · C chat</span>
         <nav className="flex flex-1 justify-center gap-1 overflow-x-auto lg:flex-none" aria-label="Controles da sala">
           {ferramentas.map((f) => (
-            <button key={f.id} type="button" className="av-tool" data-ativo={f.ativo ? "true" : "false"} onClick={f.acao} aria-pressed={f.ativo}>
+            <button
+              key={f.id}
+              type="button"
+              className="av-tool relative"
+              data-ativo={f.ativo ? "true" : "false"}
+              onClick={f.acao}
+              aria-pressed={f.trancado ? undefined : f.ativo}
+              aria-label={f.trancado ? `${f.label} (bloqueado)` : undefined}
+              style={f.trancado ? { color: "var(--av-muted)" } : undefined}
+            >
               {f.icone}
+              {f.trancado && (
+                <span className="absolute right-3 top-1.5 flex h-4 w-4 items-center justify-center rounded-full" style={{ background: "var(--av-surface)" }}>
+                  <Lock size={10} aria-hidden="true" />
+                </span>
+              )}
               <span className="whitespace-nowrap">{f.label}</span>
             </button>
           ))}
@@ -424,6 +457,11 @@ function Sala({
           <LogOut size={16} /> Sair
         </button>
       </footer>
+      {aviso && (
+        <div role="status" className="pointer-events-none absolute bottom-20 left-1/2 z-10 flex -translate-x-1/2 items-center gap-2 rounded-full bg-slate-900/90 px-4 py-2.5 text-sm text-white shadow-lg">
+          <Lock size={14} aria-hidden="true" /> {aviso}
+        </div>
+      )}
     </div>
   );
 }
@@ -442,7 +480,19 @@ function useRolagemNoFim(dep: unknown) {
   return { ref, aoRolar };
 }
 
-function PainelChat({ token, mensagens, fixado, onEnviada }: { token: string; mensagens: ChatMensagem[]; fixado: Fixado | null; onEnviada: (m: ChatMensagem) => void }) {
+function PainelChat({
+  token,
+  mensagens,
+  fixado,
+  onEnviada,
+  onClique,
+}: {
+  token: string;
+  mensagens: ChatMensagem[];
+  fixado: Fixado | null;
+  onEnviada: (m: ChatMensagem) => void;
+  onClique: () => void;
+}) {
   const [texto, setTexto] = useState("");
   const [aviso, setAviso] = useState<string | null>(null);
   const [enviando, setEnviando] = useState(false);
@@ -472,7 +522,7 @@ function PainelChat({ token, mensagens, fixado, onEnviada }: { token: string; me
           </span>
           <p className="text-sm">{fixado.texto}</p>
           {fixado.botaoUrl && (
-            <a href={fixado.botaoUrl} target="_blank" rel="noopener noreferrer" className="av-btn h-10 text-sm">
+            <a href={fixado.botaoUrl} target="_blank" rel="noopener noreferrer" className="av-btn h-10 text-sm" onClick={onClique}>
               {fixado.botaoTexto || "Saiba mais"}
             </a>
           )}

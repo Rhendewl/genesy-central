@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { carregarRoteiro, montarFeed } from "@/lib/aovivo/server";
+import { carregarRoteiro, montarFeed, notaNoLead } from "@/lib/aovivo/server";
 import { carregarPorToken, nomeCurto } from "@/lib/aovivo/publico";
 
 export const dynamic = "force-dynamic";
@@ -17,12 +17,14 @@ export async function GET(req: NextRequest, { params }: Params) {
   const { db, inscricao, sessao, estado, agoraMs } = ctx;
   if (estado !== "sala") return NextResponse.json({ estado, agora: new Date(agoraMs).toISOString() }, { headers: sem_cache });
 
-  // Presença: grava no máximo a cada 20 s por pessoa.
+  // Presença e até onde assistiu: grava no máximo a cada 20 s por pessoa.
   const agoraIso = new Date(agoraMs).toISOString();
+  const decorridoSeg = Math.max(0, Math.floor((agoraMs - Date.parse(sessao.inicio)) / 1000));
+  const assistiu = Math.max(inscricao.assistiu_ate_seg ?? 0, decorridoSeg);
   if (!inscricao.entrou_em) {
-    await db.from("aovivo_inscricoes").update({ entrou_em: agoraIso, ultimo_ping: agoraIso }).eq("id", inscricao.id).is("entrou_em", null);
+    await db.from("aovivo_inscricoes").update({ entrou_em: agoraIso, ultimo_ping: agoraIso, assistiu_ate_seg: assistiu }).eq("id", inscricao.id).is("entrou_em", null);
   } else if (!inscricao.ultimo_ping || agoraMs - Date.parse(inscricao.ultimo_ping) > 20_000) {
-    await db.from("aovivo_inscricoes").update({ ultimo_ping: agoraIso }).eq("id", inscricao.id);
+    await db.from("aovivo_inscricoes").update({ ultimo_ping: agoraIso, assistiu_ate_seg: assistiu }).eq("id", inscricao.id);
   }
 
   const desde = Number(req.nextUrl.searchParams.get("desde")) || null;
@@ -104,5 +106,6 @@ export async function POST(req: NextRequest, { params }: Params) {
     .select("id, created_at, autor_nome")
     .single();
   if (error) return NextResponse.json({ error: "Não foi possível enviar" }, { status: 500 });
+  if (tipo === "pergunta") await notaNoLead(db, ctx.evento.owner_id, inscricao.crm_lead_id, `Pergunta na transmissão “${ctx.evento.titulo}”:\n${texto}`);
   return NextResponse.json({ mensagem: { id: data.id, autor: data.autor_nome, selo: null, texto, em: data.created_at, minha: true } });
 }
