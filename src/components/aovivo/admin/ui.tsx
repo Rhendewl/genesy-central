@@ -112,7 +112,12 @@ export function PreviaVideo({
   useEffect(() => {
     setFalhou(false);
     const el = ref.current;
-    if (!el || !url || !ehHls || el.canPlayType("application/vnd.apple.mpegurl")) return;
+    if (!el || !url || !ehHls) return;
+    // Navegador que toca HLS sozinho (Safari, Chrome recente): basta o link.
+    if (el.canPlayType("application/vnd.apple.mpegurl")) {
+      el.src = url;
+      return;
+    }
     let destruir: (() => void) | null = null;
     let cancelado = false;
     void import("hls.js").then(({ default: Hls }) => {
