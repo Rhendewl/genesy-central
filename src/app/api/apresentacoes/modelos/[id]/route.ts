@@ -31,7 +31,12 @@ export async function PATCH(req: NextRequest, { params }: Ctx) {
     patch.nome = nome;
   }
   if (typeof body.social === "boolean") patch.social = body.social;
-  if ("edicoes" in body) patch.edicoes = normalizarEdicoes(body.edicoes, EDICOES_MODELO_PADRAO);
+  if ("edicoes" in body) {
+    // O modelo é a fonte das imagens: não guarda marcação de "própria".
+    const { proprias: _p, ...edicoes } = normalizarEdicoes(body.edicoes, EDICOES_MODELO_PADRAO);
+    void _p;
+    patch.edicoes = edicoes;
+  }
   if (!Object.keys(patch).length) return erro("Nada para salvar", 400);
   const { data, error } = await auth.db
     .from("apresentacoes_modelos")

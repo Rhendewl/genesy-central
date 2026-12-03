@@ -18,13 +18,19 @@ export interface EspiralOpcoes {
   blur: number;
 }
 
+/** Largura do card no palco (o CSS usa a mesma). */
+export const ESPIRAL_CARD = { largura: 150, altura: 188 };
+
 export const ESPIRAL_PADRAO: EspiralOpcoes = {
-  velocidade: 0.42,
-  raio: 220,
-  espacamento: 90,
+  velocidade: 0.38,
+  // Raio que separa os dois cards que trocam de ordem (a meio card do centro),
+  // mesmo com o giro do mouse: a troca de quem fica por cima nunca é vista.
+  raio: 215,
+  // Distância vertical entre cards = largura do card.
+  espacamento: ESPIRAL_CARD.largura,
   perspectiva: 1100,
   cardsPorVolta: 7,
-  escalaCentro: 1.2,
+  escalaCentro: 1.3,
   fade: 0.44,
   blur: 6,
 };
@@ -46,6 +52,8 @@ export interface PosicaoCard {
   opacidade: number;
   blur: number;
   z: number;
+  /** 1 no centro (mais perto da tela), 0 longe dele. */
+  foco: number;
 }
 
 /** Posição de cada card para um avanço (em cards) e um giro extra (graus). */
@@ -55,19 +63,23 @@ export function posicoesEspiral(total: number, avanco: number, giro: number, o: 
   const inicioFade = limitar(1 - o.fade, 0, 0.98);
   return Array.from({ length: total }, (_, i) => {
     const off = modulo(i - avanco + metade, total) - metade;
-    const borda = Math.min(Math.abs(off) / Math.max(metade, 1), 1);
-    const foco = 1 - Math.min(Math.abs(off) / Math.max(volta * 0.65, 1), 1);
+    const dist = Math.abs(off);
+    const borda = Math.min(dist / Math.max(metade, 1), 1);
+    // O card se aproxima da tela ao chegar no centro e se afasta ao sair, em curva suave.
+    const foco = Math.exp(-((off / 0.6) ** 2));
     const ang = ((off * (360 / volta) + giro) * Math.PI) / 180;
     const x = Math.sin(ang) * o.raio;
-    const zr = Math.cos(ang) * o.raio;
-    const prof = limitar(o.perspectiva / Math.max(o.perspectiva - zr, 1), 0.72, 1.45);
+    const frente = (Math.cos(ang) + 1) / 2;
     return {
       x,
       y: off * o.espacamento,
-      escala: (1 + (o.escalaCentro - 1) * foco) * prof,
+      escala: (1 + (o.escalaCentro - 1) * foco) * (0.84 + 0.16 * frente),
       opacidade: 1 - suave(inicioFade, 1, borda),
       blur: o.blur * suave(0.35, 1, borda),
-      z: Math.round(((zr / Math.max(o.raio, 1) + 1) / 2) * 1000) * 100 + i,
+      // Mais perto do centro = por cima. Só troca entre cards simétricos ao centro,
+      // que nesse momento estão separados (raio acima).
+      z: Math.round((metade - dist) * 1000) + 1,
+      foco,
     };
   });
 }
@@ -88,6 +100,7 @@ export function aplicarPosicoes(cards: HTMLElement[], pos: PosicaoCard[]) {
     card.style.opacity = p.opacidade.toFixed(3);
     card.style.filter = p.blur > 0.01 ? `blur(${p.blur.toFixed(2)}px)` : "none";
     card.style.zIndex = String(p.z);
+    card.style.setProperty("--foco", p.foco.toFixed(3));
   });
 }
 
@@ -105,8 +118,8 @@ export class Espiral {
     this.ultimo = tempo;
     this.vel += ((mover ? this.o.velocidade : 0) - this.vel) * (1 - Math.exp(-dt * 7));
     this.avanco += this.vel * dt;
-    // O mouse gira a hélice (até ±32°) com atraso suave.
-    this.giro += (mouseX * 18 - this.giro) * (1 - Math.exp(-dt * 5));
+    // O mouse gira a hélice (até ±12°) com atraso suave.
+    this.giro += (mouseX * 6.7 - this.giro) * (1 - Math.exp(-dt * 5));
     aplicarPosicoes(cards, posicoesEspiral(cards.length, this.avanco, this.giro, this.o));
   }
 

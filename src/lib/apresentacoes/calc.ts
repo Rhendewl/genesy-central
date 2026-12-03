@@ -254,7 +254,42 @@ export function normalizarEdicoes(raw: unknown, padrao: ApEdicoes = EDICOES_MODE
     const urls = lista.map(urlSegura).filter((u): u is string => !!u).slice(0, max);
     if (urls.length) midias[slot] = urls;
   }
-  return { textos, fotos, ocultos, revelar, midias };
+  const out: ApEdicoes = { textos, fotos, ocultos, revelar, midias };
+  if (Array.isArray(r.proprias)) {
+    out.proprias = r.proprias.filter((v): v is string => typeof v === "string" && /^(midia|foto):[a-z0-9-]{1,30}$/i.test(v)).slice(0, 80);
+  }
+  return out;
+}
+
+/**
+ * Imagens herdadas do modelo: cada espaço de imagem (capa, criativos, landing,
+ * posts) e cada foto de slide que a apresentação não definiu por conta própria
+ * segue o que está no modelo agora. Assim, imagem enviada no modelo aparece em
+ * todas as apresentações criadas a partir dele.
+ *
+ * Apresentações antigas (sem `proprias`): conta como própria a imagem que
+ * existe e é diferente da do modelo.
+ */
+export function herdarImagens(ap: ApEdicoes, modelo: ApEdicoes): ApEdicoes {
+  const igual = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+  const proprias = new Set(ap.proprias ?? []);
+  if (!ap.proprias) {
+    for (const [slot, v] of Object.entries(ap.midias)) if (!igual(v, modelo.midias[slot])) proprias.add(`midia:${slot}`);
+    for (const [id, f] of Object.entries(ap.fotos)) if (!igual(f, modelo.fotos[id])) proprias.add(`foto:${id}`);
+  }
+  const midias = { ...ap.midias };
+  for (const slot of Object.keys(MIDIA_MAX)) {
+    if (proprias.has(`midia:${slot}`)) continue;
+    if (modelo.midias[slot]?.length) midias[slot] = [...modelo.midias[slot]];
+    else delete midias[slot];
+  }
+  const fotos = { ...ap.fotos };
+  for (const id of Array.from(new Set([...Object.keys(ap.fotos), ...Object.keys(modelo.fotos)]))) {
+    if (proprias.has(`foto:${id}`)) continue;
+    if (modelo.fotos[id]) fotos[id] = { ...modelo.fotos[id] };
+    else delete fotos[id];
+  }
+  return { ...ap, midias, fotos, proprias: Array.from(proprias) };
 }
 
 // ── Investimento ────────────────────────────────────────────────────────────

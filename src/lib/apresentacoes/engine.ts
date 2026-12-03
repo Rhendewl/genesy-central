@@ -124,6 +124,17 @@ export class ApEngine {
     this.go(k >= 0 ? k : Math.min(this.idx, ord.length - 1), true);
   }
 
+  /**
+   * Imagem definida nesta apresentação: deixa de seguir o modelo de origem.
+   * No modelo não marca nada (ele é a fonte).
+   */
+  private propria(chave: string) {
+    if (this.o.modo !== "apresentacao") return;
+    const lista = new Set(this.o.edicoes.proprias ?? []);
+    lista.add(chave);
+    this.o.edicoes.proprias = Array.from(lista);
+  }
+
   /** Troca as imagens de alguns espaços (ex.: fotos vindas do Instagram). */
   setMidias(parcial: Record<string, string[]>) {
     for (const [slot, urls] of Object.entries(parcial)) {
@@ -131,6 +142,7 @@ export class ApEngine {
       if (!max) continue;
       if (urls.length) this.o.edicoes.midias[slot] = urls.slice(0, max);
       else delete this.o.edicoes.midias[slot];
+      this.propria(`midia:${slot}`);
     }
     this.applyMidias();
     this.syncStool();
@@ -503,6 +515,7 @@ export class ApEngine {
           const src = await this.enviar(f, 2200);
           await precarregar(src);
           this.o.edicoes.fotos[id] = { ...this.fotoTemp[id], src };
+          this.propria(`foto:${id}`);
           delete this.fotoTemp[id];
           this.applyFoto(id);
           this.toast("Foto salva");
@@ -511,7 +524,9 @@ export class ApEngine {
           const indice = alvo.indice;
           const max = MIDIA_MAX[slot] ?? 1;
           const lista = arquivos.slice(0, indice === undefined ? max : 1);
-          lista.forEach((f) => locais.push(URL.createObjectURL(f)));
+          // Landing: a prévia já sai cortada (sem faixas laterais), igual ao que sobe.
+          const prontos = slot === "landing" ? await Promise.all(lista.map((f) => this.preparar(f, 0))) : null;
+          (prontos ?? lista).forEach((f) => locais.push(URL.createObjectURL(f)));
           const base = [...(this.o.edicoes.midias[slot] ?? [])];
           // Sem posição definida, as novas entram depois das que já existem (até o máximo).
           const montar = (novas: string[]) => {
@@ -525,9 +540,10 @@ export class ApEngine {
           this.applyMidias();
           this.syncStool();
           this.toast(lista.length > 1 ? `Enviando ${lista.length} imagens…` : "Enviando imagem…");
-          const urls = await Promise.all(lista.map((f) => this.enviar(f, slot === "landing" ? 0 : 1800)));
+          const urls = await Promise.all(lista.map((f, i) => (prontos ? this.subir(prontos[i], f.name) : this.enviar(f, 1800))));
           await Promise.all(urls.map((u) => precarregar(u)));
           this.o.edicoes.midias[slot] = montar(urls);
+          this.propria(`midia:${slot}`);
           delete this.previas[slot];
           this.applyMidias();
           this.toast(urls.length > 1 ? "Imagens salvas" : "Imagem salva");
@@ -552,7 +568,10 @@ export class ApEngine {
         foto[k] = Number(input.value);
         this.applyFoto(this.current().id);
       });
-      on(input, "change", () => this.o.onChange("edicoes"));
+      on(input, "change", () => {
+        this.propria(`foto:${this.current().id}`);
+        this.o.onChange("edicoes");
+      });
     };
     phRange("fade", this.el.phFade);
     phRange("pos", this.el.phPos);
@@ -685,6 +704,22 @@ export class ApEngine {
         const slot = SLIDES.find((x) => x.id === id)?.midia;
         if (!slot) break;
         delete this.o.edicoes.midias[slot];
+        this.propria(`midia:${slot}`);
+        this.applyMidias();
+        this.syncStool();
+        this.o.onChange("edicoes");
+        break;
+      }
+      case "md-rm": {
+        // Remove só uma imagem (criativos, um a um).
+        const slot = SLIDES.find((x) => x.id === id)?.midia;
+        const i = Number(b.dataset.i);
+        const lista = slot ? [...(this.o.edicoes.midias[slot] ?? [])] : [];
+        if (!slot || !Number.isInteger(i) || i < 0 || i >= lista.length) break;
+        lista.splice(i, 1);
+        if (lista.length) this.o.edicoes.midias[slot] = lista;
+        else delete this.o.edicoes.midias[slot];
+        this.propria(`midia:${slot}`);
         this.applyMidias();
         this.syncStool();
         this.o.onChange("edicoes");
@@ -694,6 +729,7 @@ export class ApEngine {
         const foto = this.o.edicoes.fotos[id];
         if (foto && v) {
           foto.lado = v as ApFoto["lado"];
+          this.propria(`foto:${id}`);
           this.applyFoto(id);
           this.syncStool();
           this.o.onChange("edicoes");
@@ -702,6 +738,7 @@ export class ApEngine {
       }
       case "ph-del":
         delete this.o.edicoes.fotos[id];
+        this.propria(`foto:${id}`);
         this.applyFoto(id);
         this.syncStool();
         this.o.onChange("edicoes");
@@ -890,15 +927,23 @@ export class ApEngine {
     });
   }
 
-  private async enviar(f: File, max: number) {
-    // JPG/WebP leves sobem como estão; o resto é reduzido no navegador antes.
-    const leve = /^image\/(jpeg|webp)$/.test(f.type) && f.size < 450_000;
-    const blob = leve ? f : max ? await shrink(f, max, 0.86) : await shrinkLargura(f, 1400, 0.85);
+  /** Reduz no navegador (max 0 = landing: pela largura, cortando faixas laterais lisas). */
+  private async preparar(f: File, max: number): Promise<Blob> {
+    // JPG/WebP leves sobem como estão.
+    const leve = max > 0 && /^image\/(jpeg|webp)$/.test(f.type) && f.size < 450_000;
+    return leve ? f : max ? shrink(f, max, 0.86) : shrinkLargura(f, 1400, 0.85);
+  }
+
+  private async subir(blob: Blob, nomeOriginal: string) {
     const ext = blob.type === "image/webp" ? ".webp" : blob.type === "image/png" ? ".png" : ".jpg";
-    const src = await this.o.onUpload(blob, f.name.replace(/\.[a-z0-9]+$/i, "") + ext);
+    const src = await this.o.onUpload(blob, nomeOriginal.replace(/\.[a-z0-9]+$/i, "") + ext);
     const safe = urlSegura(src);
     if (!safe) throw new Error("Endereço de imagem inválido");
     return safe;
+  }
+
+  private async enviar(f: File, max: number) {
+    return this.subir(await this.preparar(f, max), f.name);
   }
 
   private girarCapa() {
@@ -1078,9 +1123,16 @@ export class ApEngine {
     this.el.mdCtl.hidden = !slot;
     if (slot) {
       const n = this.o.edicoes.midias[slot]?.length ?? 0;
+      const lista = this.o.edicoes.midias[slot] ?? [];
       this.el.mdBtns.innerHTML =
         slot === "landing"
           ? `<button class="btn-g" data-act="md-up" data-i="0">Página no computador</button><button class="btn-g" data-act="md-up" data-i="1">Página no celular</button>`
+          : slot === "criativos"
+          ? Array.from({ length: MIDIA_MAX.criativos }, (_, i) =>
+              i < lista.length
+                ? `<span class="md-um"><button class="btn-g" data-act="md-up" data-i="${i}">Trocar criativo ${i + 1}</button><button class="btn-g md-x" data-act="md-rm" data-i="${i}" title="Remover criativo ${i + 1}" aria-label="Remover criativo ${i + 1}">×</button></span>`
+                : `<button class="btn-g" data-act="md-up" data-i="${lista.length}"${i > lista.length ? " disabled" : ""}>Enviar criativo ${i + 1}</button>`,
+            ).join("")
           : `<button class="btn-g" data-act="md-up">${slot === "criativos" ? "Adicionar criativos" : slot === "capa" ? "Adicionar fotos do cliente" : "Adicionar posts"} (${n} de ${MIDIA_MAX[slot]})</button>`;
       (this.el.mdCtl.querySelector('[data-act="md-del"]') as HTMLElement).hidden = n === 0;
     }
@@ -1338,14 +1390,59 @@ async function shrink(file: File, max: number, quality: number): Promise<Blob> {
   return new Promise((resolve) => c.toBlob((b) => resolve(b ?? file), "image/jpeg", quality));
 }
 
-/** Reduz pela largura (para imagens compridas, como a landing page inteira). */
+/**
+ * Faixas laterais de cor única (ex.: print de celular com fundo preto dos lados).
+ * Devolve quantos px cortar à esquerda e à direita, na escala da imagem.
+ */
+export function bordasLaterais(px: Uint8ClampedArray, w: number, h: number, tol = 18): { esq: number; dir: number } {
+  const cor = (x: number, y: number) => {
+    const i = (y * w + x) * 4;
+    return [px[i], px[i + 1], px[i + 2]];
+  };
+  const uniforme = (x: number, ref: number[]) => {
+    for (let y = 0; y < h; y += 2) {
+      const c = cor(x, y);
+      if (Math.abs(c[0] - ref[0]) > tol || Math.abs(c[1] - ref[1]) > tol || Math.abs(c[2] - ref[2]) > tol) return false;
+    }
+    return true;
+  };
+  let esq = 0;
+  const refE = cor(0, 0);
+  while (esq < w / 3 && uniforme(esq, refE)) esq++;
+  let dir = 0;
+  const refD = cor(w - 1, 0);
+  while (dir < w / 3 && uniforme(w - 1 - dir, refD)) dir++;
+  // Menos de 2% de cada lado não vale cortar (é só a borda da página).
+  return { esq: esq > w * 0.02 ? esq : 0, dir: dir > w * 0.02 ? dir : 0 };
+}
+
+/** Reduz pela largura (para imagens compridas, como a landing page inteira) e corta faixas laterais lisas. */
 async function shrinkLargura(file: File, largura: number, quality: number): Promise<Blob> {
   if (!/^image\/(jpeg|png|webp)$/.test(file.type)) return file;
   const bmp = await createImageBitmap(file);
-  const s = Math.min(1, largura / bmp.width, 16000 / bmp.height);
+  // Analisa numa cópia pequena para achar as faixas laterais.
+  let esq = 0;
+  let dir = 0;
+  try {
+    const aw = Math.min(360, bmp.width);
+    const ah = Math.max(1, Math.round((bmp.height * aw) / bmp.width));
+    const a = document.createElement("canvas");
+    a.width = aw;
+    a.height = ah;
+    const ax = a.getContext("2d", { willReadFrequently: true }) as CanvasRenderingContext2D;
+    ax.drawImage(bmp, 0, 0, aw, ah);
+    const b = bordasLaterais(ax.getImageData(0, 0, aw, ah).data, aw, ah);
+    const k = bmp.width / aw;
+    esq = Math.floor(b.esq * k) + (b.esq ? 2 : 0);
+    dir = Math.floor(b.dir * k) + (b.dir ? 2 : 0);
+  } catch {
+    esq = dir = 0;
+  }
+  const sw = Math.max(1, bmp.width - esq - dir);
+  const s = Math.min(1, largura / sw, 16000 / bmp.height);
   const c = document.createElement("canvas");
-  c.width = Math.round(bmp.width * s);
+  c.width = Math.round(sw * s);
   c.height = Math.round(bmp.height * s);
-  (c.getContext("2d") as CanvasRenderingContext2D).drawImage(bmp, 0, 0, c.width, c.height);
+  (c.getContext("2d") as CanvasRenderingContext2D).drawImage(bmp, esq, 0, sw, bmp.height, 0, 0, c.width, c.height);
   return new Promise((resolve) => c.toBlob((b) => resolve(b ?? file), "image/jpeg", quality));
 }

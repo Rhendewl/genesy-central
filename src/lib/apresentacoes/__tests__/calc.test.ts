@@ -7,6 +7,7 @@ import {
   normalizarDados,
   normalizarDiag,
   normalizarEdicoes,
+  herdarImagens,
   preencher,
   proximaSegunda,
   PREMISSAS_PADRAO,
@@ -165,5 +166,29 @@ describe("comissão na oferta", () => {
   });
   it("a oferta original guarda a comissão", () => {
     expect(normalizarDados({ ofertaOriginal: { mensal: 3000, comissao: 3 } }).ofertaOriginal?.comissao).toBe(3);
+  });
+});
+
+describe("imagens herdadas do modelo", () => {
+  const modelo = normalizarEdicoes({ midias: { criativos: ["https://m/1.jpg", "https://m/2.jpg"], landing: ["https://m/lp.jpg"] }, fotos: { quem: { src: "https://m/f.jpg", lado: "l" } } });
+  it("o que a apresentação não definiu vem do modelo", () => {
+    const ap = normalizarEdicoes({ midias: { capa: ["https://ig/1.jpg"] }, proprias: ["midia:capa"] });
+    const r = herdarImagens(ap, modelo);
+    expect(r.midias.criativos).toEqual(["https://m/1.jpg", "https://m/2.jpg"]);
+    expect(r.midias.capa).toEqual(["https://ig/1.jpg"]);
+    expect(r.fotos.quem?.src).toBe("https://m/f.jpg");
+  });
+  it("imagem própria e remoção própria não são sobrescritas", () => {
+    const ap = normalizarEdicoes({ midias: { criativos: ["https://ap/x.jpg"] }, proprias: ["midia:criativos", "midia:landing"] });
+    const r = herdarImagens(ap, modelo);
+    expect(r.midias.criativos).toEqual(["https://ap/x.jpg"]);
+    expect(r.midias.landing).toBeUndefined();
+  });
+  it("apresentação antiga: cópia igual à do modelo segue o modelo; diferente é própria", () => {
+    const ap = normalizarEdicoes({ midias: { criativos: ["https://m/1.jpg", "https://m/2.jpg"], landing: ["https://ap/lp.jpg"] } });
+    const novoModelo = { ...modelo, midias: { ...modelo.midias, criativos: ["https://m/novo.jpg"] } };
+    const r = herdarImagens(ap, novoModelo);
+    expect(r.midias.landing).toEqual(["https://ap/lp.jpg"]);
+    expect(r.proprias).toContain("midia:landing");
   });
 });
