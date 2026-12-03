@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { motion } from "framer-motion";
 import { Check, Loader2 } from "lucide-react";
+import { Switch } from "@/components/ui/Switch";
 import { corDoNome, iniciais } from "./api";
 
 /** Cartão do módulo, com título e descrição curta. */
@@ -166,32 +167,15 @@ export function PreviaVideo({
   );
 }
 
-/** Interruptor com rótulo e descrição, linha inteira clicável. */
+/** Interruptor com rótulo e descrição (usa o interruptor padrão da plataforma). */
 export function LinhaOpcao({ titulo, descricao, ligado, onChange, desativado }: { titulo: string; descricao?: string; ligado: boolean; onChange: (v: boolean) => void; desativado?: boolean }) {
   return (
-    <button
-      type="button"
-      role="switch"
-      aria-checked={ligado}
-      disabled={desativado}
-      onClick={() => onChange(!ligado)}
-      className="flex w-full items-center justify-between gap-4 rounded-xl px-3 py-2.5 text-left transition hover:bg-[var(--hover)] disabled:opacity-50"
-    >
-      <span className="min-w-0">
+    <div className={`flex w-full items-center justify-between gap-4 rounded-xl px-3 py-2.5 transition hover:bg-[var(--hover)] ${desativado ? "pointer-events-none opacity-50" : ""}`}>
+      <button type="button" onClick={() => onChange(!ligado)} className="min-w-0 flex-1 text-left">
         <span className="block text-sm text-[var(--text-title)]">{titulo}</span>
         {descricao && <span className="block text-[11px] leading-4 text-[var(--muted-foreground)]">{descricao}</span>}
-      </span>
-      <span
-        aria-hidden="true"
-        className="relative h-6 w-11 shrink-0 rounded-full border transition-colors duration-200"
-        style={{ background: ligado ? "#10b981" : "rgba(127,127,127,.18)", borderColor: ligado ? "#10b981" : "var(--border)" }}
-      >
-        <motion.span
-          className="absolute top-[2px] h-[18px] w-[18px] rounded-full bg-white shadow"
-          animate={{ left: ligado ? 22 : 2 }}
-          transition={{ type: "spring", stiffness: 600, damping: 35 }}
-        />
-      </span>
-    </button>
+      </button>
+      <Switch checked={ligado} onChange={onChange} label={titulo} />
+    </div>
   );
 }

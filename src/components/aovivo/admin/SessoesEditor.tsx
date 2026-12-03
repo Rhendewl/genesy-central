@@ -14,6 +14,10 @@ const MINUTOS = Array.from({ length: 12 }, (_, i) => String(i * 5).padStart(2, "
 const DURACOES = Array.from({ length: 17 }, (_, i) => 10 + i * 5); // 10 min a 1h30
 const SEMANA = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
 
+function primeiraMaiuscula(t: string) {
+  return t.charAt(0).toUpperCase() + t.slice(1);
+}
+
 function rotuloDuracao(min: number) {
   const h = Math.floor(min / 60);
   const m = min % 60;
@@ -147,7 +151,7 @@ excluir: (id: string) => Promise<void>;
         <button type="button" disabled={passada} onClick={() => setAberto(aberto === s.id ? null : s.id)} className="flex min-w-0 flex-1 items-center gap-3 text-left">
           <Clock size={15} className="shrink-0 text-[var(--muted-foreground)]" />
           <span className="min-w-0">
-            <span className="block text-sm font-medium capitalize text-[var(--text-title)]">{rotuloSessao(s.inicio, agora)}</span>
+            <span className="block text-sm font-medium text-[var(--text-title)]">{primeiraMaiuscula(rotuloSessao(s.inicio, agora))}</span>
             <span className="block text-xs tabular-nums text-[var(--muted-foreground)]">
               {ini.hora} → {fim.hora} · {duracaoTexto(Date.parse(s.fim) - Date.parse(s.inicio))}
             </span>
