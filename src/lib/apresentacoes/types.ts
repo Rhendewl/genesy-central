@@ -113,6 +113,11 @@ export interface ApEdicoes {
   revelar: string[];
   /** Imagens enviadas para os espaços dos slides (criativos, landing, social). */
   midias: Record<string, string[]>;
+  /**
+   * Imagens definidas na própria apresentação ("midia:<espaço>", "foto:<slide>").
+   * As outras seguem o modelo de origem. Ausente = apresentação antiga.
+   */
+  proprias?: string[];
 }
 
 export interface Apresentacao {

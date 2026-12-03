@@ -83,6 +83,20 @@ describe("espiral da capa", () => {
     expect(fotosEspiral(["a", "b", "c"])).toEqual(["a", "b", "c", "a", "b", "c", "a"]);
     expect(fotosEspiral([])).toEqual([]);
   });
+  it("cards que trocam de ordem não se sobrepõem, mesmo com o giro do mouse", () => {
+    for (const giro of [-12, 0, 12]) {
+      // Dois cards a meio passo do centro, um de cada lado: o momento da troca.
+      const pos = posicoesEspiral(7, 3.5, giro);
+      const [a, b] = [pos[3], pos[4]];
+      expect(a.z).toBe(b.z);
+      const largura = 150 * Math.max(a.escala, b.escala);
+      expect(Math.abs(a.x - b.x)).toBeGreaterThan(largura);
+    }
+  });
+  it("distância vertical entre cards = largura do card", () => {
+    const pos = posicoesEspiral(7, 0, 0);
+    expect(Math.abs(pos[1].y - pos[0].y)).toBe(150);
+  });
   it("o card do centro fica nítido e na frente; as pontas esmaecem", () => {
     const pos = posicoesEspiral(7, 3, 0);
     expect(pos[3].y).toBe(0);

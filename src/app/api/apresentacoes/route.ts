@@ -50,7 +50,8 @@ export async function POST(req: NextRequest) {
     // Fotos buscadas no Instagram na ficha entram por cima das do modelo.
     const base = modelo?.edicoes ?? EDICOES_MODELO_PADRAO;
     const extras = normalizarEdicoes({ midias: body.midias }, EDICOES_MODELO_PADRAO).midias;
-    const edicoes = { ...base, midias: { ...base.midias, ...extras } };
+    // As imagens do modelo continuam vindo do modelo (herança); só as do Instagram são da apresentação.
+    const edicoes = { ...base, midias: { ...base.midias, ...extras }, proprias: Object.keys(extras).map((slot) => `midia:${slot}`) };
     row = { owner_id: ownerId, created_by: userId, cliente: dados.cliente, dados, diag: DIAG_VAZIO, edicoes };
   }
 
