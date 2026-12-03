@@ -10,9 +10,10 @@ const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
 /** Variações do mesmo celular (com e sem o nono dígito). */
 function variacoes(tel: string): string[] {
-  if (tel.length === 13) return [tel, tel.slice(0, 4) + tel.slice(5)];
-  if (tel.length === 12) return [tel, `${tel.slice(0, 4)}9${tel.slice(4)}`];
-  return [tel];
+  const com9 = tel.length === 12 ? `${tel.slice(0, 4)}9${tel.slice(4)}` : tel;
+  const sem9 = tel.length === 13 ? tel.slice(0, 4) + tel.slice(5) : tel;
+  // Inscrições antigas podem estar gravadas sem o 55 na frente.
+  return Array.from(new Set([com9, sem9, com9.slice(2), sem9.slice(2)]));
 }
 
 /**
