@@ -43,6 +43,8 @@ export interface ApDiag {
   /** Investe em tráfego pago hoje? Com "nao", as perguntas de anúncio ficam de fora. */
   trafego: Faixa<"sim" | "nao">;
   investimento: number | null;
+  /** Sem tráfego pago hoje: verba que pretendem colocar em anúncios por mês. */
+  investimentoPrevisto: number | null;
   leads: number | null;
   /** De cada 10 leads, quantos têm perfil de compra (0 a 10). */
   qualificados: number | null;
@@ -81,6 +83,10 @@ export interface ApPremissas {
   visitaReferencia: number;
   /** Sem vendas informadas: % das visitas que viram venda. */
   fechamentoReferencia: number;
+  /** Custo por lead esperado com anúncio da Genesy (R$), para estimar leads novos. */
+  cplReferencia: number;
+  /** Meses até a operação ficar ajustada (os ganhos valem a partir daí). */
+  mesesAjuste: number;
 }
 
 export interface ApEdicaoTexto {
@@ -165,6 +171,16 @@ export interface ApResultado {
   vgvPotencial: number | null;
   perdaMes: number | null;
   vendasExtras: number | null;
+  /** Vendas por mês hoje e com a operação ajustada (podem ser frações: 0,5 = 1 a cada 2 meses). */
+  vendasHoje: number | null;
+  vendasPossiveis: number | null;
+  /** Verba de anúncio por mês que não vira venda (sem perfil, ou toda a verba quando não há venda). */
+  verbaDesperdicada: number | null;
+  /** Leads novos por mês com o anúncio (quando hoje não há tráfego e há verba prevista). */
+  leadsNovos: number | null;
+  /** Taxas usadas: % dos leads que visitam e % das visitas que viram venda. */
+  taxas: { visitaHoje: number; visitaAjustada: number; fechamentoHoje: number; fechamentoAjustado: number } | null;
+  mesesAjuste: number;
   multiplicador: number;
 }
 

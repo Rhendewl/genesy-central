@@ -379,6 +379,7 @@ export const SLIDES: SlideDef[] = [
           <div class="q" data-se="trafego=sim"><label>Quantos leads chegam por mês?</label><input class="fi" data-d="leads" data-kind="int" inputmode="numeric" placeholder="0"></div>
           <div class="q" data-se="trafego=sim"><label>De cada 10 leads, quantos têm perfil para comprar?</label><div class="rng"><input type="range" min="0" max="10" step="1" value="5" data-d="qualificados"><b><span data-v="qual">—</span><small> de 10</small></b></div></div>
           <div class="q" data-se="trafego=nao"><label>Quantos leads chegam por mês, de qualquer origem?</label><input class="fi" data-d="leads" data-kind="int" inputmode="numeric" placeholder="0"></div>
+          <div class="q" data-se="trafego=nao"><label>Quanto pretendem investir em anúncios por mês?</label><div class="money"><input class="fi" data-d="investimentoPrevisto" data-kind="money" inputmode="numeric" placeholder="0"></div></div>
         </div>
         <div class="ro" data-se="trafego=nao">
           <div class="g warn" data-a style="--d:3"><small>Hoje</small><b>Sem tráfego pago</b><em>Os leads dependem de indicação e portais, sem controle de volume nem de perfil.</em></div>
@@ -454,14 +455,14 @@ export const SLIDES: SlideDef[] = [
       ${E("cus.t", "Hoje, cerca de {perda} em vendas ficam na mesa por mês.", "h2", 1)}
       <div class="costw">
         <div class="blist">
-          <div class="g" data-a style="--d:2"><small>Em 12 meses</small><b data-v="perda-ano">—</b></div>
-          <div class="g" data-a style="--d:3"><small data-v="vendas-extras-rot">Vendas a mais com a operação ajustada</small><b data-v="vendas-extras">—</b></div>
-          <div class="g" data-a style="--d:4"><small>Verba que hoje vai para leads sem perfil</small><b data-v="semperfil2">—</b></div>
-          ${E("cus.n", "Estimativa feita com os números informados nesta reunião.", "note", 5)}
+          <div class="g" data-a style="--d:2"><small>Vendas hoje</small><b data-v="ritmo-hoje">—</b><em data-v="ritmo-hoje-vgv"></em></div>
+          <div class="g" data-a style="--d:3"><small data-v="ritmo-ajust-rot">Com a operação ajustada</small><b data-v="ritmo-ajust">—</b><em data-v="ritmo-ajust-vgv"></em></div>
+          <div class="g" data-a style="--d:4"><small data-v="verba-rot">Verba de anúncio que não vira venda</small><b data-v="verba-perdida">—</b><em data-v="verba-sub"></em></div>
+          ${E("cus.n", "Estimativa com os números desta reunião. A operação leva cerca de {ajuste} para ficar ajustada; o ganho vale a partir daí.", "note", 5)}
         </div>
         <div class="p3"><div class="cubes" data-v="cubes">
           <div class="cw"><div class="lb"><small>Hoje</small><b data-v="vgv-atual">—</b></div><div class="cub dim" data-v="cub-a"><i class="fr"></i><i class="rt"></i><i class="tp"></i></div><div class="nm">VGV por mês hoje</div></div>
-          <div class="cw"><div class="lb"><small>Com a operação ajustada</small><b data-v="vgv-pot">—</b></div><div class="cub" data-v="cub-b"><i class="fr"></i><i class="rt"></i><i class="tp"></i></div><div class="nm">VGV por mês possível</div></div>
+          <div class="cw"><div class="lb"><small>Com a operação ajustada</small><b data-v="vgv-pot">—</b></div><div class="cub" data-v="cub-b"><i class="fr"></i><i class="rt"></i><i class="tp"></i></div><div class="nm" data-v="vgv-pot-rot">VGV por mês possível</div></div>
         </div></div>
       </div>
     </div>`,

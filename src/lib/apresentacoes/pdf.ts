@@ -10,6 +10,7 @@ import {
   dataPorExtenso,
   diagnosticar,
   fmtNum,
+  ritmoVendas,
   PILAR_NOME,
   preencher,
   STATUS_ROTULO,
@@ -240,19 +241,35 @@ export function montarPdf(JsPdf: typeof JsPDF, e: PdfEntrada, a: Awaited<ReturnT
   const cw3 = (CW - 8) / 3;
   const numeros: [string, string, RGB][] = [
     ["Vendas na mesa por mês", r.perdaMes === null ? "—" : brl(r.perdaMes), COR.crit],
-    ["Em 12 meses", r.perdaMes === null ? "—" : brl(r.perdaMes * 12), INK],
+    [
+      `A partir do ${r.mesesAjuste + 1}º mês, ajustada`,
+      r.vendasPossiveis === null ? "—" : ritmoVendas(r.vendasPossiveis).replace(/^./, (c) => c.toUpperCase()),
+      INK,
+    ],
     e.diag.trafego === "nao"
-      ? ["Tráfego pago", "Não investe hoje", COR.crit]
-      : ["Verba em leads sem perfil", r.verbaSemPerfil === null ? "—" : `${brl(r.verbaSemPerfil)}/mês`, INK],
+      ? ["Tráfego pago", r.leadsNovos ? `+${fmtNum(r.leadsNovos, 0)} leads/mês` : "Não investe hoje", r.leadsNovos ? INK : COR.crit]
+      : [
+          e.diag.vendas === 0 ? "Verba de anúncio sem venda" : "Verba em leads sem perfil",
+          r.verbaDesperdicada === null ? "—" : `${brl(r.verbaDesperdicada)}/mês`,
+          COR.crit,
+        ],
   ];
   numeros.forEach(([l, v, c], i) => {
     const x = M + i * (cw3 + 4);
     card(x, y, cw3, 26);
     texto(l, x + 5, y + 5, 8, STEEL, "normal", cw3 - 10);
-    texto(v, x + 5, y + 12.5, 15, c, "normal", cw3 - 8, 1);
+    texto(v, x + 5, y + 12.5, v.length > 16 ? 10.5 : 15, c, "normal", cw3 - 8, 1.1);
   });
   y += 32;
-  texto("Estimativa feita com os números informados na reunião.", M, y, 7.5, STEEL);
+  texto(
+    `Estimativa feita com os números informados na reunião. A operação leva cerca de ${r.mesesAjuste} meses para ficar ajustada; o ganho vale a partir daí.`,
+    M,
+    y,
+    7.5,
+    STEEL,
+    "normal",
+    CW,
+  );
 
   // ── Página 2: onde a venda escapa ───────────────────────────────────────
   y = novaPagina("Onde a venda escapa");

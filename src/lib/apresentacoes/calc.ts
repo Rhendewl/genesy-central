@@ -47,6 +47,7 @@ export const DADOS_VAZIOS: ApDados = {
 export const DIAG_VAZIO: ApDiag = {
   trafego: null,
   investimento: null,
+  investimentoPrevisto: null,
   leads: null,
   qualificados: null,
   criativosNovos: null,
@@ -79,6 +80,8 @@ export const PREMISSAS_PADRAO: ApPremissas = {
   teto: 200,
   visitaReferencia: 5,
   fechamentoReferencia: 8,
+  cplReferencia: 40,
+  mesesAjuste: 3,
 };
 
 export const PREMISSAS_ROTULOS: Record<keyof ApPremissas, string> = {
@@ -96,8 +99,10 @@ export const PREMISSAS_ROTULOS: Record<keyof ApPremissas, string> = {
   criativosParados: "Ganho com criativos novos todo mês (%)",
   semPublico: "Ganho com anúncio por público (%)",
   teto: "Teto do multiplicador de vendas (%)",
-  visitaReferencia: "Sem vendas hoje: leads que visitam, se não informado (%)",
-  fechamentoReferencia: "Sem vendas hoje: visitas que viram venda (%)",
+  visitaReferencia: "Leads que visitam numa operação ajustada (% mínimo)",
+  fechamentoReferencia: "Visitas que viram venda numa operação ajustada (% mínimo)",
+  cplReferencia: "Custo por lead esperado com anúncio da Genesy (R$)",
+  mesesAjuste: "Meses até a operação ficar ajustada",
 };
 
 export const REVELAR_PADRAO = ["virada", "servicos", "problemas", "inclui"];
@@ -181,6 +186,7 @@ export function normalizarDiag(raw: unknown): ApDiag {
   return {
     trafego,
     investimento: inv,
+    investimentoPrevisto: num(r.investimentoPrevisto, 0, 100_000_000),
     leads: num(r.leads, 0, 10_000_000),
     qualificados: q === null ? null : Math.round(q),
     criativosNovos: pick(r.criativosNovos, ["0-2", "3-5", "6+"] as const),
@@ -201,7 +207,7 @@ export function normalizarPremissas(raw: unknown): ApPremissas {
   const r = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
   const out = { ...PREMISSAS_PADRAO };
   (Object.keys(PREMISSAS_PADRAO) as (keyof ApPremissas)[]).forEach((key) => {
-    const v = num(r[key], 0, key === "teto" ? 1000 : 300);
+    const v = num(r[key], 0, key === "teto" ? 1000 : key === "cplReferencia" ? 5000 : key === "mesesAjuste" ? 12 : 300);
     if (v !== null) out[key] = v;
   });
   if (out.teto < 100) out.teto = 100;
@@ -343,7 +349,21 @@ export function diagEfetivo(d: ApDiag): ApDiag {
     e.criativosPublico = null;
   }
   if (e.landing !== "sim") e.landingMede = null;
+  if (e.trafego !== "nao") e.investimentoPrevisto = null;
   return e;
+}
+
+/**
+ * Vendas por mês em linguagem de reunião: "2,5 vendas por mês", "1 venda por mês",
+ * "cerca de 2 vendas por trimestre", "1 venda a cada 3 meses".
+ */
+export function ritmoVendas(porMes: number | null): string {
+  if (porMes === null || !Number.isFinite(porMes) || porMes <= 0.001) return "nenhuma venda";
+  if (porMes >= 1.05) return `${fmtNum(porMes, porMes < 10 ? 1 : 0)} vendas por mês`;
+  if (porMes >= 0.95) return "1 venda por mês";
+  if (porMes >= 0.6) return `cerca de ${Math.round(porMes * 3)} vendas por trimestre`;
+  const cada = Math.max(2, Math.round(1 / porMes));
+  return cada > 36 ? "menos de 1 venda a cada 3 anos" : `1 venda a cada ${cada} meses`;
 }
 
 export function diagnosticar(bruto: ApDiag, p: ApPremissas = PREMISSAS_PADRAO): ApResultado {
@@ -484,23 +504,41 @@ export function diagnosticar(bruto: ApDiag, p: ApPremissas = PREMISSAS_PADRAO): 
   if (d.criativosPublico === "nao") mult *= 1 + p.semPublico / 100;
   mult = Math.min(mult, Math.max(1, p.teto / 100));
 
-  // Vendas de hoje e vendas possíveis. Sem vendas informadas (ou zero), estima as
-  // vendas que os leads de hoje deveriam gerar pelas premissas de referência.
+  // Funil de vendas: leads × % que visita × % das visitas que vira venda.
+  // Hoje: as taxas do cliente (visitas informadas; fechamento tirado das vendas
+  // informadas, ou o de referência). Com a operação ajustada: a % de visitas sobe
+  // pelo multiplicador e nunca fica abaixo da referência (é o que o comercial
+  // ajustado entrega); o fechamento fica no maior entre o do cliente e o de
+  // referência; e, sem tráfego hoje, entram os leads que a verba prevista traz.
   const ticket = d.ticket !== null && d.ticket > 0 ? d.ticket : null;
+  const leadsNovos =
+    d.trafego === "nao" && d.investimentoPrevisto && d.investimentoPrevisto > 0 && p.cplReferencia > 0 ? d.investimentoPrevisto / p.cplReferencia : null;
   let vendasHoje: number | null = null;
   let vendasPossiveis: number | null = null;
-  if (ticket && d.vendas !== null && d.vendas > 0) {
+  let taxas: ApResultado["taxas"] = null;
+  if (leads || leadsNovos) {
+    const l = leads ?? 0;
+    const visitaHoje = (d.visitas ?? p.visitaReferencia) / 100;
+    const fechRef = p.fechamentoReferencia / 100;
+    const visitasMes = l * visitaHoje;
+    const fechamentoHoje = d.vendas !== null && d.vendas > 0 && visitasMes > 0 ? Math.min(1, d.vendas / visitasMes) : fechRef;
+    vendasHoje = d.vendas !== null ? d.vendas : visitasMes * fechamentoHoje;
+    const visitaAjustada = Math.min(0.3, Math.max(visitaHoje * mult, p.visitaReferencia / 100));
+    const fechamentoAjustado = Math.max(fechamentoHoje, fechRef);
+    const funil = (l + (leadsNovos ?? 0)) * visitaAjustada * fechamentoAjustado;
+    // Nunca abaixo do que já vende hoje com os ganhos de processo aplicados.
+    vendasPossiveis = Math.max(funil, vendasHoje * mult, vendasHoje);
+    taxas = { visitaHoje: visitaHoje * 100, visitaAjustada: visitaAjustada * 100, fechamentoHoje: fechamentoHoje * 100, fechamentoAjustado: fechamentoAjustado * 100 };
+  } else if (d.vendas !== null && d.vendas > 0) {
     vendasHoje = d.vendas;
     vendasPossiveis = d.vendas * mult;
-  } else if (ticket && leads) {
-    const base = leads * ((d.visitas ?? p.visitaReferencia) / 100) * (p.fechamentoReferencia / 100);
-    vendasHoje = d.vendas === 0 ? 0 : base;
-    vendasPossiveis = base * mult;
   }
   const vgvAtual = vendasHoje !== null && ticket ? vendasHoje * ticket : null;
   const vgvPotencial = vendasPossiveis !== null && ticket ? vendasPossiveis * ticket : null;
   const perdaMes = vgvAtual !== null && vgvPotencial !== null ? vgvPotencial - vgvAtual : null;
   const vendasExtras = vendasHoje !== null && vendasPossiveis !== null ? vendasPossiveis - vendasHoje : null;
+  // Verba que não vira venda: sem venda nenhuma, a verba toda; senão, a parte que vai para leads sem perfil.
+  const verbaDesperdicada = inv ? (d.vendas === 0 ? inv : verbaSemPerfil) : null;
 
   problemas.sort((a, b) => b.gravidade - a.gravidade);
 
@@ -530,6 +568,12 @@ export function diagnosticar(bruto: ApDiag, p: ApPremissas = PREMISSAS_PADRAO): 
     vgvPotencial,
     perdaMes,
     vendasExtras,
+    vendasHoje,
+    vendasPossiveis,
+    verbaDesperdicada,
+    leadsNovos,
+    taxas,
+    mesesAjuste: Math.round(p.mesesAjuste),
     multiplicador: mult,
   };
 }
@@ -588,6 +632,7 @@ export function tokens(dados: ApDados, r: ApResultado, hoje = new Date()): Recor
     problemas: String(r.problemas.length),
     perda: r.perdaMes === null ? "—" : brl(r.perdaMes),
     perda_ano: r.perdaMes === null ? "—" : brl(r.perdaMes * 12),
+    ajuste: `${r.mesesAjuste} ${r.mesesAjuste === 1 ? "mês" : "meses"}`,
     mensal: brl(inv.mensal),
     integral: brl(inv.integral),
     economia: brl(inv.economia),
