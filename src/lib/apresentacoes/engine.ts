@@ -295,11 +295,19 @@ export class ApEngine {
     fit();
 
     // Parallax e barra que some
+    // Ganho do mouse: os elementos 3D giram e deslocam mais que a posição pura (-1 a 1).
+    const GANHO = 1.8;
     on(stage, "pointermove", (e: PointerEvent) => {
       const r = stage.getBoundingClientRect();
-      canvas.style.setProperty("--mx", (((e.clientX - r.left) / r.width) * 2 - 1).toFixed(3));
-      canvas.style.setProperty("--my", (((e.clientY - r.top) / r.height) * 2 - 1).toFixed(3));
+      const nx = Math.max(-1, Math.min(1, ((e.clientX - r.left) / r.width) * 2 - 1));
+      const ny = Math.max(-1, Math.min(1, ((e.clientY - r.top) / r.height) * 2 - 1));
+      canvas.style.setProperty("--mx", (nx * GANHO).toFixed(3));
+      canvas.style.setProperty("--my", (ny * GANHO).toFixed(3));
     });
+
+    // Capa com fotos: de tempos em tempos a de trás vem para a frente.
+    const ciclo = window.setInterval(() => this.girarCapa(), 3600);
+    this.off.push(() => window.clearInterval(ciclo));
     // Cursor de vidro
     const cur = this.el.cur;
     let cx = -100;
@@ -838,6 +846,26 @@ export class ApEngine {
     const safe = urlSegura(src);
     if (!safe) throw new Error("Endereço de imagem inválido");
     return safe;
+  }
+
+  private girarCapa() {
+    if (this.editing || document.hidden || this.current().id !== "capa") return;
+    if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
+    const box = this.slideEl("capa")?.querySelector<HTMLElement>('[data-midia="capa"]');
+    if (!box || box.querySelectorAll(".pfoto").length < 2) return;
+    const tras = box.querySelector<HTMLElement>(".p-1");
+    const meio = box.querySelector<HTMLElement>(".p-2");
+    const frente = box.querySelector<HTMLElement>(".p-3");
+    if (!tras || !meio || !frente) return;
+    frente.classList.replace("p-3", "p-2");
+    meio.classList.replace("p-2", "p-1");
+    tras.classList.replace("p-1", "p-3");
+    tras.classList.remove("vem");
+    void tras.offsetWidth;
+    tras.classList.add("vem");
+    tras.onanimationend = (ev) => {
+      if (ev.animationName === "ap-vem") tras.classList.remove("vem");
+    };
   }
 
   /** Coloca as imagens enviadas nos espaços dos slides (ou volta ao exemplo). */
