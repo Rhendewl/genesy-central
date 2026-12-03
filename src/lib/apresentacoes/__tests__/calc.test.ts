@@ -138,3 +138,21 @@ describe("normalização e textos", () => {
     expect(proximaSegunda(new Date(2026, 11, 2))).toBe("2026-12-07");
   });
 });
+
+describe("diagnóstico condicional", () => {
+  it("sem tráfego pago ignora as respostas de anúncio e aponta o problema", () => {
+    const r = diagnosticar({ ...DIAG_VAZIO, trafego: "nao", investimento: 5000, qualificados: 2, criativosPreco: "nao", leads: 100 });
+    expect(r.verbaSemPerfil).toBeNull();
+    expect(r.problemas.some((p) => p.titulo === "Nenhum investimento em tráfego pago")).toBe(true);
+    expect(r.problemas.some((p) => p.pilar === "criativos")).toBe(false);
+  });
+  it("sem página própria não conta a medição da página", () => {
+    const r = diagnosticar({ ...DIAG_VAZIO, landing: "nao", landingMede: "nao" });
+    expect(r.problemas.filter((p) => p.pilar === "landing")).toHaveLength(1);
+  });
+  it("diagnóstico antigo com verba vira tráfego sim", () => {
+    expect(normalizarDiag({ investimento: 3000 }).trafego).toBe("sim");
+    expect(normalizarDiag({}).trafego).toBeNull();
+  });
+});
+

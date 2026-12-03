@@ -857,15 +857,38 @@ export class ApEngine {
     const meio = box.querySelector<HTMLElement>(".p-2");
     const frente = box.querySelector<HTMLElement>(".p-3");
     if (!tras || !meio || !frente) return;
+    // A troca de classe move as outras duas (transição do CSS). A de trás faz um
+    // arco pela direita, longe do texto, por Web Animations: assim a flutuação
+    // contínua (animação CSS) não reinicia e o card não dá salto ao chegar.
+    const cs = getComputedStyle(this.el.canvas);
+    const mx = parseFloat(cs.getPropertyValue("--mx")) || 0;
+    const my = parseFloat(cs.getPropertyValue("--my")) || 0;
+    const pos = (px: number, py: number, pz: number, pk: number, extra = "") =>
+      `translate3d(${px + mx * pk}px, ${py + my * pk * 0.7}px, ${pz}px)${extra}`;
     frente.classList.replace("p-3", "p-2");
     meio.classList.replace("p-2", "p-1");
     tras.classList.replace("p-1", "p-3");
-    tras.classList.remove("vem");
-    void tras.offsetWidth;
-    tras.classList.add("vem");
-    tras.onanimationend = (ev) => {
-      if (ev.animationName === "ap-vem") tras.classList.remove("vem");
-    };
+    tras.getAnimations().forEach((a) => a instanceof CSSAnimation || a instanceof CSSTransition || a.cancel());
+    tras.animate(
+      [
+        { offset: 0, transform: pos(170, -30, -200, -10), zIndex: 1 },
+        { offset: 0.42, transform: pos(400, 10, 40, 14, " rotateY(-14deg)"), zIndex: 1 },
+        { offset: 0.5, zIndex: 4 },
+        { offset: 1, transform: pos(0, 90, 60, 26), zIndex: 4 },
+      ],
+      { duration: 1300, easing: "cubic-bezier(.45,0,.2,1)" },
+    );
+  }
+
+  /** Perguntas condicionais do diagnóstico: data-se="campo=valor" ou "campo!=valor". */
+  private applyCond() {
+    const d = this.o.diag as unknown as Record<string, unknown>;
+    this.el.canvas.querySelectorAll<HTMLElement>("[data-se]").forEach((node) => {
+      const m = (node.dataset.se ?? "").match(/^(\w+)(!?=)(.+)$/);
+      if (!m) return;
+      const igual = d[m[1]] === m[3];
+      node.classList.toggle("cond-off", m[2] === "=" ? !igual : igual);
+    });
   }
 
   /** Coloca as imagens enviadas nos espaços dos slides (ou volta ao exemplo). */
@@ -1035,6 +1058,7 @@ export class ApEngine {
   }
 
   private recalc() {
+    this.applyCond();
     this.res = diagnosticar(this.o.diag, this.o.premissas);
     this.vals = tokens(this.o.dados, this.res);
     this.el.canvas.querySelectorAll<HTMLElement>(".ed").forEach((ed) => {

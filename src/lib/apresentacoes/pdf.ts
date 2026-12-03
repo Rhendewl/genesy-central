@@ -241,7 +241,9 @@ export function montarPdf(JsPdf: typeof JsPDF, e: PdfEntrada, a: Awaited<ReturnT
   const numeros: [string, string, RGB][] = [
     ["Vendas na mesa por mês", r.perdaMes === null ? "—" : brl(r.perdaMes), COR.crit],
     ["Em 12 meses", r.perdaMes === null ? "—" : brl(r.perdaMes * 12), INK],
-    ["Verba em leads sem perfil", r.verbaSemPerfil === null ? "—" : `${brl(r.verbaSemPerfil)}/mês`, INK],
+    e.diag.trafego === "nao"
+      ? ["Tráfego pago", "Não investe hoje", COR.crit]
+      : ["Verba em leads sem perfil", r.verbaSemPerfil === null ? "—" : `${brl(r.verbaSemPerfil)}/mês`, INK],
   ];
   numeros.forEach(([l, v, c], i) => {
     const x = M + i * (cw3 + 4);

@@ -39,6 +39,7 @@ const I = {
   landing: svg('<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M8 13h8M8 16h5"/>'),
   social: svg('<rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M10.5 9.5l3.5 2.5-3.5 2.5z"/>'),
   play: svg('<path d="M9 7l8 5-8 5z"/>'),
+  cresce: svg('<path d="M12 19V5"/><path d="M6 11l6-6 6 6"/>'),
   ok: svg('<path d="M5 12l4 4 10-10"/>'),
   x: svg('<path d="M6 6l12 12M18 6L6 18"/>'),
   check: svg('<circle cx="12" cy="12" r="9"/><path d="M8 12l3 3 5-6"/>'),
@@ -135,7 +136,7 @@ export const SLIDES: SlideDef[] = [
     midia: "capa",
     html: `<div class="floor"></div>
     <div class="in">
-      <div class="brandrow" data-a style="--d:0">${LOGO}<span class="x">×</span><span data-v="logo-cli"></span></div>
+      <div class="brandrow" data-a style="--d:0">${LOGO}<span class="x">—</span><span data-v="logo-cli"></span></div>
       ${E("capa.eb", "Diagnóstico e plano de vendas", "eb", 1)}
       ${E("capa.t", "Plano de vendas\n{cliente}", "h1 sv", 2)}
       ${E("capa.s", "Raio-X da operação e o plano dos próximos 90 dias, preparado para {decisor}.", "lead", 3)}
@@ -346,7 +347,7 @@ export const SLIDES: SlideDef[] = [
         </div>
         <div class="schip g sc1">${I.criativo}${E("soc.c1", TX["soc.c1"])}</div>
         <div class="schip g sc2">${I.play}${E("soc.c2", TX["soc.c2"])}</div>
-        <div class="sreel g"><span class="pl">${I.play}</span><i></i><i></i></div>
+        <div class="sgrow g"><span class="up">${I.cresce}</span>${E("soc.g", "Mais alcance e engajamento")}</div>
       </div></div>
     </div></div>`,
   },
@@ -373,11 +374,16 @@ export const SLIDES: SlideDef[] = [
       ${E("dt.t", "Primeiro, de onde vêm os leads.", "h2", 1)}
       <div class="dgrid">
         <div class="qf g" data-a style="--d:2">
-          <div class="q"><label>Quanto vocês investem por mês em anúncios?</label><div class="money"><input class="fi" data-d="investimento" data-kind="money" inputmode="numeric" placeholder="0"></div></div>
-          <div class="q"><label>Quantos leads chegam por mês?</label><input class="fi" data-d="leads" data-kind="int" inputmode="numeric" placeholder="0"></div>
-          <div class="q"><label>De cada 10 leads, quantos têm perfil para comprar?</label><div class="rng"><input type="range" min="0" max="10" step="1" value="5" data-d="qualificados"><b><span data-v="qual">—</span><small> de 10</small></b></div></div>
+          <div class="q"><span>Vocês investem em tráfego pago hoje?</span>${seg("trafego", [["sim", "Sim"], ["nao", "Não"]])}</div>
+          <div class="q" data-se="trafego=sim"><label>Quanto vocês investem por mês em anúncios?</label><div class="money"><input class="fi" data-d="investimento" data-kind="money" inputmode="numeric" placeholder="0"></div></div>
+          <div class="q" data-se="trafego=sim"><label>Quantos leads chegam por mês?</label><input class="fi" data-d="leads" data-kind="int" inputmode="numeric" placeholder="0"></div>
+          <div class="q" data-se="trafego=sim"><label>De cada 10 leads, quantos têm perfil para comprar?</label><div class="rng"><input type="range" min="0" max="10" step="1" value="5" data-d="qualificados"><b><span data-v="qual">—</span><small> de 10</small></b></div></div>
+          <div class="q" data-se="trafego=nao"><label>Quantos leads chegam por mês, de qualquer origem?</label><input class="fi" data-d="leads" data-kind="int" inputmode="numeric" placeholder="0"></div>
         </div>
-        <div class="ro">
+        <div class="ro" data-se="trafego=nao">
+          <div class="g warn" data-a style="--d:3"><small>Hoje</small><b>Sem tráfego pago</b><em>Os leads dependem de indicação e portais, sem controle de volume nem de perfil.</em></div>
+        </div>
+        <div class="ro" data-se="trafego=sim">
           <div class="g" data-a style="--d:3"><small>Custo por lead</small><b data-v="cpl">—</b></div>
           <div class="g" data-a style="--d:4"><small>Custo por lead com perfil de compra</small><b data-v="cplq">—</b></div>
           <div class="g warn" data-a style="--d:5"><small>Verba que vai para leads sem perfil</small><b data-v="semperfil">—</b><em>por mês</em></div>
@@ -393,11 +399,11 @@ export const SLIDES: SlideDef[] = [
       ${E("dc.eb", "Diagnóstico · Criativos e landing pages", "eb", 0)}
       ${E("dc.t", "Agora, o que o cliente vê antes de chamar.", "h2", 1)}
       <div class="qf two-c g mt34" data-a style="--d:2">
-        <div class="q"><span>Quantos criativos novos entram no ar por mês?</span>${seg("criativosNovos", [["0-2", "0 a 2"], ["3-5", "3 a 5"], ["6+", "6 ou mais"]])}</div>
+        <div class="q" data-se="trafego!=nao"><span>Quantos criativos novos entram no ar por mês?</span>${seg("criativosNovos", [["0-2", "0 a 2"], ["3-5", "3 a 5"], ["6+", "6 ou mais"]])}</div>
+        <div class="q" data-se="trafego!=nao"><span>Os anúncios mostram preço ou condição de pagamento?</span>${seg("criativosPreco", [["sempre", "Sempre"], ["as-vezes", "Às vezes"], ["nao", "Não"]])}</div>
+        <div class="q" data-se="trafego!=nao"><span>Existe um anúncio diferente para cada público?</span>${seg("criativosPublico", [["sim", "Sim"], ["nao", "Não"]])}</div>
         <div class="q"><span>Cada lançamento tem uma página própria?</span>${seg("landing", [["sim", "Sim"], ["nao", "Não"]])}</div>
-        <div class="q"><span>Os anúncios mostram preço ou condição de pagamento?</span>${seg("criativosPreco", [["sempre", "Sempre"], ["as-vezes", "Às vezes"], ["nao", "Não"]])}</div>
-        <div class="q"><span>Vocês sabem quantos visitantes da página viram lead?</span>${seg("landingMede", [["sim", "Sim"], ["nao", "Não"]])}</div>
-        <div class="q"><span>Existe um anúncio diferente para cada público?</span>${seg("criativosPublico", [["sim", "Sim"], ["nao", "Não"]])}</div>
+        <div class="q" data-se="landing=sim"><span>Vocês sabem quantos visitantes da página viram lead?</span>${seg("landingMede", [["sim", "Sim"], ["nao", "Não"]])}</div>
       </div>
     </div>`,
   },
@@ -413,7 +419,7 @@ export const SLIDES: SlideDef[] = [
         <div class="q"><span>Quantas tentativas antes de desistir do lead?</span>${seg("tentativas", [["1", "1"], ["2-3", "2 a 3"], ["4-6", "4 a 6"], ["7+", "7 ou mais"]])}</div>
         <div class="q"><span>Onde ficam os leads?</span>${seg("registro", [["crm", "CRM"], ["planilha", "Planilha ou WhatsApp"], ["nada", "Em lugar nenhum"]])}</div>
         <div class="q"><label>De cada 100 leads, quantos visitam?</label><input class="fi" data-d="visitas" data-kind="int" inputmode="numeric" placeholder="0"></div>
-        <div class="q"><label>Vendas por mês com origem em anúncio</label><input class="fi" data-d="vendas" data-kind="int" inputmode="numeric" placeholder="0"></div>
+        <div class="q"><label><span data-se="trafego!=nao">Vendas por mês com origem em anúncio</span><span data-se="trafego=nao">Vendas por mês</span></label><input class="fi" data-d="vendas" data-kind="int" inputmode="numeric" placeholder="0"></div>
         <div class="q"><label>Ticket médio por venda</label><div class="money"><input class="fi" data-d="ticket" data-kind="money" inputmode="numeric" placeholder="0"></div></div>
       </div>
     </div>`,

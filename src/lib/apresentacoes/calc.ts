@@ -44,6 +44,7 @@ export const DADOS_VAZIOS: ApDados = {
 };
 
 export const DIAG_VAZIO: ApDiag = {
+  trafego: null,
   investimento: null,
   leads: null,
   qualificados: null,
@@ -171,8 +172,12 @@ export function normalizarOferta(raw: unknown): ApOferta | null {
 export function normalizarDiag(raw: unknown): ApDiag {
   const r = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
   const q = num(r.qualificados, 0, 10);
+  const inv = num(r.investimento, 0, 100_000_000);
+  // Diagnósticos de antes da pergunta: com verba informada, há tráfego.
+  const trafego = pick(r.trafego, ["sim", "nao"] as const) ?? (inv && inv > 0 ? "sim" : null);
   return {
-    investimento: num(r.investimento, 0, 100_000_000),
+    trafego,
+    investimento: inv,
     leads: num(r.leads, 0, 10_000_000),
     qualificados: q === null ? null : Math.round(q),
     criativosNovos: pick(r.criativosNovos, ["0-2", "3-5", "6+"] as const),
@@ -285,7 +290,26 @@ export const STATUS_ROTULO = { crit: "Crítico", warn: "Atenção", ok: "Saudáv
 
 const RESPOSTA_TEXTO = { "5m": "até 5 minutos", "1h": "até 1 hora", "24h": "até 24 horas", "1d": "mais de 1 dia" } as const;
 
-export function diagnosticar(d: ApDiag, p: ApPremissas = PREMISSAS_PADRAO): ApResultado {
+/**
+ * Respostas que valem no cálculo: sem tráfego pago, as de anúncio não contam;
+ * sem página própria, a medição da página não conta (ficam guardadas caso a
+ * resposta mude na reunião).
+ */
+export function diagEfetivo(d: ApDiag): ApDiag {
+  const e = { ...d };
+  if (e.trafego === "nao") {
+    e.investimento = null;
+    e.qualificados = null;
+    e.criativosNovos = null;
+    e.criativosPreco = null;
+    e.criativosPublico = null;
+  }
+  if (e.landing !== "sim") e.landingMede = null;
+  return e;
+}
+
+export function diagnosticar(bruto: ApDiag, p: ApPremissas = PREMISSAS_PADRAO): ApResultado {
+  const d = diagEfetivo(bruto);
   const inv = d.investimento && d.investimento > 0 ? d.investimento : null;
   const leads = d.leads && d.leads > 0 ? d.leads : null;
   const q = d.qualificados;
@@ -300,6 +324,10 @@ export function diagnosticar(d: ApDiag, p: ApPremissas = PREMISSAS_PADRAO): ApRe
 
   // Tráfego
   let notaTrafego: number | null = null;
+  if (d.trafego === "nao") {
+    notaTrafego = 15;
+    add("trafego", 3, "Nenhum investimento em tráfego pago", "Os leads dependem de indicação e portais: sem controle de volume, de perfil nem de custo.");
+  }
   if (q !== null) {
     notaTrafego = clamp(q * 12.5);
     if (q <= 6) {
@@ -341,7 +369,7 @@ export function diagnosticar(d: ApDiag, p: ApPremissas = PREMISSAS_PADRAO): ApRe
 
   // Landing pages
   let notaLanding: number | null = null;
-  if (d.landing || d.landingMede) {
+  if (d.landing) {
     let n = 100;
     if (d.landing === "nao") {
       n -= 50;
