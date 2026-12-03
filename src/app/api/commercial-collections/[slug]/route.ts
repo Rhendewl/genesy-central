@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createAdminSupabaseClient } from "@/lib/supabase-admin";
-import { COMMERCIAL_LONG_TEXT_MIN_LENGTH, calculateCommercialScore, filterLeadGenerationDevelopments, isCommercialAnswerValid } from "@/lib/clientes/commercial-intelligence";
+import { COMMERCIAL_LONG_TEXT_MIN_LENGTH, calculateCommercialScore, cleanCommercialBrokerName, filterLeadGenerationDevelopments, findCommercialBrokerByName, isCommercialAnswerValid, isValidCommercialBrokerName } from "@/lib/clientes/commercial-intelligence";
 import { commercialQuestionPath } from "@/lib/clientes/commercial-question-logic";
 import { notifyCommercialAnalysisResponse } from "@/lib/notifications/marketing-alerts";
 import type { CommercialDevelopment } from "@/types/commercial-intelligence";
@@ -66,15 +66,63 @@ export async function GET(_request: NextRequest, context: Context) {
 export async function POST(request: NextRequest, context: Context) {
   const { slug } = await context.params;
   const supabase = createAdminSupabaseClient();
-  const body = await request.json().catch(() => null) as { action?: "skip"; broker_id?: string; development_name?: string; answers?: Record<string, unknown>; respondent_key?: string } | null;
-  if (!body?.broker_id || !body.development_name || (body.action !== "skip" && !body.answers)) return NextResponse.json({ error: "Resposta incompleta" }, { status: 400 });
+  const body = await request.json().catch(() => null) as { action?: "skip"; broker_id?: string; broker_name?: string; development_name?: string; answers?: Record<string, unknown>; respondent_key?: string } | null;
+  const typedName = cleanCommercialBrokerName(body?.broker_name);
+  if (!body || (!body.broker_id && !typedName) || !body.development_name || (body.action !== "skip" && !body.answers)) return NextResponse.json({ error: "Resposta incompleta" }, { status: 400 });
+  if (!body.broker_id && !isValidCommercialBrokerName(typedName)) return NextResponse.json({ error: "Digite seu nome completo" }, { status: 400 });
 
   const collection = await resolveCollection(supabase, slug);
   if (!collection || collection.status !== "published") return NextResponse.json({ error: "Coleta encerrada" }, { status: 410 });
   const developments = await getEligibleDevelopments(supabase, collection);
-  const { data: broker } = await supabase.from("commercial_brokers").select("id,name,meta_account_ids").eq("id", body.broker_id).eq("client_id", collection.client_id).eq("is_active", true).maybeSingle();
-  if (!broker) return NextResponse.json({ error: "Corretor inválido" }, { status: 400 });
-  if (!developmentsForBroker(collection, developments, broker).some((item) => item.name === body.development_name)) return NextResponse.json({ error: "Empreendimento inválido para este corretor" }, { status: 400 });
+
+  // Corretor: pelo id lembrado no aparelho, pelo nome digitado (mesmo nome = mesma pessoa) ou novo, criado na primeira resposta.
+  const { data: clientBrokers } = await supabase.from("commercial_brokers").select("id,name,meta_account_ids,is_active").eq("client_id", collection.client_id);
+  const knownBrokers = clientBrokers ?? [];
+  let broker: { id: string; name: string; meta_account_ids: string[] | null; is_active: boolean } | undefined = body.broker_id
+    ? knownBrokers.find((item) => item.id === body.broker_id && item.is_active)
+    : undefined;
+  if (!broker && typedName) {
+    broker = findCommercialBrokerByName(knownBrokers.filter((item) => item.is_active), typedName)
+      ?? findCommercialBrokerByName(knownBrokers.filter((item) => !item.is_active), typedName);
+  }
+  if (!broker && !isValidCommercialBrokerName(typedName)) return NextResponse.json({ error: "Corretor inválido" }, { status: 400 });
+  const brokerForCheck = broker ?? { id: "", meta_account_ids: [] };
+  if (!developmentsForBroker(collection, developments, brokerForCheck).some((item) => item.name === body.development_name)) return NextResponse.json({ error: "Empreendimento inválido para este corretor" }, { status: 400 });
+
+  let answeredPath: FormStep[] = [];
+  let sanitizedAnswers: Record<string, unknown> = {};
+  if (body.action !== "skip") {
+    const answers = body.answers ?? {};
+    const questions = ((collection.meta_snapshot as { questions?: FormStep[] })?.questions ?? []);
+    const logicRules = ((collection.meta_snapshot as { logic_rules?: LogicRule[] })?.logic_rules ?? []);
+    answeredPath = commercialQuestionPath(questions, logicRules, answers);
+    const invalid = answeredPath.find((question) => !isCommercialAnswerValid(question, answers[question.id]));
+    if (invalid?.type === "long_text") return NextResponse.json({ error: `Escreva pelo menos ${COMMERCIAL_LONG_TEXT_MIN_LENGTH} caracteres em: ${invalid.title}` }, { status: 400 });
+    if (invalid) return NextResponse.json({ error: `Responda: ${invalid.title}` }, { status: 400 });
+    sanitizedAnswers = Object.fromEntries(answeredPath
+      .filter((question) => Object.prototype.hasOwnProperty.call(answers, question.id))
+      .map((question) => [question.id, answers[question.id]]));
+  }
+
+  if (broker && !broker.is_active) {
+    const { error } = await supabase.from("commercial_brokers").update({ is_active: true }).eq("id", broker.id);
+    if (error) return NextResponse.json({ error: error.message }, { status: 400 });
+  }
+  if (!broker) {
+    const { data: created, error } = await supabase.from("commercial_brokers").insert({
+      user_id: collection.user_id,
+      client_id: collection.client_id,
+      name: typedName,
+      email: null,
+      phone: null,
+      meta_account_ids: [],
+      is_active: true,
+      self_registered: true,
+    }).select("id,name,meta_account_ids,is_active").single();
+    if (error || !created) return NextResponse.json({ error: error?.message ?? "Não foi possível registrar seu nome" }, { status: 400 });
+    broker = created;
+  }
+  const brokerPayload = { id: broker.id, name: broker.name };
 
   if (body.action === "skip") {
     const { error } = await supabase.from("commercial_collection_skips").upsert({
@@ -85,19 +133,9 @@ export async function POST(request: NextRequest, context: Context) {
     }, { onConflict: "collection_id,broker_id,development_name" });
     if (error) return NextResponse.json({ error: error.message }, { status: 400 });
     await supabase.from("commercial_responses").delete().eq("collection_id", collection.id).eq("broker_id", broker.id).eq("development_name", body.development_name);
-    return NextResponse.json({ skipped: true });
+    return NextResponse.json({ skipped: true, broker: brokerPayload });
   }
 
-  const answers = body.answers ?? {};
-  const questions = ((collection.meta_snapshot as { questions?: FormStep[] })?.questions ?? []);
-  const logicRules = ((collection.meta_snapshot as { logic_rules?: LogicRule[] })?.logic_rules ?? []);
-  const answeredPath = commercialQuestionPath(questions, logicRules, answers);
-  const invalid = answeredPath.find((question) => !isCommercialAnswerValid(question, answers[question.id]));
-  if (invalid?.type === "long_text") return NextResponse.json({ error: `Escreva pelo menos ${COMMERCIAL_LONG_TEXT_MIN_LENGTH} caracteres em: ${invalid.title}` }, { status: 400 });
-  if (invalid) return NextResponse.json({ error: `Responda: ${invalid.title}` }, { status: 400 });
-  const sanitizedAnswers = Object.fromEntries(answeredPath
-    .filter((question) => Object.prototype.hasOwnProperty.call(answers, question.id))
-    .map((question) => [question.id, answers[question.id]]));
   const score = calculateCommercialScore(answeredPath, sanitizedAnswers);
   const objectionQuestion = answeredPath.find((question) => /obje[cç][aã]o|barreira|dificuldade|sinal/i.test(`${question.id} ${question.title}`));
   const objectionValue = objectionQuestion ? sanitizedAnswers[objectionQuestion.id] : null;
@@ -126,5 +164,5 @@ export async function POST(request: NextRequest, context: Context) {
   } catch (notificationError) {
     console.error("[commercial-collections] resposta salva, mas a notificação falhou", notificationError);
   }
-  return NextResponse.json({ response_id: data.id });
+  return NextResponse.json({ response_id: data.id, broker: brokerPayload });
 }

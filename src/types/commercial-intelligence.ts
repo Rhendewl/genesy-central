@@ -42,10 +42,13 @@ export interface CommercialBroker {
   id: string;
   client_id: string;
   name: string;
-  email: string;
+  /** Opcional: sem e-mail o corretor responde pelo link fixo, mas não recebe os envios. */
+  email: string | null;
   phone: string | null;
   meta_account_ids: string[];
   is_active: boolean;
+  /** Identificou-se digitando o nome no formulário público. */
+  self_registered?: boolean;
   created_at: string;
 }
 

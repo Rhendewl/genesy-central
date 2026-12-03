@@ -151,7 +151,7 @@ export async function PUT(request: NextRequest) {
     minimum_leads?: number;
     minimum_active_days?: number;
     send_weekdays?: number[];
-    brokers?: Array<{ id?: string; name: string; email: string; phone?: string | null; meta_account_ids?: string[] }>;
+    brokers?: Array<{ id?: string; name: string; email?: string | null; phone?: string | null; meta_account_ids?: string[] }>;
   } | null;
   if (!body?.client_id) return NextResponse.json({ error: "Cliente obrigatório" }, { status: 400 });
   if (!['weekly', 'biweekly', 'monthly'].includes(body.frequency ?? "")) return NextResponse.json({ error: "Frequência inválida" }, { status: 400 });
@@ -179,7 +179,7 @@ export async function PUT(request: NextRequest) {
   }, { onConflict: "user_id,client_id" });
   if (settingsError) return NextResponse.json({ error: settingsError.message }, { status: 400 });
 
-  const brokers = (body.brokers ?? []).filter((broker) => broker.name.trim() && broker.email.trim());
+  const brokers = (body.brokers ?? []).filter((broker) => broker.name?.trim());
   const suppliedIds = brokers.flatMap((broker) => broker.id ? [broker.id] : []);
   if (suppliedIds.length) {
     await supabase.from("commercial_brokers").update({ is_active: false }).eq("client_id", body.client_id).not("id", "in", `(${suppliedIds.join(",")})`);
@@ -187,10 +187,13 @@ export async function PUT(request: NextRequest) {
     await supabase.from("commercial_brokers").update({ is_active: false }).eq("client_id", body.client_id);
   }
   for (const broker of brokers) {
-    const payload = { user_id: user.id, client_id: body.client_id, name: broker.name.trim(), email: broker.email.trim().toLowerCase(), phone: broker.phone?.trim() || null, meta_account_ids: (broker.meta_account_ids ?? []).filter((id) => (body.meta_account_ids ?? []).includes(id)), is_active: true };
+    const email = broker.email?.trim().toLowerCase() || null;
+    const payload = { user_id: user.id, client_id: body.client_id, name: broker.name.trim(), email, phone: broker.phone?.trim() || null, meta_account_ids: (broker.meta_account_ids ?? []).filter((id) => (body.meta_account_ids ?? []).includes(id)), is_active: true };
     const query = broker.id
       ? supabase.from("commercial_brokers").update(payload).eq("id", broker.id)
-      : supabase.from("commercial_brokers").upsert(payload, { onConflict: "client_id,email" });
+      : email
+        ? supabase.from("commercial_brokers").upsert(payload, { onConflict: "client_id,email" })
+        : supabase.from("commercial_brokers").insert(payload);
     const { error } = await query;
     if (error) return NextResponse.json({ error: error.message }, { status: 400 });
   }
@@ -249,7 +252,7 @@ export async function POST(request: NextRequest) {
     const accountByCampaign = new Map((campaigns ?? []).map((campaign) => [campaign.id, campaign.platform_account_id as string | null]));
     const brokerAccountSnapshot = ((collection.meta_snapshot as Record<string, unknown> | null)?.broker_account_ids ?? {}) as Record<string, string[]>;
     const defaultAccountIds = settings.meta_account_ids as string[] ?? [];
-    const recipients = (brokers ?? []).filter((broker) => {
+    const recipients = (brokers ?? []).filter((broker): broker is typeof broker & { email: string } => Boolean(broker.email)).filter((broker) => {
       const accountIds = brokerAccountSnapshot[broker.id]?.length
         ? brokerAccountSnapshot[broker.id]
         : broker.meta_account_ids?.length ? broker.meta_account_ids : defaultAccountIds;
@@ -258,7 +261,7 @@ export async function POST(request: NextRequest) {
         return accountId ? accountIds.includes(accountId) : true;
       }));
     });
-    if (!recipients.length) return NextResponse.json({ error: "Nenhum corretor possui campanhas nesta coleta" }, { status: 400 });
+    if (!recipients.length) return NextResponse.json({ error: "Nenhum corretor com e-mail possui campanhas nesta coleta. Quem não tem e-mail responde pelo link fixo." }, { status: 400 });
 
     const recipientIds = recipients.map((broker) => broker.id);
     const { data: alreadySentRows } = await supabase.from("commercial_collection_deliveries").select("broker_id").eq("collection_id", collection.id).eq("status", "sent").in("broker_id", recipientIds);
@@ -402,13 +405,17 @@ export async function POST(request: NextRequest) {
   if (action === "save_broker") {
     const clientId = String(body?.client_id ?? "");
     const broker = body?.broker as { id?: string; name?: string; email?: string; phone?: string; meta_account_ids?: string[] } | undefined;
-    if (!clientId || !broker?.name?.trim() || !broker.email?.trim()) return NextResponse.json({ error: "Nome e e-mail são obrigatórios" }, { status: 400 });
+    if (!clientId || !broker?.name?.trim()) return NextResponse.json({ error: "O nome é obrigatório" }, { status: 400 });
+    const email = broker.email?.trim().toLowerCase() || null;
+    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return NextResponse.json({ error: "Informe um e-mail válido ou deixe em branco" }, { status: 400 });
     const { data: settings } = await supabase.from("commercial_intelligence_settings").select("meta_account_ids").eq("client_id", clientId).eq("user_id", user.id).maybeSingle();
     const allowedAccountIds = settings?.meta_account_ids as string[] ?? [];
-    const payload = { user_id: user.id, client_id: clientId, name: broker.name.trim(), email: broker.email.trim().toLowerCase(), phone: broker.phone?.trim() || null, meta_account_ids: (broker.meta_account_ids ?? []).filter((id) => allowedAccountIds.includes(id)), is_active: true };
+    const payload = { user_id: user.id, client_id: clientId, name: broker.name.trim(), email, phone: broker.phone?.trim() || null, meta_account_ids: (broker.meta_account_ids ?? []).filter((id) => allowedAccountIds.includes(id)), is_active: true };
     const query = broker.id
       ? supabase.from("commercial_brokers").update(payload).eq("id", broker.id).select().single()
-      : supabase.from("commercial_brokers").upsert(payload, { onConflict: "client_id,email" }).select().single();
+      : email
+        ? supabase.from("commercial_brokers").upsert(payload, { onConflict: "client_id,email" }).select().single()
+        : supabase.from("commercial_brokers").insert(payload).select().single();
     const { data, error } = await query;
     if (error) return NextResponse.json({ error: error.message }, { status: 400 });
     return NextResponse.json({ broker: data });
