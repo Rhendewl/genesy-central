@@ -168,7 +168,7 @@ export function SimulacaoAudiencia({
       acao={demonstracao ? <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-dashed border-[var(--border)] px-2.5 py-1 text-[11px] text-[var(--muted-foreground)]"><FlaskConical size={12} /> Demonstração</span> : undefined}
     >
       <div className="space-y-4">
-        <div className="-mx-3">
+        <div className="-mx-3 grid lg:grid-cols-2 lg:gap-x-8">
           <LinhaOpcao
             titulo="Modo de demonstração"
             descricao="Evento para apresentar a plataforma. CRM, WhatsApp, pixel e webhook de vendas continuam funcionando, para captar clientes."
@@ -188,48 +188,50 @@ export function SimulacaoAudiencia({
         </div>
 
         {demonstracao && cfg.ativo && (
-          <div className="space-y-4 border-t border-[var(--border)] pt-4">
-            <div className="grid grid-cols-2 gap-3">
-              <CampoNumero rotulo="Espectadores iniciais" dica="no começo" valor={cfg.inicial} onChange={(n) => onChange({ inicial: n })} />
-              <CampoNumero rotulo="Pico máximo" dica="nunca passa" valor={cfg.pico} onChange={(n) => onChange({ pico: Math.max(1, n) })} />
-              <CampoNumero rotulo="Limite mínimo" dica="nunca fica abaixo" valor={cfg.minimo} onChange={(n) => onChange({ minimo: n })} />
-              <CampoNumero rotulo="Retenção final" dica="no encerramento" valor={cfg.final} onChange={(n) => onChange({ final: n })} />
-            </div>
+          <div className="grid gap-x-8 gap-y-6 border-t border-[var(--border)] pt-5 lg:grid-cols-2">
+            <div className="space-y-4">
+              <div className="grid grid-cols-2 gap-3">
+                <CampoNumero rotulo="Espectadores iniciais" dica="no começo" valor={cfg.inicial} onChange={(n) => onChange({ inicial: n })} />
+                <CampoNumero rotulo="Pico máximo" dica="nunca passa" valor={cfg.pico} onChange={(n) => onChange({ pico: Math.max(1, n) })} />
+                <CampoNumero rotulo="Limite mínimo" dica="nunca fica abaixo" valor={cfg.minimo} onChange={(n) => onChange({ minimo: n })} />
+                <CampoNumero rotulo="Retenção final" dica="no encerramento" valor={cfg.final} onChange={(n) => onChange({ final: n })} />
+              </div>
 
-            <div className="flex flex-wrap items-end gap-x-6 gap-y-4">
-              <div>
-                <span className="mb-1.5 block text-xs font-medium text-[var(--muted-foreground)]">Intensidade de variação</span>
-                <Segmentos<IntensidadeVariacao>
-                  valor={cfg.intensidade}
-                  opcoes={[
-                    { valor: "baixa", rotulo: "Baixa" },
-                    { valor: "moderada", rotulo: "Moderada" },
-                    { valor: "alta", rotulo: "Alta" },
-                  ]}
-                  onChange={(v) => onChange({ intensidade: v })}
-                />
+              <div className="flex flex-wrap items-end gap-x-6 gap-y-4">
+                <div>
+                  <span className="mb-1.5 block text-xs font-medium text-[var(--muted-foreground)]">Intensidade de variação</span>
+                  <Segmentos<IntensidadeVariacao>
+                    valor={cfg.intensidade}
+                    opcoes={[
+                      { valor: "baixa", rotulo: "Baixa" },
+                      { valor: "moderada", rotulo: "Moderada" },
+                      { valor: "alta", rotulo: "Alta" },
+                    ]}
+                    onChange={(v) => onChange({ intensidade: v })}
+                  />
+                </div>
+                <div className="w-40">
+                  <CampoNumero
+                    rotulo="Duração do evento"
+                    dica={cfg.duracao_min ? undefined : `vazio = ${minutosTransmissao} min`}
+                    valor={cfg.duracao_min}
+                    sufixo="min"
+                    onChange={(n) => onChange({ duracao_min: Math.min(360, n) })}
+                  />
+                </div>
               </div>
-              <div className="w-40">
-                <CampoNumero
-                  rotulo="Duração do evento"
-                  dica={cfg.duracao_min ? undefined : `vazio = ${minutosTransmissao} min`}
-                  valor={cfg.duracao_min}
-                  sufixo="min"
-                  onChange={(n) => onChange({ duracao_min: Math.min(360, n) })}
-                />
-              </div>
+
+              {problema ? (
+                <p className="rounded-xl bg-amber-500/10 px-3 py-2 text-xs text-amber-500">{problema}</p>
+              ) : (
+                <PreviaCurva cfg={cfg} semente={`previa-${eventoId}`} duracaoSeg={duracaoTransmissaoSeg} />
+              )}
+              <p className="text-[11px] leading-4 text-[var(--muted-foreground)]">
+                O número é calculado a partir do horário de início da transmissão: todos os aparelhos veem o mesmo valor e atualizar a página não reinicia a contagem.
+              </p>
             </div>
 
             <CoresEtiquetaEditor cfg={cfg} onChange={onChange} />
-
-            {problema ? (
-              <p className="rounded-xl bg-amber-500/10 px-3 py-2 text-xs text-amber-500">{problema}</p>
-            ) : (
-              <PreviaCurva cfg={cfg} semente={`previa-${eventoId}`} duracaoSeg={duracaoTransmissaoSeg} />
-            )}
-            <p className="text-[11px] leading-4 text-[var(--muted-foreground)]">
-              O número é calculado a partir do horário de início da transmissão: todos os aparelhos veem o mesmo valor e atualizar a página não reinicia a contagem.
-            </p>
           </div>
         )}
       </div>
