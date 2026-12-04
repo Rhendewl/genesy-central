@@ -567,6 +567,26 @@
     }
   }
 
+  /* Painel de vidro atrás de um módulo inteiro: desfoca o desenho de fundo
+     para ele não disputar atenção com o conteúdo. Fica como camada irmã do
+     conteúdo (não como pai), para não prender modais com position: fixed. */
+  .modulo-vidro {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    margin: 0 !important;
+    border-radius: 28px;
+    background: rgba(0, 0, 0, 0.46);
+    backdrop-filter: blur(26px) saturate(150%);
+    -webkit-backdrop-filter: blur(26px) saturate(150%);
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.07);
+    pointer-events: none;
+  }
+  .light .modulo-vidro {
+    background: rgba(255, 255, 255, 0.58);
+    box-shadow: inset 0 0 0 1px rgba(15, 23, 42, 0.06), 0 20px 60px -30px rgba(15, 23, 42, 0.18);
+  }
+
   .dashboard-geral-bg {
     position: relative;
     padding-top: 0.25rem;

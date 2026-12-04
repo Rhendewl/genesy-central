@@ -195,7 +195,8 @@ export function LpEditor({ id }: { id: string }) {
 
   return (
     <div className="dashboard-geral-bg">
-      <div className="mx-auto max-w-[1400px] space-y-4 px-4 pb-28 pt-1 sm:px-6 sm:pt-3">
+      <div className="relative isolate mx-auto mb-24 max-w-[1400px] space-y-4 px-4 pb-10 pt-1 sm:px-6 sm:pt-3">
+        <div aria-hidden className="modulo-vidro" />
         {/* Cabeçalho (fica à vista ao rolar: o botão de salvar está sempre à mão) */}
         <div className="sticky top-0 z-30 -mx-4 flex flex-wrap items-start justify-between gap-4 border-b border-transparent px-4 py-3 backdrop-blur-xl sm:-mx-6 sm:px-6" style={{ background: "color-mix(in srgb, var(--background) 72%, transparent)", borderImage: sujo ? "linear-gradient(90deg, transparent, rgba(245,158,11,.7), transparent) 1" : undefined }}>
           <div className="min-w-0 flex-1 space-y-1.5">
