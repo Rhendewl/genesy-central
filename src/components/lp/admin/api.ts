@@ -47,39 +47,85 @@ export function conversao(visitas: number, leads: number): string {
   return `${((leads / visitas) * 100).toLocaleString("pt-BR", { maximumFractionDigits: 1 })}%`;
 }
 
-/**
- * Reduz a foto antes do envio (lado maior até `max` px). Foto pesada é o que
- * mais atrasa uma landing page no celular. PNG continua PNG (logomarca com
- * fundo transparente); o resto vira JPEG. SVG vai como está.
- */
-async function reduzir(file: File, max: number): Promise<{ blob: Blob; nome: string; tipo: string }> {
-  const original = { blob: file as Blob, nome: file.name, tipo: file.type };
+// ── Envio de imagens ─────────────────────────────────────────────────────────
+// A foto é reduzida e convertida para WebP no próprio navegador antes de subir
+// (uma foto de 6 MB vira ~250 KB), então o envio leva o tempo de um arquivo
+// pequeno. Em navegador que não gera WebP (Safari antigo) vai JPEG, ou PNG se a
+// imagem tiver transparência. SVG vai como está.
+
+interface Preparada {
+  blob: Blob;
+  nome: string;
+  tipo: string;
+}
+
+function paraBlob(canvas: HTMLCanvasElement, tipo: string, qualidade: number): Promise<Blob | null> {
+  return new Promise((ok) => canvas.toBlob(ok, tipo, qualidade));
+}
+
+async function preparar(file: File, max: number): Promise<Preparada> {
+  const original: Preparada = { blob: file, nome: file.name, tipo: file.type };
   if (file.type === "image/svg+xml" || typeof createImageBitmap === "undefined") return original;
   try {
     const bitmap = await createImageBitmap(file);
     const escala = Math.min(1, max / Math.max(bitmap.width, bitmap.height));
-    const png = file.type === "image/png";
-    if (escala === 1 && file.size < 600 * 1024) return original;
     const canvas = document.createElement("canvas");
-    canvas.width = Math.round(bitmap.width * escala);
-    canvas.height = Math.round(bitmap.height * escala);
-    canvas.getContext("2d")?.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-    const tipo = png ? "image/png" : "image/jpeg";
-    const blob = await new Promise<Blob | null>((ok) => canvas.toBlob(ok, tipo, 0.84));
-    if (!blob || blob.size >= file.size) return original;
-    return { blob, nome: file.name.replace(/\.[^.]+$/, png ? ".png" : ".jpg"), tipo };
+    canvas.width = Math.max(1, Math.round(bitmap.width * escala));
+    canvas.height = Math.max(1, Math.round(bitmap.height * escala));
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return original;
+    ctx.imageSmoothingQuality = "high";
+    ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    bitmap.close?.();
+    const semExt = file.name.replace(/\.[^.]+$/, "") || "imagem";
+    let blob = await paraBlob(canvas, "image/webp", 0.8);
+    let nome = `${semExt}.webp`;
+    if (!blob || blob.type !== "image/webp") {
+      const png = file.type === "image/png";
+      blob = await paraBlob(canvas, png ? "image/png" : "image/jpeg", 0.82);
+      nome = `${semExt}.${png ? "png" : "jpg"}`;
+    }
+    if (!blob || (escala === 1 && blob.size >= file.size)) return original;
+    return { blob, nome, tipo: blob.type };
   } catch {
     return original;
   }
 }
 
-/** Envia uma imagem da página direto ao Storage e devolve o endereço público. */
-export async function enviarImagem(paginaId: string, file: File, max = 2200): Promise<string> {
+/**
+ * Envia imagens da página direto ao Storage: prepara todas, pede as URLs
+ * assinadas numa chamada só e sobe até 3 ao mesmo tempo. `aoSubir` avisa cada
+ * uma que termina (na ordem em que terminam). Devolve os endereços na ordem
+ * dos arquivos (null onde falhou).
+ */
+export async function enviarImagens(paginaId: string, files: File[], max: number, aoSubir?: (indice: number, url: string | null) => void): Promise<(string | null)[]> {
+  const validas = files.map((f) => f.type.startsWith("image/") && f.size <= 25 * 1024 * 1024);
+  const preparadas = await Promise.all(files.map((f, i) => (validas[i] ? preparar(f, max) : null)));
+  const nomes = preparadas.map((p) => p?.nome ?? "invalida");
+  const r = await lpApi<{ bucket: string; envios: ({ path: string; token: string; publicUrl: string } | null)[] }>(`/paginas/${paginaId}/upload`, "POST", { nomes });
+  const urls: (string | null)[] = files.map(() => null);
+  let proxima = 0;
+  async function trabalhador() {
+    while (proxima < files.length) {
+      const i = proxima++;
+      const p = preparadas[i];
+      const envio = r.envios[i];
+      if (p && envio) {
+        // cacheControl de um ano: o nome do arquivo é único, então nunca muda.
+        const { error } = await getSupabaseClient().storage.from(r.bucket).uploadToSignedUrl(envio.path, envio.token, p.blob, { contentType: p.tipo, cacheControl: "31536000", upsert: false });
+        if (!error) urls[i] = envio.publicUrl;
+      }
+      aoSubir?.(i, urls[i]);
+    }
+  }
+  await Promise.all(Array.from({ length: Math.min(3, files.length) }, trabalhador));
+  return urls;
+}
+
+export async function enviarImagem(paginaId: string, file: File, max = 1920): Promise<string> {
   if (!file.type.startsWith("image/")) throw new Error("Envie uma imagem JPG, PNG, WebP ou SVG.");
-  if (file.size > 15 * 1024 * 1024) throw new Error("A imagem pode ter até 15 MB.");
-  const { blob, nome, tipo } = await reduzir(file, max);
-  const p = await lpApi<{ bucket: string; path: string; token: string; publicUrl: string }>(`/paginas/${paginaId}/upload`, "POST", { nome });
-  const { error } = await getSupabaseClient().storage.from(p.bucket).uploadToSignedUrl(p.path, p.token, blob, { contentType: tipo, upsert: false });
-  if (error) throw new Error(error.message);
-  return p.publicUrl;
+  if (file.size > 25 * 1024 * 1024) throw new Error("A imagem pode ter até 25 MB.");
+  const [url] = await enviarImagens(paginaId, [file], max);
+  if (!url) throw new Error("Não foi possível enviar a imagem. Tente de novo.");
+  return url;
 }

@@ -1,8 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { createAdminSupabaseClientSemCache } from "@/lib/supabase-admin";
 import { lpUrlPublica } from "@/lib/lp/host";
-import { paginaPorSlug } from "@/lib/lp/server";
+import { paginaPublicaRapida } from "@/lib/lp/server";
 import { LpPagina } from "@/components/lp/publico/LpPagina";
 import { LpRastreio } from "@/components/lp/publico/LpRastreio";
 
@@ -12,7 +11,7 @@ export const fetchCache = "force-no-store";
 type Props = { params: { slug: string } };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  const pagina = await paginaPorSlug(createAdminSupabaseClientSemCache(), params.slug);
+  const pagina = await paginaPublicaRapida(params.slug);
   if (!pagina) return { title: "Página não encontrada", robots: { index: false, follow: false } };
   const c = pagina.conteudo;
   const titulo = c.seo_titulo || c.titulo || pagina.nome;
@@ -28,7 +27,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 
 export default async function LandingPage({ params }: Props) {
-  const pagina = await paginaPorSlug(createAdminSupabaseClientSemCache(), params.slug);
+  const pagina = await paginaPublicaRapida(params.slug);
   if (!pagina) notFound();
   return (
     <>

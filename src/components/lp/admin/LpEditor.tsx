@@ -3,25 +3,29 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, Copy, ExternalLink, FileText, ListChecks, Plug, UploadCloud, Users } from "lucide-react";
+import { ArrowLeft, Building2, Copy, Copyright, ExternalLink, FileText, Images, ListChecks, MapPin, Palette, PanelTop, Plug, RotateCcw, Sparkles, UploadCloud, Users } from "lucide-react";
 import { toast } from "sonner";
 import { motion } from "framer-motion";
 import { ConfirmActionModal } from "@/components/ui/ConfirmActionModal";
-import { Bloco, LinhaOpcao } from "@/components/aovivo/admin/ui";
+import { LinhaOpcao } from "@/components/aovivo/admin/ui";
 import { lpUrlPublica } from "@/lib/lp/host";
-import { LP_LIMITES, LP_MODELOS, mascaraWhatsapp, normalizarConteudo, type LpConteudo, type LpModelo, type LpPagina } from "@/lib/lp/types";
+import { LP_LIMITES, LP_MODELOS, coresDaPagina, mascaraWhatsapp, modeloInfo, normalizarConteudo, type LpConteudo, type LpModelo, type LpPagina } from "@/lib/lp/types";
 import { lpApi, type PaginaCompleta } from "./api";
-import { GaleriaCampo, ImagemCampo, ListaCampos, Rotulo, Texto, campo } from "./campos";
+import { BlocoPagina, estadoFotos } from "./BlocoPagina";
+import { CorCampo, GaleriaCampo, Grupo, IconeCampo, ImagemCampo, ListaCampos, Rotulo, Texto, campo } from "./campos";
 import { IntegracoesTab, type Integracoes } from "./IntegracoesTab";
 import { LeadsTab } from "./LeadsTab";
 import { MiniModelo } from "./MiniModelo";
 import { Previa } from "./Previa";
 
-type Aba = "conteudo" | "formulario" | "integracoes" | "leads";
+type Aba = "pagina" | "integracoes" | "leads";
+type BlocoId = "aparencia" | "hero" | "empreendimento" | "diferenciais" | "areas" | "formulario" | "localizacao" | "rodape";
+
+// Amostras para começar rápido: tons que funcionam em imóvel (bronze, verde, azul, vinho, grafite).
+const AMOSTRAS = ["#b08d57", "#8a6a3b", "#0e7c66", "#1f4e79", "#7a1f2b", "#e4572e", "#111111", "#ffffff"];
 
 const ABAS: { key: Aba; label: string; icon: typeof FileText }[] = [
-  { key: "conteudo", label: "Conteúdo", icon: FileText },
-  { key: "formulario", label: "Formulário", icon: ListChecks },
+  { key: "pagina", label: "Página", icon: FileText },
   { key: "integracoes", label: "Integrações", icon: Plug },
   { key: "leads", label: "Leads", icon: Users },
 ];
@@ -58,7 +62,9 @@ export function LpEditor({ id }: { id: string }) {
   const [dados, setDados] = useState<PaginaCompleta | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   const [r, setR] = useState<Rascunho | null>(null);
-  const [aba, setAba] = useState<Aba>("conteudo");
+  const [aba, setAba] = useState<Aba>("pagina");
+  const [bloco, setBloco] = useState<BlocoId | null>("hero");
+  const [foco, setFoco] = useState<{ secao: string; vez: number } | null>(null);
   const [salvando, setSalvando] = useState(false);
   const [excluir, setExcluir] = useState(false);
 
@@ -77,12 +83,14 @@ export function LpEditor({ id }: { id: string }) {
     void carregar();
     const inicial = new URLSearchParams(window.location.search).get("aba");
     if (inicial && ABAS.some((a) => a.key === inicial)) setAba(inicial as Aba);
+    // Link antigo da aba Formulário: agora é um bloco da página.
+    if (inicial === "formulario") setBloco("formulario");
   }, [carregar]);
 
   function trocarAba(nova: Aba) {
     setAba(nova);
     const url = new URL(window.location.href);
-    if (nova === "conteudo") url.searchParams.delete("aba");
+    if (nova === "pagina") url.searchParams.delete("aba");
     else url.searchParams.set("aba", nova);
     window.history.replaceState(null, "", url);
   }
@@ -99,6 +107,12 @@ export function LpEditor({ id }: { id: string }) {
     window.addEventListener("beforeunload", aviso);
     return () => window.removeEventListener("beforeunload", aviso);
   }, [sujo]);
+
+  /** Abre (ou fecha) um bloco e leva a prévia até ele. */
+  const abrirBloco = useCallback((idBloco: string) => {
+    setBloco((atual) => (atual === idBloco ? null : (idBloco as BlocoId)));
+    setFoco({ secao: idBloco === "aparencia" ? "hero" : idBloco, vez: Date.now() });
+  }, []);
 
   const mudar = useCallback((parcial: Partial<Rascunho>) => setR((a) => (a ? { ...a, ...parcial } : a)), []);
   const c = useCallback((parcial: Partial<LpConteudo>) => setR((a) => (a ? { ...a, conteudo: { ...a.conteudo, ...parcial } } : a)), []);
@@ -175,13 +189,17 @@ export function LpEditor({ id }: { id: string }) {
   const pagina = dados.pagina;
   const url = lpUrlPublica(pagina.slug);
   const co = r.conteudo;
-  const comPrevia = aba === "conteudo" || aba === "formulario";
+  const padrao = modeloInfo(r.modelo).conteudo;
+  const cores = coresDaPagina(co);
+  const nDif = co.beneficios.filter((b) => b.titulo.trim()).length;
+  const nPerg = co.perguntas.filter((p) => p.pergunta.trim()).length;
+  const temLocal = Boolean(co.local_titulo || co.local_texto || co.local_pontos.some(Boolean) || co.local_imagem_url);
 
   return (
     <div className="dashboard-geral-bg">
-      <div className="mx-auto max-w-[1400px] space-y-5 px-4 pb-28 pt-4 sm:px-6 sm:pt-6">
-        {/* Cabeçalho */}
-        <div className="flex flex-wrap items-start justify-between gap-4">
+      <div className="mx-auto max-w-[1400px] space-y-4 px-4 pb-28 pt-1 sm:px-6 sm:pt-3">
+        {/* Cabeçalho (fica à vista ao rolar: o botão de salvar está sempre à mão) */}
+        <div className="sticky top-0 z-30 -mx-4 flex flex-wrap items-start justify-between gap-4 border-b border-transparent px-4 py-3 backdrop-blur-xl sm:-mx-6 sm:px-6" style={{ background: "color-mix(in srgb, var(--background) 72%, transparent)", borderColor: sujo ? "rgba(245,158,11,.35)" : "transparent" }}>
           <div className="min-w-0 flex-1 space-y-1.5">
             <Link href={`/landing-pages?cliente=${pagina.pasta_id}`} className="inline-flex items-center gap-1 text-xs text-[var(--muted-foreground)] hover:text-[var(--text-title)]">
               <ArrowLeft size={13} /> {dados.pastas.find((p) => p.id === pagina.pasta_id)?.nome ?? "Landing pages"}
@@ -236,135 +254,126 @@ export function LpEditor({ id }: { id: string }) {
           ))}
         </div>
 
-        {comPrevia ? (
-          <div className="grid gap-6 xl:grid-cols-[minmax(0,560px)_minmax(0,1fr)]">
-            <div className="space-y-6">
-              {aba === "conteudo" ? (
-                <>
-                  <Bloco titulo="Modelo e marca" descricao="Trocar de modelo mantém seus textos e imagens.">
-                    <div className="space-y-5">
-                      <div className="grid grid-cols-3 gap-2" role="radiogroup" aria-label="Modelo">
-                        {LP_MODELOS.map((m) => {
-                          const ativo = r.modelo === m.id;
-                          return (
-                            <button key={m.id} type="button" role="radio" aria-checked={ativo} title={m.indicado} onClick={() => mudar({ modelo: m.id })} className="overflow-hidden rounded-xl border text-left transition" style={{ borderColor: ativo ? "var(--text-title)" : "var(--border)", boxShadow: ativo ? "0 0 0 1px var(--text-title)" : "none" }}>
-                              <div className="aspect-[16/10] overflow-hidden">
-                                <MiniModelo modelo={m.id} cor={co.cor} />
-                              </div>
-                              <p className="px-2.5 py-2 text-xs font-semibold text-[var(--text-title)]">{m.nome}</p>
-                            </button>
-                          );
-                        })}
-                      </div>
-                      <div className="grid gap-4 sm:grid-cols-[1fr_180px]">
-                        <label className="block">
-                          <Rotulo dica="botões e detalhes">Cor da marca</Rotulo>
-                          <div className="flex items-center gap-2">
-                            <input type="color" aria-label="Escolher cor" value={co.cor} onChange={(e) => c({ cor: e.target.value })} className="h-10 w-12 shrink-0 cursor-pointer rounded-lg border border-[var(--border)] bg-transparent p-1" />
-                            <input className={campo} value={co.cor} maxLength={7} onChange={(e) => c({ cor: e.target.value })} onBlur={(e) => !/^#[0-9a-f]{6}$/i.test(e.target.value) && c({ cor: pagina.conteudo.cor })} />
+        {aba === "pagina" ? (
+          <div className="grid gap-6 xl:grid-cols-[minmax(0,580px)_minmax(0,1fr)]">
+            <div className="space-y-2.5">
+              <p className="px-1 pb-1 text-xs text-[var(--muted-foreground)]">Os blocos estão na ordem em que aparecem na página. Abra um para editar; a prévia vai até ele.</p>
+
+              <BlocoPagina id="aparencia" icone={Palette} titulo="Aparência" resumo={`${modeloInfo(r.modelo).nome} · cores e logomarca`} estado="ok" aberto={bloco === "aparencia"} onAbrir={abrirBloco}>
+                <Grupo titulo="Modelo" dica="Os três têm os mesmos blocos; muda o visual. Trocar mantém textos e imagens.">
+                  <div className="grid grid-cols-3 gap-2" role="radiogroup" aria-label="Modelo">
+                    {LP_MODELOS.map((m) => {
+                      const ativo = r.modelo === m.id;
+                      return (
+                        <button key={m.id} type="button" role="radio" aria-checked={ativo} title={m.indicado} onClick={() => mudar({ modelo: m.id })} className="overflow-hidden rounded-xl border text-left transition" style={{ borderColor: ativo ? "var(--text-title)" : "var(--border)", boxShadow: ativo ? "0 0 0 1px var(--text-title)" : "none" }}>
+                          <div className="aspect-[16/10] overflow-hidden">
+                            <MiniModelo modelo={m.id} cor={co.cor} />
                           </div>
-                        </label>
-                        <div>
-                          <Rotulo dica="PNG sem fundo ou SVG">Logomarca</Rotulo>
-                          <ImagemCampo paginaId={id} valor={co.logo_url} onChange={(u) => c({ logo_url: u })} proporcao="3 / 1" texto="Enviar logomarca" max={600} contida />
+                          <p className="px-2.5 py-2 text-xs font-semibold text-[var(--text-title)]">{m.nome}</p>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </Grupo>
+                <Grupo titulo="Cores" dica="Cada modelo já vem com uma combinação. Troque pelas cores da marca do cliente.">
+                  <CorCampo rotulo="Cor de destaque" dica="Traços, ícones, selo e detalhes" valor={co.cor} onChange={(v) => c({ cor: v || padrao.cor })} amostras={AMOSTRAS} />
+                  <CorCampo rotulo="Botões de ação" dica="Botão fixo do celular e chamadas" valor={co.cor_botao} onChange={(v) => c({ cor_botao: v })} amostras={AMOSTRAS} herda={{ rotulo: "Igual ao destaque", cor: co.cor }} />
+                  <CorCampo rotulo="Botão do formulário" dica="O botão que envia o cadastro" valor={co.cor_form} onChange={(v) => c({ cor_form: v })} amostras={AMOSTRAS} herda={{ rotulo: "Igual aos botões", cor: cores.botao }} />
+                  <button type="button" onClick={() => c({ cor: padrao.cor, cor_botao: padrao.cor_botao, cor_form: padrao.cor_form })} className="inline-flex items-center gap-1.5 text-xs text-[var(--muted-foreground)] transition hover:text-[var(--text-title)]">
+                    <RotateCcw size={12} /> Voltar às cores do modelo
+                  </button>
+                </Grupo>
+                <Grupo titulo="Marca do cliente" dica="Aparece no topo e no rodapé. Sem logomarca, a página mostra o nome.">
+                  <div className="grid gap-4 sm:grid-cols-[200px_1fr]">
+                    <div>
+                      <Rotulo dica="PNG sem fundo ou SVG">Logomarca</Rotulo>
+                      <ImagemCampo paginaId={id} valor={co.logo_url} onChange={(u) => c({ logo_url: u })} proporcao="5 / 2" texto="Enviar logomarca" max={520} contida />
+                    </div>
+                    <Texto rotulo="Nome do cliente" valor={co.cliente_nome} onChange={(v) => c({ cliente_nome: v })} max={80} placeholder="Construtora Horizonte" />
+                  </div>
+                </Grupo>
+              </BlocoPagina>
+
+              <BlocoPagina id="hero" numero={1} icone={PanelTop} titulo="Primeira tela" resumo={co.titulo || "Sem título"} estado={!co.titulo ? "atencao" : co.fundo_url ? "ok" : "atencao"} aviso={!co.fundo_url ? "Sem imagem de fundo" : undefined} aberto={bloco === "hero"} onAbrir={abrirBloco}>
+                <div>
+                  <Rotulo dica="foto horizontal, a melhor do empreendimento">Imagem de fundo</Rotulo>
+                  <ImagemCampo paginaId={id} valor={co.fundo_url} onChange={(u) => c({ fundo_url: u })} proporcao="16 / 7" texto="Enviar ou arrastar a imagem de fundo" max={1920} />
+                </div>
+                <Grupo titulo="Textos" dica="É o que decide se a pessoa fica: produto e benefício no título, a condição no apoio.">
+                  <Texto papel="selo" rotulo="Selo acima do título" dica="opcional" valor={co.selo} onChange={(v) => c({ selo: v })} max={40} placeholder="Lançamento" />
+                  <Texto papel="titulo" rotulo="Título principal (headline)" valor={co.titulo} onChange={(v) => c({ titulo: v })} ideal={60} max={120} linhas={2} placeholder="2 e 3 quartos a 5 minutos da praia" />
+                  <Texto papel="apoio" rotulo="Linha de apoio (subheadline)" valor={co.subtitulo} onChange={(v) => c({ subtitulo: v })} ideal={110} max={220} linhas={2} placeholder="A condição e o que a pessoa recebe ao se cadastrar" />
+                </Grupo>
+                <Grupo titulo="Números do imóvel" dica="Até 4, logo abaixo do texto. Número no lugar de adjetivo: metragem, quartos, parcela, entrega.">
+                  <ListaCampos
+                    itens={co.destaques}
+                    onChange={(v) => c({ destaques: v })}
+                    novo={() => ({ valor: "", rotulo: "" })}
+                    limite={LP_LIMITES.destaques}
+                    adicionar="Adicionar número"
+                    linha={(d, m) => (
+                      <div className="grid grid-cols-[130px_1fr] gap-2">
+                        <input className={`${campo} font-semibold`} value={d.valor} maxLength={24} placeholder="58 a 84 m²" aria-label="Número" onChange={(e) => m({ valor: e.target.value })} />
+                        <input className={campo} value={d.rotulo} maxLength={40} placeholder="Plantas" aria-label="O que é" onChange={(e) => m({ rotulo: e.target.value })} />
+                      </div>
+                    )}
+                  />
+                </Grupo>
+                <p className="text-[11px] text-[var(--muted-foreground)]">O formulário também aparece aqui. Ele é configurado no bloco 5.</p>
+              </BlocoPagina>
+
+              <BlocoPagina id="empreendimento" numero={2} icone={Building2} titulo="O empreendimento" resumo={co.empreendimento_titulo || "Fachada e imagens gerais"} {...estadoFotos(co.empreendimento_imagens.length, Boolean(co.empreendimento_titulo || co.empreendimento_texto))} aberto={bloco === "empreendimento"} onAbrir={abrirBloco}>
+                <Grupo titulo="Textos">
+                  <Texto papel="titulo" rotulo="Título do bloco" valor={co.empreendimento_titulo} onChange={(v) => c({ empreendimento_titulo: v })} ideal={50} max={100} />
+                  <Texto papel="apoio" rotulo="Texto" dica="duas frases bastam" valor={co.empreendimento_texto} onChange={(v) => c({ empreendimento_texto: v })} ideal={180} max={400} linhas={3} />
+                </Grupo>
+                <Grupo titulo="Fachada e imagens gerais" dica="Uma foto fica fixa ao lado do texto. Com duas ou mais, vira carrossel.">
+                  <GaleriaCampo paginaId={id} valor={co.empreendimento_imagens} onChange={(v) => c({ empreendimento_imagens: v })} limite={LP_LIMITES.empreendimento} />
+                </Grupo>
+              </BlocoPagina>
+
+              <BlocoPagina id="diferenciais" numero={3} icone={Sparkles} titulo="Diferenciais" resumo={nDif ? `${nDif} ${nDif === 1 ? "diferencial" : "diferenciais"}` : "Nenhum diferencial"} estado={nDif ? "ok" : "escondido"} aviso={nDif > 4 ? "4 é o ideal" : undefined} aberto={bloco === "diferenciais"} onAbrir={abrirBloco}>
+                <Texto papel="titulo" rotulo="Título do bloco" valor={co.beneficios_titulo} onChange={(v) => c({ beneficios_titulo: v })} ideal={40} max={80} />
+                <Grupo titulo="Os diferenciais" dica="Quatro pontos fortes já enfatizam o que importa. Clique no ícone para trocar.">
+                  <ListaCampos
+                    itens={co.beneficios}
+                    onChange={(v) => c({ beneficios: v })}
+                    novo={() => ({ icone: "estrela", titulo: "", texto: "" })}
+                    limite={LP_LIMITES.beneficios}
+                    adicionar="Adicionar diferencial"
+                    linha={(b, m) => (
+                      <div className="grid grid-cols-[44px_1fr] gap-2">
+                        <IconeCampo valor={b.icone} onChange={(icone) => m({ icone })} />
+                        <div className="space-y-1.5">
+                          <input className={`${campo} font-semibold`} value={b.titulo} maxLength={60} placeholder="A 5 minutos da praia" aria-label="Diferencial" onChange={(e) => m({ titulo: e.target.value })} />
+                          <input className={campo} value={b.texto} maxLength={140} placeholder="Uma frase de apoio (opcional)" aria-label="Frase de apoio" onChange={(e) => m({ texto: e.target.value })} />
                         </div>
                       </div>
-                    </div>
-                  </Bloco>
+                    )}
+                  />
+                </Grupo>
+              </BlocoPagina>
 
-                  <Bloco titulo="Primeira tela" descricao="É o que decide se a pessoa fica. Produto e benefício mais forte no título; a condição na linha de apoio.">
-                    <div className="space-y-4">
-                      <div>
-                        <Rotulo dica="foto horizontal, a melhor do imóvel">Imagem de fundo</Rotulo>
-                        <ImagemCampo paginaId={id} valor={co.fundo_url} onChange={(u) => c({ fundo_url: u })} proporcao="16 / 7" texto="Enviar imagem de fundo (2000 px de largura ou mais)" max={2400} />
-                      </div>
-                      <Texto rotulo="Selo" dica="opcional" valor={co.selo} onChange={(v) => c({ selo: v })} max={40} placeholder="Lançamento" />
-                      <Texto rotulo="Título" valor={co.titulo} onChange={(v) => c({ titulo: v })} ideal={60} max={120} linhas={2} />
-                      <Texto rotulo="Linha de apoio" valor={co.subtitulo} onChange={(v) => c({ subtitulo: v })} ideal={110} max={220} linhas={2} />
-                    </div>
-                  </Bloco>
+              <BlocoPagina id="areas" numero={4} icone={Images} titulo="Áreas comuns" resumo={co.galeria_titulo || "Carrossel de fotos"} {...estadoFotos(co.galeria.length, false)} aberto={bloco === "areas"} onAbrir={abrirBloco}>
+                <Grupo titulo="Textos">
+                  <Texto papel="titulo" rotulo="Título do bloco" valor={co.galeria_titulo} onChange={(v) => c({ galeria_titulo: v })} ideal={40} max={80} />
+                  <Texto papel="apoio" rotulo="Linha de apoio" dica="opcional" valor={co.galeria_texto} onChange={(v) => c({ galeria_texto: v })} ideal={90} max={200} />
+                </Grupo>
+                <Grupo titulo="Fotos do carrossel" dica={`Até ${LP_LIMITES.galeria}. Piscina, academia, salão, playground. A legenda aparece abaixo da foto do centro.`}>
+                  <GaleriaCampo paginaId={id} valor={co.galeria} onChange={(v) => c({ galeria: v })} limite={LP_LIMITES.galeria} />
+                </Grupo>
+              </BlocoPagina>
 
-                  <Bloco titulo="Números do imóvel" descricao="Até 4. Número no lugar de adjetivo: metragem, quartos, parcela, entrega.">
-                    <ListaCampos
-                      itens={co.destaques}
-                      onChange={(v) => c({ destaques: v })}
-                      novo={() => ({ valor: "", rotulo: "" })}
-                      limite={LP_LIMITES.destaques}
-                      adicionar="Adicionar número"
-                      linha={(d, m) => (
-                        <div className="grid grid-cols-[130px_1fr] gap-2">
-                          <input className={campo} value={d.valor} maxLength={24} placeholder="58 a 84 m²" aria-label="Valor" onChange={(e) => m({ valor: e.target.value })} />
-                          <input className={campo} value={d.rotulo} maxLength={40} placeholder="Plantas" aria-label="Rótulo" onChange={(e) => m({ rotulo: e.target.value })} />
-                        </div>
-                      )}
-                    />
-                  </Bloco>
-
-                  <Bloco titulo="Benefícios" descricao="Três ou quatro bastam. Uma frase curta em cada.">
-                    <div className="space-y-4">
-                      <Texto rotulo="Título da seção" dica="opcional" valor={co.beneficios_titulo} onChange={(v) => c({ beneficios_titulo: v })} max={80} />
-                      <ListaCampos
-                        itens={co.beneficios}
-                        onChange={(v) => c({ beneficios: v })}
-                        novo={() => ({ titulo: "", texto: "" })}
-                        limite={LP_LIMITES.beneficios}
-                        adicionar="Adicionar benefício"
-                        linha={(b, m) => (
-                          <div className="space-y-1.5">
-                            <input className={campo} value={b.titulo} maxLength={60} placeholder="Lazer entregue equipado" aria-label="Benefício" onChange={(e) => m({ titulo: e.target.value })} />
-                            <input className={campo} value={b.texto} maxLength={140} placeholder="Uma frase de apoio (opcional)" aria-label="Texto de apoio" onChange={(e) => m({ texto: e.target.value })} />
-                          </div>
-                        )}
-                      />
-                    </div>
-                  </Bloco>
-
-                  <Bloco titulo="Carrossel de imagens" descricao={`Até ${LP_LIMITES.galeria} imagens. A seção só aparece se houver imagem.`}>
-                    <div className="space-y-4">
-                      <Texto rotulo="Título da seção" dica="opcional" valor={co.galeria_titulo} onChange={(v) => c({ galeria_titulo: v })} max={80} />
-                      <GaleriaCampo paginaId={id} valor={co.galeria} onChange={(v) => c({ galeria: v })} limite={LP_LIMITES.galeria} />
-                    </div>
-                  </Bloco>
-
-                  <Bloco titulo="Localização" descricao="Distâncias em minutos convencem mais que o nome do bairro. Deixe tudo vazio para esconder a seção.">
-                    <div className="space-y-4">
-                      <Texto rotulo="Título da seção" valor={co.local_titulo} onChange={(v) => c({ local_titulo: v })} max={80} />
-                      <Texto rotulo="Texto" dica="opcional" valor={co.local_texto} onChange={(v) => c({ local_texto: v })} ideal={160} max={320} linhas={2} />
-                      <div>
-                        <Rotulo>Pontos próximos</Rotulo>
-                        <ListaCampos itens={co.local_pontos} onChange={(v) => c({ local_pontos: v })} novo={() => ""} limite={LP_LIMITES.pontos} adicionar="Adicionar ponto" linha={(p, m) => <input className={campo} value={p} maxLength={60} placeholder="5 min da praia" aria-label="Ponto próximo" onChange={(e) => m(e.target.value)} />} />
-                      </div>
-                    </div>
-                  </Bloco>
-
-                  <Bloco titulo="Chamada final e rodapé">
-                    <div className="space-y-4">
-                      <Texto rotulo="Título da chamada final" dica="vazio esconde" valor={co.final_titulo} onChange={(v) => c({ final_titulo: v })} ideal={60} max={120} />
-                      <Texto rotulo="Texto da chamada final" valor={co.final_texto} onChange={(v) => c({ final_texto: v })} max={200} />
-                      <Texto rotulo="Rodapé" dica="razão social, CRECI, registro de incorporação" valor={co.rodape} onChange={(v) => c({ rodape: v })} max={600} linhas={3} />
-                      <Texto rotulo="Link da política de privacidade" dica="https://" valor={co.politica_url} onChange={(v) => c({ politica_url: v.trim() })} max={1000} />
-                    </div>
-                  </Bloco>
-
-                  <Bloco titulo="Compartilhamento" descricao="Como a página aparece no WhatsApp e no Google. Vazio usa o título e a linha de apoio.">
-                    <div className="space-y-4">
-                      <Texto rotulo="Título" valor={co.seo_titulo} onChange={(v) => c({ seo_titulo: v })} ideal={60} max={70} />
-                      <Texto rotulo="Descrição" valor={co.seo_descricao} onChange={(v) => c({ seo_descricao: v })} ideal={150} max={160} linhas={2} />
-                    </div>
-                  </Bloco>
-                </>
-              ) : (
-                <>
-                  <Bloco titulo="Formulário" descricao="Nome e WhatsApp já vêm. Cada campo a mais derruba a conversão.">
-                    <div className="space-y-4">
-                      <Texto rotulo="Título" valor={co.form_titulo} onChange={(v) => c({ form_titulo: v })} ideal={40} max={80} />
-                      <Texto rotulo="Texto do botão" dica="diga o que a pessoa recebe" valor={co.form_botao} onChange={(v) => c({ form_botao: v })} ideal={28} max={40} />
-                      <Texto rotulo="Frase abaixo do botão" dica="opcional" valor={co.form_nota} onChange={(v) => c({ form_nota: v })} max={120} />
-                      <LinhaOpcao titulo="Pedir e-mail" descricao="Vira campo obrigatório. Só ligue se o CRM do cliente exigir." ligado={co.pedir_email} onChange={(v) => c({ pedir_email: v })} />
-                    </div>
-                  </Bloco>
-
-                  <Bloco titulo="Perguntas de qualificação" descricao="Cada pergunta é um toque, antes do contato. Uma ou duas já separam curioso de comprador, e a resposta vai junto para o CRM.">
+              <BlocoPagina id="formulario" numero={5} icone={ListChecks} titulo="Formulário" resumo={`Nome, WhatsApp${co.pedir_email ? ", e-mail" : ""}${nPerg ? ` e ${nPerg} ${nPerg === 1 ? "pergunta" : "perguntas"}` : ""}`} estado="ok" aberto={bloco === "formulario"} onAbrir={abrirBloco}>
+                <Grupo titulo="O cartão do formulário" dica="O mesmo cartão aparece na primeira tela e neste bloco.">
+                  <Texto papel="titulo" rotulo="Título do cartão" valor={co.form_titulo} onChange={(v) => c({ form_titulo: v })} ideal={40} max={80} />
+                  <Texto papel="botao" rotulo="Texto do botão" dica="diga o que a pessoa recebe" valor={co.form_botao} onChange={(v) => c({ form_botao: v })} ideal={28} max={40} />
+                  <Texto papel="pequeno" rotulo="Frase abaixo do botão" dica="opcional" valor={co.form_nota} onChange={(v) => c({ form_nota: v })} max={120} />
+                </Grupo>
+                <Grupo titulo="Campos" dica="Todos ficam à vista, um abaixo do outro. Nome e WhatsApp já vêm.">
+                  <LinhaOpcao titulo="Pedir e-mail" descricao="Vira campo obrigatório. Só ligue se o CRM do cliente exigir." ligado={co.pedir_email} onChange={(v) => c({ pedir_email: v })} />
+                  <div>
+                    <Rotulo dica="cada uma vira uma lista de escolha; a resposta vai junto para o CRM">Perguntas de qualificação</Rotulo>
                     <ListaCampos
                       itens={co.perguntas}
                       onChange={(v) => c({ perguntas: v })}
@@ -373,31 +382,57 @@ export function LpEditor({ id }: { id: string }) {
                       adicionar="Adicionar pergunta"
                       linha={(p, m) => (
                         <div className="space-y-2 rounded-xl border border-[var(--border)] p-3">
-                          <input className={campo} value={p.pergunta} maxLength={120} placeholder="Você busca para morar ou investir?" aria-label="Pergunta" onChange={(e) => m({ pergunta: e.target.value })} />
+                          <input className={`${campo} font-semibold`} value={p.pergunta} maxLength={120} placeholder="Você busca para morar ou investir?" aria-label="Pergunta" onChange={(e) => m({ pergunta: e.target.value })} />
                           <ListaCampos itens={p.opcoes} onChange={(v) => m({ opcoes: v })} novo={() => ""} limite={LP_LIMITES.opcoes} adicionar="Adicionar opção" linha={(o, mo) => <input className={campo} value={o} maxLength={60} placeholder="Opção" aria-label="Opção de resposta" onChange={(e) => mo(e.target.value)} />} />
                         </div>
                       )}
                     />
-                  </Bloco>
+                  </div>
+                </Grupo>
+                <Grupo titulo="Texto ao lado do formulário" dica="Só no bloco do formulário, mais abaixo na página.">
+                  <Texto papel="titulo" rotulo="Título do bloco" valor={co.final_titulo} onChange={(v) => c({ final_titulo: v })} ideal={50} max={120} />
+                  <Texto papel="apoio" rotulo="Linha de apoio" valor={co.final_texto} onChange={(v) => c({ final_texto: v })} ideal={110} max={200} linhas={2} />
+                </Grupo>
+                <Grupo titulo="Depois do cadastro" dica="Aparece no lugar do formulário. Com o número, a pessoa ganha um botão para chamar no WhatsApp na hora.">
+                  <Texto papel="titulo" rotulo="Título" valor={co.obrigado_titulo} onChange={(v) => c({ obrigado_titulo: v })} max={80} />
+                  <Texto papel="apoio" rotulo="Texto" valor={co.obrigado_texto} onChange={(v) => c({ obrigado_texto: v })} ideal={120} max={240} linhas={2} />
+                  <label className="block">
+                    <Rotulo dica="opcional, com DDD">WhatsApp do atendimento</Rotulo>
+                    <input className={campo} value={mascaraWhatsapp(co.whatsapp_numero)} inputMode="tel" placeholder="(85) 99999-9999" onChange={(e) => c({ whatsapp_numero: e.target.value.replace(/\D/g, "").slice(0, 13) })} />
+                  </label>
+                  <Texto rotulo="Mensagem já escrita no WhatsApp" dica="opcional" valor={co.whatsapp_mensagem} onChange={(v) => c({ whatsapp_mensagem: v })} max={240} placeholder="Olá! Acabei de me cadastrar e quero receber a tabela." />
+                </Grupo>
+              </BlocoPagina>
 
-                  <Bloco titulo="Depois do cadastro" descricao="A mensagem aparece no lugar do formulário. Com o número preenchido, a pessoa ganha um botão para chamar no WhatsApp na hora.">
-                    <div className="space-y-4">
-                      <Texto rotulo="Título" valor={co.obrigado_titulo} onChange={(v) => c({ obrigado_titulo: v })} max={80} />
-                      <Texto rotulo="Texto" valor={co.obrigado_texto} onChange={(v) => c({ obrigado_texto: v })} ideal={120} max={240} linhas={2} />
-                      <label className="block">
-                        <Rotulo dica="opcional, com DDD">WhatsApp do atendimento</Rotulo>
-                        <input className={campo} value={mascaraWhatsapp(co.whatsapp_numero)} inputMode="tel" placeholder="(85) 99999-9999" onChange={(e) => c({ whatsapp_numero: e.target.value.replace(/\D/g, "").slice(0, 13) })} />
-                      </label>
-                      <Texto rotulo="Mensagem já escrita no WhatsApp" dica="opcional" valor={co.whatsapp_mensagem} onChange={(v) => c({ whatsapp_mensagem: v })} max={240} placeholder="Olá! Acabei de me cadastrar e quero receber a tabela." />
-                    </div>
-                  </Bloco>
-                </>
-              )}
+              <BlocoPagina id="localizacao" numero={6} icone={MapPin} titulo="Localização" resumo={co.local_titulo || "Endereço e pontos próximos"} estado={temLocal ? "ok" : "escondido"} aberto={bloco === "localizacao"} onAbrir={abrirBloco}>
+                <Grupo titulo="Textos">
+                  <Texto papel="titulo" rotulo="Título do bloco" valor={co.local_titulo} onChange={(v) => c({ local_titulo: v })} ideal={40} max={80} />
+                  <Texto papel="apoio" rotulo="Texto" dica="opcional" valor={co.local_texto} onChange={(v) => c({ local_texto: v })} ideal={160} max={320} linhas={2} />
+                </Grupo>
+                <Grupo titulo="Pontos próximos" dica="Distância em minutos convence mais que o nome do bairro.">
+                  <ListaCampos itens={co.local_pontos} onChange={(v) => c({ local_pontos: v })} novo={() => ""} limite={LP_LIMITES.pontos} adicionar="Adicionar ponto" linha={(p, m) => <input className={campo} value={p} maxLength={60} placeholder="5 min da praia" aria-label="Ponto próximo" onChange={(e) => m(e.target.value)} />} />
+                </Grupo>
+                <Grupo titulo="Mapa" dica="Uma imagem do mapa ou vista aérea, e o link para abrir no Google Maps. Imagem carrega mais rápido que mapa embutido.">
+                  <ImagemCampo paginaId={id} valor={co.local_imagem_url} onChange={(u) => c({ local_imagem_url: u })} proporcao="16 / 9" texto="Enviar imagem do mapa ou vista aérea (opcional)" max={1600} />
+                  <Texto rotulo="Link do Google Maps" dica="https://" valor={co.local_mapa_url} onChange={(v) => c({ local_mapa_url: v.trim() })} max={1000} placeholder="https://maps.app.goo.gl/…" />
+                </Grupo>
+              </BlocoPagina>
+
+              <BlocoPagina id="rodape" numero={7} icone={Copyright} titulo="Rodapé e compartilhamento" resumo={co.rodape || "Logomarca e direitos"} estado="ok" aberto={bloco === "rodape"} onAbrir={abrirBloco}>
+                <Grupo titulo="Rodapé" dica="A logomarca (ou o nome do cliente) e o ano entram sozinhos.">
+                  <Texto papel="pequeno" rotulo="Texto legal" dica="imagens ilustrativas, registro de incorporação, CRECI" valor={co.rodape} onChange={(v) => c({ rodape: v })} max={600} linhas={3} />
+                  <Texto rotulo="Link da política de privacidade" dica="https://" valor={co.politica_url} onChange={(v) => c({ politica_url: v.trim() })} max={1000} />
+                </Grupo>
+                <Grupo titulo="Compartilhamento" dica="Como a página aparece no WhatsApp e no Google. Vazio usa o título e a linha de apoio.">
+                  <Texto rotulo="Título" valor={co.seo_titulo} onChange={(v) => c({ seo_titulo: v })} ideal={60} max={70} />
+                  <Texto rotulo="Descrição" valor={co.seo_descricao} onChange={(v) => c({ seo_descricao: v })} ideal={150} max={160} linhas={2} />
+                </Grupo>
+              </BlocoPagina>
             </div>
 
             <div className="hidden xl:block">
-              <div className="sticky top-4 h-[calc(100dvh-250px)] min-h-[520px]">
-                <Previa modelo={r.modelo} conteudo={previa} />
+              <div className="sticky top-[76px] h-[calc(100dvh-100px)] min-h-[520px]">
+                <Previa modelo={r.modelo} conteudo={previa} foco={foco} onSecao={(secao) => setBloco(secao === "hero" && bloco === "aparencia" ? "aparencia" : (secao as BlocoId))} />
               </div>
             </div>
           </div>

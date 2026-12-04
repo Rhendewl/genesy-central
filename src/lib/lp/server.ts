@@ -119,6 +119,30 @@ export async function paginaPorSlug(db: LpDb, slug: string): Promise<PaginaInter
   return linhaParaPagina(data);
 }
 
+// Leitura da página pública com cache curto em memória. A página é pedida a
+// cada visita (e duas vezes por visita: título e corpo); sem isto, cada acesso
+// espera uma ida ao banco antes do primeiro byte. Salvar no painel limpa a
+// entrada na hora; os 30 segundos são só a rede de segurança. globalThis
+// porque rotas e páginas do Next ficam em pacotes separados no mesmo processo.
+const CACHE_MS = 30_000;
+type EntradaCache = { ate: number; pagina: PaginaInterna | null };
+const cachePublico: Map<string, EntradaCache> = ((globalThis as { __lpCache?: Map<string, EntradaCache> }).__lpCache ??= new Map());
+
+export async function paginaPublicaRapida(slug: string): Promise<PaginaInterna | null> {
+  semCache();
+  const agora = Date.now();
+  const guardada = cachePublico.get(slug);
+  if (guardada && guardada.ate > agora) return guardada.pagina;
+  const pagina = await paginaPorSlug(createAdminSupabaseClientSemCache(), slug);
+  if (cachePublico.size > 2000) cachePublico.clear();
+  cachePublico.set(slug, { ate: agora + CACHE_MS, pagina });
+  return pagina;
+}
+
+export function limparCachePublico(...slugs: (string | null | undefined)[]) {
+  for (const slug of slugs) if (slug) cachePublico.delete(slug);
+}
+
 export async function nomeDaPasta(db: LpDb, pastaId: string): Promise<string> {
   const { data } = await db.from("lp_pastas").select("nome").eq("id", pastaId).maybeSingle();
   return String(data?.nome ?? "");
