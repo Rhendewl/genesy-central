@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, Building2, Copy, Copyright, ExternalLink, FileText, Images, ListChecks, MapPin, Palette, PanelTop, Plug, RotateCcw, Sparkles, UploadCloud, Users } from "lucide-react";
+import { ArrowLeft, Building2, Copy, Copyright, ExternalLink, EyeOff, Rocket, Save, FileText, Images, ListChecks, MapPin, Palette, PanelTop, Plug, RotateCcw, Sparkles, UploadCloud, Users } from "lucide-react";
 import { toast } from "sonner";
 import { motion } from "framer-motion";
 import { ConfirmActionModal } from "@/components/ui/ConfirmActionModal";
@@ -117,9 +117,10 @@ export function LpEditor({ id }: { id: string }) {
   const mudar = useCallback((parcial: Partial<Rascunho>) => setR((a) => (a ? { ...a, ...parcial } : a)), []);
   const c = useCallback((parcial: Partial<LpConteudo>) => setR((a) => (a ? { ...a, conteudo: { ...a.conteudo, ...parcial } } : a)), []);
 
-  async function salvar() {
+  /** Salva o rascunho. Com `publicar`, salva e coloca a página no ar no mesmo passo. */
+  async function salvar(publicar = false) {
     if (!r || !base) return;
-    const corpo: Record<string, unknown> = {};
+    const corpo: Record<string, unknown> = publicar ? { publicado: true } : {};
     if (r.nome !== base.nome) corpo.nome = r.nome;
     if (r.slug !== base.slug) corpo.slug = r.slug;
     if (r.pasta_id !== base.pasta_id) corpo.pasta_id = r.pasta_id;
@@ -138,7 +139,7 @@ export function LpEditor({ id }: { id: string }) {
       const json = await lpApi<{ pagina: LpPagina }>(`/paginas/${id}`, "PATCH", corpo);
       setDados((d) => (d ? { ...d, pagina: json.pagina } : d));
       setR(rascunhoDe(json.pagina));
-      toast.success(json.pagina.publicado ? "Alterações publicadas" : "Rascunho salvo");
+      toast.success(publicar ? "Página no ar" : json.pagina.publicado ? "Alterações publicadas" : "Rascunho salvo", publicar ? { description: lpUrlPublica(json.pagina.slug).replace(/^https:\/\//, "") } : undefined);
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Não foi possível salvar");
     } finally {
@@ -148,10 +149,6 @@ export function LpEditor({ id }: { id: string }) {
 
   async function alternarPublicado(valor: boolean) {
     if (!dados) return;
-    if (valor && sujo) {
-      toast.error("Salve as alterações antes de publicar");
-      return;
-    }
     try {
       const json = await lpApi<{ pagina: LpPagina }>(`/paginas/${id}`, "PATCH", { publicado: valor });
       setDados((d) => (d ? { ...d, pagina: json.pagina } : d));
@@ -211,19 +208,29 @@ export function LpEditor({ id }: { id: string }) {
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={() => void alternarPublicado(!pagina.publicado)}
-              className="inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-xs font-semibold transition"
-              style={{ borderColor: pagina.publicado ? "rgba(52,211,153,.35)" : "var(--border)", color: pagina.publicado ? "#34d399" : "var(--muted-foreground)", background: pagina.publicado ? "rgba(52,211,153,.08)" : "transparent" }}
-              title={pagina.publicado ? "Clique para tirar do ar" : "Clique para publicar"}
-            >
+            <span className="inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-semibold" style={{ borderColor: pagina.publicado ? "rgba(52,211,153,.35)" : "var(--border)", color: pagina.publicado ? "#34d399" : "var(--muted-foreground)", background: pagina.publicado ? "rgba(52,211,153,.08)" : "transparent" }}>
               <span className="h-1.5 w-1.5 rounded-full" style={{ background: pagina.publicado ? "#34d399" : "var(--muted-foreground)" }} />
-              {pagina.publicado ? "Publicada" : "Rascunho"}
-            </button>
-            <button type="button" disabled={!sujo || salvando} onClick={() => void salvar()} className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--text-title)] px-3.5 py-1.5 text-xs font-semibold text-[var(--background)] transition hover:opacity-90 disabled:opacity-35">
-              <UploadCloud size={13} /> {salvando ? "Salvando…" : pagina.publicado ? "Publicar alterações" : "Salvar rascunho"}
-            </button>
+              {pagina.publicado ? "No ar" : "Rascunho"}
+            </span>
+            {pagina.publicado ? (
+              <>
+                <button type="button" disabled={!sujo || salvando} onClick={() => void salvar()} className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--text-title)] px-3.5 py-1.5 text-xs font-semibold text-[var(--background)] transition hover:opacity-90 disabled:opacity-35">
+                  <UploadCloud size={13} /> {salvando ? "Publicando…" : "Publicar alterações"}
+                </button>
+                <button type="button" disabled={salvando} onClick={() => void alternarPublicado(false)} className="lc-btn inline-flex items-center gap-1.5 px-3 py-1.5 text-xs">
+                  <EyeOff size={13} /> Tirar do ar
+                </button>
+              </>
+            ) : (
+              <>
+                <button type="button" disabled={!sujo || salvando} onClick={() => void salvar()} className="lc-btn inline-flex items-center gap-1.5 px-3 py-1.5 text-xs disabled:opacity-40">
+                  <Save size={13} /> Salvar rascunho
+                </button>
+                <button type="button" disabled={salvando} onClick={() => void salvar(true)} className="inline-flex items-center gap-1.5 rounded-xl px-4 py-1.5 text-xs font-bold text-white shadow-lg transition hover:brightness-110 disabled:opacity-50" style={{ background: "linear-gradient(135deg,#16a34a,#047857)" }}>
+                  <Rocket size={13} /> {salvando ? "Publicando…" : "Publicar página"}
+                </button>
+              </>
+            )}
             <button
               type="button"
               className="lc-btn inline-flex items-center gap-1.5 px-3 py-1.5 text-xs"
