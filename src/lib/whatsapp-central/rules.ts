@@ -300,11 +300,14 @@ export const AUTOMACOES_PRONTAS: { chave: string; nome: string; descricao: strin
   },
   {
     chave: "retomada",
-    nome: "Retomada sem resposta",
-    descricao: "Quem recebeu mensagem e não respondeu em 7 dias recebe uma retomada, sem oferta.",
+    nome: "Reativação a cada 10 dias",
+    descricao: "Quem recebeu mensagem e não respondeu é chamado de novo 10 dias depois e, se seguir em silêncio, mais uma vez após outros 10. Para assim que a pessoa responde.",
     gatilho_tipo: "sem_resposta",
-    gatilho_config: { dias: 7, stage_ids: [] },
-    passos: [{ corpo: "Oi, {nome}! Faz uns dias que conversamos. Ainda faz sentido falarmos sobre isso?", atraso_minutos: 0, respeitar_horario: true }],
+    gatilho_config: { dias: 10, stage_ids: [] },
+    passos: [
+      { corpo: "Oi, {nome}! Passando para saber se você conseguiu ver o material que te mandei. Ficou alguma dúvida?", atraso_minutos: 0, respeitar_horario: true },
+      { corpo: "Oi, {nome}! Ainda faz sentido conversarmos sobre a sua captação de clientes? Se preferir, é só me dizer o melhor horário.", atraso_minutos: 60 * 24 * 10, respeitar_horario: true },
+    ],
   },
   {
     chave: "ausencia",
