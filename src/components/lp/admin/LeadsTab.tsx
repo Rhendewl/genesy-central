@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { Bloco } from "@/components/aovivo/admin/ui";
 import { mascaraWhatsapp, type LpLead } from "@/lib/lp/types";
 import { conversao, lpApi, type PaginaCompleta } from "./api";
+import { Botao, Brilho, Contorno } from "./ui";
 
 const STATUS: Record<LpLead["webhook_status"], { rotulo: string; cor: string }> = {
   enviado: { rotulo: "Enviado ao CRM", cor: "#34d399" },
@@ -62,13 +63,15 @@ export function LeadsTab({ dados, onMudou }: { dados: PaginaCompleta; onMudou: (
     <div className="space-y-6">
       <div className="grid gap-4 sm:grid-cols-3">
         {[
-          ["Visitas", dados.total_visitas.toLocaleString("pt-BR")],
-          ["Leads", dados.total_leads.toLocaleString("pt-BR")],
-          ["Conversão", conversao(dados.total_visitas, dados.total_leads)],
-        ].map(([rotulo, valor]) => (
-          <div key={rotulo} className="lc-card rounded-2xl p-5">
-            <p className="text-xs text-[var(--muted-foreground)]">{rotulo}</p>
-            <p className="mt-1 text-2xl font-semibold tabular-nums text-[var(--text-title)]">{valor}</p>
+          { rotulo: "Visitas", valor: dados.total_visitas.toLocaleString("pt-BR"), cor: "#38bdf8" },
+          { rotulo: "Leads", valor: dados.total_leads.toLocaleString("pt-BR"), cor: "#f59e0b" },
+          { rotulo: "Conversão", valor: conversao(dados.total_visitas, dados.total_leads), cor: "#34d399" },
+        ].map((t) => (
+          <div key={t.rotulo} className="glass-folder-card relative overflow-hidden rounded-[22px] border p-5">
+            <Contorno cor={t.cor} />
+            <Brilho cor={t.cor} className="-right-8 -top-10 h-28 w-28" opacidade={0.32} />
+            <p className="relative text-xs text-[var(--muted-foreground)]">{t.rotulo}</p>
+            <p className="relative mt-1 text-[28px] font-bold leading-none tracking-tight tabular-nums text-[var(--text-title)]">{t.valor}</p>
           </div>
         ))}
       </div>
@@ -78,9 +81,9 @@ export function LeadsTab({ dados, onMudou }: { dados: PaginaCompleta; onMudou: (
         descricao={dados.total_leads > leads.length ? `Mostrando os ${leads.length} mais recentes de ${dados.total_leads}.` : undefined}
         acao={
           leads.length > 0 ? (
-            <button type="button" className="lc-btn inline-flex shrink-0 items-center gap-1.5 px-3 py-1.5 text-xs" onClick={() => baixarCsv(pagina.slug, leads)}>
-              <Download size={13} /> Baixar planilha
-            </button>
+            <Botao icone={<Download size={13} />} onClick={() => baixarCsv(pagina.slug, leads)}>
+              Baixar planilha
+            </Botao>
           ) : undefined
         }
       >

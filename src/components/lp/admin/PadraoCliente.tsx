@@ -3,10 +3,10 @@
 import { useState } from "react";
 import { Check, Trash2 } from "lucide-react";
 import { toast } from "sonner";
-import { Button } from "@/components/ui/button";
 import { AdminModal } from "@/components/membros/admin/shared";
 import { mascaraWhatsapp, type LpMarca, type LpPasta } from "@/lib/lp/types";
 import { lpApi } from "./api";
+import { Botao } from "./ui";
 import { CorCampo, Grupo, ImagemCampo, Rotulo, Texto, campo } from "./campos";
 
 const AMOSTRAS = ["#b08d57", "#8a6a3b", "#0e7c66", "#1f4e79", "#7a1f2b", "#e4572e", "#111111", "#ffffff"];
@@ -50,12 +50,8 @@ export function PadraoCliente({ pasta, capiDisponivel, onFechar, onSalvo }: { pa
       width="max-w-2xl"
       footer={
         <>
-          <Button variant="outline" size="sm" onClick={onFechar}>
-            Cancelar
-          </Button>
-          <Button size="sm" loading={salvando} onClick={() => void salvar()}>
-            Salvar padrão
-          </Button>
+          <Botao variante="fantasma" onClick={onFechar}>Cancelar</Botao>
+          <Botao variante="acao" carregando={salvando} onClick={() => void salvar()}>Salvar padrão</Botao>
         </>
       }
     >

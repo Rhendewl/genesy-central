@@ -12,6 +12,7 @@ import { lpUrlPublica } from "@/lib/lp/host";
 import { LP_LIMITES, LP_MODELOS, coresDaPagina, mascaraWhatsapp, modeloInfo, normalizarConteudo, type LpConteudo, type LpModelo, type LpPagina } from "@/lib/lp/types";
 import { lpApi, type PaginaCompleta } from "./api";
 import { BlocoPagina, estadoFotos } from "./BlocoPagina";
+import { Botao, Contorno, EtiquetaEstado } from "./ui";
 import { CorCampo, GaleriaCampo, Grupo, IconeCampo, ImagemCampo, ListaCampos, Rotulo, Texto, campo } from "./campos";
 import { IntegracoesTab, type Integracoes } from "./IntegracoesTab";
 import { LeadsTab } from "./LeadsTab";
@@ -196,7 +197,7 @@ export function LpEditor({ id }: { id: string }) {
     <div className="dashboard-geral-bg">
       <div className="mx-auto max-w-[1400px] space-y-4 px-4 pb-28 pt-1 sm:px-6 sm:pt-3">
         {/* Cabeçalho (fica à vista ao rolar: o botão de salvar está sempre à mão) */}
-        <div className="sticky top-0 z-30 -mx-4 flex flex-wrap items-start justify-between gap-4 border-b border-transparent px-4 py-3 backdrop-blur-xl sm:-mx-6 sm:px-6" style={{ background: "color-mix(in srgb, var(--background) 72%, transparent)", borderColor: sujo ? "rgba(245,158,11,.35)" : "transparent" }}>
+        <div className="sticky top-0 z-30 -mx-4 flex flex-wrap items-start justify-between gap-4 border-b border-transparent px-4 py-3 backdrop-blur-xl sm:-mx-6 sm:px-6" style={{ background: "color-mix(in srgb, var(--background) 72%, transparent)", borderImage: sujo ? "linear-gradient(90deg, transparent, rgba(245,158,11,.7), transparent) 1" : undefined }}>
           <div className="min-w-0 flex-1 space-y-1.5">
             <Link href={`/landing-pages?cliente=${pagina.pasta_id}`} className="inline-flex items-center gap-1 text-xs text-[var(--muted-foreground)] hover:text-[var(--text-title)]">
               <ArrowLeft size={13} /> {dados.pastas.find((p) => p.id === pagina.pasta_id)?.nome ?? "Landing pages"}
@@ -208,44 +209,40 @@ export function LpEditor({ id }: { id: string }) {
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-semibold" style={{ borderColor: pagina.publicado ? "rgba(52,211,153,.35)" : "var(--border)", color: pagina.publicado ? "#34d399" : "var(--muted-foreground)", background: pagina.publicado ? "rgba(52,211,153,.08)" : "transparent" }}>
-              <span className="h-1.5 w-1.5 rounded-full" style={{ background: pagina.publicado ? "#34d399" : "var(--muted-foreground)" }} />
-              {pagina.publicado ? "No ar" : "Rascunho"}
-            </span>
+            <EtiquetaEstado noAr={pagina.publicado} />
             {pagina.publicado ? (
               <>
-                <button type="button" disabled={!sujo || salvando} onClick={() => void salvar()} className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--text-title)] px-3.5 py-1.5 text-xs font-semibold text-[var(--background)] transition hover:opacity-90 disabled:opacity-35">
-                  <UploadCloud size={13} /> {salvando ? "Publicando…" : "Publicar alterações"}
-                </button>
-                <button type="button" disabled={salvando} onClick={() => void alternarPublicado(false)} className="lc-btn inline-flex items-center gap-1.5 px-3 py-1.5 text-xs">
-                  <EyeOff size={13} /> Tirar do ar
-                </button>
+                <Botao variante="sucesso" tamanho="md" icone={<UploadCloud size={14} />} carregando={salvando} disabled={!sujo} onClick={() => void salvar()}>
+                  Publicar alterações
+                </Botao>
+                <Botao tamanho="md" icone={<ExternalLink size={14} />} href={`/lp/${pagina.slug}`} externo>
+                  Ver página
+                </Botao>
+                <Botao tamanho="md" icone={<EyeOff size={14} />} disabled={salvando} onClick={() => void alternarPublicado(false)}>
+                  Tirar do ar
+                </Botao>
               </>
             ) : (
               <>
-                <button type="button" disabled={!sujo || salvando} onClick={() => void salvar()} className="lc-btn inline-flex items-center gap-1.5 px-3 py-1.5 text-xs disabled:opacity-40">
-                  <Save size={13} /> Salvar rascunho
-                </button>
-                <button type="button" disabled={salvando} onClick={() => void salvar(true)} className="inline-flex items-center gap-1.5 rounded-xl px-4 py-1.5 text-xs font-bold text-white shadow-lg transition hover:brightness-110 disabled:opacity-50" style={{ background: "linear-gradient(135deg,#16a34a,#047857)" }}>
-                  <Rocket size={13} /> {salvando ? "Publicando…" : "Publicar página"}
-                </button>
+                <Botao tamanho="md" icone={<Save size={14} />} disabled={!sujo || salvando} onClick={() => void salvar()}>
+                  Salvar rascunho
+                </Botao>
+                <Botao variante="sucesso" tamanho="md" icone={<Rocket size={14} />} carregando={salvando} onClick={() => void salvar(true)}>
+                  Publicar página
+                </Botao>
               </>
             )}
-            <button
-              type="button"
-              className="lc-btn inline-flex items-center gap-1.5 px-3 py-1.5 text-xs"
+            <Botao
+              tamanho="icone"
+              className="!h-9 !w-9"
+              icone={<Copy size={14} />}
+              aria-label="Copiar link"
+              title="Copiar link"
               onClick={() => {
                 void navigator.clipboard.writeText(url);
                 toast.success("Link copiado");
               }}
-            >
-              <Copy size={13} /> Copiar link
-            </button>
-            {pagina.publicado && (
-              <a href={`/lp/${pagina.slug}`} target="_blank" rel="noreferrer" className="lc-btn inline-flex items-center gap-1.5 px-3 py-1.5 text-xs">
-                <ExternalLink size={13} /> Ver página
-              </a>
-            )}
+            />
           </div>
         </div>
 
@@ -266,14 +263,15 @@ export function LpEditor({ id }: { id: string }) {
             <div className="space-y-2.5">
               <p className="px-1 pb-1 text-xs text-[var(--muted-foreground)]">Os blocos estão na ordem em que aparecem na página. Abra um para editar; a prévia vai até ele.</p>
 
-              <BlocoPagina id="aparencia" icone={Palette} titulo="Aparência" resumo={`${modeloInfo(r.modelo).nome} · cores e logomarca`} estado="ok" aberto={bloco === "aparencia"} onAbrir={abrirBloco}>
+              <BlocoPagina id="aparencia" cor="#a78bfa" icone={Palette} titulo="Aparência" resumo={`${modeloInfo(r.modelo).nome} · cores e logomarca`} estado="ok" aberto={bloco === "aparencia"} onAbrir={abrirBloco}>
                 <Grupo titulo="Modelo" dica="Os três têm os mesmos blocos; muda o visual. Trocar mantém textos e imagens.">
                   <div className="grid grid-cols-3 gap-2" role="radiogroup" aria-label="Modelo">
                     {LP_MODELOS.map((m) => {
                       const ativo = r.modelo === m.id;
                       return (
-                        <button key={m.id} type="button" role="radio" aria-checked={ativo} title={m.indicado} onClick={() => mudar({ modelo: m.id })} className="overflow-hidden rounded-xl border text-left transition" style={{ borderColor: ativo ? "var(--text-title)" : "var(--border)", boxShadow: ativo ? "0 0 0 1px var(--text-title)" : "none" }}>
-                          <div className="aspect-[16/10] overflow-hidden">
+                        <button key={m.id} type="button" role="radio" aria-checked={ativo} title={m.indicado} onClick={() => mudar({ modelo: m.id })} className="glass-folder-card relative overflow-hidden rounded-2xl border text-left transition" style={{ opacity: ativo ? 1 : 0.65 }}>
+                          <Contorno cor={ativo ? co.cor : "transparent"} forte={ativo} />
+                          <div className="m-1.5 aspect-[16/10] overflow-hidden rounded-xl">
                             <MiniModelo modelo={m.id} cor={co.cor} />
                           </div>
                           <p className="px-2.5 py-2 text-xs font-semibold text-[var(--text-title)]">{m.nome}</p>
@@ -301,7 +299,7 @@ export function LpEditor({ id }: { id: string }) {
                 </Grupo>
               </BlocoPagina>
 
-              <BlocoPagina id="hero" numero={1} icone={PanelTop} titulo="Primeira tela" resumo={co.titulo || "Sem título"} estado={!co.titulo ? "atencao" : co.fundo_url ? "ok" : "atencao"} aviso={!co.fundo_url ? "Sem imagem de fundo" : undefined} aberto={bloco === "hero"} onAbrir={abrirBloco}>
+              <BlocoPagina id="hero" cor="#f59e0b" numero={1} icone={PanelTop} titulo="Primeira tela" resumo={co.titulo || "Sem título"} estado={!co.titulo ? "atencao" : co.fundo_url ? "ok" : "atencao"} aviso={!co.fundo_url ? "Sem imagem de fundo" : undefined} aberto={bloco === "hero"} onAbrir={abrirBloco}>
                 <div>
                   <Rotulo dica="foto horizontal, a melhor do empreendimento">Imagem de fundo</Rotulo>
                   <ImagemCampo paginaId={id} valor={co.fundo_url} onChange={(u) => c({ fundo_url: u })} proporcao="16 / 7" texto="Enviar ou arrastar a imagem de fundo" max={1920} />
@@ -329,7 +327,7 @@ export function LpEditor({ id }: { id: string }) {
                 <p className="text-[11px] text-[var(--muted-foreground)]">O formulário também aparece aqui. Ele é configurado no bloco 5.</p>
               </BlocoPagina>
 
-              <BlocoPagina id="empreendimento" numero={2} icone={Building2} titulo="O empreendimento" resumo={co.empreendimento_titulo || "Fachada e imagens gerais"} {...estadoFotos(co.empreendimento_imagens.length, Boolean(co.empreendimento_titulo || co.empreendimento_texto))} aberto={bloco === "empreendimento"} onAbrir={abrirBloco}>
+              <BlocoPagina id="empreendimento" cor="#38bdf8" numero={2} icone={Building2} titulo="O empreendimento" resumo={co.empreendimento_titulo || "Fachada e imagens gerais"} {...estadoFotos(co.empreendimento_imagens.length, Boolean(co.empreendimento_titulo || co.empreendimento_texto))} aberto={bloco === "empreendimento"} onAbrir={abrirBloco}>
                 <Grupo titulo="Textos">
                   <Texto papel="titulo" rotulo="Título do bloco" valor={co.empreendimento_titulo} onChange={(v) => c({ empreendimento_titulo: v })} ideal={50} max={100} />
                   <Texto papel="apoio" rotulo="Texto" dica="duas frases bastam" valor={co.empreendimento_texto} onChange={(v) => c({ empreendimento_texto: v })} ideal={180} max={400} linhas={3} />
@@ -339,7 +337,7 @@ export function LpEditor({ id }: { id: string }) {
                 </Grupo>
               </BlocoPagina>
 
-              <BlocoPagina id="diferenciais" numero={3} icone={Sparkles} titulo="Diferenciais" resumo={nDif ? `${nDif} ${nDif === 1 ? "diferencial" : "diferenciais"}` : "Nenhum diferencial"} estado={nDif ? "ok" : "escondido"} aviso={nDif > 4 ? "4 é o ideal" : undefined} aberto={bloco === "diferenciais"} onAbrir={abrirBloco}>
+              <BlocoPagina id="diferenciais" cor="#34d399" numero={3} icone={Sparkles} titulo="Diferenciais" resumo={nDif ? `${nDif} ${nDif === 1 ? "diferencial" : "diferenciais"}` : "Nenhum diferencial"} estado={nDif ? "ok" : "escondido"} aviso={nDif > 4 ? "4 é o ideal" : undefined} aberto={bloco === "diferenciais"} onAbrir={abrirBloco}>
                 <Texto papel="titulo" rotulo="Título do bloco" valor={co.beneficios_titulo} onChange={(v) => c({ beneficios_titulo: v })} ideal={40} max={80} />
                 <Grupo titulo="Os diferenciais" dica="Quatro pontos fortes já enfatizam o que importa. Clique no ícone para trocar.">
                   <ListaCampos
@@ -361,7 +359,7 @@ export function LpEditor({ id }: { id: string }) {
                 </Grupo>
               </BlocoPagina>
 
-              <BlocoPagina id="areas" numero={4} icone={Images} titulo="Áreas comuns" resumo={co.galeria_titulo || "Carrossel de fotos"} {...estadoFotos(co.galeria.length, false)} aberto={bloco === "areas"} onAbrir={abrirBloco}>
+              <BlocoPagina id="areas" cor="#f472b6" numero={4} icone={Images} titulo="Áreas comuns" resumo={co.galeria_titulo || "Carrossel de fotos"} {...estadoFotos(co.galeria.length, false)} aberto={bloco === "areas"} onAbrir={abrirBloco}>
                 <Grupo titulo="Textos">
                   <Texto papel="titulo" rotulo="Título do bloco" valor={co.galeria_titulo} onChange={(v) => c({ galeria_titulo: v })} ideal={40} max={80} />
                   <Texto papel="apoio" rotulo="Linha de apoio" dica="opcional" valor={co.galeria_texto} onChange={(v) => c({ galeria_texto: v })} ideal={90} max={200} />
@@ -371,7 +369,7 @@ export function LpEditor({ id }: { id: string }) {
                 </Grupo>
               </BlocoPagina>
 
-              <BlocoPagina id="formulario" numero={5} icone={ListChecks} titulo="Formulário" resumo={`Nome, WhatsApp${co.pedir_email ? ", e-mail" : ""}${nPerg ? ` e ${nPerg} ${nPerg === 1 ? "pergunta" : "perguntas"}` : ""}`} estado="ok" aberto={bloco === "formulario"} onAbrir={abrirBloco}>
+              <BlocoPagina id="formulario" cor="#fb923c" numero={5} icone={ListChecks} titulo="Formulário" resumo={`Nome, WhatsApp${co.pedir_email ? ", e-mail" : ""}${nPerg ? ` e ${nPerg} ${nPerg === 1 ? "pergunta" : "perguntas"}` : ""}`} estado="ok" aberto={bloco === "formulario"} onAbrir={abrirBloco}>
                 <Grupo titulo="O cartão do formulário" dica="O mesmo cartão aparece na primeira tela e neste bloco.">
                   <Texto papel="titulo" rotulo="Título do cartão" valor={co.form_titulo} onChange={(v) => c({ form_titulo: v })} ideal={40} max={80} />
                   <Texto papel="botao" rotulo="Texto do botão" dica="diga o que a pessoa recebe" valor={co.form_botao} onChange={(v) => c({ form_botao: v })} ideal={28} max={40} />
@@ -411,7 +409,7 @@ export function LpEditor({ id }: { id: string }) {
                 </Grupo>
               </BlocoPagina>
 
-              <BlocoPagina id="localizacao" numero={6} icone={MapPin} titulo="Localização" resumo={co.local_titulo || "Endereço e pontos próximos"} estado={temLocal ? "ok" : "escondido"} aberto={bloco === "localizacao"} onAbrir={abrirBloco}>
+              <BlocoPagina id="localizacao" cor="#60a5fa" numero={6} icone={MapPin} titulo="Localização" resumo={co.local_titulo || "Endereço e pontos próximos"} estado={temLocal ? "ok" : "escondido"} aberto={bloco === "localizacao"} onAbrir={abrirBloco}>
                 <Grupo titulo="Textos">
                   <Texto papel="titulo" rotulo="Título do bloco" valor={co.local_titulo} onChange={(v) => c({ local_titulo: v })} ideal={40} max={80} />
                   <Texto papel="apoio" rotulo="Texto" dica="opcional" valor={co.local_texto} onChange={(v) => c({ local_texto: v })} ideal={160} max={320} linhas={2} />
@@ -425,7 +423,7 @@ export function LpEditor({ id }: { id: string }) {
                 </Grupo>
               </BlocoPagina>
 
-              <BlocoPagina id="rodape" numero={7} icone={Copyright} titulo="Rodapé e compartilhamento" resumo={co.rodape || "Logomarca e direitos"} estado="ok" aberto={bloco === "rodape"} onAbrir={abrirBloco}>
+              <BlocoPagina id="rodape" cor="#94a3b8" numero={7} icone={Copyright} titulo="Rodapé e compartilhamento" resumo={co.rodape || "Logomarca e direitos"} estado="ok" aberto={bloco === "rodape"} onAbrir={abrirBloco}>
                 <Grupo titulo="Rodapé" dica="A logomarca (ou o nome do cliente) e o ano entram sozinhos.">
                   <Texto papel="pequeno" rotulo="Texto legal" dica="imagens ilustrativas, registro de incorporação, CRECI" valor={co.rodape} onChange={(v) => c({ rodape: v })} max={600} linhas={3} />
                   <Texto rotulo="Link da política de privacidade" dica="https://" valor={co.politica_url} onChange={(v) => c({ politica_url: v.trim() })} max={1000} />

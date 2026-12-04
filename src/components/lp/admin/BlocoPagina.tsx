@@ -3,6 +3,7 @@
 import { useEffect, useRef } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { ChevronDown, EyeOff, type LucideIcon } from "lucide-react";
+import { Brilho, Contorno } from "./ui";
 
 type Estado = "ok" | "atencao" | "escondido";
 
@@ -20,6 +21,7 @@ export function estadoFotos(fotos: number, temTexto: boolean): { estado: Estado;
  */
 export function BlocoPagina({
   id,
+  cor,
   numero,
   icone: Icone,
   titulo,
@@ -31,6 +33,8 @@ export function BlocoPagina({
   children,
 }: {
   id: string;
+  /** Cor do bloco: ícone, contorno em gradiente e brilho quando aberto. */
+  cor: string;
   numero?: number;
   icone: LucideIcon;
   titulo: string;
@@ -54,9 +58,11 @@ export function BlocoPagina({
     return () => window.clearTimeout(t);
   }, [aberto]);
   return (
-    <section ref={raiz} className="lc-card overflow-hidden rounded-2xl transition-shadow" style={{ boxShadow: aberto ? "0 0 0 1.5px var(--text-title)" : undefined }}>
-      <button type="button" onClick={() => onAbrir(id)} aria-expanded={aberto} aria-controls={`bloco-${id}`} className="flex w-full items-center gap-3.5 px-4 py-3.5 text-left transition hover:bg-[var(--hover)]">
-        <span className="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-xl transition" style={{ background: aberto ? "var(--text-title)" : "var(--hover)", color: aberto ? "var(--background)" : "var(--text-title)" }}>
+    <section ref={raiz} className="glass-folder-card relative overflow-hidden rounded-[22px] border">
+      <Contorno cor={aberto ? cor : "transparent"} forte={aberto} />
+      {aberto && <Brilho cor={cor} className="-left-12 -top-16 h-44 w-44" opacidade={0.22} />}
+      <button type="button" onClick={() => onAbrir(id)} aria-expanded={aberto} aria-controls={`bloco-${id}`} className="relative z-[2] flex w-full items-center gap-3.5 px-4 py-3.5 text-left transition hover:bg-[color-mix(in_srgb,var(--text-title)_4%,transparent)]">
+        <span className="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-xl transition" style={aberto ? { background: `linear-gradient(135deg, color-mix(in srgb, ${cor} 80%, #fff), ${cor})`, color: "#fff", boxShadow: `0 10px 22px -10px ${cor}, inset 0 1px 0 rgba(255,255,255,.35)` } : { background: `color-mix(in srgb, ${cor} 14%, transparent)`, color: cor }}>
           <Icone size={19} strokeWidth={1.75} />
           {numero !== undefined && (
             <span className="absolute -left-1.5 -top-1.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full border border-[var(--border)] bg-[var(--background)] px-1 text-[10px] font-bold tabular-nums text-[var(--text-title)]">{numero}</span>
@@ -74,8 +80,8 @@ export function BlocoPagina({
       </button>
       <AnimatePresence initial={false}>
         {aberto && (
-          <motion.div id={`bloco-${id}`} initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={{ duration: 0.24, ease: [0.22, 0.8, 0.2, 1] }} style={{ overflow: "hidden" }}>
-            <div className="space-y-4 border-t border-[var(--border)] px-4 pb-5 pt-4">{children}</div>
+          <motion.div className="relative z-[2]" id={`bloco-${id}`} initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={{ duration: 0.24, ease: [0.22, 0.8, 0.2, 1] }} style={{ overflow: "hidden" }}>
+            <div className="relative z-[2] space-y-4 px-4 pb-5 pt-1">{children}</div>
           </motion.div>
         )}
       </AnimatePresence>
