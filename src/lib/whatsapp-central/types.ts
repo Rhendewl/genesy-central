@@ -1,0 +1,194 @@
+// Central do WhatsApp — tipos compartilhados entre servidor e painel.
+
+export type WaModo = "simulacao" | "ativo";
+export type WaMidiaTipo = "imagem" | "video" | "documento";
+export type WaModeloStatus = "rascunho" | "em_analise" | "aprovado" | "recusado";
+export type WaModeloCategoria = "marketing" | "utilidade";
+export type WaDisparoStatus = "rascunho" | "agendado" | "enviando" | "concluido" | "pausado" | "cancelado";
+export type WaAutomacaoStatus = "rascunho" | "ativa" | "pausada";
+export type WaGatilhoTipo = "lead_novo" | "entrou_etapa" | "tag_adicionada" | "mensagem_recebida" | "sem_resposta" | "fora_horario";
+export type WaMensagemStatus =
+  | "fila" | "processando" | "aguardando_aprovacao" | "simulada" | "enviada" | "entregue" | "lida" | "recebida" | "falhou" | "pulada" | "cancelada";
+export type WaMensagemOrigem = "disparo" | "automacao" | "manual" | "lead";
+
+export interface WaConfig {
+  modo: WaModo;
+  provedor: string | null;
+  numero: string | null;
+  remetente: string;
+  hora_inicio: number;
+  hora_fim: number;
+  envia_domingo: boolean;
+  max_por_minuto: number;
+  limite_contato_dia: number;
+}
+
+export const WA_CONFIG_PADRAO: WaConfig = {
+  modo: "simulacao",
+  provedor: null,
+  numero: null,
+  remetente: "",
+  hora_inicio: 9,
+  hora_fim: 19,
+  envia_domingo: true,
+  max_por_minuto: 20,
+  limite_contato_dia: 3,
+};
+
+export interface WaMidia {
+  midia_tipo: WaMidiaTipo | null;
+  midia_url: string | null;
+  midia_nome: string | null;
+}
+
+export interface WaModelo extends WaMidia {
+  id: string;
+  nome: string;
+  categoria: WaModeloCategoria;
+  corpo: string;
+  status: WaModeloStatus;
+  motivo_recusa: string | null;
+  origem: "manual" | "disparo" | "automacao";
+  resposta_rapida: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+/** Filtros do público, iguais aos do CRM: OU dentro da categoria, E entre categorias. */
+export interface WaFiltros {
+  pipeline_ids: string[];
+  stage_ids: string[];
+  perfis: string[];
+  tags: string[];
+  origens: string[];
+  campanhas: string[];
+  responsaveis: string[];
+}
+
+export const WA_FILTROS_VAZIOS: WaFiltros = { pipeline_ids: [], stage_ids: [], perfis: [], tags: [], origens: [], campanhas: [], responsaveis: [] };
+
+export interface WaPublicoResumo {
+  leads: number;
+  destinatarios: number;
+  sem_whatsapp: number;
+  repetidos: number;
+  pediram_para_parar: number;
+  dentro_da_janela: number;
+  fora_da_janela: number;
+  amostra: { nome: string; phone: string }[];
+}
+
+export interface WaDisparo extends WaMidia {
+  id: string;
+  nome: string;
+  filtros: WaFiltros;
+  modelo_id: string | null;
+  corpo: string;
+  status: WaDisparoStatus;
+  agendado_para: string | null;
+  ritmo_por_minuto: number;
+  total: number;
+  iniciado_em: string | null;
+  concluido_em: string | null;
+  created_at: string;
+}
+
+export interface WaFunil {
+  total: number;
+  na_fila: number;
+  aguardando_aprovacao: number;
+  enviadas: number;
+  entregues: number;
+  lidas: number;
+  respondidas: number;
+  falhas: number;
+  puladas: number;
+}
+
+export interface WaPasso extends WaMidia {
+  id: string;
+  corpo: string;
+  /** Espera antes deste passo, contada do passo anterior (ou do gatilho). */
+  atraso_minutos: number;
+  /** Fora do horário de envio, espera a próxima abertura. */
+  respeitar_horario: boolean;
+  modelo_id: string | null;
+}
+
+export interface WaGatilhoConfig {
+  pipeline_ids?: string[];
+  stage_ids?: string[];
+  origens?: string[];
+  perfis?: string[];
+  tag_ids?: string[];
+  palavras?: string[];
+  dias?: number;
+}
+
+export interface WaAutomacao {
+  id: string;
+  nome: string;
+  status: WaAutomacaoStatus;
+  gatilho_tipo: WaGatilhoTipo;
+  gatilho_config: WaGatilhoConfig;
+  passos: WaPasso[];
+  parar_ao_responder: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface WaAutomacaoMetricas {
+  entraram: number;
+  concluiram: number;
+  responderam: number;
+  envios: number;
+  falhas: number;
+}
+
+export interface WaContato {
+  id: string;
+  phone: string;
+  nome: string;
+  lead_id: string | null;
+  opt_in_at: string | null;
+  opt_in_origem: string | null;
+  opt_out_at: string | null;
+  opt_out_motivo: string | null;
+  last_inbound_at: string | null;
+  last_outbound_at: string | null;
+  assumido_por: string | null;
+  assumido_em: string | null;
+  nao_lidas: number;
+  ultima_previa: string | null;
+  ultima_em: string | null;
+}
+
+export interface WaMensagem extends WaMidia {
+  id: string;
+  contato_id: string;
+  direcao: "saida" | "entrada";
+  origem: WaMensagemOrigem;
+  disparo_id: string | null;
+  automacao_id: string | null;
+  corpo: string;
+  status: WaMensagemStatus;
+  motivo: string | null;
+  agendada_para: string;
+  enviada_em: string | null;
+  created_at: string;
+}
+
+export const GATILHO_ROTULO: Record<WaGatilhoTipo, string> = {
+  lead_novo: "Lead novo",
+  entrou_etapa: "Entrou na etapa",
+  tag_adicionada: "Ganhou etiqueta",
+  mensagem_recebida: "Mensagem recebida",
+  sem_resposta: "Sem resposta",
+  fora_horario: "Fora do horário",
+};
+
+export const PERFIL_ROTULO: Record<string, string> = {
+  corretor: "Corretor",
+  imobiliaria: "Imobiliária",
+  construtora: "Construtora/Incorporadora",
+};
