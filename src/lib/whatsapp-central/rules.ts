@@ -259,13 +259,11 @@ export const AUTOMACOES_PRONTAS: { chave: string; nome: string; descricao: strin
   {
     chave: "isca_digital",
     nome: "Material da isca digital",
-    descricao: "Lead novo recebe o material na hora, uma pergunta em 3 min e um acompanhamento no dia seguinte.",
+    descricao: "Lead novo recebe, numa mensagem só, o material e uma pergunta para abrir a conversa. Sem lembrete.",
     gatilho_tipo: "lead_novo",
     gatilho_config: { origens: [], pipeline_ids: [], perfis: [] },
     passos: [
-      { corpo: "Oi, {nome}! Você pediu o nosso material, então tá aqui pra você já abrir. Salva este número pra não perder.", atraso_minutos: 0, respeitar_horario: false },
-      { corpo: "Me conta uma coisa, {nome}: há quanto tempo você atua no mercado imobiliário e como o Instagram entra hoje na sua captação de clientes?", atraso_minutos: 3, respeitar_horario: false },
-      { corpo: "Oi, {nome}! Passando só pra saber se você conseguiu abrir o material. Se ficou alguma dúvida, é só me chamar por aqui.", atraso_minutos: 60 * 24, respeitar_horario: true },
+      { corpo: "Oi, {nome}! Você pediu o nosso material, então tá aqui pra você já abrir. Me conta uma coisa: há quanto tempo você atua no mercado imobiliário e como o Instagram entra hoje na sua captação de clientes?", atraso_minutos: 0, respeitar_horario: false },
     ],
   },
   {
