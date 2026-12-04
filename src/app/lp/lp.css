@@ -11,7 +11,11 @@
   --lp-form-sobre: var(--lp-botao-sobre);
   --lp-fundo: #ffffff;
   --lp-fundo-2: #f2f3f4;
+  /* Tom escuro dos blocos de destaque: a própria cor de destaque, fechada.
+     Troca a cor → o escuro acompanha (azul → azul-marinho, verde → verde-musgo).
+     A primeira linha é a reserva para navegador sem color-mix. */
   --lp-escuro: #0e1113;
+  --lp-escuro: color-mix(in oklab, var(--lp-cor) 32%, #050607);
   --lp-tinta: #14181b;
   --lp-suave: #5d666d;
   --lp-linha: rgba(20, 24, 27, 0.14);
@@ -185,7 +189,7 @@
 .lp-cf-palco { position: relative; height: calc(var(--cf-l) * 2 / 3 + 40px); perspective: 1500px; }
 .lp-cf-foto {
   position: absolute; top: 0; left: 50%; width: var(--cf-l); aspect-ratio: 3 / 2; margin-left: calc(var(--cf-l) / -2); padding: 0; border: 0;
-  border-radius: var(--lp-raio-foto); overflow: hidden; background: #1c2124;
+  border-radius: var(--lp-raio-foto); overflow: hidden; background: color-mix(in srgb, #ffffff 8%, var(--lp-escuro));
   box-shadow: 0 36px 60px -34px rgba(0, 0, 0, 0.75);
   transform: translateX(calc(var(--d) * 47%)) translateZ(calc(var(--a) * -260px)) rotateY(clamp(-36deg, calc(var(--d) * -36deg), 36deg));
   transition: transform 0.65s cubic-bezier(0.22, 0.8, 0.2, 1), opacity 0.4s ease;
@@ -274,7 +278,7 @@
 .lp-alto {
   --lp-fonte-display: var(--lp-serifa);
   --lp-display: var(--lp-serifa), "Gilda Display", Georgia, "Times New Roman", serif;
-  --lp-fundo-2: #f6f4ef; --lp-escuro: #1b1a18; --lp-tinta: #1b1a18; --lp-suave: #6a665f; --lp-linha: rgba(27, 26, 24, 0.16);
+  --lp-fundo-2: #f6f4ef; --lp-escuro: #1b1a18; --lp-escuro: color-mix(in oklab, var(--lp-cor) 32%, #050607); --lp-tinta: #1b1a18; --lp-suave: #6a665f; --lp-linha: rgba(27, 26, 24, 0.16);
   --lp-raio: 0px; --lp-raio-foto: 0px; --lp-peso: 400; --lp-aperto: -0.01em;
 }
 .lp-alto { font-variant-numeric: lining-nums; }
@@ -318,7 +322,7 @@
 /* ═══════════════════ Modelo 3: Oferta direta ═════════════════════════════ */
 .lp-oferta {
   --lp-fonte-display: var(--lp-grotesca);
-  --lp-fundo-2: #f4f5f7; --lp-escuro: #111418; --lp-raio: 12px; --lp-raio-foto: 16px; --lp-peso: 800; --lp-aperto: -0.04em;
+  --lp-fundo-2: #f4f5f7; --lp-escuro: #111418; --lp-escuro: color-mix(in oklab, var(--lp-cor) 32%, #050607); --lp-raio: 12px; --lp-raio-foto: 16px; --lp-peso: 800; --lp-aperto: -0.04em;
 }
 .lp-oferta .lp-h1 { font-size: clamp(2.625rem, 6.4vw, 5rem); line-height: 0.96; }
 .lp-oferta .lp-h2 { line-height: 1; }
