@@ -12,6 +12,10 @@ const nextConfig = {
       .map((value) => value?.trim()).find(Boolean)
       || (process.env.NODE_ENV === "production" ? randomUUID() : "development"),
   },
+  // Tipos e lint são conferidos no GitHub a cada PR (.github/workflows/checagem.yml),
+  // não no build do servidor: era a fase que estourava a memória da VPS no deploy.
+  typescript: { ignoreBuildErrors: true },
+  eslint: { ignoreDuringBuilds: true },
   // lucide-react 1.x ships .mjs icon files; SWC loader needs .mjs support
   transpilePackages: ["lucide-react"],
   images: {

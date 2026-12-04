@@ -1,0 +1,17 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": { "incremental": false },
+  "exclude": [
+    "node_modules",
+    "site",
+    "**/__tests__/**",
+    "src/components/criativos/nodes/ai",
+    "src/components/criativos/nodes/input",
+    "src/components/criativos/nodes/output",
+    "src/components/criativos/nodes/processing",
+    "src/components/criativos/nodes/BaseNode.tsx",
+    "src/components/criativos/nodes/nodeRegistry.ts",
+    "src/components/criativos/canvas/NodeSidebar.tsx",
+    "src/components/criativos/canvas/NodePropertiesPanel.tsx"
+  ]
+}

@@ -1,0 +1,31 @@
+# Confere tipos e lint a cada PR e a cada push na main.
+# O build do servidor (Coolify) não faz mais essa checagem, para caber na memória da VPS:
+# espere este check ficar verde antes do merge.
+name: Checagem
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: checagem-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tipos-e-lint:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      NODE_OPTIONS: --max-old-space-size=6144
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - name: Tipos
+        run: npm run typecheck
+      - name: Lint
+        run: npm run lint
