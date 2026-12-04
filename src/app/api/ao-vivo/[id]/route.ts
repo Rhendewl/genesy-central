@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
 import { astraCallsConfig } from "@/lib/whatsapp-nurture/astracalls";
-import { validarAudiencia, type AudienciaSimulada } from "@/lib/aovivo/audiencia";
 import {
   EVENTO_COLUNAS,
   camposEvento,
@@ -9,6 +8,7 @@ import {
   carregarRoteiro,
   erro,
   linhaParaEvento,
+  origemDaConta,
   requireAoVivoAdmin,
 } from "@/lib/aovivo/server";
 
@@ -125,15 +125,10 @@ export async function PATCH(req: NextRequest, { params }: Params) {
       campos.crm_pipeline_id = null;
     }
   }
-  // Simulação de audiência: só em evento de demonstração e com números coerentes.
-  if ("demonstracao" in campos || "audiencia_simulada" in campos) {
-    const demonstracao = (campos.demonstracao ?? evento.demonstracao) as boolean;
-    const audiencia = (campos.audiencia_simulada ?? evento.audiencia_simulada) as AudienciaSimulada;
-    if (audiencia.ativo && !demonstracao) campos.audiencia_simulada = { ...audiencia, ativo: false };
-    else if (audiencia.ativo) {
-      const problema = validarAudiencia(audiencia);
-      if (problema) return erro(problema, 400);
-    }
+  if ("crm_origin_id" in body) {
+    const originId = typeof body.crm_origin_id === "string" && body.crm_origin_id ? body.crm_origin_id : null;
+    if (originId && !(await origemDaConta(db, ownerId, originId))) return erro("Origem do CRM inválida", 400);
+    campos.crm_origin_id = originId;
   }
   if (campos.publicado === true) {
     const final = { ...evento, ...campos } as typeof evento;

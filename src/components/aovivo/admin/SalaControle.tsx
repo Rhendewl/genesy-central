@@ -9,7 +9,6 @@ import { Button } from "@/components/ui/button";
 import { inputClass } from "@/components/membros/admin/shared";
 import { formatarTempo, rotuloSessao } from "@/lib/aovivo/agenda";
 import type { ChatMensagem } from "@/lib/aovivo/types";
-import { useEspectadoresSimulados } from "../ContadorSimulado";
 import { aoVivoApi, situacaoSessao, type ControlePayload } from "./api";
 
 function hora(iso: string) {
@@ -25,20 +24,11 @@ export function SalaControle({ sessaoId }: { sessaoId: string }) {
   const [respostas, setRespostas] = useState<Record<string, string>>({});
   const ultimoRef = useRef<number | null>(null);
   const chatRef = useRef<HTMLDivElement>(null);
-  const offsetRef = useRef(0);
-  const simulados = useEspectadoresSimulados({
-    cfg: dados?.audiencia ?? null,
-    semente: sessaoId,
-    inicioMs: dados ? Date.parse(dados.sessao.inicio) : 0,
-    duracaoSeg: dados ? Math.round((Date.parse(dados.sessao.fim) - Date.parse(dados.sessao.inicio)) / 1000) : 0,
-    offsetRef,
-  });
 
   const atualizar = useCallback(async () => {
     try {
       const q = ultimoRef.current ? `?desde=${ultimoRef.current}` : "";
       const json = await aoVivoApi<ControlePayload>(`/sessoes/${sessaoId}${q}`);
-      offsetRef.current = Date.parse(json.agora) - Date.now();
       setDados(json);
       setErro(null);
       if (json.mensagens.length) {
@@ -148,12 +138,6 @@ export function SalaControle({ sessaoId }: { sessaoId: string }) {
               <p className="text-xs text-[var(--muted-foreground)]">{l}</p>
             </div>
           ))}
-          {simulados !== null && sit.rotulo === "No ar" && (
-            <div className="min-w-[90px] border-l border-dashed border-[var(--border)] pl-6" title="Número da audiência simulada mostrado na sala. Não entra nos resultados.">
-              <p className="text-2xl font-bold tabular-nums text-[var(--muted-foreground)]">{simulados.toLocaleString("pt-BR")}</p>
-              <p className="text-xs text-[var(--muted-foreground)]">simulados · demonstração</p>
-            </div>
-          )}
         </div>
 
         <div className="grid gap-5 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">

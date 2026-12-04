@@ -20,15 +20,12 @@ import {
 } from "lucide-react";
 import type { EventoPublico } from "@/lib/aovivo/publico";
 import type { ChatMensagem, EstadoAcesso, Fixado } from "@/lib/aovivo/types";
-import { ContadorEspectadores, useEspectadoresSimulados } from "../ContadorSimulado";
 import { iniciarPixel, rastrear } from "./pixel";
 import { PlayerSincronizado } from "./PlayerSincronizado";
 import { useTema } from "./useTema";
 
 interface Props {
   token: string;
-  /** Id da sessão: semente da audiência simulada (igual em todos os aparelhos). */
-  sessaoId: string;
   base: string;
   evento: EventoPublico;
   inicio: string;
@@ -98,8 +95,6 @@ export function SalaAoVivo(props: Props) {
           token={token}
           evento={evento}
           inicioMs={inicioMs}
-          fimMs={fimMs}
-          sessaoId={props.sessaoId}
           offsetRef={offsetRef}
           tema={tema}
           alternarTema={alternar}
@@ -238,8 +233,6 @@ function Sala({
   token,
   evento,
   inicioMs,
-  fimMs,
-  sessaoId,
   offsetRef,
   tema,
   alternarTema,
@@ -250,8 +243,6 @@ function Sala({
   token: string;
   evento: EventoPublico;
   inicioMs: number;
-  fimMs: number;
-  sessaoId: string;
   offsetRef: React.MutableRefObject<number>;
   tema: "claro" | "escuro";
   alternarTema: () => void;
@@ -269,14 +260,6 @@ function Sala({
   const ultimoRef = useRef<number | null>(null);
   const salaRef = useRef<HTMLDivElement>(null);
   const [aviso, setAviso] = useState<string | null>(null);
-  // Só no modo de demonstração com a simulação ligada (o servidor manda null nos outros casos).
-  const espectadores = useEspectadoresSimulados({
-    cfg: evento.demonstracao ? evento.audiencia : null,
-    semente: sessaoId,
-    inicioMs,
-    duracaoSeg: Math.round((fimMs - inicioMs) / 1000),
-    offsetRef,
-  });
   const abaRef = useRef(aba);
   abaRef.current = aba;
   const estadoRef = useRef(onEstado);
@@ -384,7 +367,6 @@ function Sala({
           {evento.selo && (
             <span className="shrink-0 rounded bg-red-600 px-1.5 py-0.5 text-[11px] font-bold uppercase tracking-wide text-white">● {evento.selo}</span>
           )}
-          {espectadores !== null && <ContadorEspectadores valor={espectadores} cfg={evento.audiencia} tema={tema} />}
         </div>
         <div className="flex shrink-0 items-center gap-3">
           <button type="button" onClick={alternarTema} aria-label="Alternar tema claro e escuro" className="flex h-9 w-9 items-center justify-center rounded-[10px] border" style={{ borderColor: "var(--av-border)" }}>
