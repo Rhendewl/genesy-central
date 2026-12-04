@@ -1,5 +1,4 @@
 // Tipos do módulo Ao Vivo (sessões programadas de um vídeo gravado).
-import type { AudienciaSimulada } from "./audiencia";
 
 export interface AoVivoLembretes {
   /** Liga o envio pelo WhatsApp. */
@@ -34,12 +33,10 @@ export interface AoVivoEvento {
   beneficios: string[];
   palavras_bloqueadas: string;
   contador: AoVivoContador;
-  /** Evento para apresentar a plataforma (libera a audiência simulada). Integrações funcionam normalmente. */
-  demonstracao: boolean;
-  /** Contador simulado (só aparece com demonstracao ligado). */
-  audiencia_simulada: AudienciaSimulada;
   crm_pipeline_id: string | null;
   crm_stage_id: string | null;
+  /** Origem do lead no CRM (crm_lead_origins); null = source "ao_vivo" sem origem cadastrada. */
+  crm_origin_id: string | null;
   publicado: boolean;
   created_at: string;
   updated_at: string;
@@ -93,3 +90,20 @@ export interface Fixado {
 }
 
 export type EstadoAcesso = "espera" | "sala" | "encerrada";
+
+/** Linha da aba Inscritos do painel. */
+export interface AoVivoInscrito {
+  id: string;
+  nome: string;
+  whatsapp: string;
+  email: string | null;
+  crm_lead_id: string | null;
+  inscrito_em: string;
+  sessao_id: string;
+  sessao_inicio: string | null;
+  entrou_em: string | null;
+  assistiu_ate_seg: number;
+  clicou_oferta_em: string | null;
+  comprou_em: string | null;
+  valor_compra: number | null;
+}

@@ -4,7 +4,6 @@ import { unstable_noStore as semCache } from "next/cache";
 import { createAdminSupabaseClientSemCache } from "@/lib/supabase-admin";
 import { estadoAcesso } from "./agenda";
 import { EVENTO_COLUNAS, linhaParaEvento, type AvDb } from "./server";
-import type { AudienciaSimulada } from "./audiencia";
 import type { AoVivoEvento, AoVivoSessao, EstadoAcesso } from "./types";
 
 /** O que a página pública pode ver do evento (sem CRM nem dados internos). */
@@ -21,10 +20,6 @@ export interface EventoPublico {
   banner_url: string | null;
   beneficios: string[];
   contador: { mostrar: boolean; minimo: number };
-  /** Evento de demonstração (a sala mostra que é demonstração). */
-  demonstracao: boolean;
-  /** Configuração do contador simulado; só vem em evento de demonstração com a simulação ligada. */
-  audiencia: AudienciaSimulada | null;
 }
 
 export function eventoPublico(e: AoVivoEvento): EventoPublico {
@@ -41,8 +36,6 @@ export function eventoPublico(e: AoVivoEvento): EventoPublico {
     banner_url: e.banner_url,
     beneficios: e.beneficios,
     contador: e.contador,
-    demonstracao: e.demonstracao,
-    audiencia: e.demonstracao && e.audiencia_simulada.ativo ? e.audiencia_simulada : null,
   };
 }
 

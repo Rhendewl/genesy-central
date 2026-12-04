@@ -4,29 +4,30 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
-import { ArrowLeft, BarChart3, Copy, ExternalLink, FlaskConical, LayoutTemplate, ListVideo, MonitorPlay, Plug, Trash2, UploadCloud } from "lucide-react";
+import { ArrowLeft, BarChart3, Copy, ExternalLink, LayoutTemplate, ListVideo, MonitorPlay, Plug, Trash2, UploadCloud, Users } from "lucide-react";
 import { toast } from "sonner";
 import { ConfirmActionModal } from "@/components/ui/ConfirmActionModal";
 import { SELOS_PRONTOS, formatarTempo, lerTempo, rotuloSessao } from "@/lib/aovivo/agenda";
 import { aoVivoUrlPublica } from "@/lib/aovivo/host";
 import { listaPalavras } from "@/lib/aovivo/moderacao";
-import type { AudienciaSimulada } from "@/lib/aovivo/audiencia";
 import type { AoVivoEvento, AoVivoLembretes } from "@/lib/aovivo/types";
 import { aoVivoApi, type EventoCompleto } from "./api";
+import { LeadOriginSelector } from "@/components/crm/LeadOriginSelector";
+import { InscritosTab } from "./InscritosTab";
 import { ResultadosTab } from "./ResultadosTab";
 import { RoteiroTab } from "./RoteiroTab";
 import { BannerUpload, ListaBeneficios } from "./CamposPagina";
 import { SessoesEditor } from "./SessoesEditor";
-import { SimulacaoAudiencia } from "./SimulacaoAudiencia";
 import { Bloco, IndicadorSalvo, LinhaOpcao, PreviaVideo, Segmentos } from "./ui";
 
-type Aba = "inscricao" | "transmissao" | "integracoes" | "roteiro" | "resultados";
+type Aba = "inscricao" | "transmissao" | "integracoes" | "roteiro" | "inscritos" | "resultados";
 
 const ABAS: { key: Aba; label: string; icon: typeof ListVideo }[] = [
   { key: "inscricao", label: "Página de inscrição", icon: LayoutTemplate },
   { key: "transmissao", label: "Transmissão", icon: MonitorPlay },
   { key: "integracoes", label: "Integrações", icon: Plug },
   { key: "roteiro", label: "Roteiro", icon: ListVideo },
+  { key: "inscritos", label: "Inscritos", icon: Users },
   { key: "resultados", label: "Resultados", icon: BarChart3 },
 ];
 
@@ -51,6 +52,7 @@ export function EventoEditor({ id }: { id: string }) {
   const [duracaoTexto, setDuracaoTexto] = useState("");
   const [seloLivre, setSeloLivre] = useState(false);
   const [excluir, setExcluir] = useState(false);
+  const [aplicandoOrigem, setAplicandoOrigem] = useState(false);
   const pendente = useRef<Record<string, unknown>>({});
 
   const carregar = useCallback(async () => {
@@ -97,6 +99,19 @@ export function EventoEditor({ id }: { id: string }) {
     } catch (e) {
       setSalvo("erro");
       toast.error(e instanceof Error ? e.message : "Não foi possível publicar");
+    }
+  }, [id]);
+
+  /** Põe a origem publicada do evento nos leads que já vieram dele. */
+  const aplicarOrigem = useCallback(async () => {
+    setAplicandoOrigem(true);
+    try {
+      const r = await aoVivoApi<{ atualizados: number }>(`/${id}/inscritos`, "POST", { acao: "aplicar_origem" });
+      toast.success(r.atualizados === 1 ? "Origem aplicada a 1 lead" : `Origem aplicada a ${r.atualizados} leads`);
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Não foi possível aplicar");
+    } finally {
+      setAplicandoOrigem(false);
     }
   }, [id]);
 
@@ -159,8 +174,6 @@ export function EventoEditor({ id }: { id: string }) {
   const urlVenda = dados.evento.webhook_chave ? aoVivoUrlPublica(`api/assista/venda/${dados.evento.webhook_chave}`) : null;
   const lembretes = ev.lembretes;
   const mudarLembrete = (parcial: Partial<AoVivoLembretes>) => mudar({ lembretes: { ...lembretes, ...parcial } });
-  const mudarAudiencia = (parcial: Partial<AudienciaSimulada>) => mudar({ audiencia_simulada: { ...ev.audiencia_simulada, ...parcial } });
-  const duracaoTransmissaoSeg = proxima ? Math.round((Date.parse(proxima.fim) - Date.parse(proxima.inicio)) / 1000) : ev.video_duracao_seg || 3600;
 
   return (
     <div className="dashboard-geral-bg">
@@ -198,11 +211,6 @@ export function EventoEditor({ id }: { id: string }) {
               <span className="h-1.5 w-1.5 rounded-full" style={{ background: ev.publicado ? "#34d399" : "var(--muted-foreground)" }} />
               {ev.publicado ? "Publicado" : "Rascunho"}
             </button>
-            {ev.demonstracao && (
-              <span className="inline-flex items-center gap-1 rounded-full border border-dashed border-[var(--border)] px-3 py-1.5 text-xs text-[var(--muted-foreground)]" title="Evento de demonstração">
-                <FlaskConical size={12} /> Demonstração
-              </span>
-            )}
             <button
               type="button"
               disabled={!sujo || salvo === "salvando"}
@@ -241,6 +249,7 @@ export function EventoEditor({ id }: { id: string }) {
               <Icon size={15} className="relative" />
               <span className="relative">{label}</span>
               {key === "roteiro" && <span className="relative rounded-full bg-[var(--card)] px-1.5 text-[11px] tabular-nums">{dados.roteiro.length}</span>}
+              {key === "inscritos" && <span className="relative rounded-full bg-[var(--card)] px-1.5 text-[11px] tabular-nums">{dados.resultados.inscritos}</span>}
             </button>
           ))}
         </div>
@@ -388,15 +397,6 @@ export function EventoEditor({ id }: { id: string }) {
                     </div>
                   </Bloco>
                 </div>
-
-                <SimulacaoAudiencia
-                  eventoId={id}
-                  demonstracao={ev.demonstracao}
-                  cfg={ev.audiencia_simulada}
-                  duracaoTransmissaoSeg={duracaoTransmissaoSeg}
-                  onDemonstracao={(v) => mudar({ demonstracao: v })}
-                  onChange={mudarAudiencia}
-                />
               </div>
             )}
 
@@ -438,6 +438,19 @@ export function EventoEditor({ id }: { id: string }) {
                         )}
                       </div>
                       <p className="mt-1.5 text-[11px] text-[var(--muted-foreground)]">As perguntas feitas na sala entram como nota no lead.</p>
+                    </div>
+
+                    <div className="border-t border-[var(--border)] pt-4">
+                      <Rotulo dica="só desta transmissão, para filtrar no CRM">Origem dos leads</Rotulo>
+                      <LeadOriginSelector value={ev.crm_origin_id} onChange={(originId) => mudar({ crm_origin_id: originId })} placeholder="Ao Vivo (sem origem própria)" />
+                      <p className="mt-1.5 text-[11px] leading-4 text-[var(--muted-foreground)]">
+                        Crie uma origem com o nome desta transmissão (ex.: “Live 10/12”). Os novos inscritos entram no CRM com ela.
+                      </p>
+                      {dados.evento.crm_origin_id && dados.evento.crm_origin_id === ev.crm_origin_id && (
+                        <button type="button" disabled={aplicandoOrigem} onClick={() => void aplicarOrigem()} className="mt-2 text-[11px] font-medium text-[var(--text-title)] underline-offset-4 hover:underline disabled:opacity-50">
+                          {aplicandoOrigem ? "Aplicando…" : "Aplicar também aos leads que já vieram deste evento"}
+                        </button>
+                      )}
                     </div>
 
                     <label className="block border-t border-[var(--border)] pt-4">
@@ -487,7 +500,7 @@ export function EventoEditor({ id }: { id: string }) {
               </div>
             )}
 
-            {aba !== "roteiro" && aba !== "resultados" && (
+            {(aba === "inscricao" || aba === "transmissao" || aba === "integracoes") && (
               <div className="mt-8 flex justify-end">
                 <button type="button" onClick={() => setExcluir(true)} className="inline-flex items-center gap-1.5 text-xs text-[var(--muted-foreground)] hover:text-red-400">
                     <Trash2 size={13} /> Excluir evento
@@ -496,6 +509,7 @@ export function EventoEditor({ id }: { id: string }) {
             )}
 
             {aba === "roteiro" && <RoteiroTab evento={ev} roteiro={dados.roteiro} equipe={dados.equipe} equipeExtra={dados.equipe_extra ?? []} onMudou={carregar} />}
+            {aba === "inscritos" && <InscritosTab eventoId={id} tituloEvento={ev.titulo} sessoes={dados.sessoes} />}
             {aba === "resultados" && <ResultadosTab dados={dados} />}
           </motion.div>
         </AnimatePresence>

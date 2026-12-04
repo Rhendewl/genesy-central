@@ -36,7 +36,6 @@ export default async function SalaPage({ params }: Props) {
   return (
     <SalaAoVivo
       token={params.token}
-      sessaoId={sessao.id}
       base={base}
       evento={eventoPublico(evento)}
       inicio={sessao.inicio}
