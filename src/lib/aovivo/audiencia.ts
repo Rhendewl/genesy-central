@@ -32,6 +32,14 @@ export interface AudienciaSimulada {
   intensidade: IntensidadeVariacao;
   /** Duração usada na progressão, em minutos. 0 = a duração da transmissão. */
   duracao_min: number;
+  /** Cor de fundo da etiqueta "Simulado" no tema claro (#rrggbb). null = padrão discreto. */
+  cor_tag_claro: string | null;
+  /** Cor de fundo da etiqueta "Simulado" no tema escuro (#rrggbb). null = padrão discreto. */
+  cor_tag_escuro: string | null;
+  /** Cor do texto da etiqueta no tema claro. null = automática. */
+  cor_texto_claro: string | null;
+  /** Cor do texto da etiqueta no tema escuro. null = automática. */
+  cor_texto_escuro: string | null;
 }
 
 export const LIMITE_ESPECTADORES = 100_000;
@@ -44,7 +52,63 @@ export const AUDIENCIA_PADRAO: AudienciaSimulada = {
   final: 140,
   intensidade: "moderada",
   duracao_min: 0,
+  cor_tag_claro: null,
+  cor_tag_escuro: null,
+  cor_texto_claro: null,
+  cor_texto_escuro: null,
 };
+
+/** Aceita só cor hexadecimal de 6 dígitos (#rrggbb); qualquer outra coisa vira null. */
+export function normalizarCor(v: unknown): string | null {
+  return typeof v === "string" && /^#[0-9a-f]{6}$/i.test(v.trim()) ? v.trim().toLowerCase() : null;
+}
+
+function luminancia(cor: string): number {
+  const canal = (i: number) => {
+    const c = parseInt(cor.slice(1 + i * 2, 3 + i * 2), 16) / 255;
+    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  };
+  return 0.2126 * canal(0) + 0.7152 * canal(1) + 0.0722 * canal(2);
+}
+
+/** Contraste entre duas cores (1 a 21, como no WCAG). */
+export function contraste(a: string, b: string): number {
+  const [x, y] = [luminancia(a), luminancia(b)].sort((m, n) => n - m);
+  return (x + 0.05) / (y + 0.05);
+}
+
+/** Texto preto ou branco, o que tiver mais contraste com a cor de fundo (para a etiqueta continuar legível). */
+export function corTextoSobre(fundo: string): "#111111" | "#ffffff" {
+  return contraste("#111111", fundo) >= contraste("#ffffff", fundo) ? "#111111" : "#ffffff";
+}
+
+/** Contraste mínimo do texto da etiqueta; abaixo disso a sala troca para preto ou branco. */
+export const CONTRASTE_MINIMO_ETIQUETA = 3;
+
+// Fundo do topo da sala (onde fica o contador) e cor discreta padrão em cada tema (iguais a aovivo.css).
+const TEMA_SALA = {
+  claro: { superficie: "#ffffff", discreto: "#5b6474" },
+  escuro: { superficie: "#0e1117", discreto: "#9aa3b2" },
+} as const;
+
+export interface CoresEtiqueta {
+  /** Fundo preenchido escolhido, ou null (etiqueta só com contorno). */
+  fundo: string | null;
+  texto: string;
+  /** true quando a cor de texto escolhida tinha pouco contraste e foi trocada. */
+  ajustado: boolean;
+}
+
+/** Cores finais da etiqueta "Simulado" em um tema, sempre legíveis. */
+export function coresEtiqueta(cfg: Pick<AudienciaSimulada, "cor_tag_claro" | "cor_tag_escuro" | "cor_texto_claro" | "cor_texto_escuro">, tema: "claro" | "escuro"): CoresEtiqueta {
+  const fundo = tema === "escuro" ? cfg.cor_tag_escuro : cfg.cor_tag_claro;
+  const escolhido = tema === "escuro" ? cfg.cor_texto_escuro : cfg.cor_texto_claro;
+  const base = fundo ?? TEMA_SALA[tema].superficie;
+  const automatico = fundo ? corTextoSobre(fundo) : TEMA_SALA[tema].discreto;
+  if (!escolhido) return { fundo, texto: automatico, ajustado: false };
+  if (contraste(escolhido, base) < CONTRASTE_MINIMO_ETIQUETA) return { fundo, texto: corTextoSobre(base), ajustado: true };
+  return { fundo, texto: escolhido, ajustado: false };
+}
 
 function inteiro(v: unknown, min: number, max: number, padrao: number): number {
   const n = Math.round(Number(v));
@@ -64,6 +128,10 @@ export function normalizarAudiencia(raw: unknown): AudienciaSimulada {
     final: inteiro(c.final, 0, LIMITE_ESPECTADORES, p.final),
     intensidade,
     duracao_min: inteiro(c.duracao_min, 0, 6 * 60, 0),
+    cor_tag_claro: normalizarCor(c.cor_tag_claro),
+    cor_tag_escuro: normalizarCor(c.cor_tag_escuro),
+    cor_texto_claro: normalizarCor(c.cor_texto_claro),
+    cor_texto_escuro: normalizarCor(c.cor_texto_escuro),
   };
 }
 

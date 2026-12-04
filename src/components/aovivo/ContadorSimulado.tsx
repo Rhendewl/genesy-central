@@ -6,7 +6,7 @@
 // recarregar a página não reinicia a contagem. Nada é gravado.
 import { useEffect, useRef, useState } from "react";
 import { Users } from "lucide-react";
-import { espectadoresSimulados, proximaAtualizacaoEm, type AudienciaSimulada } from "@/lib/aovivo/audiencia";
+import { coresEtiqueta, espectadoresSimulados, proximaAtualizacaoEm, type AudienciaSimulada } from "@/lib/aovivo/audiencia";
 
 export function useEspectadoresSimulados(p: {
   cfg: AudienciaSimulada | null;
@@ -53,12 +53,26 @@ export function useEspectadoresSimulados(p: {
 }
 
 /** Selo ao lado do indicador "ao vivo" da sala pública. Sempre identifica a audiência como simulada. */
-export function ContadorEspectadores({ valor }: { valor: number }) {
+export function ContadorEspectadores({
+  valor,
+  cfg,
+  tema = "claro",
+}: {
+  valor: number;
+  /** Cores escolhidas no painel (opcional). */
+  cfg?: Pick<AudienciaSimulada, "cor_tag_claro" | "cor_tag_escuro" | "cor_texto_claro" | "cor_texto_escuro"> | null;
+  tema?: "claro" | "escuro";
+}) {
   const numero = valor.toLocaleString("pt-BR");
+  // Fundo preenchido quando há cor escolhida; o texto sempre fica legível (coresEtiqueta troca cores com pouco contraste).
+  const cores = cfg ? coresEtiqueta(cfg, tema) : null;
+  const estiloEtiqueta = cores?.fundo
+    ? { background: cores.fundo, borderColor: cores.fundo, borderStyle: "solid" as const, color: cores.texto }
+    : { borderColor: cores?.texto ?? "var(--av-muted)", color: cores?.texto ?? "var(--av-muted)" };
   return (
     <span
-      className="inline-flex shrink-0 items-center gap-1.5 rounded border py-0.5 pl-1.5 pr-1 text-[12px] font-semibold"
-      style={{ borderColor: "var(--av-border)", background: "var(--av-surface)", color: "var(--av-text)" }}
+      className="inline-flex shrink-0 items-center gap-1.5 text-[12px] font-semibold"
+      style={{ color: "var(--av-text)" }}
       title="Audiência simulada · modo de demonstração"
     >
       <Users size={14} aria-hidden="true" style={{ color: "var(--av-muted)" }} />
@@ -66,7 +80,7 @@ export function ContadorEspectadores({ valor }: { valor: number }) {
       <span className="sr-only">espectadores,</span>
       <span
         className="rounded-sm border border-dashed px-1 text-[9.5px] font-bold uppercase leading-[15px] tracking-wide"
-        style={{ borderColor: "var(--av-muted)", color: "var(--av-muted)" }}
+        style={estiloEtiqueta}
       >
         Simulado
         <span className="sr-only"> (modo de demonstração)</span>

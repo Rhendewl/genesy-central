@@ -384,7 +384,7 @@ function Sala({
           {evento.selo && (
             <span className="shrink-0 rounded bg-red-600 px-1.5 py-0.5 text-[11px] font-bold uppercase tracking-wide text-white">● {evento.selo}</span>
           )}
-          {espectadores !== null && <ContadorEspectadores valor={espectadores} />}
+          {espectadores !== null && <ContadorEspectadores valor={espectadores} cfg={evento.audiencia} tema={tema} />}
         </div>
         <div className="flex shrink-0 items-center gap-3">
           <button type="button" onClick={alternarTema} aria-label="Alternar tema claro e escuro" className="flex h-9 w-9 items-center justify-center rounded-[10px] border" style={{ borderColor: "var(--av-border)" }}>

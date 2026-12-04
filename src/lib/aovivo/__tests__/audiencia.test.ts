@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
   AUDIENCIA_PADRAO,
+  contraste,
+  coresEtiqueta,
+  normalizarCor,
   espectadoresSimulados,
   normalizarAudiencia,
   proximaAtualizacaoEm,
@@ -118,5 +121,31 @@ describe("audiência simulada", () => {
     expect(validarAudiencia({ ...cfg, inicial: 999 })).toMatch(/iniciais/);
     expect(validarAudiencia({ ...cfg, final: 1 })).toMatch(/final/);
     expect(validarAudiencia(cfg)).toBeNull();
+  });
+
+  it("cores da etiqueta: aceita só #rrggbb e mantém o texto legível", () => {
+    expect(normalizarCor("#FF6600")).toBe("#ff6600");
+    expect(normalizarCor("red")).toBeNull();
+    expect(normalizarAudiencia({ cor_tag_escuro: "#00ff88", cor_texto_claro: "x" })).toMatchObject({ cor_tag_escuro: "#00ff88", cor_texto_claro: null });
+
+    const semCor = { cor_tag_claro: null, cor_tag_escuro: null, cor_texto_claro: null, cor_texto_escuro: null };
+    expect(coresEtiqueta(semCor, "claro")).toEqual({ fundo: null, texto: "#5b6474", ajustado: false });
+
+    // Fundo escolhido, texto automático com bom contraste.
+    const amarelo = coresEtiqueta({ ...semCor, cor_tag_claro: "#ffd400" }, "claro");
+    expect(amarelo.texto).toBe("#111111");
+
+    // Texto escolhido com contraste bom é respeitado.
+    const marca = coresEtiqueta({ ...semCor, cor_tag_escuro: "#5b21b6", cor_texto_escuro: "#fde68a" }, "escuro");
+    expect(marca).toEqual({ fundo: "#5b21b6", texto: "#fde68a", ajustado: false });
+
+    // Texto igual ao fundo é trocado para preto ou branco.
+    const invisivel = coresEtiqueta({ ...semCor, cor_tag_claro: "#2563eb", cor_texto_claro: "#2563eb" }, "claro");
+    expect(invisivel.ajustado).toBe(true);
+    expect(contraste(invisivel.texto, "#2563eb")).toBeGreaterThanOrEqual(3);
+
+    // Sem fundo, o texto é comparado com a superfície do tema.
+    const claroSobreEscuro = coresEtiqueta({ ...semCor, cor_texto_escuro: "#1a1a1a" }, "escuro");
+    expect(claroSobreEscuro.ajustado).toBe(true);
   });
 });
