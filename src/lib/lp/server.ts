@@ -8,7 +8,7 @@ import { decryptToken } from "@/lib/crypto";
 import { LeadService } from "@/lib/crm/lead-service";
 import { validateWebhookUrl } from "@/lib/forms/webhook-delivery";
 import { lpUrlPublica } from "./host";
-import { ehModelo, normalizarConteudo, type LpLead, type LpOrigem, type LpPagina, type LpPaginaPublica, type LpPasta, type LpResposta, type LpWebhookStatus } from "./types";
+import { ehModelo, normalizarConteudo, normalizarMarca, type LpLead, type LpOrigem, type LpPagina, type LpPaginaPublica, type LpPasta, type LpResposta, type LpWebhookStatus } from "./types";
 
 export type LpDb = ReturnType<typeof createAdminSupabaseClientSemCache>;
 
@@ -83,8 +83,45 @@ export function paginaPublica(p: LpPagina): LpPaginaPublica {
   return { slug: p.slug, modelo: p.modelo, conteudo: p.conteudo, meta_pixel_id: p.meta_pixel_id };
 }
 
+export const PASTA_COLUNAS = "id, owner_id, nome, agency_client_id, created_at, marca, meta_pixel_id, meta_capi_token_encrypted, webhook_url";
+
+export interface PastaInterna extends LpPasta {
+  meta_capi_token_encrypted: string | null;
+}
+
+export function linhaParaPastaInterna(row: Linha): PastaInterna {
+  return {
+    id: String(row.id),
+    nome: String(row.nome ?? ""),
+    agency_client_id: (row.agency_client_id as string | null) ?? null,
+    created_at: String(row.created_at ?? ""),
+    marca: normalizarMarca(row.marca),
+    meta_pixel_id: (row.meta_pixel_id as string | null) || null,
+    tem_capi_token: Boolean(row.meta_capi_token_encrypted),
+    meta_capi_token_encrypted: (row.meta_capi_token_encrypted as string | null) || null,
+    webhook_url: (row.webhook_url as string | null) || null,
+  };
+}
+
 export function linhaParaPasta(row: Linha): LpPasta {
-  return { id: String(row.id), nome: String(row.nome ?? ""), agency_client_id: (row.agency_client_id as string | null) ?? null, created_at: String(row.created_at ?? "") };
+  const { meta_capi_token_encrypted: _token, ...resto } = linhaParaPastaInterna(row);
+  void _token;
+  return resto;
+}
+
+export async function pastaDoDono(db: LpDb, ownerId: string, id: string): Promise<PastaInterna | null> {
+  const { data } = await db.from("lp_pastas").select(PASTA_COLUNAS).eq("owner_id", ownerId).eq("id", id).maybeSingle();
+  return data ? linhaParaPastaInterna(data) : null;
+}
+
+/** Pixel, token e webhook que uma página nova herda da pasta do cliente. */
+export function integracoesDaPasta(pasta: PastaInterna) {
+  return {
+    meta_pixel_id: pasta.meta_pixel_id,
+    meta_capi_token_encrypted: pasta.meta_pixel_id ? pasta.meta_capi_token_encrypted : null,
+    webhook_url: pasta.webhook_url,
+    webhook_segredo: pasta.webhook_url ? novoSegredo() : null,
+  };
 }
 
 export function linhaParaLead(row: Linha): LpLead {

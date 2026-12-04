@@ -12,6 +12,7 @@ export const MCP_INSTRUCOES = [
   "criar_tarefa cria uma tarefa no Workspace do dono da agência.",
   "esteira_registrar mostra o andamento de um trabalho na Esteira das IAs.",
   "Para ler os dados da plataforma: ler_trafego (conta ou campanha), ler_site (site ou landing page; veja listar_sites), ler_crm (comercial do CRM: funil, vendas, primeiro contato, por responsável), resumo_crm, origem_leads, resumo_trafego e ler_alertas. ler_trafego e ler_site já trazem os números calculados e os sinais: interprete e responda no formato_resposta, sem inventar números.",
+  "Landing pages: quando o dono pedir copy de landing page (ou LP), chame guia_landing_page ANTES de escrever e entregue a copy nos 7 blocos do guia, campo a campo, dentro dos limites de caracteres; sem briefing suficiente, pergunte antes e nunca invente preço, metragem, prazo ou distância. Mostre a copy para aprovação e só então use criar_landing_page (cria em rascunho na pasta do cliente; nunca publica). Depois mande o link do editor e o que falta no painel (imagens, pixel, webhook). Para ajustar textos de uma página que já existe: ver_landing_page e editar_landing_page.",
   "Financeiro: listar_financeiro mostra o mês; registrar_receita, registrar_despesa e marcar_receita_paga lançam na plataforma — só quando o dono pedir, confirmando valor, data e cliente antes.",
 ].join(" ");
 

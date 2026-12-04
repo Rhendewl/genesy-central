@@ -4,16 +4,17 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
-import { Copy, CopyPlus, ExternalLink, Folder, FolderPlus, LayoutTemplate, Pencil, Plus, Trash2 } from "lucide-react";
+import { Copy, CopyPlus, ExternalLink, Folder, FolderPlus, LayoutTemplate, Pencil, Plus, SlidersHorizontal, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Header } from "@/components/layout/Header";
 import { Button } from "@/components/ui/button";
 import { ConfirmActionModal } from "@/components/ui/ConfirmActionModal";
 import { AdminModal, Field, StatusChip, inputClass } from "@/components/membros/admin/shared";
 import { lpUrlPublica } from "@/lib/lp/host";
-import { LP_MODELOS, modeloInfo, type LpModelo, type LpPasta } from "@/lib/lp/types";
+import { LP_MODELOS, itensDoPadrao, modeloInfo, type LpModelo, type LpPasta } from "@/lib/lp/types";
 import { conversao, lpApi, type ListaPayload, type PaginaResumo } from "./api";
 import { MiniModelo } from "./MiniModelo";
+import { PadraoCliente } from "./PadraoCliente";
 
 const numero = (n: number) => n.toLocaleString("pt-BR");
 
@@ -26,6 +27,7 @@ export function LpLista() {
   const [editarPasta, setEditarPasta] = useState<LpPasta | null>(null);
   const [excluirPasta, setExcluirPasta] = useState<LpPasta | null>(null);
   const [novaPagina, setNovaPagina] = useState(false);
+  const [padrao, setPadrao] = useState<LpPasta | null>(null);
   const [ocupado, setOcupado] = useState(false);
   const [nomePasta, setNomePasta] = useState("");
   const [clienteId, setClienteId] = useState("");
@@ -199,7 +201,13 @@ export function LpLista() {
               {pasta && (
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <h2 className="text-lg font-semibold text-[var(--text-title)]">{pasta.nome}</h2>
-                  <div className="flex gap-2">
+                  <div className="flex flex-wrap gap-2">
+                    <button type="button" className="lc-btn inline-flex items-center gap-1.5 px-3 py-1.5 text-xs" onClick={() => setPadrao(pasta)} title="Marca, pixel e webhook que toda página nova deste cliente já traz">
+                      <SlidersHorizontal size={13} /> Padrão do cliente
+                      <span className="rounded-full px-1.5 text-[10px] font-bold tabular-nums" style={{ background: itensDoPadrao(pasta) ? "rgba(52,211,153,.16)" : "var(--hover)", color: itensDoPadrao(pasta) ? "#34d399" : "var(--muted-foreground)" }}>
+                        {itensDoPadrao(pasta)}/6
+                      </span>
+                    </button>
                     <button
                       type="button"
                       className="lc-btn inline-flex items-center gap-1.5 px-3 py-1.5 text-xs"
@@ -360,7 +368,7 @@ export function LpLista() {
       <AdminModal
         open={novaPagina}
         title="Nova página"
-        subtitle={pasta ? `Em ${pasta.nome}. Você troca textos e imagens em seguida.` : undefined}
+        subtitle={pasta ? `Em ${pasta.nome}. Já vem com o padrão do cliente; textos e imagens você troca em seguida.` : undefined}
         onClose={() => setNovaPagina(false)}
         width="max-w-3xl"
         footer={
@@ -407,6 +415,18 @@ export function LpLista() {
           </div>
         </div>
       </AdminModal>
+
+      {padrao && (
+        <PadraoCliente
+          pasta={padrao}
+          capiDisponivel={dados?.capi_disponivel ?? false}
+          onFechar={() => setPadrao(null)}
+          onSalvo={() => {
+            setPadrao(null);
+            void carregar();
+          }}
+        />
+      )}
 
       <ConfirmActionModal
         open={Boolean(excluirPasta)}

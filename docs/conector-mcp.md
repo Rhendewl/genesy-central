@@ -18,6 +18,11 @@ Um único servidor MCP, dentro do próprio app (`/api/mcp`), dá ao Alfred, ao B
 | `registrar_despesa` | Saída na aba Despesas (categoria, fixa/variável, centro de custo, cliente opcional). |
 | `marcar_receita_paga` | Baixa de uma receita pendente/atrasada. |
 | `esteira_registrar` | Item, evento ou aprendizado na Esteira das IAs (mesma lógica de `/api/esteira/agente/*`). |
+| `guia_landing_page` | A estrutura das landing pages (7 blocos), o nome e o limite de cada campo, as regras de copy, os ícones e um exemplo. O bot lê antes de escrever qualquer copy de LP. |
+| `listar_landing_pages` | Pastas de clientes e páginas (links, visitas, leads) e o que o padrão de cada cliente já traz. |
+| `ver_landing_page` | A copy atual de uma página nos campos do guia e o que falta no painel. |
+| `criar_landing_page` | Cria a página em rascunho na pasta do cliente, com a copy aplicada num dos três modelos. Nunca publica. Herda o padrão do cliente. |
+| `editar_landing_page` | Troca só os textos enviados. Em página publicada exige `confirmado=true`. |
 
 ## Acesso
 
