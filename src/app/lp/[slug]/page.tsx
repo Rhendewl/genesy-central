@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { lpUrlPublica } from "@/lib/lp/host";
+import { semMarcas } from "@/lib/lp/rico";
 import { paginaPublicaRapida } from "@/lib/lp/server";
 import { LpPagina } from "@/components/lp/publico/LpPagina";
 import { LpRastreio } from "@/components/lp/publico/LpRastreio";
@@ -14,8 +15,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const pagina = await paginaPublicaRapida(params.slug);
   if (!pagina) return { title: "Página não encontrada", robots: { index: false, follow: false } };
   const c = pagina.conteudo;
-  const titulo = c.seo_titulo || c.titulo || pagina.nome;
-  const descricao = c.seo_descricao || c.subtitulo || undefined;
+  const titulo = semMarcas(c.seo_titulo || c.titulo || pagina.nome);
+  const descricao = semMarcas(c.seo_descricao || c.subtitulo) || undefined;
   const url = lpUrlPublica(pagina.slug);
   return {
     title: titulo,

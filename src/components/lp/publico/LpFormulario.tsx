@@ -2,6 +2,7 @@
 
 import { useId, useState } from "react";
 import { Check, ChevronDown, Loader2, MessageCircle } from "lucide-react";
+import { Rico } from "@/lib/lp/rico";
 import { linkWhatsapp, mascaraWhatsapp, telefoneValido, type LpConteudo } from "@/lib/lp/types";
 import { idsMeta, lerOrigem, rastrear } from "./rastreio";
 
@@ -63,7 +64,11 @@ export function LpFormulario({ slug, conteudo, ancora, titulo, previa = false }:
             <Check size={28} strokeWidth={2} aria-hidden="true" />
           </span>
           <h3>{conteudo.obrigado_titulo}</h3>
-          {conteudo.obrigado_texto && <p>{conteudo.obrigado_texto}</p>}
+          {conteudo.obrigado_texto && (
+            <p>
+              <Rico texto={conteudo.obrigado_texto} />
+            </p>
+          )}
           {whats && (
             <a className="lp-btn lp-btn-cheio lp-btn-whats" href={whats} target="_blank" rel="noopener noreferrer">
               <MessageCircle size={20} aria-hidden="true" /> Chamar no WhatsApp agora
@@ -124,7 +129,7 @@ export function LpFormulario({ slug, conteudo, ancora, titulo, previa = false }:
       </button>
       {(conteudo.form_nota || conteudo.politica_url) && (
         <p className="lp-form-nota">
-          {conteudo.form_nota}{" "}
+          <Rico texto={conteudo.form_nota} />{" "}
           {conteudo.politica_url && (
             <>
               Ao enviar, você aceita a{" "}

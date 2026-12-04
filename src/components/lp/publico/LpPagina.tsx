@@ -1,6 +1,7 @@
 import type { CSSProperties } from "react";
 import { MapPin, Navigation } from "lucide-react";
 import { lpImg } from "@/lib/lp/imagem";
+import { Rico } from "@/lib/lp/rico";
 import { coresDaPagina, textoSobre, type LpConteudo, type LpModelo } from "@/lib/lp/types";
 import { LpBarraFixa } from "./LpBarraFixa";
 import { LpCarrossel } from "./LpCarrossel";
@@ -27,6 +28,21 @@ export function LpPagina({ slug, modelo, conteudo: c, previa = false }: { slug: 
     "--lp-form-sobre": textoSobre(cores.form),
   } as CSSProperties;
   const destaques = c.destaques.filter((d) => d.valor);
+  const precos = c.precos.filter((p) => p.valor);
+  // O preço em destaque aparece na primeira tela e de novo ao lado do formulário.
+  const blocoPreco = precos.length > 0 && (
+    <div className="lp-preco">
+      <dl style={{ ["--n" as string]: precos.length }}>
+        {precos.map((p, i) => (
+          <div key={i}>
+            <dt>{p.rotulo}</dt>
+            <dd>{p.valor}</dd>
+          </div>
+        ))}
+      </dl>
+      {c.preco_nota && <p className="lp-preco-nota">{c.preco_nota}</p>}
+    </div>
+  );
   const diferenciais = c.beneficios.filter((b) => b.titulo);
   const pontos = c.local_pontos.filter(Boolean);
   const fotosEmp = c.empreendimento_imagens;
@@ -51,8 +67,15 @@ export function LpPagina({ slug, modelo, conteudo: c, previa = false }: { slug: 
         <div className="lp-miolo lp-hero-grade">
           <div className="lp-hero-texto">
             {c.selo && <span className="lp-selo">{c.selo}</span>}
-            <h1 className="lp-h1">{c.titulo}</h1>
-            {c.subtitulo && <p className="lp-sub">{c.subtitulo}</p>}
+            <h1 className="lp-h1">
+              <Rico texto={c.titulo} />
+            </h1>
+            {c.subtitulo && (
+              <p className="lp-sub">
+                <Rico texto={c.subtitulo} />
+              </p>
+            )}
+            {blocoPreco}
             {destaques.length > 0 && (
               <dl className="lp-fatos" style={{ ["--n" as string]: destaques.length }}>
                 {destaques.map((d, i) => (
@@ -75,8 +98,12 @@ export function LpPagina({ slug, modelo, conteudo: c, previa = false }: { slug: 
         <section className="lp-secao lp-emp" data-lp-secao="empreendimento" data-fotos={fotosEmp.length > 1 ? "varias" : fotosEmp.length === 1 ? "uma" : "nenhuma"}>
           <div className="lp-miolo lp-emp-grade">
             <div className="lp-cabeca">
-              {c.empreendimento_titulo && <h2 className="lp-h2">{c.empreendimento_titulo}</h2>}
-              {c.empreendimento_texto && <p className="lp-texto">{c.empreendimento_texto}</p>}
+              {c.empreendimento_titulo && <h2 className="lp-h2">
+                <Rico texto={c.empreendimento_titulo} />
+              </h2>}
+              {c.empreendimento_texto && <p className="lp-texto">
+                <Rico texto={c.empreendimento_texto} />
+              </p>}
             </div>
             {fotosEmp.length === 1 && (
               <figure className="lp-moldura">
@@ -93,7 +120,9 @@ export function LpPagina({ slug, modelo, conteudo: c, previa = false }: { slug: 
       {diferenciais.length > 0 && (
         <section className="lp-secao lp-dif" data-lp-secao="diferenciais">
           <div className="lp-miolo">
-            {c.beneficios_titulo && <h2 className="lp-h2">{c.beneficios_titulo}</h2>}
+            {c.beneficios_titulo && <h2 className="lp-h2">
+                <Rico texto={c.beneficios_titulo} />
+              </h2>}
             <ul className="lp-dif-grade" style={{ ["--n" as string]: Math.min(diferenciais.length, 4) }}>
               {diferenciais.map((b, i) => (
                 <li key={i}>
@@ -101,7 +130,11 @@ export function LpPagina({ slug, modelo, conteudo: c, previa = false }: { slug: 
                     <LpIcone nome={b.icone} />
                   </span>
                   <h3>{b.titulo}</h3>
-                  {b.texto && <p>{b.texto}</p>}
+                  {b.texto && (
+                    <p>
+                      <Rico texto={b.texto} />
+                    </p>
+                  )}
                 </li>
               ))}
             </ul>
@@ -114,8 +147,12 @@ export function LpPagina({ slug, modelo, conteudo: c, previa = false }: { slug: 
         <section className="lp-secao lp-areas" data-lp-secao="areas">
           {(c.galeria_titulo || c.galeria_texto) && (
             <div className="lp-miolo lp-cabeca">
-              {c.galeria_titulo && <h2 className="lp-h2">{c.galeria_titulo}</h2>}
-              {c.galeria_texto && <p className="lp-texto">{c.galeria_texto}</p>}
+              {c.galeria_titulo && <h2 className="lp-h2">
+                <Rico texto={c.galeria_titulo} />
+              </h2>}
+              {c.galeria_texto && <p className="lp-texto">
+                <Rico texto={c.galeria_texto} />
+              </p>}
             </div>
           )}
           <LpCarrossel imagens={c.galeria} rotulo={c.galeria_titulo || "Áreas comuns"} previa={previa} />
@@ -126,17 +163,13 @@ export function LpPagina({ slug, modelo, conteudo: c, previa = false }: { slug: 
       <section className="lp-secao lp-contato" data-lp-secao="formulario">
         <div className="lp-miolo lp-contato-grade">
           <div className="lp-cabeca">
-            <h2 className="lp-h2">{c.final_titulo || c.form_titulo || c.titulo}</h2>
-            {c.final_texto && <p className="lp-texto">{c.final_texto}</p>}
-            {destaques.length > 0 && (
-              <ul className="lp-resumo">
-                {destaques.map((d, i) => (
-                  <li key={i}>
-                    <strong>{d.valor}</strong> <span>{d.rotulo}</span>
-                  </li>
-                ))}
-              </ul>
-            )}
+            <h2 className="lp-h2">
+              <Rico texto={c.final_titulo || c.form_titulo || c.titulo} />
+            </h2>
+            {c.final_texto && <p className="lp-texto">
+                <Rico texto={c.final_texto} />
+              </p>}
+            {blocoPreco}
           </div>
           <LpFormulario slug={slug} conteudo={c} ancora="cadastro-2" previa={previa} />
         </div>
@@ -147,8 +180,12 @@ export function LpPagina({ slug, modelo, conteudo: c, previa = false }: { slug: 
         <section className="lp-secao lp-local" data-lp-secao="localizacao" data-foto={Boolean(c.local_imagem_url)}>
           <div className="lp-miolo lp-local-grade">
             <div className="lp-cabeca">
-              {c.local_titulo && <h2 className="lp-h2">{c.local_titulo}</h2>}
-              {c.local_texto && <p className="lp-texto">{c.local_texto}</p>}
+              {c.local_titulo && <h2 className="lp-h2">
+                <Rico texto={c.local_titulo} />
+              </h2>}
+              {c.local_texto && <p className="lp-texto">
+                <Rico texto={c.local_texto} />
+              </p>}
               {pontos.length > 0 && (
                 <ul className="lp-pontos">
                   {pontos.map((p, i) => (
@@ -179,7 +216,11 @@ export function LpPagina({ slug, modelo, conteudo: c, previa = false }: { slug: 
       <footer className="lp-rodape" data-lp-secao="rodape">
         <div className="lp-miolo">
           {marca}
-          {c.rodape && <p>{c.rodape}</p>}
+          {c.rodape && (
+            <p>
+              <Rico texto={c.rodape} />
+            </p>
+          )}
           <p className="lp-rodape-linha">
             <span>
               © {new Date().getFullYear()}

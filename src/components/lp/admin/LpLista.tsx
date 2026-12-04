@@ -185,9 +185,9 @@ export function LpLista() {
             <div className="lc-card h-56 animate-pulse rounded-2xl" />
           )
         ) : dados.pastas.length === 0 ? (
-          <div className="glass-folder-card relative flex flex-col items-center gap-3 overflow-hidden rounded-[24px] border p-12 text-center">
+          <div className="glass-folder-card relative flex flex-col items-center gap-3 rounded-[24px] border p-12 text-center">
             <Contorno cor="#7c6fe8" />
-            <Brilho cor="#7c6fe8" className="-top-16 left-1/2 h-52 w-52 -translate-x-1/2" opacidade={0.28} />
+            <Brilho cor="#7c6fe8" canto="topo" opacidade={0.28} />
             <span className="relative flex h-14 w-14 items-center justify-center rounded-2xl text-white" style={{ background: "linear-gradient(135deg,#4f8df7,#7c6fe8)", boxShadow: "0 12px 28px -10px rgba(99,120,240,.8)" }}>
               <Folder size={24} />
             </span>
@@ -207,9 +207,9 @@ export function LpLista() {
                 { rotulo: "Visitas", valor: numero(totais.visitas), detalhe: "Em todas as páginas", cor: "#38bdf8", icone: Eye },
                 { rotulo: "Leads", valor: numero(totais.leads), detalhe: `Conversão ${conversao(totais.visitas, totais.leads)}`, cor: "#f59e0b", icone: UserPlus },
               ].map((t, i) => (
-                <motion.div key={t.rotulo} initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.05 }} className="glass-folder-card relative overflow-hidden rounded-[22px] border p-4">
+                <motion.div key={t.rotulo} initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.05 }} className="glass-folder-card relative rounded-[22px] border p-4">
                   <Contorno cor={t.cor} />
-                  <Brilho cor={t.cor} className="-right-8 -top-10 h-28 w-28" opacidade={0.35} />
+                  <Brilho cor={t.cor} canto="topo-direita" opacidade={0.35} />
                   <div className="relative flex items-center justify-between">
                     <span className="text-xs font-medium text-[var(--muted-foreground)]">{t.rotulo}</span>
                     <span className="flex h-8 w-8 items-center justify-center rounded-xl" style={{ background: `color-mix(in srgb, ${t.cor} 18%, transparent)`, color: t.cor }}>
@@ -223,7 +223,9 @@ export function LpLista() {
             </div>
 
             {/* Pastas dos clientes */}
-            <nav aria-label="Clientes" className="-mx-1 flex gap-3 overflow-x-auto px-1 pb-2 pt-1">
+            {/* Rolagem horizontal quando há muitas pastas. A folga em volta (com margem
+                negativa) existe para a sombra dos cartões não ser cortada pela caixa de rolagem. */}
+            <nav aria-label="Clientes" className="pointer-events-none -mx-6 -my-9 flex gap-3 overflow-x-auto px-6 py-9 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
               <CartaoPasta ativo={!pasta} nome="Todos os clientes" detalhe={`${numero(dados.paginas.length)} ${dados.paginas.length === 1 ? "página" : "páginas"}`} cor="#94a3b8" icone={<LayoutGrid size={18} />} onClick={() => abrirPasta(null)} />
               {dados.pastas.map((p) => {
                 const c = porPasta.get(p.id) ?? { paginas: 0, leads: 0 };
@@ -250,9 +252,9 @@ export function LpLista() {
 
             {/* Cliente aberto */}
             {pasta && (
-              <motion.div key={pasta.id} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className="glass-folder-card relative flex flex-wrap items-center justify-between gap-3 overflow-hidden rounded-[22px] border px-5 py-4">
+              <motion.div key={pasta.id} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className="glass-folder-card relative flex flex-wrap items-center justify-between gap-3 rounded-[22px] border px-5 py-4">
                 <Contorno cor={corPasta(pasta)} />
-                <Brilho cor={corPasta(pasta)} className="-left-10 -top-14 h-36 w-36" opacidade={0.28} />
+                <Brilho cor={corPasta(pasta)} canto="topo-esquerda" opacidade={0.28} />
                 <div className="relative min-w-0">
                   <h2 className="truncate text-lg font-semibold tracking-tight text-[var(--text-title)]">{pasta.nome}</h2>
                   <p className="text-xs text-[var(--muted-foreground)]">
@@ -284,9 +286,9 @@ export function LpLista() {
 
             {/* Páginas */}
             {paginas.length === 0 ? (
-              <div className="glass-folder-card relative flex flex-col items-center gap-3 overflow-hidden rounded-[24px] border p-12 text-center">
+              <div className="glass-folder-card relative flex flex-col items-center gap-3 rounded-[24px] border p-12 text-center">
                 <Contorno cor="#4f8df7" />
-                <Brilho cor="#4f8df7" className="-top-16 left-1/2 h-48 w-48 -translate-x-1/2" opacidade={0.25} />
+                <Brilho cor="#4f8df7" canto="topo" opacidade={0.25} />
                 <LayoutTemplate size={26} className="relative text-[var(--muted-foreground)]" />
                 <p className="relative text-sm font-semibold text-[var(--text-title)]">{pasta ? "Nenhuma página neste cliente" : "Nenhuma página ainda"}</p>
                 <p className="relative max-w-sm text-xs leading-5 text-[var(--muted-foreground)]">{pasta ? "Escolha um dos três modelos, troque textos e imagens e publique." : "Abra a pasta de um cliente para criar a primeira página."}</p>
@@ -301,9 +303,9 @@ export function LpLista() {
                 {paginas.map((p, i) => {
                   const cor = p.conteudo.cor;
                   return (
-                    <motion.article key={p.id} layout initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} whileHover={{ y: -5 }} transition={{ delay: Math.min(i, 8) * 0.04, duration: 0.25 }} className="glass-folder-card group relative flex flex-col overflow-hidden rounded-[24px] border">
+                    <motion.article key={p.id} layout initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} whileHover={{ y: -5 }} transition={{ delay: Math.min(i, 8) * 0.04, duration: 0.25 }} className="glass-folder-card group relative flex flex-col rounded-[24px] border">
                       <Contorno cor={cor} />
-                      <Brilho cor={cor} className="-bottom-16 -right-10 h-44 w-44" opacidade={0.22} />
+                      <Brilho cor={cor} canto="base-direita" opacidade={0.22} />
                       <Link href={`/landing-pages/${p.id}`} className="relative block">
                         <div className="relative m-2 aspect-[16/9] overflow-hidden rounded-[18px] bg-[var(--hover)]">
                           {p.conteudo.fundo_url ? (
@@ -501,11 +503,11 @@ function CartaoPasta({ ativo, nome, detalhe, cor, icone, onClick }: { ativo: boo
       aria-current={ativo ? "true" : undefined}
       whileHover={{ y: -3 }}
       transition={{ duration: 0.2 }}
-      className="glass-folder-card relative flex w-[212px] shrink-0 items-center gap-3 overflow-hidden rounded-[20px] border px-3.5 py-3 text-left"
+      className="glass-folder-card pointer-events-auto relative flex w-[212px] shrink-0 items-center gap-3 rounded-[20px] border px-3.5 py-3 text-left"
       style={{ opacity: ativo ? 1 : 0.78 }}
     >
       <Contorno cor={ativo ? cor : "transparent"} forte={ativo} />
-      {ativo && <Brilho cor={cor} className="-left-8 -top-10 h-28 w-28" opacidade={0.4} />}
+      {ativo && <Brilho cor={cor} canto="topo-esquerda" opacidade={0.4} />}
       <span className="relative flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-xl" style={{ background: `linear-gradient(135deg, color-mix(in srgb, ${cor} 85%, #fff), ${cor})`, color: "#fff", boxShadow: `0 8px 18px -8px ${cor}, inset 0 1px 0 rgba(255,255,255,.35)` }}>
         {icone}
       </span>

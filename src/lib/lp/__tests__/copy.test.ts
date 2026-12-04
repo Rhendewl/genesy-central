@@ -75,3 +75,27 @@ describe("padrão do cliente", () => {
     expect(final.cor_botao).toBe("#111111");
   });
 });
+
+import { alternarNegrito, semMarcas } from "../rico";
+
+describe("negrito e preço em destaque", () => {
+  it("liga e desliga o negrito no trecho selecionado", () => {
+    const t = "Entrada de R$ 29.900 em 36x";
+    const ligado = alternarNegrito(t, 11, 20);
+    expect(ligado.texto).toBe("Entrada de **R$ 29.900** em 36x");
+    expect(ligado.texto.slice(ligado.inicio, ligado.fim)).toBe("R$ 29.900");
+    const desligado = alternarNegrito(ligado.texto, ligado.inicio, ligado.fim);
+    expect(desligado.texto).toBe(t);
+    expect(alternarNegrito(t, 3, 3).texto).toBe(t);
+    expect(semMarcas("Entrada de **R$ 29.900** em **36x")).toBe("Entrada de R$ 29.900 em 36x");
+  });
+
+  it("o bot manda o preço em 2 valores com rótulo", () => {
+    const lida = lerCopy({ precos: [{ rotulo: "Entrada a partir de", valor: "R$ 29.900" }, { rotulo: "Parcelas de", valor: "R$ 899" }] }, false);
+    expect(lida.conteudo.precos).toEqual([{ rotulo: "Entrada a partir de", valor: "R$ 29.900" }, { rotulo: "Parcelas de", valor: "R$ 899" }]);
+    expect(lida.avisos).toEqual([]);
+    expect(() => lerCopy({ precos: [{ valor: "R$ 1" }] }, false)).toThrow(/rotulo/);
+    expect(() => lerCopy({ precos: [{ rotulo: "a", valor: "1" }, { rotulo: "b", valor: "2" }, { rotulo: "c", valor: "3" }] }, false)).toThrow(/no máximo 2/);
+    expect(copyDoConteudo(LP_MODELOS[0].conteudo).precos).toHaveLength(2);
+  });
+});

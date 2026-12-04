@@ -58,10 +58,10 @@ export function BlocoPagina({
     return () => window.clearTimeout(t);
   }, [aberto]);
   return (
-    <section ref={raiz} className="glass-folder-card relative overflow-hidden rounded-[22px] border">
+    <section ref={raiz} className="glass-folder-card relative rounded-[22px] border">
       <Contorno cor={aberto ? cor : "transparent"} forte={aberto} />
-      {aberto && <Brilho cor={cor} className="-left-12 -top-16 h-44 w-44" opacidade={0.22} />}
-      <button type="button" onClick={() => onAbrir(id)} aria-expanded={aberto} aria-controls={`bloco-${id}`} className="relative z-[2] flex w-full items-center gap-3.5 px-4 py-3.5 text-left transition hover:bg-[color-mix(in_srgb,var(--text-title)_4%,transparent)]">
+      {aberto && <Brilho cor={cor} canto="topo-esquerda" alcance={46} opacidade={0.22} />}
+      <button type="button" onClick={() => onAbrir(id)} aria-expanded={aberto} aria-controls={`bloco-${id}`} className="relative z-[2] flex w-full items-center gap-3.5 rounded-[22px] px-4 py-3.5 text-left">
         <span className="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-xl transition" style={aberto ? { background: `linear-gradient(135deg, color-mix(in srgb, ${cor} 80%, #fff), ${cor})`, color: "#fff", boxShadow: `0 10px 22px -10px ${cor}, inset 0 1px 0 rgba(255,255,255,.35)` } : { background: `color-mix(in srgb, ${cor} 14%, transparent)`, color: cor }}>
           <Icone size={19} strokeWidth={1.75} />
           {numero !== undefined && (

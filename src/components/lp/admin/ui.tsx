@@ -84,9 +84,22 @@ export function Contorno({ cor, forte = false }: { cor: string; forte?: boolean 
   );
 }
 
-/** Mancha de cor desfocada atrás do conteúdo de um cartão. O pai precisa ser `relative overflow-hidden`. */
-export function Brilho({ cor, className = "-left-10 -top-12 h-40 w-40", opacidade = 0.3 }: { cor: string; className?: string; opacidade?: number }) {
-  return <span aria-hidden="true" className={`pointer-events-none absolute rounded-full blur-3xl ${className}`} style={{ background: cor, opacity: opacidade }} />;
+type Canto = "topo-esquerda" | "topo-direita" | "topo" | "base-direita";
+const CENTRO: Record<Canto, string> = { "topo-esquerda": "0% 0%", "topo-direita": "100% 0%", topo: "50% 0%", "base-direita": "100% 100%" };
+
+/**
+ * Brilho de cor que nasce num canto do cartão. É um gradiente (não um elemento
+ * desfocado), preso ao raio do próprio cartão: não vaza pelas quinas nem
+ * depende de recorte. O pai precisa ser `relative` e ter o raio.
+ */
+export function Brilho({ cor, canto = "topo-esquerda", opacidade = 0.3, alcance = 62 }: { cor: string; canto?: Canto; opacidade?: number; alcance?: number }) {
+  return (
+    <span
+      aria-hidden="true"
+      className="pointer-events-none absolute inset-0"
+      style={{ borderRadius: "inherit", opacity: opacidade, background: `radial-gradient(${alcance}% ${alcance * 1.5}% at ${CENTRO[canto]}, ${cor} 0%, color-mix(in srgb, ${cor} 45%, transparent) 38%, transparent 100%)` }}
+    />
+  );
 }
 
 /** Etiqueta de estado em vidro (desfoca o que está atrás, inclusive a foto do cartão). */
