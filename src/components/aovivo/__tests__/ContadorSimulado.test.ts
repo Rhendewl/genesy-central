@@ -60,4 +60,14 @@ describe("contador simulado na sala", () => {
     await act(async () => root.render(createElement(SimulacaoAudiencia, { ...props, demonstracao: true, cfg: { ...cfg, minimo: 9999 } })));
     expect(el.textContent).toContain("O limite mínimo precisa ser menor que o pico máximo");
   });
+
+  it("etiqueta usa as cores escolhidas para o tema e continua dizendo Simulado", async () => {
+    const el = document.createElement("div");
+    document.body.appendChild(el);
+    const cores = { cor_tag_claro: "#ff6600", cor_tag_escuro: "#5b21b6", cor_texto_claro: "#111111", cor_texto_escuro: "#fde68a" };
+    await act(async () => createRoot(el).render(createElement(ContadorEspectadores, { valor: 500, cfg: cores, tema: "escuro" })));
+    const etiqueta = [...el.querySelectorAll("span")].find((s) => s.textContent?.startsWith("Simulado")) as HTMLElement;
+    expect(etiqueta.style.background).toContain("91, 33, 182");
+    expect(etiqueta.style.color).toBe("rgb(253, 230, 138)");
+  });
 });

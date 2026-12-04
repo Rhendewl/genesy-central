@@ -1,8 +1,10 @@
 "use client";
 
 import { useMemo } from "react";
-import { FlaskConical, Users } from "lucide-react";
-import { LIMITE_ESPECTADORES, serieAudiencia, validarAudiencia, type AudienciaSimulada, type IntensidadeVariacao } from "@/lib/aovivo/audiencia";
+import type { CSSProperties } from "react";
+import { FlaskConical, RotateCcw, Users } from "lucide-react";
+import { coresEtiqueta, LIMITE_ESPECTADORES, normalizarCor, serieAudiencia, validarAudiencia, type AudienciaSimulada, type IntensidadeVariacao } from "@/lib/aovivo/audiencia";
+import { ContadorEspectadores } from "../ContadorSimulado";
 import { Bloco, LinhaOpcao, Segmentos } from "./ui";
 
 const campo = "lc-form-control h-10 w-full rounded-xl px-3 text-sm tabular-nums";
@@ -28,6 +30,79 @@ function CampoNumero({ rotulo, dica, valor, onChange, sufixo }: { rotulo: string
         {sufixo && <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs text-[var(--muted-foreground)]">{sufixo}</span>}
       </div>
     </label>
+  );
+}
+
+// Variáveis da sala pública (aovivo.css) para a prévia da etiqueta no painel.
+const VARS_SALA: Record<"claro" | "escuro", CSSProperties> = {
+  claro: { "--av-bg": "#ffffff", "--av-surface": "#f6f7f9", "--av-text": "#0f172a", "--av-muted": "#5b6474", "--av-border": "#e4e6eb" } as CSSProperties,
+  escuro: { "--av-bg": "#0e1117", "--av-surface": "#171b24", "--av-text": "#e8eaee", "--av-muted": "#9aa3b2", "--av-border": "#2a3140" } as CSSProperties,
+};
+
+function SeletorCor({ rotulo, valor, padrao, onChange }: { rotulo: string; valor: string | null; padrao: string; onChange: (cor: string | null) => void }) {
+  return (
+    <div className="flex items-center gap-2">
+      <label className="relative h-8 w-8 shrink-0 cursor-pointer overflow-hidden rounded-lg border border-[var(--border)]" style={{ background: valor ?? padrao }} title={`Escolher ${rotulo.toLowerCase()}`}>
+        <input type="color" aria-label={rotulo} value={valor ?? padrao} onChange={(e) => onChange(normalizarCor(e.target.value))} className="absolute inset-0 cursor-pointer opacity-0" />
+      </label>
+      <div className="min-w-0 flex-1">
+        <span className="block text-[11px] text-[var(--muted-foreground)]">{rotulo}</span>
+        <input
+          className="w-full bg-transparent text-xs uppercase tabular-nums text-[var(--text-title)] outline-none placeholder:normal-case placeholder:text-[var(--muted-foreground)]"
+          value={valor ?? ""}
+          placeholder="Padrão"
+          maxLength={7}
+          onChange={(e) => {
+            const v = e.target.value.trim();
+            if (!v) onChange(null);
+            else {
+              const cor = normalizarCor(v.startsWith("#") ? v : `#${v}`);
+              if (cor) onChange(cor);
+            }
+          }}
+        />
+      </div>
+      {valor && (
+        <button type="button" onClick={() => onChange(null)} className="rounded-md p-1 text-[var(--muted-foreground)] hover:text-[var(--text-title)]" title="Voltar ao padrão" aria-label={`Voltar ${rotulo.toLowerCase()} ao padrão`}>
+          <RotateCcw size={13} />
+        </button>
+      )}
+    </div>
+  );
+}
+
+/** Cores da etiqueta "Simulado" por tema, com prévia igual à sala. */
+function CoresEtiquetaEditor({ cfg, onChange }: { cfg: AudienciaSimulada; onChange: (parcial: Partial<AudienciaSimulada>) => void }) {
+  const temas = [
+    { tema: "claro" as const, titulo: "Tema claro", fundo: "cor_tag_claro" as const, texto: "cor_texto_claro" as const },
+    { tema: "escuro" as const, titulo: "Tema escuro", fundo: "cor_tag_escuro" as const, texto: "cor_texto_escuro" as const },
+  ];
+  return (
+    <div>
+      <span className="mb-1.5 block text-xs font-medium text-[var(--muted-foreground)]">
+        Cor da etiqueta<span className="ml-1 font-normal opacity-70">· o texto “Simulado” continua sempre visível</span>
+      </span>
+      <div className="grid gap-3 sm:grid-cols-2">
+        {temas.map((t) => {
+          const cores = coresEtiqueta(cfg, t.tema);
+          const vars = VARS_SALA[t.tema] as Record<string, string>;
+          return (
+            <div key={t.tema} className="space-y-3 rounded-xl border border-[var(--border)] p-3">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-medium text-[var(--text-title)]">{t.titulo}</span>
+              </div>
+              <div className="flex h-12 items-center justify-center rounded-lg" style={{ ...VARS_SALA[t.tema], background: vars["--av-bg"], border: `1px solid ${vars["--av-border"]}` }}>
+                <span className="mr-2 rounded bg-red-600 px-1.5 py-0.5 text-[11px] font-bold uppercase tracking-wide text-white">● Ao vivo</span>
+                <ContadorEspectadores valor={1284} cfg={cfg} tema={t.tema} />
+              </div>
+              <SeletorCor rotulo="Fundo" valor={cfg[t.fundo]} padrao={vars["--av-bg"]} onChange={(cor) => onChange({ [t.fundo]: cor })} />
+              <SeletorCor rotulo="Texto" valor={cfg[t.texto]} padrao={cores.texto} onChange={(cor) => onChange({ [t.texto]: cor })} />
+              {cores.ajustado && <p className="text-[11px] leading-4 text-amber-500">Pouco contraste com o fundo: a sala vai usar {cores.texto === "#ffffff" ? "branco" : "preto"} no texto.</p>}
+            </div>
+          );
+        })}
+      </div>
+    </div>
   );
 }
 
@@ -144,6 +219,8 @@ export function SimulacaoAudiencia({
                 />
               </div>
             </div>
+
+            <CoresEtiquetaEditor cfg={cfg} onChange={onChange} />
 
             {problema ? (
               <p className="rounded-xl bg-amber-500/10 px-3 py-2 text-xs text-amber-500">{problema}</p>
