@@ -132,7 +132,7 @@ export function LpPagina({ slug, modelo, conteudo: c, previa = false }: { slug: 
               <ul className="lp-resumo">
                 {destaques.map((d, i) => (
                   <li key={i}>
-                    <strong>{d.valor}</strong> {d.rotulo}
+                    <strong>{d.valor}</strong> <span>{d.rotulo}</span>
                   </li>
                 ))}
               </ul>

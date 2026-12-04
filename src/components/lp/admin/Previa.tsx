@@ -79,8 +79,10 @@ export function Previa({ modelo, conteudo, foco, onSecao }: { modelo: LpModelo; 
         />
       </div>
       <div ref={caixa} className="relative min-h-0 flex-1 overflow-hidden">
-        <div className="absolute left-1/2 top-0 overflow-hidden rounded-2xl border border-[var(--border)] bg-white shadow-2xl" style={{ width: largura * escala, height: altura * escala, transform: "translateX(-50%)" }}>
+        <div className="absolute left-1/2 top-0 rounded-[26px] p-[1.5px]" style={{ width: largura * escala + 3, height: altura * escala + 3, transform: "translateX(-50%)", background: `linear-gradient(150deg, ${conteudo.cor} 0%, color-mix(in srgb, ${conteudo.cor} 30%, transparent) 26%, rgba(255,255,255,.1) 55%, color-mix(in srgb, ${conteudo.cor} 45%, transparent) 100%)`, boxShadow: `0 30px 80px -30px ${conteudo.cor}, 0 24px 60px -20px rgba(0,0,0,.7)` }}>
+          <div className="h-full w-full overflow-hidden rounded-[25px] bg-white">
           <iframe ref={quadro} src="/lp-previa" title="Prévia da landing page" style={{ width: largura, height: altura, border: 0, transform: `scale(${escala})`, transformOrigin: "0 0" }} />
+          </div>
         </div>
       </div>
     </div>

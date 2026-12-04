@@ -7,6 +7,7 @@ import { Bloco } from "@/components/aovivo/admin/ui";
 import type { LpPagina } from "@/lib/lp/types";
 import { lpApi, type PaginaCompleta } from "./api";
 import { Rotulo, campo } from "./campos";
+import { Botao } from "./ui";
 
 export interface Integracoes {
   meta_pixel_id: string;
@@ -101,17 +102,13 @@ export function IntegracoesTab({ pagina, dados, valor, onChange, slug, onSlug, p
                 <Rotulo dica="opcional, para o CRM conferir a origem">Segredo da assinatura</Rotulo>
                 <div className="flex items-center gap-2">
                   <code className="min-w-0 flex-1 truncate rounded-xl border border-[var(--border)] px-3 py-2.5 text-xs text-[var(--text-title)]">{pagina.webhook_segredo}</code>
-                  <button type="button" className="lc-btn inline-flex items-center gap-1.5 px-3 py-2 text-xs" onClick={() => copiar(pagina.webhook_segredo ?? "", "Segredo copiado")}>
-                    <Copy size={13} /> Copiar
-                  </button>
+                  <Botao icone={<Copy size={13} />} onClick={() => copiar(pagina.webhook_segredo ?? "", "Segredo copiado")}>Copiar</Botao>
                 </div>
                 <p className="mt-1.5 text-[11px] leading-4 text-[var(--muted-foreground)]">Cada envio leva o cabeçalho X-Genesy-Signature com o HMAC-SHA256 do corpo, feito com esse segredo.</p>
               </div>
             )}
             <div className="flex flex-wrap items-center gap-3">
-              <button type="button" disabled={testando || sujo || !pagina.webhook_url} onClick={() => void testar()} className="lc-btn inline-flex items-center gap-1.5 px-3 py-2 text-xs disabled:opacity-40">
-                <Send size={13} /> {testando ? "Enviando…" : "Enviar lead de teste"}
-              </button>
+              <Botao variante="acao" icone={<Send size={13} />} carregando={testando} disabled={sujo || !pagina.webhook_url} onClick={() => void testar()}>Enviar lead de teste</Botao>
               {sujo ? <span className="text-[11px] text-[var(--muted-foreground)]">Salve as alterações para testar.</span> : !pagina.webhook_url ? <span className="text-[11px] text-[var(--muted-foreground)]">Salve um endereço para testar.</span> : null}
             </div>
             {teste && (
@@ -187,9 +184,7 @@ export function IntegracoesTab({ pagina, dados, valor, onChange, slug, onSlug, p
         </Bloco>
       </div>
 
-      <button type="button" onClick={onExcluir} className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-xs text-red-400 transition hover:bg-red-500/10">
-        <Trash2 size={13} /> Excluir página
-      </button>
+      <Botao variante="perigo" icone={<Trash2 size={13} />} onClick={onExcluir}>Excluir página</Botao>
     </div>
   );
 }

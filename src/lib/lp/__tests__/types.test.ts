@@ -114,3 +114,17 @@ describe("landing pages: telefone, cor e links", () => {
     expect(urlSegura("https://a.com/\"><script>")).toBeNull();
   });
 });
+
+import { distanciaCircular } from "@/components/lp/publico/LpCarrossel";
+
+describe("carrossel sem fim", () => {
+  it("mede a distância pelo caminho mais curto da roda", () => {
+    expect(distanciaCircular(0, 0, 5)).toBe(0);
+    expect(distanciaCircular(4, 0, 5)).toBe(-1);
+    expect(distanciaCircular(1, 0, 5)).toBe(1);
+    expect(distanciaCircular(0, 5, 5)).toBe(0);
+    expect(distanciaCircular(0, -1, 5)).toBe(1);
+    expect(distanciaCircular(2, 7.5, 5)).toBeCloseTo(-0.5);
+    expect(distanciaCircular(1, 0, 2)).toBe(1);
+  });
+});

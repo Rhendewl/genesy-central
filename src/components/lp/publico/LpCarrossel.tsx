@@ -1,70 +1,124 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { lpImg } from "@/lib/lp/imagem";
 import type { LpImagem } from "@/lib/lp/types";
 
+/** Distância circular de `i` até `pos` numa roda de `n` fotos (entre -n/2 e n/2). */
+export function distanciaCircular(i: number, pos: number, n: number): number {
+  let d = (i - pos) % n;
+  if (d > n / 2) d -= n;
+  if (d <= -n / 2) d += n;
+  return d + 0; // evita o -0
+}
+
 /**
- * Carrossel em perspectiva: a foto do centro fica de frente e as vizinhas
- * recuam inclinadas, como fotos numa mesa. Só usa transform e opacity (leve
- * para o celular); arrasta com o dedo, setas no computador e no teclado.
+ * Carrossel em perspectiva e sem fim: a foto do centro fica de frente e as
+ * vizinhas recuam inclinadas, como fotos numa mesa. Arrasta com o dedo ou com
+ * o mouse (as fotos acompanham o movimento), setas no computador e no teclado;
+ * depois da última volta para a primeira. Só usa transform e opacity.
  */
 export function LpCarrossel({ imagens, rotulo, previa = false }: { imagens: LpImagem[]; rotulo: string; previa?: boolean }) {
-  const [indice, setIndice] = useState(0);
-  const toque = useRef<{ x: number; y: number } | null>(null);
   const total = imagens.length;
+  // `pos` cresce ou diminui sem limite; a foto do centro é pos módulo total.
+  const [pos, setPos] = useState(0);
+  const [arrasto, setArrasto] = useState(0);
+  const [arrastando, setArrastando] = useState(false);
+  const raiz = useRef<HTMLDivElement>(null);
+  const toque = useRef<{ x: number; y: number; id: number; moveu: boolean; passo: number } | null>(null);
+  const anteriores = useRef<number[]>([]);
+
+  // Posição contínua: enquanto arrasta, anda uma fração de foto.
+  const continua = pos - arrasto;
+  const distancias = imagens.map((_, i) => distanciaCircular(i, continua, total));
+  // Foto que deu a volta (saiu por um lado e entra pelo outro): troca de lado sem animar.
+  const saltou = distancias.map((d, i) => Math.abs(d - (anteriores.current[i] ?? d)) > 1.5);
+  useEffect(() => {
+    anteriores.current = distancias;
+  });
+
   if (!total) return null;
-  const atual = Math.min(indice, total - 1);
-  const ir = (i: number) => setIndice(Math.max(0, Math.min(total - 1, i)));
+  const atual = ((Math.round(pos) % total) + total) % total;
+  const ir = (passo: number) => setPos((p) => Math.round(p) + passo);
+
+  function soltar(e: React.PointerEvent) {
+    const t = toque.current;
+    toque.current = null;
+    setArrastando(false);
+    if (!t) return;
+    const dx = e.clientX - t.x;
+    if (!t.moveu) {
+      // Toque simples numa foto de lado: traz ela para o centro.
+      const alvo = (e.target as HTMLElement).closest<HTMLElement>("[data-i]");
+      if (alvo) setPos((p) => Math.round(p) + Math.round(distanciaCircular(Number(alvo.dataset.i), Math.round(p), total)));
+      setArrasto(0);
+      return;
+    }
+    const fracao = dx / t.passo;
+    // Um empurrão curto já passa uma foto; um arrasto longo passa várias.
+    const passos = Math.abs(fracao) > 0.18 ? Math.sign(fracao) * Math.max(1, Math.round(Math.abs(fracao))) : 0;
+    setArrasto(0);
+    setPos((p) => Math.round(p) - passos);
+  }
 
   return (
     <div
+      ref={raiz}
       className="lp-cf"
+      data-arrastando={arrastando}
       role="group"
       aria-roledescription="carrossel"
       aria-label={rotulo}
       tabIndex={0}
       onKeyDown={(e) => {
-        if (e.key === "ArrowRight") ir(atual + 1);
-        if (e.key === "ArrowLeft") ir(atual - 1);
+        if (e.key === "ArrowRight") ir(1);
+        if (e.key === "ArrowLeft") ir(-1);
       }}
       onPointerDown={(e) => {
-        toque.current = { x: e.clientX, y: e.clientY };
+        if (total < 2 || (e.pointerType === "mouse" && e.button !== 0)) return;
+        if ((e.target as HTMLElement).closest(".lp-cf-controle")) return;
+        const largura = raiz.current?.querySelector<HTMLElement>(".lp-cf-foto")?.offsetWidth ?? 600;
+        toque.current = { x: e.clientX, y: e.clientY, id: e.pointerId, moveu: false, passo: largura * 0.47 };
       }}
-      onPointerUp={(e) => {
-        const inicio = toque.current;
-        toque.current = null;
-        if (!inicio) return;
-        const dx = e.clientX - inicio.x;
-        if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(e.clientY - inicio.y)) ir(atual + (dx < 0 ? 1 : -1));
+      onPointerMove={(e) => {
+        const t = toque.current;
+        if (!t || t.id !== e.pointerId) return;
+        const dx = e.clientX - t.x;
+        if (!t.moveu) {
+          // Só vira arrasto se o gesto for mais horizontal que vertical (a página continua rolando).
+          if (Math.abs(dx) < 6 || Math.abs(dx) < Math.abs(e.clientY - t.y)) return;
+          t.moveu = true;
+          setArrastando(true);
+          raiz.current?.setPointerCapture?.(e.pointerId);
+        }
+        setArrasto(dx / t.passo);
       }}
-      onPointerCancel={() => {
-        toque.current = null;
-      }}
+      onPointerUp={soltar}
+      onPointerCancel={soltar}
     >
       <div className="lp-cf-palco">
         {imagens.map((img, i) => {
-          const d = i - atual;
-          const longe = Math.abs(d) > 2;
+          const d = distancias[i];
+          const a = Math.abs(d);
+          const longe = a > 2.4;
+          const centro = i === atual;
           const img2 = lpImg(img.url, "(min-width: 900px) 760px, 80vw", previa);
           return (
-            <button
+            <div
               key={`${img.url}-${i}`}
-              type="button"
               className="lp-cf-foto"
-              data-pos={d === 0 ? "centro" : d < 0 ? "antes" : "depois"}
-              style={{ ["--d" as string]: d, ["--a" as string]: Math.abs(d), zIndex: 20 - Math.abs(d), opacity: longe ? 0 : undefined, pointerEvents: longe ? "none" : undefined }}
-              tabIndex={-1}
-              aria-hidden={d !== 0}
-              onClick={() => ir(i)}
+              data-i={i}
+              data-salto={saltou[i]}
+              style={{ ["--d" as string]: d.toFixed(3), ["--a" as string]: Math.min(a, 3).toFixed(3), zIndex: 30 - Math.round(a * 10), opacity: longe ? 0 : undefined, pointerEvents: longe ? "none" : undefined }}
+              aria-hidden={!centro}
             >
               {/* Só carrega a foto do centro e as vizinhas. */}
-              {Math.abs(d) <= 2 && (
+              {a <= 2.6 && (
                 // eslint-disable-next-line @next/next/no-img-element
-                <img {...img2} alt={d === 0 ? img.legenda || `${rotulo}, foto ${i + 1}` : ""} loading="lazy" decoding="async" draggable={false} />
+                <img {...img2} alt={centro ? img.legenda || `${rotulo}, foto ${i + 1}` : ""} loading="lazy" decoding="async" draggable={false} />
               )}
-            </button>
+            </div>
           );
         })}
       </div>
@@ -74,13 +128,13 @@ export function LpCarrossel({ imagens, rotulo, previa = false }: { imagens: LpIm
         </p>
         {total > 1 && (
           <div className="lp-cf-controle">
-            <button type="button" className="lp-seta" onClick={() => ir(atual - 1)} disabled={atual === 0} aria-label="Foto anterior">
+            <button type="button" className="lp-seta" onClick={() => ir(-1)} aria-label="Foto anterior">
               <ChevronLeft size={20} strokeWidth={1.5} />
             </button>
             <span className="lp-cf-conta">
               {String(atual + 1).padStart(2, "0")} / {String(total).padStart(2, "0")}
             </span>
-            <button type="button" className="lp-seta" onClick={() => ir(atual + 1)} disabled={atual === total - 1} aria-label="Próxima foto">
+            <button type="button" className="lp-seta" onClick={() => ir(1)} aria-label="Próxima foto">
               <ChevronRight size={20} strokeWidth={1.5} />
             </button>
           </div>

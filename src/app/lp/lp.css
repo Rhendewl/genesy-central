@@ -161,13 +161,17 @@
 .lp-cf-palco { position: relative; height: calc(var(--cf-l) * 2 / 3 + 40px); perspective: 1500px; }
 .lp-cf-foto {
   position: absolute; top: 0; left: 50%; width: var(--cf-l); aspect-ratio: 3 / 2; margin-left: calc(var(--cf-l) / -2); padding: 0; border: 0;
-  border-radius: var(--lp-raio-foto); overflow: hidden; background: #1c2124; cursor: pointer;
+  border-radius: var(--lp-raio-foto); overflow: hidden; background: #1c2124;
   box-shadow: 0 36px 60px -34px rgba(0, 0, 0, 0.75);
   transform: translateX(calc(var(--d) * 47%)) translateZ(calc(var(--a) * -260px)) rotateY(clamp(-36deg, calc(var(--d) * -36deg), 36deg));
   transition: transform 0.65s cubic-bezier(0.22, 0.8, 0.2, 1), opacity 0.4s ease;
   will-change: transform;
 }
-.lp-cf-foto[data-pos="centro"] { cursor: grab; }
+.lp-cf { cursor: grab; }
+.lp-cf[data-arrastando="true"] { cursor: grabbing; }
+/* Enquanto arrasta, as fotos seguem o dedo sem atraso; a que dá a volta troca de lado sem animar. */
+.lp-cf[data-arrastando="true"] .lp-cf-foto, .lp-cf[data-arrastando="true"] .lp-cf-foto::after, .lp-cf-foto[data-salto="true"], .lp-cf-foto[data-salto="true"]::after { transition: none; }
+.lp-cf-controle { cursor: auto; }
 .lp-cf-foto img { width: 100%; height: 100%; object-fit: cover; pointer-events: none; }
 /* Véu nas fotos de trás (opacity anima mais leve que filter). */
 .lp-cf-foto::after { content: ""; position: absolute; inset: 0; background: #0b0d0e; opacity: calc(var(--a) * 0.42); transition: opacity 0.5s ease; pointer-events: none; }
@@ -183,14 +187,19 @@
 .lp-emp .lp-cf-foto::after { background: #ffffff; opacity: calc(var(--a) * 0.5); }
 
 /* ── 5. Formulário ──────────────────────────────────────────────────────── */
-.lp-contato { background: var(--lp-fundo-2); }
+/* O bloco de chamada é o único da página na cor de destaque. */
+.lp-contato { position: relative; isolation: isolate; overflow: hidden; background: var(--lp-cor); color: var(--lp-sobre); }
+.lp-contato::before { content: ""; position: absolute; z-index: -1; inset: 0; background: radial-gradient(90% 120% at 100% 0%, color-mix(in srgb, #ffffff 20%, transparent) 0%, transparent 55%), radial-gradient(80% 110% at 0% 100%, color-mix(in srgb, #000000 26%, transparent) 0%, transparent 60%); }
+.lp-contato .lp-h2::before { background: currentColor; opacity: 0.55; }
+.lp-contato .lp-texto { color: inherit; opacity: 0.86; }
 .lp-contato-grade { display: grid; gap: 36px; }
 @media (min-width: 900px) { .lp-contato-grade { grid-template-columns: minmax(0, 1fr) 440px; gap: 96px; align-items: center; } }
-.lp-contato .lp-form { box-shadow: 0 30px 60px -36px rgba(0, 0, 0, 0.35); }
+.lp-contato .lp-form { box-shadow: 0 34px 70px -34px rgba(0, 0, 0, 0.55); }
 .lp-resumo { display: grid; gap: 0; margin-top: 30px; max-width: 420px; }
-.lp-resumo li { display: flex; align-items: baseline; gap: 10px; padding: 13px 0; border-top: 1px solid var(--lp-linha); color: var(--lp-suave); font-size: 0.9375rem; }
-.lp-resumo li:last-child { border-bottom: 1px solid var(--lp-linha); }
-.lp-resumo strong { color: var(--lp-tinta); font-weight: 600; font-size: 1.0625rem; }
+.lp-resumo li { display: flex; align-items: baseline; gap: 10px; padding: 13px 0; border-top: 1px solid color-mix(in srgb, currentColor 24%, transparent); font-size: 0.9375rem; }
+.lp-resumo li:last-child { border-bottom: 1px solid color-mix(in srgb, currentColor 24%, transparent); }
+.lp-resumo strong { font-weight: 600; font-size: 1.0625rem; }
+.lp-resumo li > :not(strong) { opacity: 0.8; }
 
 /* ── 6. Localização ─────────────────────────────────────────────────────── */
 .lp-local-grade { display: grid; gap: 40px; }
@@ -258,7 +267,7 @@
 /* Fotos com margem branca, como ampliações. */
 .lp-alto .lp-cf-foto { border: 10px solid #ffffff; background: #ffffff; }
 .lp-alto .lp-cf-legenda { font-family: var(--lp-display); font-style: italic; font-size: 1.1875rem; opacity: 0.9; }
-.lp-alto .lp-contato .lp-form { border: 0; box-shadow: 0 30px 60px -40px rgba(0, 0, 0, 0.35); }
+.lp-alto .lp-contato .lp-form { border: 0; box-shadow: 0 30px 60px -40px rgba(0, 0, 0, 0.45); }
 .lp-alto .lp-marca { font-size: 1.5rem; font-weight: 500; }
 
 /* ═══════════════════ Modelo 3: Oferta direta ═════════════════════════════ */
@@ -284,6 +293,18 @@
 @media (min-width: 960px) { .lp-oferta .lp-hero-grade { align-items: center; padding-top: 24px; padding-bottom: 96px; } }
 .lp-oferta .lp-dif-icone { display: inline-flex; align-items: center; justify-content: center; width: 56px; height: 56px; border-radius: 16px; background: color-mix(in srgb, var(--lp-cor) 12%, #ffffff); }
 .lp-oferta .lp-emp .lp-moldura::before { inset: 16px -12px -12px 16px; border: 0; background: var(--lp-cor); opacity: 0.16; }
+
+/* Neste modelo a primeira tela já usa a cor de destaque, então o bloco de
+   chamada vai no escuro (único da página) e as áreas comuns ficam em fundo claro. */
+.lp-oferta .lp-emp { background: var(--lp-fundo-2); }
+.lp-oferta .lp-dif { background: var(--lp-fundo); }
+.lp-oferta .lp-areas { background: var(--lp-fundo-2); color: var(--lp-tinta); }
+.lp-oferta .lp-areas .lp-texto { color: var(--lp-suave); }
+.lp-oferta .lp-areas .lp-cf-foto { background: #dfe2e4; box-shadow: 0 36px 60px -34px rgba(0, 0, 0, 0.45); }
+.lp-oferta .lp-areas .lp-cf-foto::after { background: #ffffff; opacity: calc(var(--a) * 0.5); }
+.lp-oferta .lp-contato { background: var(--lp-escuro); color: #ffffff; }
+.lp-oferta .lp-contato::before { background: radial-gradient(70% 110% at 100% 0%, color-mix(in srgb, var(--lp-cor) 55%, transparent) 0%, transparent 60%), radial-gradient(60% 90% at 0% 100%, color-mix(in srgb, var(--lp-cor) 26%, transparent) 0%, transparent 60%); }
+.lp-oferta .lp-contato .lp-h2::before { background: var(--lp-cor); opacity: 1; }
 
 /* ── Prévia do editor: bloco em edição ──────────────────────────────────── */
 .lp [data-lp-secao] { scroll-margin-top: 12px; }
