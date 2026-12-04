@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
-import { ArrowLeft, BarChart3, Copy, ExternalLink, FlaskConical, ListVideo, MonitorPlay, Trash2, UploadCloud } from "lucide-react";
+import { ArrowLeft, BarChart3, Copy, ExternalLink, FlaskConical, LayoutTemplate, ListVideo, MonitorPlay, Plug, Trash2, UploadCloud } from "lucide-react";
 import { toast } from "sonner";
 import { ConfirmActionModal } from "@/components/ui/ConfirmActionModal";
 import { SELOS_PRONTOS, formatarTempo, lerTempo, rotuloSessao } from "@/lib/aovivo/agenda";
@@ -20,10 +20,12 @@ import { SessoesEditor } from "./SessoesEditor";
 import { SimulacaoAudiencia } from "./SimulacaoAudiencia";
 import { Bloco, IndicadorSalvo, LinhaOpcao, PreviaVideo, Segmentos } from "./ui";
 
-type Aba = "transmissao" | "roteiro" | "resultados";
+type Aba = "inscricao" | "transmissao" | "integracoes" | "roteiro" | "resultados";
 
 const ABAS: { key: Aba; label: string; icon: typeof ListVideo }[] = [
+  { key: "inscricao", label: "Página de inscrição", icon: LayoutTemplate },
   { key: "transmissao", label: "Transmissão", icon: MonitorPlay },
+  { key: "integracoes", label: "Integrações", icon: Plug },
   { key: "roteiro", label: "Roteiro", icon: ListVideo },
   { key: "resultados", label: "Resultados", icon: BarChart3 },
 ];
@@ -43,7 +45,7 @@ export function EventoEditor({ id }: { id: string }) {
   const router = useRouter();
   const [dados, setDados] = useState<EventoCompleto | null>(null);
   const [erro, setErro] = useState<string | null>(null);
-  const [aba, setAba] = useState<Aba>("transmissao");
+  const [aba, setAba] = useState<Aba>("inscricao");
   const [ev, setEv] = useState<AoVivoEvento | null>(null);
   const [salvo, setSalvo] = useState<"parado" | "salvando" | "salvo" | "erro">("parado");
   const [duracaoTexto, setDuracaoTexto] = useState("");
@@ -67,13 +69,13 @@ export function EventoEditor({ id }: { id: string }) {
   useEffect(() => {
     void carregar();
     const inicial = new URLSearchParams(window.location.search).get("aba");
-    if (inicial === "roteiro" || inicial === "resultados") setAba(inicial);
+    if (inicial && ABAS.some((a) => a.key === inicial)) setAba(inicial as Aba);
   }, [carregar]);
 
   function trocarAba(nova: Aba) {
     setAba(nova);
     const url = new URL(window.location.href);
-    if (nova === "transmissao") url.searchParams.delete("aba");
+    if (nova === "inscricao") url.searchParams.delete("aba");
     else url.searchParams.set("aba", nova);
     window.history.replaceState(null, "", url);
   }
@@ -245,9 +247,46 @@ export function EventoEditor({ id }: { id: string }) {
 
         <AnimatePresence mode="wait">
           <motion.div key={aba} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.18 }}>
+            {aba === "inscricao" && (
+              <div className="grid gap-6 lg:grid-cols-2">
+                <Bloco titulo="Endereço e apresentação" descricao="Como a página aparece e quem apresenta.">
+                  <div className="space-y-4">
+                    <div>
+                      <Rotulo dica="opcional">Banner</Rotulo>
+                      <BannerUpload eventoId={id} valor={ev.banner_url} onChange={(url) => mudar({ banner_url: url })} />
+                    </div>
+                    <label className="block">
+                      <Rotulo>Endereço</Rotulo>
+                      <div className="flex items-center rounded-xl border border-[var(--border)] pl-3 focus-within:border-[var(--text-title)]">
+                        <span className="shrink-0 text-xs text-[var(--muted-foreground)]">aovivo.genesycompany.com/</span>
+                        <input className="h-10 w-full bg-transparent px-1 text-sm text-[var(--text-title)] outline-none" value={ev.slug} onChange={(e) => mudar({ slug: e.target.value.toLowerCase() })} />
+                      </div>
+                    </label>
+                    <label className="block">
+                      <Rotulo>Apresentador</Rotulo>
+                      <input className={campo} value={ev.apresentador_nome} onChange={(e) => mudar({ apresentador_nome: e.target.value })} />
+                    </label>
+                  </div>
+                </Bloco>
+
+                <Bloco titulo="Conteúdo" descricao="O texto e os benefícios que aparecem antes da inscrição.">
+                  <div className="space-y-4">
+                    <label className="block">
+                      <Rotulo dica="aparece na inscrição">Descrição</Rotulo>
+                      <textarea className="lc-form-control min-h-[96px] w-full rounded-xl px-3 py-2.5 text-sm leading-6" value={ev.descricao} onChange={(e) => mudar({ descricao: e.target.value })} />
+                    </label>
+                    <div>
+                      <Rotulo dica="até 10, aparecem com um check">O que a pessoa vai aprender / ganhar</Rotulo>
+                      <ListaBeneficios valor={ev.beneficios} onChange={(b) => mudar({ beneficios: b })} />
+                    </div>
+                  </div>
+                </Bloco>
+              </div>
+            )}
+
             {aba === "transmissao" && (
-              <div className="grid gap-6 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]">
-                <div className="space-y-6">
+              <div className="space-y-6">
+                <div className="grid gap-6 lg:grid-cols-2">
                   <SessoesEditor eventoId={id} sessoes={dados.sessoes} duracaoSeg={ev.video_duracao_seg} onMudou={() => void carregar()} />
 
                   <Bloco titulo="Vídeo" descricao="Link direto do MP4 ou da playlist HLS (.m3u8), como os do Bunny Stream ou Panda Video. YouTube não serve.">
@@ -280,35 +319,7 @@ export function EventoEditor({ id }: { id: string }) {
                   </Bloco>
                 </div>
 
-                <div className="space-y-6">
-                  <Bloco titulo="Página de inscrição">
-                    <div className="space-y-4">
-                      <div>
-                        <Rotulo dica="opcional">Banner</Rotulo>
-                        <BannerUpload eventoId={id} valor={ev.banner_url} onChange={(url) => mudar({ banner_url: url })} />
-                      </div>
-                      <label className="block">
-                        <Rotulo>Endereço</Rotulo>
-                        <div className="flex items-center rounded-xl border border-[var(--border)] pl-3 focus-within:border-[var(--text-title)]">
-                          <span className="shrink-0 text-xs text-[var(--muted-foreground)]">aovivo.genesycompany.com/</span>
-                          <input className="h-10 w-full bg-transparent px-1 text-sm text-[var(--text-title)] outline-none" value={ev.slug} onChange={(e) => mudar({ slug: e.target.value.toLowerCase() })} />
-                        </div>
-                      </label>
-                      <label className="block">
-                        <Rotulo>Apresentador</Rotulo>
-                        <input className={campo} value={ev.apresentador_nome} onChange={(e) => mudar({ apresentador_nome: e.target.value })} />
-                      </label>
-                      <label className="block">
-                        <Rotulo dica="aparece na inscrição">Descrição</Rotulo>
-                        <textarea className="lc-form-control min-h-[96px] w-full rounded-xl px-3 py-2.5 text-sm leading-6" value={ev.descricao} onChange={(e) => mudar({ descricao: e.target.value })} />
-                      </label>
-                      <div>
-                        <Rotulo dica="até 10, aparecem com um check">O que a pessoa vai aprender / ganhar</Rotulo>
-                        <ListaBeneficios valor={ev.beneficios} onChange={(b) => mudar({ beneficios: b })} />
-                      </div>
-                    </div>
-                  </Bloco>
-
+                <div className="grid gap-6 lg:grid-cols-2">
                   <Bloco titulo="Sala">
                     <div className="space-y-5">
                       <div>
@@ -360,15 +371,6 @@ export function EventoEditor({ id }: { id: string }) {
                     </div>
                   </Bloco>
 
-                  <SimulacaoAudiencia
-                    eventoId={id}
-                    demonstracao={ev.demonstracao}
-                    cfg={ev.audiencia_simulada}
-                    duracaoTransmissaoSeg={duracaoTransmissaoSeg}
-                    onDemonstracao={(v) => mudar({ demonstracao: v })}
-                    onChange={mudarAudiencia}
-                  />
-
                   <Bloco titulo="Moderação do chat" descricao="Entende disfarces como f4ke, v1ad0 e f a k e.">
                     <div className="space-y-4">
                       <label className="block">
@@ -385,92 +387,111 @@ export function EventoEditor({ id }: { id: string }) {
                       </label>
                     </div>
                   </Bloco>
+                </div>
 
-                  <Bloco titulo="Integrações">
-                    <div className="space-y-5">
-                      <div>
-                        <Rotulo dica="cada inscrição vira um lead">Enviar inscritos ao CRM</Rotulo>
-                        <div className="grid gap-2 sm:grid-cols-2">
-                          <select
-                            aria-label="Pipeline do CRM"
-                            className={campo}
-                            value={pipeline?.id ?? ""}
-                            onChange={(e) => {
-                              const p = dados.pipelines.find((x) => x.id === e.target.value);
-                              const primeira = p?.crm_stages.filter((s) => s.is_active).sort((a, b) => a.order_index - b.order_index)[0];
-                              mudar({ crm_stage_id: primeira?.id ?? null });
-                            }}
-                          >
-                            <option value="">Não enviar</option>
-                            {dados.pipelines.map((p) => (
-                              <option key={p.id} value={p.id}>
-                                {p.name}
-                              </option>
-                            ))}
+                <SimulacaoAudiencia
+                  eventoId={id}
+                  demonstracao={ev.demonstracao}
+                  cfg={ev.audiencia_simulada}
+                  duracaoTransmissaoSeg={duracaoTransmissaoSeg}
+                  onDemonstracao={(v) => mudar({ demonstracao: v })}
+                  onChange={mudarAudiencia}
+                />
+              </div>
+            )}
+
+            {aba === "integracoes" && (
+              <div className="grid gap-6 lg:grid-cols-2">
+                <Bloco titulo="CRM, pixel e vendas" descricao="Para onde vão os inscritos e as compras.">
+                  <div className="space-y-5">
+                    <div>
+                      <Rotulo dica="cada inscrição vira um lead">Enviar inscritos ao CRM</Rotulo>
+                      <div className="grid gap-2 sm:grid-cols-2">
+                        <select
+                          aria-label="Pipeline do CRM"
+                          className={campo}
+                          value={pipeline?.id ?? ""}
+                          onChange={(e) => {
+                            const p = dados.pipelines.find((x) => x.id === e.target.value);
+                            const primeira = p?.crm_stages.filter((s) => s.is_active).sort((a, b) => a.order_index - b.order_index)[0];
+                            mudar({ crm_stage_id: primeira?.id ?? null });
+                          }}
+                        >
+                          <option value="">Não enviar</option>
+                          {dados.pipelines.map((p) => (
+                            <option key={p.id} value={p.id}>
+                              {p.name}
+                            </option>
+                          ))}
+                        </select>
+                        {pipeline && (
+                          <select aria-label="Etapa do CRM" className={campo} value={ev.crm_stage_id ?? ""} onChange={(e) => mudar({ crm_stage_id: e.target.value || null })}>
+                            {pipeline.crm_stages
+                              .filter((s) => s.is_active)
+                              .sort((a, b) => a.order_index - b.order_index)
+                              .map((s) => (
+                                <option key={s.id} value={s.id}>
+                                  {s.name}
+                                </option>
+                              ))}
                           </select>
-                          {pipeline && (
-                            <select aria-label="Etapa do CRM" className={campo} value={ev.crm_stage_id ?? ""} onChange={(e) => mudar({ crm_stage_id: e.target.value || null })}>
-                              {pipeline.crm_stages
-                                .filter((s) => s.is_active)
-                                .sort((a, b) => a.order_index - b.order_index)
-                                .map((s) => (
-                                  <option key={s.id} value={s.id}>
-                                    {s.name}
-                                  </option>
-                                ))}
-                            </select>
-                          )}
-                        </div>
-                        <p className="mt-1.5 text-[11px] text-[var(--muted-foreground)]">As perguntas feitas na sala entram como nota no lead.</p>
-                      </div>
-
-                      <div className="border-t border-[var(--border)] pt-4">
-                        <LinhaOpcao
-                          titulo="Lembretes no WhatsApp"
-                          descricao={dados.whatsapp_configurado ? "Enviados pelo número da nutrição do site, com o link pessoal." : "O WhatsApp da plataforma (AstraCalls) não está configurado."}
-                          ligado={lembretes.ativo}
-                          desativado={!dados.whatsapp_configurado}
-                          onChange={(v) => mudarLembrete({ ativo: v })}
-                        />
-                        {lembretes.ativo && (
-                          <div className="ml-3 mt-1 border-l border-[var(--border)] pl-2">
-                            <LinhaOpcao titulo="Confirmação da inscrição" ligado={lembretes.confirmacao} onChange={(v) => mudarLembrete({ confirmacao: v })} />
-                            <LinhaOpcao titulo="Um dia antes" descricao="Só para quem se inscreveu com antecedência" ligado={lembretes.dia} onChange={(v) => mudarLembrete({ dia: v })} />
-                            <LinhaOpcao titulo="Uma hora antes" ligado={lembretes.hora} onChange={(v) => mudarLembrete({ hora: v })} />
-                            <LinhaOpcao titulo="Quando começar" descricao="Só para quem ainda não entrou" ligado={lembretes.inicio} onChange={(v) => mudarLembrete({ inicio: v })} />
-                          </div>
                         )}
                       </div>
-
-                      <label className="block border-t border-[var(--border)] pt-4">
-                        <Rotulo dica="Lead na inscrição, ViewContent na sala, InitiateCheckout no botão da oferta">Pixel do Meta</Rotulo>
-                        <input className={campo} inputMode="numeric" value={ev.meta_pixel_id ?? ""} onChange={(e) => mudar({ meta_pixel_id: e.target.value })} placeholder="ID do pixel" />
-                      </label>
-
-                      {urlVenda && (
-                        <div className="border-t border-[var(--border)] pt-4">
-                          <Rotulo dica="cole no webhook do seu checkout">Vendas</Rotulo>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              void navigator.clipboard.writeText(urlVenda);
-                              toast.success("Endereço do webhook copiado");
-                            }}
-                            className="flex w-full items-center gap-2 rounded-xl border border-dashed border-[var(--border)] px-3 py-2.5 text-left text-xs text-[var(--muted-foreground)] transition hover:bg-[var(--hover)]"
-                          >
-                            <Copy size={13} className="shrink-0" />
-                            <span className="truncate">{urlVenda}</span>
-                          </button>
-                          <p className="mt-1.5 text-[11px] text-[var(--muted-foreground)]">Hotmart, Kiwify, Eduzz e outros: a compra aprovada é ligada à inscrição pelo e-mail ou WhatsApp.</p>
-                        </div>
-                      )}
+                      <p className="mt-1.5 text-[11px] text-[var(--muted-foreground)]">As perguntas feitas na sala entram como nota no lead.</p>
                     </div>
-                  </Bloco>
 
-                  <button type="button" onClick={() => setExcluir(true)} className="inline-flex items-center gap-1.5 text-xs text-[var(--muted-foreground)] hover:text-red-400">
+                    <label className="block border-t border-[var(--border)] pt-4">
+                      <Rotulo dica="Lead na inscrição, ViewContent na sala, InitiateCheckout no botão da oferta">Pixel do Meta</Rotulo>
+                      <input className={campo} inputMode="numeric" value={ev.meta_pixel_id ?? ""} onChange={(e) => mudar({ meta_pixel_id: e.target.value })} placeholder="ID do pixel" />
+                    </label>
+
+                    {urlVenda && (
+                      <div className="border-t border-[var(--border)] pt-4">
+                        <Rotulo dica="cole no webhook do seu checkout">Vendas</Rotulo>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            void navigator.clipboard.writeText(urlVenda);
+                            toast.success("Endereço do webhook copiado");
+                          }}
+                          className="flex w-full items-center gap-2 rounded-xl border border-dashed border-[var(--border)] px-3 py-2.5 text-left text-xs text-[var(--muted-foreground)] transition hover:bg-[var(--hover)]"
+                        >
+                          <Copy size={13} className="shrink-0" />
+                          <span className="truncate">{urlVenda}</span>
+                        </button>
+                        <p className="mt-1.5 text-[11px] text-[var(--muted-foreground)]">Hotmart, Kiwify, Eduzz e outros: a compra aprovada é ligada à inscrição pelo e-mail ou WhatsApp.</p>
+                      </div>
+                    )}
+                  </div>
+                </Bloco>
+
+                <Bloco titulo="WhatsApp" descricao="Lembretes automáticos para quem se inscreveu.">
+                  <div className="-mx-3">
+                    <LinhaOpcao
+                      titulo="Lembretes no WhatsApp"
+                      descricao={dados.whatsapp_configurado ? "Enviados pelo número da nutrição do site, com o link pessoal." : "O WhatsApp da plataforma (AstraCalls) não está configurado."}
+                      ligado={lembretes.ativo}
+                      desativado={!dados.whatsapp_configurado}
+                      onChange={(v) => mudarLembrete({ ativo: v })}
+                    />
+                    {lembretes.ativo && (
+                      <div className="ml-3 mt-1 border-l border-[var(--border)] pl-2">
+                        <LinhaOpcao titulo="Confirmação da inscrição" ligado={lembretes.confirmacao} onChange={(v) => mudarLembrete({ confirmacao: v })} />
+                        <LinhaOpcao titulo="Um dia antes" descricao="Só para quem se inscreveu com antecedência" ligado={lembretes.dia} onChange={(v) => mudarLembrete({ dia: v })} />
+                        <LinhaOpcao titulo="Uma hora antes" ligado={lembretes.hora} onChange={(v) => mudarLembrete({ hora: v })} />
+                        <LinhaOpcao titulo="Quando começar" descricao="Só para quem ainda não entrou" ligado={lembretes.inicio} onChange={(v) => mudarLembrete({ inicio: v })} />
+                      </div>
+                    )}
+                  </div>
+                </Bloco>
+              </div>
+            )}
+
+            {aba !== "roteiro" && aba !== "resultados" && (
+              <div className="mt-8 flex justify-end">
+                <button type="button" onClick={() => setExcluir(true)} className="inline-flex items-center gap-1.5 text-xs text-[var(--muted-foreground)] hover:text-red-400">
                     <Trash2 size={13} /> Excluir evento
                   </button>
-                </div>
               </div>
             )}
 
