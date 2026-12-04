@@ -138,7 +138,8 @@ export function LpLista() {
 
   return (
     <div className="dashboard-geral-bg">
-      <div className="mx-auto max-w-6xl space-y-6 px-4 pb-28 sm:px-6">
+      <div className="relative isolate mx-auto mb-24 max-w-6xl space-y-6 px-4 pb-10 sm:px-6">
+        <div aria-hidden className="modulo-vidro" />
         <div className="-mx-4 sm:-mx-6">
           <Header
             title="Landing pages"
