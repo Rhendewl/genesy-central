@@ -94,3 +94,5 @@ END;
 $$;
 REVOKE ALL ON FUNCTION public.wa_ia_move_lead(uuid, uuid, uuid, text) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.wa_ia_move_lead(uuid, uuid, uuid, text) TO service_role;
+
+NOTIFY pgrst, 'reload schema';
