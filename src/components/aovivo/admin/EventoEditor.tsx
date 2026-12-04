@@ -386,8 +386,8 @@ export function EventoEditor({ id }: { id: string }) {
                     </div>
                   </Bloco>
 
-                  <Bloco titulo="Integrações" descricao={ev.demonstracao ? "Modo de demonstração: nada vai para o CRM e o WhatsApp, o pixel e as vendas ficam desligados." : undefined}>
-                    <div className={`space-y-5 ${ev.demonstracao ? "pointer-events-none opacity-45" : ""}`} aria-disabled={ev.demonstracao || undefined}>
+                  <Bloco titulo="Integrações">
+                    <div className="space-y-5">
                       <div>
                         <Rotulo dica="cada inscrição vira um lead">Enviar inscritos ao CRM</Rotulo>
                         <div className="grid gap-2 sm:grid-cols-2">

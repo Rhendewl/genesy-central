@@ -37,8 +37,7 @@ export function eventoPublico(e: AoVivoEvento): EventoPublico {
     video_duracao_seg: e.video_duracao_seg,
     tema_padrao: e.tema_padrao,
     selo: e.selo,
-    // Evento de demonstração não dispara o pixel (não mistura com dados de anúncio).
-    meta_pixel_id: e.demonstracao ? null : e.meta_pixel_id,
+    meta_pixel_id: e.meta_pixel_id,
     banner_url: e.banner_url,
     beneficios: e.beneficios,
     contador: e.contador,

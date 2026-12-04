@@ -96,7 +96,7 @@ export function SimulacaoAudiencia({
         <div className="-mx-3">
           <LinhaOpcao
             titulo="Modo de demonstração"
-            descricao="Evento fictício: inscrições não vão para o CRM e o WhatsApp, o pixel e o webhook de vendas ficam desligados."
+            descricao="Evento para apresentar a plataforma. CRM, WhatsApp, pixel e webhook de vendas continuam funcionando, para captar clientes."
             ligado={demonstracao}
             onChange={(v) => {
               onDemonstracao(v);
