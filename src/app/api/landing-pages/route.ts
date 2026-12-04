@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { PAGINA_COLUNAS, erro, linhaParaPagina, linhaParaPasta, paginaParaPainel, requireLpAdmin } from "@/lib/lp/server";
+import { PAGINA_COLUNAS, PASTA_COLUNAS, erro, linhaParaPagina, linhaParaPasta, paginaParaPainel, requireLpAdmin } from "@/lib/lp/server";
 
 export const dynamic = "force-dynamic";
 
@@ -9,7 +9,7 @@ export async function GET() {
   if ("response" in auth) return auth.response;
   const { db, ownerId } = auth;
   const [{ data: pastas, error }, { data: paginas }, { data: clientes }] = await Promise.all([
-    db.from("lp_pastas").select("id, nome, agency_client_id, created_at").eq("owner_id", ownerId).order("nome"),
+    db.from("lp_pastas").select(PASTA_COLUNAS).eq("owner_id", ownerId).order("nome"),
     db.from("lp_paginas").select(PAGINA_COLUNAS).eq("owner_id", ownerId).order("updated_at", { ascending: false }),
     db.from("agency_clients").select("id, name, status").eq("user_id", ownerId).order("name").limit(500),
   ]);
@@ -29,6 +29,7 @@ export async function GET() {
   return NextResponse.json({
     pastas: (pastas ?? []).map(linhaParaPasta),
     paginas: lista.map((p) => ({ ...paginaParaPainel(p), visitas: visitas.get(p.id) ?? 0, leads: leads.get(p.id) ?? 0 })),
+    capi_disponivel: Boolean(process.env.TOKEN_ENCRYPTION_KEY),
     clientes: (clientes ?? []).filter((c) => c.status !== "churned").map((c) => ({ id: String(c.id), nome: String(c.name ?? "") })),
   });
 }
@@ -48,7 +49,7 @@ export async function POST(req: NextRequest) {
     nome = nome || String(cliente.name ?? "").trim().slice(0, 80);
   }
   if (!nome) return erro("Dê um nome à pasta", 400);
-  const { data, error } = await db.from("lp_pastas").insert({ owner_id: ownerId, nome, agency_client_id: clienteId }).select("id, nome, agency_client_id, created_at").single();
+  const { data, error } = await db.from("lp_pastas").insert({ owner_id: ownerId, nome, agency_client_id: clienteId, marca: { cliente_nome: nome } }).select(PASTA_COLUNAS).single();
   if (error) return erro(error.message);
   return NextResponse.json({ pasta: linhaParaPasta(data) });
 }

@@ -24,6 +24,7 @@ export interface ListaPayload {
   pastas: LpPasta[];
   paginas: PaginaResumo[];
   clientes: { id: string; nome: string }[];
+  capi_disponivel: boolean;
 }
 
 export interface Pipeline {
@@ -98,11 +99,12 @@ async function preparar(file: File, max: number): Promise<Preparada> {
  * uma que termina (na ordem em que terminam). Devolve os endereços na ordem
  * dos arquivos (null onde falhou).
  */
+/** `destino`: id da página, ou "pasta:<id>" para a logomarca do padrão do cliente. */
 export async function enviarImagens(paginaId: string, files: File[], max: number, aoSubir?: (indice: number, url: string | null) => void): Promise<(string | null)[]> {
   const validas = files.map((f) => f.type.startsWith("image/") && f.size <= 25 * 1024 * 1024);
   const preparadas = await Promise.all(files.map((f, i) => (validas[i] ? preparar(f, max) : null)));
   const nomes = preparadas.map((p) => p?.nome ?? "invalida");
-  const r = await lpApi<{ bucket: string; envios: ({ path: string; token: string; publicUrl: string } | null)[] }>(`/paginas/${paginaId}/upload`, "POST", { nomes });
+  const r = await lpApi<{ bucket: string; envios: ({ path: string; token: string; publicUrl: string } | null)[] }>(paginaId.startsWith("pasta:") ? `/pastas/${paginaId.slice(6)}/upload` : `/paginas/${paginaId}/upload`, "POST", { nomes });
   const urls: (string | null)[] = files.map(() => null);
   let proxima = 0;
   async function trabalhador() {

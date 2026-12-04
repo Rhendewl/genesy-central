@@ -113,11 +113,29 @@ export interface LpPaginaPublica {
   meta_pixel_id: string | null;
 }
 
+/** Marca do cliente guardada na pasta; entra em toda página nova da pasta. */
+export interface LpMarca {
+  logo_url: string | null;
+  cliente_nome: string;
+  /** Vazio = a página usa as cores do modelo. */
+  cor: string;
+  cor_botao: string;
+  cor_form: string;
+  rodape: string;
+  politica_url: string;
+  whatsapp_numero: string;
+}
+
 export interface LpPasta {
   id: string;
   nome: string;
   agency_client_id: string | null;
   created_at: string;
+  marca: LpMarca;
+  meta_pixel_id: string | null;
+  /** O token nunca sai do servidor; o painel só sabe se existe. */
+  tem_capi_token: boolean;
+  webhook_url: string | null;
 }
 
 export interface LpResposta {
@@ -499,6 +517,46 @@ export function normalizarConteudo(raw: unknown, modelo: LpModelo, modoEdicao = 
     politica_url: urlSegura(c.politica_url) ?? "",
     seo_titulo: texto(c.seo_titulo, 70),
     seo_descricao: texto(c.seo_descricao, 160),
+  };
+}
+
+export function normalizarMarca(raw: unknown): LpMarca {
+  const m = obj(raw);
+  const cor = (v: unknown) => (typeof v === "string" && /^#[0-9a-f]{6}$/i.test(v.trim()) ? v.trim().toLowerCase() : "");
+  return {
+    logo_url: urlSegura(m.logo_url),
+    cliente_nome: texto(m.cliente_nome, 80),
+    cor: cor(m.cor),
+    cor_botao: cor(m.cor_botao),
+    cor_form: cor(m.cor_form),
+    rodape: textoLongo(m.rodape, 600),
+    politica_url: urlSegura(m.politica_url) ?? "",
+    whatsapp_numero: texto(m.whatsapp_numero, 20).replace(/\D/g, "").slice(0, 13),
+  };
+}
+
+/** Quantos itens do padrão do cliente estão preenchidos (para o painel avisar). */
+export function itensDoPadrao(p: Pick<LpPasta, "marca" | "meta_pixel_id" | "webhook_url">): number {
+  return [p.marca.logo_url, p.marca.cor, p.marca.rodape, p.marca.whatsapp_numero, p.meta_pixel_id, p.webhook_url].filter(Boolean).length;
+}
+
+/**
+ * Conteúdo de uma página nova: o do modelo, com a marca do cliente por cima
+ * (logomarca, nome, cores, rodapé, política e WhatsApp), quando a pasta tiver.
+ * `semExemplos` zera os textos de exemplo do modelo (página criada pelo bot,
+ * que traz a própria copy): sobram só as cores e o rodapé padrão.
+ */
+export function conteudoInicial(modelo: LpModelo, marca: LpMarca, nomePasta: string, semExemplos = false): LpConteudo {
+  const doModelo = modeloInfo(modelo).conteudo;
+  const base: LpConteudo = semExemplos ? { ...normalizarConteudo({}, modelo), cor: doModelo.cor, cor_botao: doModelo.cor_botao, cor_form: doModelo.cor_form, obrigado_titulo: "", obrigado_texto: "", form_botao: "", rodape: doModelo.rodape } : doModelo;
+  return {
+    ...base,
+    logo_url: marca.logo_url,
+    cliente_nome: marca.cliente_nome || nomePasta,
+    ...(marca.cor ? { cor: marca.cor, cor_botao: marca.cor_botao, cor_form: marca.cor_form } : {}),
+    rodape: marca.rodape || base.rodape,
+    politica_url: marca.politica_url,
+    whatsapp_numero: marca.whatsapp_numero,
   };
 }
 
