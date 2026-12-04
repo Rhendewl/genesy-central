@@ -31,7 +31,7 @@ export function LpPagina({ slug, modelo, conteudo: c, previa = false }: { slug: 
   const precos = c.precos.filter((p) => p.valor);
   // O preço em destaque aparece na primeira tela e de novo ao lado do formulário.
   const blocoPreco = precos.length > 0 && (
-    <div className="lp-preco">
+    <div className="lp-preco" data-longo={precos.some((x) => x.valor.length > 10)}>
       <dl style={{ ["--n" as string]: precos.length }}>
         {precos.map((p, i) => (
           <div key={i}>
