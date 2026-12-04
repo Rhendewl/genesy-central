@@ -35,6 +35,7 @@ const EXTRA_LABELS: Record<string, string> = {
   instagram_dm: "Instagram (automação de direct)",
   sem_rastreio: "Sem rastreio",
   ao_vivo: "Ao Vivo (sessão programada)",
+  landing_page: "Landing page",
 };
 
 export const channelLabel = (key: string) => EXTRA_LABELS[key] ?? SOURCE_LABELS[key] ?? key;

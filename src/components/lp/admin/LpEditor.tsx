@@ -1,0 +1,432 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { ArrowLeft, Copy, ExternalLink, FileText, ListChecks, Plug, UploadCloud, Users } from "lucide-react";
+import { toast } from "sonner";
+import { motion } from "framer-motion";
+import { ConfirmActionModal } from "@/components/ui/ConfirmActionModal";
+import { Bloco, LinhaOpcao } from "@/components/aovivo/admin/ui";
+import { lpUrlPublica } from "@/lib/lp/host";
+import { LP_LIMITES, LP_MODELOS, mascaraWhatsapp, normalizarConteudo, type LpConteudo, type LpModelo, type LpPagina } from "@/lib/lp/types";
+import { lpApi, type PaginaCompleta } from "./api";
+import { GaleriaCampo, ImagemCampo, ListaCampos, Rotulo, Texto, campo } from "./campos";
+import { IntegracoesTab, type Integracoes } from "./IntegracoesTab";
+import { LeadsTab } from "./LeadsTab";
+import { MiniModelo } from "./MiniModelo";
+import { Previa } from "./Previa";
+
+type Aba = "conteudo" | "formulario" | "integracoes" | "leads";
+
+const ABAS: { key: Aba; label: string; icon: typeof FileText }[] = [
+  { key: "conteudo", label: "Conteúdo", icon: FileText },
+  { key: "formulario", label: "Formulário", icon: ListChecks },
+  { key: "integracoes", label: "Integrações", icon: Plug },
+  { key: "leads", label: "Leads", icon: Users },
+];
+
+interface Rascunho {
+  nome: string;
+  slug: string;
+  pasta_id: string;
+  modelo: LpModelo;
+  conteudo: LpConteudo;
+  integracoes: Integracoes;
+}
+
+function rascunhoDe(p: LpPagina): Rascunho {
+  return {
+    nome: p.nome,
+    slug: p.slug,
+    pasta_id: p.pasta_id,
+    modelo: p.modelo,
+    conteudo: p.conteudo,
+    integracoes: {
+      meta_pixel_id: p.meta_pixel_id ?? "",
+      meta_capi_token: "",
+      remover_token: false,
+      meta_test_event_code: p.meta_test_event_code ?? "",
+      webhook_url: p.webhook_url ?? "",
+      crm_stage_id: p.crm_stage_id ?? "",
+    },
+  };
+}
+
+export function LpEditor({ id }: { id: string }) {
+  const router = useRouter();
+  const [dados, setDados] = useState<PaginaCompleta | null>(null);
+  const [erro, setErro] = useState<string | null>(null);
+  const [r, setR] = useState<Rascunho | null>(null);
+  const [aba, setAba] = useState<Aba>("conteudo");
+  const [salvando, setSalvando] = useState(false);
+  const [excluir, setExcluir] = useState(false);
+
+  const carregar = useCallback(async () => {
+    try {
+      const json = await lpApi<PaginaCompleta>(`/paginas/${id}`);
+      setDados(json);
+      setR((atual) => atual ?? rascunhoDe(json.pagina));
+      setErro(null);
+    } catch (e) {
+      setErro(e instanceof Error ? e.message : "Erro ao carregar");
+    }
+  }, [id]);
+
+  useEffect(() => {
+    void carregar();
+    const inicial = new URLSearchParams(window.location.search).get("aba");
+    if (inicial && ABAS.some((a) => a.key === inicial)) setAba(inicial as Aba);
+  }, [carregar]);
+
+  function trocarAba(nova: Aba) {
+    setAba(nova);
+    const url = new URL(window.location.href);
+    if (nova === "conteudo") url.searchParams.delete("aba");
+    else url.searchParams.set("aba", nova);
+    window.history.replaceState(null, "", url);
+  }
+
+  const base = useMemo(() => (dados ? rascunhoDe(dados.pagina) : null), [dados]);
+  const sujo = Boolean(r && base && JSON.stringify(r) !== JSON.stringify(base));
+
+  useEffect(() => {
+    if (!sujo) return;
+    const aviso = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = "";
+    };
+    window.addEventListener("beforeunload", aviso);
+    return () => window.removeEventListener("beforeunload", aviso);
+  }, [sujo]);
+
+  const mudar = useCallback((parcial: Partial<Rascunho>) => setR((a) => (a ? { ...a, ...parcial } : a)), []);
+  const c = useCallback((parcial: Partial<LpConteudo>) => setR((a) => (a ? { ...a, conteudo: { ...a.conteudo, ...parcial } } : a)), []);
+
+  async function salvar() {
+    if (!r || !base) return;
+    const corpo: Record<string, unknown> = {};
+    if (r.nome !== base.nome) corpo.nome = r.nome;
+    if (r.slug !== base.slug) corpo.slug = r.slug;
+    if (r.pasta_id !== base.pasta_id) corpo.pasta_id = r.pasta_id;
+    if (r.modelo !== base.modelo) corpo.modelo = r.modelo;
+    if (JSON.stringify(r.conteudo) !== JSON.stringify(base.conteudo) || r.modelo !== base.modelo) corpo.conteudo = r.conteudo;
+    const i = r.integracoes;
+    const b = base.integracoes;
+    if (i.meta_pixel_id !== b.meta_pixel_id) corpo.meta_pixel_id = i.meta_pixel_id;
+    if (i.meta_test_event_code !== b.meta_test_event_code) corpo.meta_test_event_code = i.meta_test_event_code;
+    if (i.remover_token) corpo.meta_capi_token = "";
+    else if (i.meta_capi_token.trim()) corpo.meta_capi_token = i.meta_capi_token.trim();
+    if (i.webhook_url !== b.webhook_url) corpo.webhook_url = i.webhook_url;
+    if (i.crm_stage_id !== b.crm_stage_id) corpo.crm_stage_id = i.crm_stage_id || null;
+    setSalvando(true);
+    try {
+      const json = await lpApi<{ pagina: LpPagina }>(`/paginas/${id}`, "PATCH", corpo);
+      setDados((d) => (d ? { ...d, pagina: json.pagina } : d));
+      setR(rascunhoDe(json.pagina));
+      toast.success(json.pagina.publicado ? "Alterações publicadas" : "Rascunho salvo");
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Não foi possível salvar");
+    } finally {
+      setSalvando(false);
+    }
+  }
+
+  async function alternarPublicado(valor: boolean) {
+    if (!dados) return;
+    if (valor && sujo) {
+      toast.error("Salve as alterações antes de publicar");
+      return;
+    }
+    try {
+      const json = await lpApi<{ pagina: LpPagina }>(`/paginas/${id}`, "PATCH", { publicado: valor });
+      setDados((d) => (d ? { ...d, pagina: json.pagina } : d));
+      toast.success(valor ? "Página no ar" : "Página fora do ar");
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Não foi possível mudar");
+    }
+  }
+
+  async function apagar() {
+    setSalvando(true);
+    try {
+      await lpApi(`/paginas/${id}`, "DELETE");
+      toast.success("Página excluída");
+      router.push(`/landing-pages?cliente=${dados?.pagina.pasta_id ?? ""}`);
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Não foi possível excluir");
+      setSalvando(false);
+    }
+  }
+
+  // A prévia mostra o que o visitante vai ver: linhas ainda vazias não aparecem.
+  const previa = useMemo(() => (r ? normalizarConteudo(r.conteudo, r.modelo) : null), [r]);
+
+  if (!dados || !r || !previa) {
+    return (
+      <div className="dashboard-geral-bg">
+        <div className="mx-auto max-w-6xl px-4 pt-10 sm:px-6">
+          {erro ? <div className="lc-card p-8 text-center text-sm text-[var(--muted-foreground)]">{erro}</div> : <div className="lc-card h-72 animate-pulse rounded-2xl" />}
+        </div>
+      </div>
+    );
+  }
+
+  const pagina = dados.pagina;
+  const url = lpUrlPublica(pagina.slug);
+  const co = r.conteudo;
+  const comPrevia = aba === "conteudo" || aba === "formulario";
+
+  return (
+    <div className="dashboard-geral-bg">
+      <div className="mx-auto max-w-[1400px] space-y-5 px-4 pb-28 pt-4 sm:px-6 sm:pt-6">
+        {/* Cabeçalho */}
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div className="min-w-0 flex-1 space-y-1.5">
+            <Link href={`/landing-pages?cliente=${pagina.pasta_id}`} className="inline-flex items-center gap-1 text-xs text-[var(--muted-foreground)] hover:text-[var(--text-title)]">
+              <ArrowLeft size={13} /> {dados.pastas.find((p) => p.id === pagina.pasta_id)?.nome ?? "Landing pages"}
+            </Link>
+            <input aria-label="Nome da página" value={r.nome} onChange={(e) => mudar({ nome: e.target.value })} className="w-full bg-transparent text-xl font-bold tracking-tight text-[var(--text-title)] outline-none sm:text-2xl" style={{ letterSpacing: "-0.02em" }} />
+            <div className="flex flex-wrap items-center gap-3 text-xs text-[var(--muted-foreground)]">
+              <span className="truncate">{url.replace(/^https:\/\//, "")}</span>
+              {sujo && <span className="font-medium text-amber-400">Alterações não salvas</span>}
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => void alternarPublicado(!pagina.publicado)}
+              className="inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-xs font-semibold transition"
+              style={{ borderColor: pagina.publicado ? "rgba(52,211,153,.35)" : "var(--border)", color: pagina.publicado ? "#34d399" : "var(--muted-foreground)", background: pagina.publicado ? "rgba(52,211,153,.08)" : "transparent" }}
+              title={pagina.publicado ? "Clique para tirar do ar" : "Clique para publicar"}
+            >
+              <span className="h-1.5 w-1.5 rounded-full" style={{ background: pagina.publicado ? "#34d399" : "var(--muted-foreground)" }} />
+              {pagina.publicado ? "Publicada" : "Rascunho"}
+            </button>
+            <button type="button" disabled={!sujo || salvando} onClick={() => void salvar()} className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--text-title)] px-3.5 py-1.5 text-xs font-semibold text-[var(--background)] transition hover:opacity-90 disabled:opacity-35">
+              <UploadCloud size={13} /> {salvando ? "Salvando…" : pagina.publicado ? "Publicar alterações" : "Salvar rascunho"}
+            </button>
+            <button
+              type="button"
+              className="lc-btn inline-flex items-center gap-1.5 px-3 py-1.5 text-xs"
+              onClick={() => {
+                void navigator.clipboard.writeText(url);
+                toast.success("Link copiado");
+              }}
+            >
+              <Copy size={13} /> Copiar link
+            </button>
+            {pagina.publicado && (
+              <a href={`/lp/${pagina.slug}`} target="_blank" rel="noreferrer" className="lc-btn inline-flex items-center gap-1.5 px-3 py-1.5 text-xs">
+                <ExternalLink size={13} /> Ver página
+              </a>
+            )}
+          </div>
+        </div>
+
+        {/* Abas */}
+        <div className="flex gap-1 overflow-x-auto">
+          {ABAS.map(({ key, label, icon: Icon }) => (
+            <button key={key} type="button" onClick={() => trocarAba(key)} className="relative flex shrink-0 items-center gap-2 rounded-xl px-4 py-2.5 text-sm transition" style={{ color: aba === key ? "var(--text-title)" : "var(--muted-foreground)" }}>
+              {aba === key && <motion.span layoutId="lp-aba" className="absolute inset-0 rounded-xl bg-[var(--hover)]" transition={{ type: "spring", stiffness: 500, damping: 40 }} />}
+              <Icon size={15} className="relative" />
+              <span className="relative">{label}</span>
+              {key === "leads" && <span className="relative rounded-full bg-[var(--card)] px-1.5 text-[11px] tabular-nums">{dados.total_leads}</span>}
+            </button>
+          ))}
+        </div>
+
+        {comPrevia ? (
+          <div className="grid gap-6 xl:grid-cols-[minmax(0,560px)_minmax(0,1fr)]">
+            <div className="space-y-6">
+              {aba === "conteudo" ? (
+                <>
+                  <Bloco titulo="Modelo e marca" descricao="Trocar de modelo mantém seus textos e imagens.">
+                    <div className="space-y-5">
+                      <div className="grid grid-cols-3 gap-2" role="radiogroup" aria-label="Modelo">
+                        {LP_MODELOS.map((m) => {
+                          const ativo = r.modelo === m.id;
+                          return (
+                            <button key={m.id} type="button" role="radio" aria-checked={ativo} title={m.indicado} onClick={() => mudar({ modelo: m.id })} className="overflow-hidden rounded-xl border text-left transition" style={{ borderColor: ativo ? "var(--text-title)" : "var(--border)", boxShadow: ativo ? "0 0 0 1px var(--text-title)" : "none" }}>
+                              <div className="aspect-[16/10] overflow-hidden">
+                                <MiniModelo modelo={m.id} cor={co.cor} />
+                              </div>
+                              <p className="px-2.5 py-2 text-xs font-semibold text-[var(--text-title)]">{m.nome}</p>
+                            </button>
+                          );
+                        })}
+                      </div>
+                      <div className="grid gap-4 sm:grid-cols-[1fr_180px]">
+                        <label className="block">
+                          <Rotulo dica="botões e detalhes">Cor da marca</Rotulo>
+                          <div className="flex items-center gap-2">
+                            <input type="color" aria-label="Escolher cor" value={co.cor} onChange={(e) => c({ cor: e.target.value })} className="h-10 w-12 shrink-0 cursor-pointer rounded-lg border border-[var(--border)] bg-transparent p-1" />
+                            <input className={campo} value={co.cor} maxLength={7} onChange={(e) => c({ cor: e.target.value })} onBlur={(e) => !/^#[0-9a-f]{6}$/i.test(e.target.value) && c({ cor: pagina.conteudo.cor })} />
+                          </div>
+                        </label>
+                        <div>
+                          <Rotulo dica="PNG sem fundo ou SVG">Logomarca</Rotulo>
+                          <ImagemCampo paginaId={id} valor={co.logo_url} onChange={(u) => c({ logo_url: u })} proporcao="3 / 1" texto="Enviar logomarca" max={600} contida />
+                        </div>
+                      </div>
+                    </div>
+                  </Bloco>
+
+                  <Bloco titulo="Primeira tela" descricao="É o que decide se a pessoa fica. Produto e benefício mais forte no título; a condição na linha de apoio.">
+                    <div className="space-y-4">
+                      <div>
+                        <Rotulo dica="foto horizontal, a melhor do imóvel">Imagem de fundo</Rotulo>
+                        <ImagemCampo paginaId={id} valor={co.fundo_url} onChange={(u) => c({ fundo_url: u })} proporcao="16 / 7" texto="Enviar imagem de fundo (2000 px de largura ou mais)" max={2400} />
+                      </div>
+                      <Texto rotulo="Selo" dica="opcional" valor={co.selo} onChange={(v) => c({ selo: v })} max={40} placeholder="Lançamento" />
+                      <Texto rotulo="Título" valor={co.titulo} onChange={(v) => c({ titulo: v })} ideal={60} max={120} linhas={2} />
+                      <Texto rotulo="Linha de apoio" valor={co.subtitulo} onChange={(v) => c({ subtitulo: v })} ideal={110} max={220} linhas={2} />
+                    </div>
+                  </Bloco>
+
+                  <Bloco titulo="Números do imóvel" descricao="Até 4. Número no lugar de adjetivo: metragem, quartos, parcela, entrega.">
+                    <ListaCampos
+                      itens={co.destaques}
+                      onChange={(v) => c({ destaques: v })}
+                      novo={() => ({ valor: "", rotulo: "" })}
+                      limite={LP_LIMITES.destaques}
+                      adicionar="Adicionar número"
+                      linha={(d, m) => (
+                        <div className="grid grid-cols-[130px_1fr] gap-2">
+                          <input className={campo} value={d.valor} maxLength={24} placeholder="58 a 84 m²" aria-label="Valor" onChange={(e) => m({ valor: e.target.value })} />
+                          <input className={campo} value={d.rotulo} maxLength={40} placeholder="Plantas" aria-label="Rótulo" onChange={(e) => m({ rotulo: e.target.value })} />
+                        </div>
+                      )}
+                    />
+                  </Bloco>
+
+                  <Bloco titulo="Benefícios" descricao="Três ou quatro bastam. Uma frase curta em cada.">
+                    <div className="space-y-4">
+                      <Texto rotulo="Título da seção" dica="opcional" valor={co.beneficios_titulo} onChange={(v) => c({ beneficios_titulo: v })} max={80} />
+                      <ListaCampos
+                        itens={co.beneficios}
+                        onChange={(v) => c({ beneficios: v })}
+                        novo={() => ({ titulo: "", texto: "" })}
+                        limite={LP_LIMITES.beneficios}
+                        adicionar="Adicionar benefício"
+                        linha={(b, m) => (
+                          <div className="space-y-1.5">
+                            <input className={campo} value={b.titulo} maxLength={60} placeholder="Lazer entregue equipado" aria-label="Benefício" onChange={(e) => m({ titulo: e.target.value })} />
+                            <input className={campo} value={b.texto} maxLength={140} placeholder="Uma frase de apoio (opcional)" aria-label="Texto de apoio" onChange={(e) => m({ texto: e.target.value })} />
+                          </div>
+                        )}
+                      />
+                    </div>
+                  </Bloco>
+
+                  <Bloco titulo="Carrossel de imagens" descricao={`Até ${LP_LIMITES.galeria} imagens. A seção só aparece se houver imagem.`}>
+                    <div className="space-y-4">
+                      <Texto rotulo="Título da seção" dica="opcional" valor={co.galeria_titulo} onChange={(v) => c({ galeria_titulo: v })} max={80} />
+                      <GaleriaCampo paginaId={id} valor={co.galeria} onChange={(v) => c({ galeria: v })} limite={LP_LIMITES.galeria} />
+                    </div>
+                  </Bloco>
+
+                  <Bloco titulo="Localização" descricao="Distâncias em minutos convencem mais que o nome do bairro. Deixe tudo vazio para esconder a seção.">
+                    <div className="space-y-4">
+                      <Texto rotulo="Título da seção" valor={co.local_titulo} onChange={(v) => c({ local_titulo: v })} max={80} />
+                      <Texto rotulo="Texto" dica="opcional" valor={co.local_texto} onChange={(v) => c({ local_texto: v })} ideal={160} max={320} linhas={2} />
+                      <div>
+                        <Rotulo>Pontos próximos</Rotulo>
+                        <ListaCampos itens={co.local_pontos} onChange={(v) => c({ local_pontos: v })} novo={() => ""} limite={LP_LIMITES.pontos} adicionar="Adicionar ponto" linha={(p, m) => <input className={campo} value={p} maxLength={60} placeholder="5 min da praia" aria-label="Ponto próximo" onChange={(e) => m(e.target.value)} />} />
+                      </div>
+                    </div>
+                  </Bloco>
+
+                  <Bloco titulo="Chamada final e rodapé">
+                    <div className="space-y-4">
+                      <Texto rotulo="Título da chamada final" dica="vazio esconde" valor={co.final_titulo} onChange={(v) => c({ final_titulo: v })} ideal={60} max={120} />
+                      <Texto rotulo="Texto da chamada final" valor={co.final_texto} onChange={(v) => c({ final_texto: v })} max={200} />
+                      <Texto rotulo="Rodapé" dica="razão social, CRECI, registro de incorporação" valor={co.rodape} onChange={(v) => c({ rodape: v })} max={600} linhas={3} />
+                      <Texto rotulo="Link da política de privacidade" dica="https://" valor={co.politica_url} onChange={(v) => c({ politica_url: v.trim() })} max={1000} />
+                    </div>
+                  </Bloco>
+
+                  <Bloco titulo="Compartilhamento" descricao="Como a página aparece no WhatsApp e no Google. Vazio usa o título e a linha de apoio.">
+                    <div className="space-y-4">
+                      <Texto rotulo="Título" valor={co.seo_titulo} onChange={(v) => c({ seo_titulo: v })} ideal={60} max={70} />
+                      <Texto rotulo="Descrição" valor={co.seo_descricao} onChange={(v) => c({ seo_descricao: v })} ideal={150} max={160} linhas={2} />
+                    </div>
+                  </Bloco>
+                </>
+              ) : (
+                <>
+                  <Bloco titulo="Formulário" descricao="Nome e WhatsApp já vêm. Cada campo a mais derruba a conversão.">
+                    <div className="space-y-4">
+                      <Texto rotulo="Título" valor={co.form_titulo} onChange={(v) => c({ form_titulo: v })} ideal={40} max={80} />
+                      <Texto rotulo="Texto do botão" dica="diga o que a pessoa recebe" valor={co.form_botao} onChange={(v) => c({ form_botao: v })} ideal={28} max={40} />
+                      <Texto rotulo="Frase abaixo do botão" dica="opcional" valor={co.form_nota} onChange={(v) => c({ form_nota: v })} max={120} />
+                      <LinhaOpcao titulo="Pedir e-mail" descricao="Vira campo obrigatório. Só ligue se o CRM do cliente exigir." ligado={co.pedir_email} onChange={(v) => c({ pedir_email: v })} />
+                    </div>
+                  </Bloco>
+
+                  <Bloco titulo="Perguntas de qualificação" descricao="Cada pergunta é um toque, antes do contato. Uma ou duas já separam curioso de comprador, e a resposta vai junto para o CRM.">
+                    <ListaCampos
+                      itens={co.perguntas}
+                      onChange={(v) => c({ perguntas: v })}
+                      novo={() => ({ id: `p${Date.now().toString(36)}`, pergunta: "", opcoes: ["", ""] })}
+                      limite={LP_LIMITES.perguntas}
+                      adicionar="Adicionar pergunta"
+                      linha={(p, m) => (
+                        <div className="space-y-2 rounded-xl border border-[var(--border)] p-3">
+                          <input className={campo} value={p.pergunta} maxLength={120} placeholder="Você busca para morar ou investir?" aria-label="Pergunta" onChange={(e) => m({ pergunta: e.target.value })} />
+                          <ListaCampos itens={p.opcoes} onChange={(v) => m({ opcoes: v })} novo={() => ""} limite={LP_LIMITES.opcoes} adicionar="Adicionar opção" linha={(o, mo) => <input className={campo} value={o} maxLength={60} placeholder="Opção" aria-label="Opção de resposta" onChange={(e) => mo(e.target.value)} />} />
+                        </div>
+                      )}
+                    />
+                  </Bloco>
+
+                  <Bloco titulo="Depois do cadastro" descricao="A mensagem aparece no lugar do formulário. Com o número preenchido, a pessoa ganha um botão para chamar no WhatsApp na hora.">
+                    <div className="space-y-4">
+                      <Texto rotulo="Título" valor={co.obrigado_titulo} onChange={(v) => c({ obrigado_titulo: v })} max={80} />
+                      <Texto rotulo="Texto" valor={co.obrigado_texto} onChange={(v) => c({ obrigado_texto: v })} ideal={120} max={240} linhas={2} />
+                      <label className="block">
+                        <Rotulo dica="opcional, com DDD">WhatsApp do atendimento</Rotulo>
+                        <input className={campo} value={mascaraWhatsapp(co.whatsapp_numero)} inputMode="tel" placeholder="(85) 99999-9999" onChange={(e) => c({ whatsapp_numero: e.target.value.replace(/\D/g, "").slice(0, 13) })} />
+                      </label>
+                      <Texto rotulo="Mensagem já escrita no WhatsApp" dica="opcional" valor={co.whatsapp_mensagem} onChange={(v) => c({ whatsapp_mensagem: v })} max={240} placeholder="Olá! Acabei de me cadastrar e quero receber a tabela." />
+                    </div>
+                  </Bloco>
+                </>
+              )}
+            </div>
+
+            <div className="hidden xl:block">
+              <div className="sticky top-4 h-[calc(100dvh-250px)] min-h-[520px]">
+                <Previa modelo={r.modelo} conteudo={previa} />
+              </div>
+            </div>
+          </div>
+        ) : aba === "integracoes" ? (
+          <IntegracoesTab
+            pagina={pagina}
+            dados={dados}
+            valor={r.integracoes}
+            onChange={(parcial) => mudar({ integracoes: { ...r.integracoes, ...parcial } })}
+            slug={r.slug}
+            onSlug={(slug) => mudar({ slug })}
+            pastaId={r.pasta_id}
+            onPasta={(pasta_id) => mudar({ pasta_id })}
+            sujo={sujo}
+            onExcluir={() => setExcluir(true)}
+          />
+        ) : (
+          <LeadsTab dados={dados} onMudou={() => void carregar()} />
+        )}
+      </div>
+
+      <ConfirmActionModal
+        open={excluir}
+        title="Excluir página"
+        description={`"${pagina.nome}" sai do ar e os ${dados.total_leads} leads guardados nela são apagados. Não dá para desfazer.`}
+        loading={salvando}
+        onCancel={() => setExcluir(false)}
+        onConfirm={apagar}
+      />
+    </div>
+  );
+}

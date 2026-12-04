@@ -1,0 +1,91 @@
+import { describe, expect, it } from "vitest";
+import { LP_MODELOS, linkWhatsapp, mascaraWhatsapp, normalizarConteudo, slugTexto, telefoneComDdi, telefoneValido, textoSobre, urlSegura } from "../types";
+
+describe("landing pages: conteúdo", () => {
+  it("os três modelos já vêm com título, botão e pelo menos uma pergunta", () => {
+    expect(LP_MODELOS.map((m) => m.id)).toEqual(["lancamento", "alto_padrao", "oferta"]);
+    for (const m of LP_MODELOS) {
+      const c = normalizarConteudo(m.conteudo, m.id);
+      expect(c.titulo.length).toBeGreaterThan(10);
+      expect(c.titulo.length).toBeLessThanOrEqual(60);
+      expect(c.form_botao).toBeTruthy();
+      expect(c.perguntas.length).toBeGreaterThan(0);
+      expect(c).toEqual(m.conteudo);
+    }
+  });
+
+  it("tira itens vazios, corta excessos e recusa endereços que não são https", () => {
+    const c = normalizarConteudo(
+      {
+        cor: "vermelho",
+        fundo_url: "javascript:alert(1)",
+        logo_url: "http://exemplo.com/logo.png",
+        titulo: "  Um   título  ",
+        destaques: [{ valor: "", rotulo: "x" }, { valor: "58 m²", rotulo: "Planta" }, 1, 2, 3, { valor: "a" }, { valor: "b" }, { valor: "c" }, { valor: "d" }],
+        galeria: [{ url: "https://cdn.exemplo.com/a.jpg", legenda: "Sala" }, { url: "data:image/png;base64,AAA" }],
+        perguntas: [
+          { pergunta: "Só uma opção?", opcoes: ["Sim"] },
+          { pergunta: "Morar ou investir?", opcoes: ["Morar", "", "Investir"] },
+        ],
+        local_pontos: ["", "5 min da praia"],
+        whatsapp_numero: "(85) 99999-0000",
+      },
+      "lancamento",
+    );
+    expect(c.cor).toBe("#0e7c66");
+    expect(c.fundo_url).toBeNull();
+    expect(c.logo_url).toBeNull();
+    expect(c.titulo).toBe("Um título");
+    expect(c.destaques).toHaveLength(4);
+    expect(c.destaques[0]).toEqual({ valor: "58 m²", rotulo: "Planta" });
+    expect(c.galeria).toEqual([{ url: "https://cdn.exemplo.com/a.jpg", legenda: "Sala" }]);
+    expect(c.perguntas).toHaveLength(1);
+    expect(c.perguntas[0].opcoes).toEqual(["Morar", "Investir"]);
+    expect(c.perguntas[0].id).toBe("morar-ou-investir");
+    expect(c.local_pontos).toEqual(["5 min da praia"]);
+    expect(c.whatsapp_numero).toBe("85999990000");
+    expect(c.form_botao).toBe("Quero saber mais");
+  });
+
+  it("no editor mantém a linha que acabou de ser adicionada", () => {
+    const c = normalizarConteudo({ destaques: [{ valor: "", rotulo: "" }], local_pontos: [""], perguntas: [{ id: "p1", pergunta: "", opcoes: ["", ""] }] }, "oferta", true);
+    expect(c.destaques).toHaveLength(1);
+    expect(c.local_pontos).toEqual([""]);
+    expect(c.perguntas[0].opcoes).toEqual(["", ""]);
+  });
+});
+
+describe("landing pages: telefone, cor e links", () => {
+  it("mascara o WhatsApp enquanto digita e tira o +55 colado", () => {
+    expect(mascaraWhatsapp("85")).toBe("(85");
+    expect(mascaraWhatsapp("8599999")).toBe("(85) 9999-9");
+    expect(mascaraWhatsapp("85999990000")).toBe("(85) 99999-0000");
+    expect(mascaraWhatsapp("+55 85 99999-0000")).toBe("(85) 99999-0000");
+    expect(mascaraWhatsapp("8533330000")).toBe("(85) 3333-0000");
+  });
+
+  it("normaliza e valida o telefone", () => {
+    expect(telefoneComDdi("(85) 99999-0000")).toBe("5585999990000");
+    expect(telefoneValido("(85) 99999-0000")).toBe(true);
+    expect(telefoneValido("5585999990000")).toBe(true);
+    expect(telefoneValido("99999-0000")).toBe(false);
+  });
+
+  it("escolhe o texto com mais contraste sobre a cor da marca", () => {
+    expect(textoSobre("#0e7c66")).toBe("#ffffff");
+    expect(textoSobre("#ffd400")).toBe("#111111");
+    expect(textoSobre("#ffffff")).toBe("#111111");
+    expect(textoSobre("#000000")).toBe("#ffffff");
+  });
+
+  it("monta o link do WhatsApp só com número válido", () => {
+    expect(linkWhatsapp("", "oi")).toBeNull();
+    expect(linkWhatsapp("85999990000", "Quero a tabela")).toBe("https://wa.me/5585999990000?text=Quero%20a%20tabela");
+  });
+
+  it("gera endereços limpos e aceita só https", () => {
+    expect(slugTexto("Residencial Atlântico — Fase 2")).toBe("residencial-atlantico-fase-2");
+    expect(urlSegura("https://a.com/x.png")).toBe("https://a.com/x.png");
+    expect(urlSegura("https://a.com/\"><script>")).toBeNull();
+  });
+});

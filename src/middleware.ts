@@ -1,6 +1,7 @@
 import { crmNotificationAfterLogin } from "@/lib/crm/notification-url";
 import { isMembrosHost, MEMBROS_PATH_PREFIX } from "@/lib/membros/host";
 import { AOVIVO_PATH_PREFIX, isAoVivoHost } from "@/lib/aovivo/host";
+import { LP_PATH_PREFIX, isLpHost } from "@/lib/lp/host";
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
@@ -62,6 +63,10 @@ const PUBLIC_ROUTES = [
   // sala é pelo token pessoal da inscrição, conferido em cada rota.
   "/assista/",
   "/api/assista/",
+  // Landing pages: página pública e as rotas dela (cadastro e contagem de
+  // visita). Não inclui as rotas do painel (/api/landing-pages).
+  "/lp/",
+  "/api/lp/",
 ];
 // Redirect authenticated users away from these (login page only)
 const AUTH_REDIRECT_ROUTES = ["/auth"];
@@ -140,8 +145,32 @@ function aoVivoHostMiddleware(request: NextRequest) {
   return NextResponse.rewrite(target);
 }
 
+// ─────────────────────────────────────────────────────────────────────────────
+// Landing pages (lp.genesycompany.com)
+// As páginas vivem em /lp/<endereço>; no subdomínio aparecem sem o prefixo.
+// Só as rotas /api/lp/ respondem aqui.
+// ─────────────────────────────────────────────────────────────────────────────
+function lpHostMiddleware(request: NextRequest) {
+  const pathname = request.nextUrl.pathname;
+  if (/\.[a-z0-9]+$/i.test(pathname) && !pathname.startsWith("/api/")) return NextResponse.next();
+  if (pathname.startsWith("/api/")) {
+    return pathname.startsWith("/api/lp/") ? NextResponse.next() : NextResponse.json({ error: "Não encontrado" }, { status: 404 });
+  }
+  if (pathname === LP_PATH_PREFIX || pathname.startsWith(`${LP_PATH_PREFIX}/`)) {
+    const url = request.nextUrl.clone();
+    url.pathname = pathname.slice(LP_PATH_PREFIX.length) || "/";
+    return NextResponse.redirect(url, 308);
+  }
+  const target = request.nextUrl.clone();
+  target.pathname = pathname === "/" ? LP_PATH_PREFIX : `${LP_PATH_PREFIX}${pathname}`;
+  return NextResponse.rewrite(target);
+}
+
 export async function middleware(request: NextRequest) {
   const pathname = request.nextUrl.pathname;
+  if (isLpHost(request.headers.get("x-forwarded-host") ?? request.nextUrl.hostname)) {
+    return lpHostMiddleware(request);
+  }
   if (isAoVivoHost(request.headers.get("x-forwarded-host") ?? request.nextUrl.hostname)) {
     return aoVivoHostMiddleware(request);
   }
