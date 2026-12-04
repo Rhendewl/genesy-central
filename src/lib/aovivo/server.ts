@@ -294,8 +294,7 @@ export async function enviarParaCrm(
   evento: AoVivoEvento,
   pessoa: { nome: string; whatsapp: string; email: string | null; sessaoRotulo: string },
 ): Promise<string | null> {
-  // Evento de demonstração não cria registros no CRM.
-  if (!evento.crm_stage_id || evento.demonstracao) return null;
+  if (!evento.crm_stage_id) return null;
   try {
     const result = await new LeadService(db).createLead({
       user_id: ownerId,

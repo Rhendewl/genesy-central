@@ -34,7 +34,7 @@ export interface AoVivoEvento {
   beneficios: string[];
   palavras_bloqueadas: string;
   contador: AoVivoContador;
-  /** Evento fictício para apresentar a plataforma: sem CRM, WhatsApp, pixel nem vendas. */
+  /** Evento para apresentar a plataforma (libera a audiência simulada). Integrações funcionam normalmente. */
   demonstracao: boolean;
   /** Contador simulado (só aparece com demonstracao ligado). */
   audiencia_simulada: AudienciaSimulada;
