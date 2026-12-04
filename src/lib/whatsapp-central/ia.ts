@@ -218,7 +218,7 @@ export function montarSistema(config: WaIaConfig, ctx: ContextoDaIa): string {
 
 export function montarTranscricao(falas: FalaDaConversa[], nome: string): string {
   const linhas = falas.slice(-IA_MAX_HISTORICO).map((f) => `${f.de === "lead" ? "LEAD" : nome.toUpperCase()}: ${f.texto.replace(/\s+/g, " ").trim().slice(0, 1500)}`);
-  return `Conversa até agora (a última fala é do lead):\n\n${linhas.join("\n")}\n\nEscreva a próxima resposta de ${nome}.`;
+  return `Conversa até agora (a última fala é do lead):\n\n${linhas.join("\n")}\n\nEscreva a próxima resposta de ${nome} chamando a ferramenta "responder". Não escreva nada fora da ferramenta.`;
 }
 
 export const FERRAMENTA_RESPONDER = {
