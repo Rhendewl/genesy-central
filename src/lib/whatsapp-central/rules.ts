@@ -148,8 +148,10 @@ export interface ContextoEnvio {
  */
 export function decidirEnvio(ctx: ContextoEnvio): Decisao {
   if (ctx.contato.opt_out_at) return { acao: "pular", motivo: "Pediu para parar de receber" };
-  const automatica = ctx.origem !== "manual";
-  if (ctx.origem === "automacao" && ctx.contato.assumido_por) return { acao: "pular", motivo: "Atendimento assumido por uma pessoa" };
+  // A resposta da IA é conversa: não entra no limite diário nem no horário de disparo.
+  const automatica = ctx.origem === "disparo" || ctx.origem === "automacao";
+  if ((ctx.origem === "automacao" || ctx.origem === "ia") && ctx.contato.assumido_por) return { acao: "pular", motivo: "Atendimento assumido por uma pessoa" };
+  if (ctx.origem === "ia" && !janelaAberta(ctx.contato.last_inbound_at, ctx.agora)) return { acao: "pular", motivo: "A janela de 24h fechou antes da resposta" };
   if (automatica && ctx.enviadasHoje >= ctx.config.limite_contato_dia) {
     const amanha = proximoHorario(ctx.config, new Date(inicioDoDiaLocal(ctx.agora).getTime() + 24 * 60 * 60 * 1000));
     return { acao: "adiar", para: amanha, motivo: "Limite diário por contato" };

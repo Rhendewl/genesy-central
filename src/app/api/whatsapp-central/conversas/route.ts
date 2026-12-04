@@ -11,8 +11,18 @@ export async function GET(req: NextRequest) {
   const filtro = req.nextUrl.searchParams.get("filtro") ?? "aguardando";
   const busca = (req.nextUrl.searchParams.get("busca") ?? "").trim().replace(/[%,()]/g, "").slice(0, 60);
   let q = db.from("wa_contatos").select(CONTATO_COLUNAS).eq("owner_id", ownerId).not("ultima_em", "is", null).order("ultima_em", { ascending: false }).limit(100);
-  if (filtro === "aguardando") q = q.gt("nao_lidas", 0);
-  if (filtro === "automatico") q = q.is("assumido_por", null).eq("nao_lidas", 0);
+  // Com a IA ligada, a conversa que está com ela não "aguarda você".
+  const { data: ia } = await db.from("wa_ia_config").select("ativa").eq("owner_id", ownerId).maybeSingle();
+  const iaLigada = ia?.ativa === true;
+  if (filtro === "aguardando") {
+    q = q.gt("nao_lidas", 0);
+    if (iaLigada) q = q.or("ia_estado.is.null,ia_estado.eq.transferida,assumido_por.not.is.null");
+  }
+  if (filtro === "qualificados") q = q.eq("ia_estado", "transferida").is("assumido_por", null);
+  if (filtro === "automatico") {
+    q = q.is("assumido_por", null);
+    q = iaLigada ? q.or("nao_lidas.eq.0,ia_estado.in.(ativa,nutricao)") : q.eq("nao_lidas", 0);
+  }
   if (busca) q = q.or(`nome.ilike.%${busca}%,phone.ilike.%${busca.replace(/\D/g, "") || busca}%`);
   const { data, error } = await q;
   if (error) return erro(error.message);

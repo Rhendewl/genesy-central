@@ -15,6 +15,7 @@ import {
 } from "./rules";
 import { MetaErro, apagarModelo, criarModelo, enviarMensagem, lerModelo, problemasDoModelo, type Conexao, type EntradaDoWebhook, type ModeloDoWebhook, type StatusDoWebhook, type VariaveisDaMensagem } from "./meta";
 import { CONTATO_COLUNAS, conexaoDaLinha, garantirContatos, linhaParaConfig, type ContatoLinha, type Destinatario, type WaDb } from "./server";
+import { marcarParaIa } from "./ia-server";
 import { PERFIL_ROTULO, WA_CONFIG_PADRAO, type WaConfig, type WaGatilhoTipo, type WaMidia, type WaModeloStatus, type WaPasso } from "./types";
 
 export interface EnvioProvedor {
@@ -345,6 +346,13 @@ export async function registrarEntrada(db: WaDb, ownerId: string, entrada: Entra
     if (casa) await iniciarExecucao(db, automacao, atualizado, { id: contato.lead_id, perfil: null }, agora);
   }
 
+  // Atendimento por IA: responde depois de uma pausa curta, se estiver ligado.
+  const comIa = await marcarParaIa(db, ownerId, contato, agora).catch((e) => {
+    console.error("[whatsapp-central/ia] marcar", e);
+    return false;
+  });
+  if (comIa) return { contatoId: contato.id, parou: false };
+
   await persistOperationalAlert(db, {
     ownerUserId: ownerId,
     roles: ["admin"],
@@ -363,7 +371,7 @@ interface MensagemFila extends WaMidia {
   id: string;
   owner_id: string;
   contato_id: string;
-  origem: "disparo" | "automacao" | "manual" | "lead";
+  origem: "disparo" | "automacao" | "manual" | "lead" | "ia";
   disparo_id: string | null;
   automacao_id: string | null;
   execucao_id: string | null;
@@ -388,7 +396,7 @@ export interface FilaResultado {
 const ENVIADAS = ["simulada", "enviada", "entregue", "lida"];
 
 async function passoRespeitaHorario(db: WaDb, m: MensagemFila): Promise<boolean> {
-  if (m.origem === "manual") return false;
+  if (m.origem === "manual" || m.origem === "ia") return false;
   if (m.origem !== "automacao" || !m.execucao_id || m.passo == null) return true;
   const { data } = await db.from("wa_execucoes").select("passos").eq("id", m.execucao_id).maybeSingle();
   return normalizarPassos(data?.passos)[m.passo]?.respeitar_horario !== false;
@@ -528,7 +536,7 @@ export async function runFila(db: WaDb, opcoes: { agora?: Date; limite?: number;
         .update({ status: provedor?.simulado ? "simulada" : "enviada", motivo: null, enviada_em: agora.toISOString(), provedor_msg_id: envio.id, tentativas: m.tentativas + 1, processando_ate: null })
         .eq("id", m.id);
       await db.from("wa_contatos").update({ last_outbound_at: agora.toISOString(), ultima_previa: previa(m.corpo, m.midia_nome), ultima_em: agora.toISOString() }).eq("id", contato.id);
-      if (m.origem !== "manual") enviadasHoje.set(contato.id, (enviadasHoje.get(contato.id) ?? 0) + 1);
+      if (m.origem === "disparo" || m.origem === "automacao") enviadasHoje.set(contato.id, (enviadasHoje.get(contato.id) ?? 0) + 1);
       resultado.enviadas++;
       if (m.execucao_id && m.passo != null) await avancarExecucao(db, m.execucao_id, m.passo, contato, agora);
     }

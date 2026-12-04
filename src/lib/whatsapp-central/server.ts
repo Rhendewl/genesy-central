@@ -8,7 +8,7 @@ import { leadOriginKey } from "@/lib/crm/lead-filters";
 import { normalizeBrazilPhone, phoneMatchKey } from "@/lib/whatsapp-nurture/rules";
 import type { Conexao } from "./meta";
 import { janelaAberta } from "./rules";
-import { WA_CONFIG_PADRAO, type WaConfig, type WaFiltros, type WaPublicoResumo } from "./types";
+import { WA_CONFIG_PADRAO, type WaConfig, type WaFiltros, type WaIaEstado, type WaIaFicha, type WaPublicoResumo } from "./types";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export type WaDb = SupabaseClient<any, any, any>;
@@ -16,7 +16,7 @@ export type WaDb = SupabaseClient<any, any, any>;
 export const WA_BUCKET = "wa-midia";
 
 export const CONTATO_COLUNAS =
-  "id, owner_id, phone, match_key, nome, lead_id, opt_in_at, opt_in_origem, opt_out_at, opt_out_motivo, last_inbound_at, last_outbound_at, assumido_por, assumido_em, nao_lidas, ultima_previa, ultima_em";
+  "id, owner_id, phone, match_key, nome, lead_id, opt_in_at, opt_in_origem, opt_out_at, opt_out_motivo, last_inbound_at, last_outbound_at, assumido_por, assumido_em, nao_lidas, ultima_previa, ultima_em, ia_estado, ia_ficha, ia_resumo, ia_motivo, ia_transferida_em";
 export const MODELO_COLUNAS =
   "id, nome, categoria, idioma, corpo, midia_tipo, midia_url, midia_nome, status, motivo_recusa, origem, resposta_rapida, provedor_id, provedor_nome, enviado_em, created_at, updated_at";
 export const DISPARO_COLUNAS =
@@ -188,6 +188,11 @@ export interface ContatoLinha {
   nao_lidas: number;
   ultima_previa: string | null;
   ultima_em: string | null;
+  ia_estado: WaIaEstado | null;
+  ia_ficha: WaIaFicha | null;
+  ia_resumo: string | null;
+  ia_motivo: string | null;
+  ia_transferida_em: string | null;
 }
 
 export async function contatosPorNumero(db: WaDb, ownerId: string, matchKeys: string[]): Promise<Map<string, ContatoLinha>> {

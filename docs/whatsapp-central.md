@@ -97,3 +97,18 @@ Pausar a fila na hora: `select cron.alter_job(job_id := jobid, active := false) 
 - Editor em canvas (hoje a automação é uma sequência de mensagens em ordem).
 - Mover o lead de etapa automaticamente quando ele responde.
 - Migrar a nutrição do Guia do Impulsionar para cá.
+
+## Fase 3: atendimento por IA
+
+Aba **Atendimento IA** (`src/components/whatsapp-central/Ia.tsx`). Nasce desligada.
+
+- **Como funciona.** O lead escreve → `registrarEntrada` marca `wa_contatos.ia_pendente_desde` → o cron (a cada minuto) chama `runIa` antes de `runFila` → depois da pausa configurada, `responderContato` monta as instruções (`montarSistema`) e a conversa, chama o modelo (`WHATSAPP_IA_MODEL`, padrão `claude-sonnet-5-5`, chave `ANTHROPIC_API_KEY`) com a ferramenta `responder` e põe as mensagens na fila com origem `ia`.
+- **Não é treinada.** A cada resposta ela lê nome, apresentação, "como falar", base de conhecimento e exemplos de `wa_ia_config`. O simulador da tela (`POST /api/whatsapp-central/ia/testar`) usa o que está no formulário, não grava e não envia.
+- **Quem decide a transferência é o servidor.** O modelo preenche a ficha e propõe uma decisão; `conferirDecisao` só aceita "qualificado" com os três critérios na ficha (perfil na lista, tráfego acima do mínimo, aceita o investimento). Sem isso volta a "continuar".
+- **Decisões.** `qualificado`: nota com a ficha no lead, move para a etapa de qualificado, avisa os admins, `ia_estado = transferida` e ela para. `nao_qualificado`: nota, move para a etapa de nutrição (se houver), `ia_estado = nutricao`, segue tirando dúvidas e ninguém é avisado. `encaminhar` (cliente atual, reclamação): avisa e para, sem mover de etapa.
+- **Etapas.** Só responde lead que está em `stage_ids` (ou na etapa de nutrição). Fora delas não fala e a equipe é avisada da resposta. Mover de etapa usa a função `wa_ia_move_lead` (a `crm_move_lead` exige usuário logado) e publica `lead.stage.left` / `lead.stage.entered`.
+- **Envio.** A resposta da IA não entra no limite diário nem no horário de disparo; não sai se uma pessoa assumiu, se o contato pediu para parar ou se a janela de 24h fechou. Limite próprio: `max_respostas_dia` por contato.
+- **Assumir atendimento** cancela a resposta pendente; **Devolver ao automático** devolve a conversa para ela.
+- **Honestidade.** Ela não anuncia cargo técnico, mas não nega ser IA se o lead perguntar diretamente.
+
+Migration: `20261204230000_whatsapp_central_ia.sql` (aplicar antes do deploy: `CONTATO_COLUNAS` lê as colunas novas).
