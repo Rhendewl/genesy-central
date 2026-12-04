@@ -36,7 +36,9 @@ export async function POST(req: NextRequest) {
     );
     return NextResponse.json({ resposta });
   } catch (e) {
-    console.error("[whatsapp-central/ia] teste", e instanceof Error ? e.message : e);
-    return erro("A IA não respondeu agora. Tente de novo em instantes.", 502);
+    // Rota só de administradores: o motivo aparece na tela para dar para corrigir.
+    const motivo = (e instanceof Error ? e.message : "erro desconhecido").replace(/sk-[\w-]+/g, "[chave]").slice(0, 300);
+    console.error("[whatsapp-central/ia] teste", motivo);
+    return erro(`A IA não respondeu: ${motivo}`, 502);
   }
 }

@@ -27,17 +27,21 @@ export async function carregarIa(db: WaDb, ownerId: string): Promise<WaIaConfig>
 export async function gerarResposta(config: WaIaConfig, ctx: ContextoDaIa, falas: FalaDaConversa[]): Promise<WaIaResposta> {
   if (!iaTemChave()) throw new Error("O servidor está sem a chave da IA");
   const ai = new Anthropic({ timeout: 45_000, maxRetries: 1 });
+  // tool_choice fica em "auto": os modelos atuais (Sonnet 5.5 em diante) recusam o uso
+  // forçado de ferramenta com erro 400. A instrução de usar a ferramenta vai no pedido.
   const res = await ai.messages.create({
     model: IA_MODELO(),
-    max_tokens: 1200,
+    max_tokens: 4000,
     system: montarSistema(config, ctx),
     tools: [FERRAMENTA_RESPONDER as unknown as Anthropic.Tool],
-    tool_choice: { type: "tool", name: FERRAMENTA_RESPONDER.name },
+    tool_choice: { type: "auto" },
     messages: [{ role: "user", content: montarTranscricao(falas, config.nome) }],
   });
-  const uso = res.content.find((b): b is Anthropic.ToolUseBlock => b.type === "tool_use");
-  if (!uso) throw new Error("A IA não devolveu uma resposta");
-  const resposta = normalizarResposta(uso.input, ctx.ficha, config);
+  const uso = res.content.find((b): b is Anthropic.ToolUseBlock => b.type === "tool_use" && b.name === FERRAMENTA_RESPONDER.name);
+  // Sem a ferramenta, o texto que ela escreveu vira a mensagem e a conversa segue (ficha e decisão não mudam).
+  const solto = res.content.filter((b): b is Anthropic.TextBlock => b.type === "text").map((b) => b.text).join("\n").trim();
+  if (!uso && !solto) throw new Error("A IA não devolveu uma resposta");
+  const resposta = normalizarResposta(uso ? uso.input : { mensagens: [solto], decisao: "continuar", ficha: ctx.ficha }, ctx.ficha, config);
   if (!resposta.mensagens.length) throw new Error("A IA devolveu uma resposta vazia");
   return resposta;
 }
