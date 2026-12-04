@@ -122,20 +122,25 @@
 
 /* ── Preço em destaque (primeira tela e bloco do formulário) ───────────── */
 .lp :where(strong) { font-weight: 700; }
-.lp-preco { margin-top: 28px; max-width: 520px; }
-.lp-preco dl { display: grid; grid-template-columns: repeat(var(--n, 2), minmax(0, 1fr)); border-radius: calc(var(--lp-raio) * 2); background: rgba(255, 255, 255, 0.1); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.2); overflow: hidden; }
-.lp-preco dl > div { position: relative; padding: 16px 20px 18px; }
-.lp-preco dl > div + div { border-left: 1px solid rgba(255, 255, 255, 0.2); }
-.lp-preco dl > div:first-child::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: var(--lp-cor); }
-.lp-preco dt { font-size: 0.8125rem; font-weight: 500; opacity: 0.8; }
-.lp-preco dd { margin-top: 4px; font-family: var(--lp-display); font-weight: 600; letter-spacing: -0.02em; font-size: clamp(1.625rem, 3.4vw, 2.375rem); line-height: 1.05; white-space: nowrap; }
-.lp-preco-nota { margin-top: 10px; font-size: 0.75rem; opacity: 0.7; }
-@media (max-width: 420px) { .lp-preco dl > div { padding: 14px 14px 16px; } .lp-preco dd { font-size: 1.5rem; } }
-/* No bloco do formulário o preço é o argumento principal: maior e em cartão cheio. */
+.lp-preco { margin-top: 28px; max-width: 540px; }
+/* Cartão sempre sólido: na cor de destaque sobre fundo neutro, e branco quando
+   o fundo já é a cor de destaque. Nunca transparente sobre foto. */
+.lp-preco dl { display: grid; grid-template-columns: repeat(var(--n, 2), minmax(0, 1fr)); border-radius: calc(var(--lp-raio) * 2); background: var(--lp-cor); color: var(--lp-sobre); box-shadow: 0 22px 44px -26px rgba(0, 0, 0, 0.6); overflow: hidden; }
+.lp-preco dl > div { padding: 18px 22px 20px; }
+.lp-preco dl > div + div { border-left: 1px solid color-mix(in srgb, currentColor 24%, transparent); }
+.lp-preco dt { font-size: 0.875rem; font-weight: 600; opacity: 0.86; }
+.lp-preco dd { margin-top: 6px; font-family: var(--lp-display); font-weight: 600; letter-spacing: -0.02em; font-size: clamp(1.75rem, 3.6vw, 2.625rem); line-height: 1.05; white-space: nowrap; font-variant-numeric: lining-nums; }
+.lp-preco-nota { margin-top: 10px; font-size: 0.8125rem; opacity: 0.78; }
+@media (max-width: 480px) {
+  .lp-preco dl > div { padding: 14px 14px 16px; }
+  .lp-preco dd { font-size: 1.5rem; }
+  /* Valor comprido (ex.: R$ 4.900.000): um embaixo do outro, para não encostar. */
+  .lp-preco[data-longo="true"] dl { grid-template-columns: 1fr; }
+  .lp-preco[data-longo="true"] dl > div + div { border-left: 0; border-top: 1px solid color-mix(in srgb, currentColor 24%, transparent); }
+  .lp-preco[data-longo="true"] dd { font-size: 1.75rem; }
+}
 .lp-contato .lp-preco { margin-top: 32px; }
-.lp-contato .lp-preco dl { background: color-mix(in srgb, currentColor 10%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 26%, transparent); }
-.lp-contato .lp-preco dl > div + div { border-left-color: color-mix(in srgb, currentColor 26%, transparent); }
-.lp-contato .lp-preco dl > div:first-child::before { background: currentColor; }
+.lp-contato .lp-preco dl { background: #ffffff; color: #14181b; }
 .lp-contato .lp-preco dd { font-size: clamp(1.875rem, 3.8vw, 2.75rem); }
 .lp-hero .lp-preco + .lp-fatos { margin-top: 26px; }
 
@@ -242,21 +247,44 @@
 
 /* ═══════════════════ Modelo 1: Lançamento (padrão acima) ═════════════════ */
 .lp-lancamento { --lp-fonte-display: var(--lp-geometrica); }
+/* Primeira tela dividida: texto e preço sobre fundo sólido, foto limpa ao lado
+   (sem película escura) e o formulário apoiado sobre ela. No celular a foto
+   vem inteira no topo e o texto segue abaixo, sempre sobre fundo sólido. */
+.lp-lancamento .lp-hero { display: flex; flex-direction: column; }
+.lp-lancamento .lp-hero[data-foto="true"]::before { display: none; }
+.lp-lancamento .lp-hero-fundo { position: relative; inset: auto; z-index: 0; order: 1; height: auto; aspect-ratio: 4 / 3; max-height: 62svh; }
+.lp-lancamento .lp-topo { order: 0; min-height: 72px; padding-top: 0; }
+.lp-lancamento .lp-hero-grade { order: 2; padding-top: 36px; }
+.lp-lancamento .lp-hero .lp-sub { color: rgba(255, 255, 255, 0.9); }
+.lp-lancamento .lp-fatos dd { color: rgba(255, 255, 255, 0.78); }
+@media (min-width: 960px) {
+  .lp-lancamento .lp-hero-fundo { position: absolute; inset: 0 0 0 46%; z-index: 0; width: 54%; height: 100%; aspect-ratio: auto; max-height: none; }
+  .lp-lancamento .lp-topo { min-height: 84px; padding-top: 8px; }
+  .lp-lancamento .lp-hero-grade { position: relative; z-index: 1; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 72px; align-items: end; padding-top: 40px; padding-bottom: 64px; }
+  .lp-lancamento .lp-hero-texto { align-self: center; padding-bottom: 8px; }
+  .lp-lancamento .lp-h1 { font-size: clamp(2.5rem, 4.4vw, 4rem); }
+  .lp-lancamento .lp-fatos { display: grid; grid-template-columns: repeat(var(--n, 4), auto); justify-content: space-between; gap: 18px 20px; }
+  .lp-lancamento .lp-fatos dt { font-size: clamp(1.25rem, 1.9vw, 1.625rem); }
+  .lp-lancamento .lp-fatos dd { font-size: 0.8125rem; }
+  .lp-lancamento .lp-hero-form { justify-self: end; width: min(100%, 400px); }
+  .lp-lancamento .lp-hero .lp-form { box-shadow: 0 40px 80px -30px rgba(0, 0, 0, 0.7); }
+}
 
 /* ═══════════════════ Modelo 2: Alto padrão ═══════════════════════════════ */
 .lp-alto {
   --lp-fonte-display: var(--lp-serifa);
-  --lp-display: var(--lp-serifa), "Cormorant Garamond", Georgia, "Times New Roman", serif;
+  --lp-display: var(--lp-serifa), "Gilda Display", Georgia, "Times New Roman", serif;
   --lp-fundo-2: #f6f4ef; --lp-escuro: #1b1a18; --lp-tinta: #1b1a18; --lp-suave: #6a665f; --lp-linha: rgba(27, 26, 24, 0.16);
-  --lp-raio: 0px; --lp-raio-foto: 0px; --lp-peso: 500; --lp-aperto: -0.012em;
+  --lp-raio: 0px; --lp-raio-foto: 0px; --lp-peso: 400; --lp-aperto: -0.01em;
 }
-.lp-alto .lp-h1 { font-size: clamp(2.75rem, 6vw, 5rem); line-height: 1; }
-.lp-alto .lp-h2 { font-size: clamp(2.25rem, 4.6vw, 3.75rem); line-height: 1.04; }
+.lp-alto { font-variant-numeric: lining-nums; }
+.lp-alto .lp-h1 { font-size: clamp(2.25rem, 4.4vw, 3.5rem); line-height: 1.08; }
+.lp-alto .lp-h2 { font-size: clamp(2rem, 4vw, 3.125rem); line-height: 1.1; }
 .lp-alto .lp-btn { letter-spacing: 0.06em; font-size: 0.9375rem; }
-.lp-alto .lp-form-titulo, .lp-alto .lp-obrigado h3 { font-size: 2rem; }
-.lp-alto .lp-dif-grade h3 { font-size: 1.375rem; font-weight: 500; }
-@media (min-width: 640px) { .lp-alto .lp-dif-grade h3 { font-size: 1.625rem; } }
-.lp-alto .lp-fatos dt { font-size: clamp(1.875rem, 3vw, 2.5rem); }
+.lp-alto .lp-form-titulo, .lp-alto .lp-obrigado h3 { font-size: 1.75rem; }
+.lp-alto .lp-dif-grade h3 { font-size: 1.25rem; font-weight: 400; }
+@media (min-width: 640px) { .lp-alto .lp-dif-grade h3 { font-size: 1.4375rem; } }
+.lp-alto .lp-fatos dt { font-size: clamp(1.625rem, 2.6vw, 2.125rem); }
 /* A foto fica inteira no topo e o conteúdo sobe sobre ela num painel claro. */
 .lp-alto .lp-hero { display: block; min-height: 0; background: var(--lp-fundo); color: var(--lp-tinta); }
 .lp-alto .lp-hero::before { inset: 0 0 auto 0; height: min(64svh, 640px); background: linear-gradient(180deg, rgba(20, 18, 16, 0.5) 0%, rgba(20, 18, 16, 0) 34%); }
@@ -266,10 +294,9 @@
 .lp-alto .lp-hero-grade { position: relative; margin-top: calc(min(64svh, 640px) - 84px - 72px); padding: 34px 22px 0; background: var(--lp-fundo); max-width: 1104px; width: calc(100% - 28px); }
 .lp-alto .lp-hero .lp-sub { color: var(--lp-suave); }
 .lp-alto .lp-fatos { border-top-color: var(--lp-linha); }
-.lp-alto .lp-hero .lp-preco dl { background: var(--lp-fundo-2); box-shadow: none; }
-.lp-alto .lp-hero .lp-preco dl > div + div { border-left-color: var(--lp-linha); }
-.lp-alto .lp-hero .lp-preco dd { color: var(--lp-cor); }
-.lp-alto .lp-preco dd { font-weight: 500; font-size: clamp(1.875rem, 3.8vw, 2.75rem); }
+.lp-alto .lp-hero .lp-preco dl { background: var(--lp-escuro); color: #ffffff; box-shadow: none; }
+.lp-alto .lp-hero .lp-preco dt { color: color-mix(in srgb, var(--lp-cor) 55%, #ffffff); opacity: 1; }
+.lp-alto .lp-preco dd { font-weight: 400; letter-spacing: 0; font-size: clamp(1.75rem, 3.4vw, 2.5rem); }
 .lp-alto .lp-fatos dd { color: var(--lp-suave); }
 .lp-alto .lp-form { border: 1px solid var(--lp-linha); box-shadow: none; }
 .lp-alto .lp-hero-form { margin-bottom: 0; }
@@ -284,7 +311,7 @@
 .lp-alto .lp-areas .lp-texto, .lp-alto .lp-emp[data-fotos="varias"] .lp-texto, .lp-alto .lp-emp[data-fotos="nenhuma"] .lp-texto { margin-left: auto; margin-right: auto; }
 /* Fotos com margem branca, como ampliações. */
 .lp-alto .lp-cf-foto { border: 10px solid #ffffff; background: #ffffff; }
-.lp-alto .lp-cf-legenda { font-family: var(--lp-display); font-style: italic; font-size: 1.1875rem; opacity: 0.9; }
+.lp-alto .lp-cf-legenda { font-family: var(--lp-display); font-size: 1.0625rem; opacity: 0.9; }
 .lp-alto .lp-contato .lp-form { border: 0; box-shadow: 0 30px 60px -40px rgba(0, 0, 0, 0.45); }
 .lp-alto .lp-marca { font-size: 1.5rem; font-weight: 500; }
 
@@ -305,10 +332,8 @@
 .lp-oferta .lp-selo::before { display: none; }
 .lp-oferta .lp-hero .lp-sub { color: inherit; opacity: 0.92; }
 .lp-oferta .lp-hero .lp-preco dl { background: var(--lp-sobre); color: var(--lp-cor); box-shadow: 0 18px 40px -22px rgba(0, 0, 0, 0.5); }
-.lp-oferta .lp-hero .lp-preco dl > div + div { border-left-color: color-mix(in srgb, var(--lp-cor) 30%, transparent); }
-.lp-oferta .lp-hero .lp-preco dl > div:first-child::before { display: none; }
 .lp-oferta .lp-preco dd { font-weight: 800; letter-spacing: -0.04em; }
-.lp-oferta .lp-contato .lp-preco dl > div:first-child::before { background: var(--lp-cor); }
+.lp-oferta .lp-contato .lp-preco dl { background: var(--lp-cor); color: var(--lp-sobre); }
 .lp-oferta .lp-fatos { display: grid; grid-template-columns: repeat(var(--n, 3), minmax(0, 1fr)); gap: 8px; padding-top: 0; border-top: 0; margin-top: 28px; }
 .lp-oferta .lp-fatos > div { padding: 14px 12px; border-radius: 12px; background: color-mix(in srgb, var(--lp-sobre) 13%, transparent); }
 .lp-oferta .lp-fatos dt { white-space: normal; font-size: clamp(1.1875rem, 2.2vw, 1.625rem); }
