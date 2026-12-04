@@ -334,7 +334,7 @@ function NovoDisparo({ onVoltar }: { onVoltar: () => void }) {
               <div className="flex justify-between border-t border-[var(--border)] py-2.5"><span className="text-[var(--muted-foreground)]">Custo</span><span className="text-right text-[var(--muted-foreground)]">{custo == null ? "Simulação: sem custo" : custo === "sem_preco" ? "Informe os preços em Contatos e regras" : `cerca de ${reais(custo)}`}</span></div>
             </div>
             <Botao variante="sucesso" tamanho="md" className="mt-3 w-full" icone={<Send size={15} />} disabled={!pronto} onClick={() => setConfirmar(true)}>
-              {quando === "agendar" ? "Agendar disparo" : resumo ? `Enviar para ${numero(resumo.destinatarios)} leads` : "Enviar"}
+              {quando === "agendar" ? "Agendar disparo" : resumo ? `Enviar para ${numero(resumo.destinatarios)} ${resumo.destinatarios === 1 ? "lead" : "leads"}` : "Enviar"}
             </Botao>
           </Cartao>
         </aside>
@@ -342,7 +342,7 @@ function NovoDisparo({ onVoltar }: { onVoltar: () => void }) {
       <ConfirmActionModal
         open={confirmar}
         title={quando === "agendar" ? "Agendar este disparo?" : "Enviar este disparo agora?"}
-        description={`${numero(resumo?.destinatarios ?? 0)} leads entram na fila${quando === "agendar" ? `, a partir de ${dia.split("-").reverse().join("/")} às ${hora}` : " agora"}. Dá para cancelar o que ainda não saiu.`}
+        description={`${numero(resumo?.destinatarios ?? 0)} ${resumo?.destinatarios === 1 ? "lead entra" : "leads entram"} na fila${quando === "agendar" ? `, a partir de ${dia.split("-").reverse().join("/")} às ${hora}` : " agora"}. Dá para cancelar o que ainda não saiu.`}
         confirmLabel={quando === "agendar" ? "Agendar" : "Enviar"}
         loading={ocupado}
         onCancel={() => setConfirmar(false)}
