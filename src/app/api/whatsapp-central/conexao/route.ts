@@ -47,10 +47,13 @@ export async function POST(req: NextRequest) {
   const atual = await carregarConexao(db, ownerId);
   const token = tokenNovo || atual.conexao?.token || "";
   if (!token) return erro("Cole o token de acesso do usuário do sistema", 400);
+  const verifyToken = process.env.WHATSAPP_VERIFY_TOKEN ?? process.env.META_VERIFY_TOKEN;
+  if (!verifyToken) return erro("Falta a variável WHATSAPP_VERIFY_TOKEN no servidor: sem ela a Meta não confirma o endereço que recebe as respostas dos leads", 503);
   const conexao = { wabaId, phoneNumberId, token };
   try {
     const info = await lerNumero(conexao);
-    await assinarWebhooks(conexao);
+    // A Meta chama o nosso endereço na hora para conferir o token de verificação.
+    await assinarWebhooks(conexao, { url: WEBHOOK, verifyToken });
     const { error } = await db.from("wa_config").upsert(
       {
         owner_id: ownerId,
