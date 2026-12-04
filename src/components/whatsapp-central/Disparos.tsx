@@ -7,8 +7,8 @@ import { Botao } from "@/components/lp/admin/ui";
 import { Field, inputClass } from "@/components/membros/admin/shared";
 import { ConfirmActionModal } from "@/components/ui/ConfirmActionModal";
 import { filtrosVazios } from "@/lib/whatsapp-central/rules";
-import { PERFIL_ROTULO, WA_FILTROS_VAZIOS, type WaFiltros, type WaMidia, type WaModelo } from "@/lib/whatsapp-central/types";
-import { dataHora, numero, pct, waApi, type DisparoComFunil, type Opcoes, type WaPublicoResumo } from "./api";
+import { PERFIL_ROTULO, WA_FILTROS_VAZIOS, type WaConfig, type WaFiltros, type WaMidia, type WaModelo } from "@/lib/whatsapp-central/types";
+import { dataHora, numero, pct, reais, waApi, type DisparoComFunil, type Opcoes, type WaPublicoResumo } from "./api";
 import { Cartao, Compositor, Etiqueta, PreviaWhatsapp, SeletorMultiplo, VERDE, Vazio, type Tom } from "./pecas";
 
 const SEM_MIDIA: WaMidia = { midia_tipo: null, midia_url: null, midia_nome: null };
@@ -182,8 +182,10 @@ function NovoDisparo({ onVoltar }: { onVoltar: () => void }) {
   const [ritmo, setRitmo] = useState(20);
   const [confirmar, setConfirmar] = useState(false);
   const [ocupado, setOcupado] = useState(false);
+  const [config, setConfig] = useState<WaConfig | null>(null);
 
   useEffect(() => {
+    void waApi<{ config: WaConfig }>("/config").then((j) => setConfig(j.config)).catch(() => undefined);
     void waApi<Opcoes>("/opcoes").then(setOpcoes).catch((e) => toast.error(e instanceof Error ? e.message : "Erro ao carregar os filtros"));
     void waApi<{ modelos: WaModelo[] }>("/modelos").then((j) => setModelos(j.modelos.filter((m) => !m.resposta_rapida && m.status !== "recusado" && m.origem === "manual"))).catch(() => undefined);
   }, []);
@@ -213,6 +215,9 @@ function NovoDisparo({ onVoltar }: { onVoltar: () => void }) {
   const pronto = Boolean(resumo?.destinatarios) && temMensagem && !contando;
   const mudar = (chave: keyof WaFiltros) => (valor: string[]) => setFiltros((f) => ({ ...f, [chave]: valor }));
   const minutos = resumo ? Math.max(1, Math.ceil(resumo.destinatarios / Math.max(1, ritmo))) : 0;
+  // Fora da janela a mensagem sai como modelo (marketing ou utilidade); dentro dela, como atendimento.
+  const precoModelo = modo === "modelo" && modelo?.categoria === "utilidade" ? config?.preco_utilidade : config?.preco_marketing;
+  const custo = !resumo || !config || config.modo !== "ativo" ? null : precoModelo == null ? "sem_preco" : resumo.fora_da_janela * precoModelo + resumo.dentro_da_janela * (config.preco_servico ?? 0);
 
   async function criar() {
     setOcupado(true);
@@ -326,7 +331,7 @@ function NovoDisparo({ onVoltar }: { onVoltar: () => void }) {
             <div className="mt-3 space-y-0 text-[13px]">
               <div className="flex justify-between border-t border-[var(--border)] py-2.5"><span className="text-[var(--muted-foreground)]">Destinatários</span><span className="tabular-nums">{resumo ? numero(resumo.destinatarios) : "–"}</span></div>
               <div className="flex justify-between border-t border-[var(--border)] py-2.5"><span className="text-[var(--muted-foreground)]">Duração estimada</span><span>{resumo ? `cerca de ${minutos} min` : "–"}</span></div>
-              <div className="flex justify-between border-t border-[var(--border)] py-2.5"><span className="text-[var(--muted-foreground)]">Custo</span><span className="text-right text-[var(--muted-foreground)]">Definido ao conectar a API</span></div>
+              <div className="flex justify-between border-t border-[var(--border)] py-2.5"><span className="text-[var(--muted-foreground)]">Custo</span><span className="text-right text-[var(--muted-foreground)]">{custo == null ? "Simulação: sem custo" : custo === "sem_preco" ? "Informe os preços em Contatos e regras" : `cerca de ${reais(custo)}`}</span></div>
             </div>
             <Botao variante="sucesso" tamanho="md" className="mt-3 w-full" icone={<Send size={15} />} disabled={!pronto} onClick={() => setConfirmar(true)}>
               {quando === "agendar" ? "Agendar disparo" : resumo ? `Enviar para ${numero(resumo.destinatarios)} leads` : "Enviar"}

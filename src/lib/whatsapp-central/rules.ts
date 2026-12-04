@@ -259,13 +259,11 @@ export const AUTOMACOES_PRONTAS: { chave: string; nome: string; descricao: strin
   {
     chave: "isca_digital",
     nome: "Material da isca digital",
-    descricao: "Lead novo recebe o material na hora, uma pergunta em 3 min e um acompanhamento no dia seguinte.",
+    descricao: "Lead novo recebe, numa mensagem só, o material e uma pergunta para abrir a conversa. Sem lembrete.",
     gatilho_tipo: "lead_novo",
     gatilho_config: { origens: [], pipeline_ids: [], perfis: [] },
     passos: [
-      { corpo: "Oi, {nome}! Você pediu o nosso material, então tá aqui pra você já abrir. Salva este número pra não perder.", atraso_minutos: 0, respeitar_horario: false },
-      { corpo: "{nome}, me conta uma coisa: há quanto tempo você atua no mercado imobiliário e como o Instagram entra hoje na sua captação de clientes?", atraso_minutos: 3, respeitar_horario: false },
-      { corpo: "Oi, {nome}! Passando só pra saber se você conseguiu abrir o material. Se ficou alguma dúvida, é só me chamar por aqui.", atraso_minutos: 60 * 24, respeitar_horario: true },
+      { corpo: "Oi, {nome}! Você pediu o nosso material, então tá aqui pra você já abrir. Me conta uma coisa: há quanto tempo você atua no mercado imobiliário e como o Instagram entra hoje na sua captação de clientes?", atraso_minutos: 0, respeitar_horario: false },
     ],
   },
   {
@@ -285,7 +283,7 @@ export const AUTOMACOES_PRONTAS: { chave: string; nome: string; descricao: strin
     gatilho_tipo: "entrou_etapa",
     gatilho_config: { stage_ids: [] },
     passos: [
-      { corpo: "{nome}, sua visita está agendada. Qualquer imprevisto, me avise por aqui.", atraso_minutos: 0, respeitar_horario: true },
+      { corpo: "Oi, {nome}! Sua visita está agendada. Qualquer imprevisto, me avise por aqui.", atraso_minutos: 0, respeitar_horario: true },
       { corpo: "Oi, {nome}! Passando para lembrar do nosso horário. Está confirmado?", atraso_minutos: 60 * 24, respeitar_horario: true },
     ],
   },
@@ -296,17 +294,20 @@ export const AUTOMACOES_PRONTAS: { chave: string; nome: string; descricao: strin
     gatilho_tipo: "entrou_etapa",
     gatilho_config: { stage_ids: [] },
     passos: [
-      { corpo: "{nome}, para seguirmos preciso destes documentos: [LISTA DE DOCUMENTOS]. Pode me enviar por aqui.", atraso_minutos: 0, respeitar_horario: true },
+      { corpo: "Oi, {nome}! Para seguirmos preciso destes documentos: [LISTA DE DOCUMENTOS]. Pode me enviar por aqui.", atraso_minutos: 0, respeitar_horario: true },
       { corpo: "Oi, {nome}! Conseguiu separar os documentos? Se precisar de ajuda com algum, me fala.", atraso_minutos: 60 * 24 * 2, respeitar_horario: true },
     ],
   },
   {
     chave: "retomada",
-    nome: "Retomada sem resposta",
-    descricao: "Quem recebeu mensagem e não respondeu em 7 dias recebe uma retomada, sem oferta.",
+    nome: "Reativação a cada 10 dias",
+    descricao: "Quem recebeu mensagem e não respondeu é chamado de novo 10 dias depois e, se seguir em silêncio, mais uma vez após outros 10. Para assim que a pessoa responde.",
     gatilho_tipo: "sem_resposta",
-    gatilho_config: { dias: 7, stage_ids: [] },
-    passos: [{ corpo: "Oi, {nome}! Faz uns dias que conversamos. Ainda faz sentido falarmos sobre isso?", atraso_minutos: 0, respeitar_horario: true }],
+    gatilho_config: { dias: 10, stage_ids: [] },
+    passos: [
+      { corpo: "Oi, {nome}! Passando para saber se você conseguiu ver o material que te mandei. Ficou alguma dúvida?", atraso_minutos: 0, respeitar_horario: true },
+      { corpo: "Oi, {nome}! Ainda faz sentido conversarmos sobre a sua captação de clientes? Se preferir, é só me dizer o melhor horário.", atraso_minutos: 60 * 24 * 10, respeitar_horario: true },
+    ],
   },
   {
     chave: "ausencia",

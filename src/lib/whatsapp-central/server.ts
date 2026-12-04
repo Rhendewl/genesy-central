@@ -3,8 +3,10 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { createServerSupabaseClient } from "@/lib/supabase-server";
 import { createAdminSupabaseClientSemCache } from "@/lib/supabase-admin";
 import { isAdministrativeMember } from "@/lib/user-access";
+import { decryptToken } from "@/lib/crypto";
 import { leadOriginKey } from "@/lib/crm/lead-filters";
 import { normalizeBrazilPhone, phoneMatchKey } from "@/lib/whatsapp-nurture/rules";
+import type { Conexao } from "./meta";
 import { janelaAberta } from "./rules";
 import { WA_CONFIG_PADRAO, type WaConfig, type WaFiltros, type WaPublicoResumo } from "./types";
 
@@ -16,7 +18,7 @@ export const WA_BUCKET = "wa-midia";
 export const CONTATO_COLUNAS =
   "id, owner_id, phone, match_key, nome, lead_id, opt_in_at, opt_in_origem, opt_out_at, opt_out_motivo, last_inbound_at, last_outbound_at, assumido_por, assumido_em, nao_lidas, ultima_previa, ultima_em";
 export const MODELO_COLUNAS =
-  "id, nome, categoria, corpo, midia_tipo, midia_url, midia_nome, status, motivo_recusa, origem, resposta_rapida, created_at, updated_at";
+  "id, nome, categoria, idioma, corpo, midia_tipo, midia_url, midia_nome, status, motivo_recusa, origem, resposta_rapida, provedor_id, provedor_nome, enviado_em, created_at, updated_at";
 export const DISPARO_COLUNAS =
   "id, nome, filtros, modelo_id, corpo, midia_tipo, midia_url, midia_nome, status, agendado_para, ritmo_por_minuto, total, iniciado_em, concluido_em, created_at";
 export const AUTOMACAO_COLUNAS = "id, nome, status, gatilho_tipo, gatilho_config, passos, parar_ao_responder, created_at, updated_at";
@@ -56,7 +58,38 @@ export function linhaParaConfig(row: Record<string, unknown> | null | undefined)
     envia_domingo: row.envia_domingo !== false,
     max_por_minuto: n(row.max_por_minuto, WA_CONFIG_PADRAO.max_por_minuto),
     limite_contato_dia: n(row.limite_contato_dia, WA_CONFIG_PADRAO.limite_contato_dia),
+    waba_id: (row.waba_id as string | null) || null,
+    phone_number_id: (row.phone_number_id as string | null) || null,
+    tem_token: Boolean(row.token_encrypted),
+    nome_verificado: (row.nome_verificado as string | null) || null,
+    qualidade: (row.qualidade as string | null) || null,
+    conectado_em: (row.conectado_em as string | null) || null,
+    conexao_erro: (row.conexao_erro as string | null) || null,
+    preco_marketing: preco(row.preco_marketing),
+    preco_utilidade: preco(row.preco_utilidade),
+    preco_servico: preco(row.preco_servico),
   };
+}
+
+function preco(v: unknown): number | null {
+  if (v == null || v === "") return null;
+  const n = Number(v);
+  return Number.isFinite(n) && n >= 0 ? n : null;
+}
+
+/** Dados para falar com a Meta, com o token decifrado. null: a conta não está conectada. */
+export function conexaoDaLinha(row: Record<string, unknown> | null | undefined): Conexao | null {
+  if (!row?.waba_id || !row.phone_number_id || !row.token_encrypted) return null;
+  try {
+    return { wabaId: String(row.waba_id), phoneNumberId: String(row.phone_number_id), token: decryptToken(String(row.token_encrypted)) };
+  } catch {
+    return null;
+  }
+}
+
+export async function carregarConexao(db: WaDb, ownerId: string): Promise<{ config: WaConfig; conexao: Conexao | null }> {
+  const { data } = await db.from("wa_config").select("*").eq("owner_id", ownerId).maybeSingle();
+  return { config: linhaParaConfig(data), conexao: conexaoDaLinha(data) };
 }
 
 export async function carregarConfig(db: WaDb, ownerId: string): Promise<WaConfig> {

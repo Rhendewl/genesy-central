@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
+import { submeterModelo } from "@/lib/whatsapp-central/engine";
+import { apagarModelo } from "@/lib/whatsapp-central/meta";
 import { MAX_CORPO, normalizarMidia } from "@/lib/whatsapp-central/rules";
-import { MODELO_COLUNAS, carregarConfig, erro, requireWaAdmin } from "@/lib/whatsapp-central/server";
+import { MODELO_COLUNAS, carregarConexao, carregarConfig, erro, requireWaAdmin } from "@/lib/whatsapp-central/server";
 
 export const dynamic = "force-dynamic";
 
@@ -55,8 +57,12 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
   } else {
     return erro("Ação desconhecida", 400);
   }
-  const { data, error } = await db.from("wa_modelos").update(mudanca).eq("id", params.id).select(MODELO_COLUNAS).single();
+  const { error } = await db.from("wa_modelos").update(mudanca).eq("id", params.id);
   if (error) return erro(error.message);
+  // Com a API conectada, "enviar para análise" manda o modelo para a Meta de verdade.
+  const envio = body.acao === "enviar_analise" ? await submeterModelo(db, ownerId, params.id) : { enviado: false as const, erro: undefined };
+  const { data } = await db.from("wa_modelos").select(MODELO_COLUNAS).eq("id", params.id).single();
+  if (envio.erro) return NextResponse.json({ modelo: data, aviso: envio.erro });
   if (mudanca.status === "aprovado") {
     // As mensagens que esperavam este modelo voltam para a frente da fila.
     await db.from("wa_mensagens").update({ status: "fila", agendada_para: new Date().toISOString(), motivo: null }).eq("modelo_id", params.id).eq("status", "aguardando_aprovacao");
@@ -70,6 +76,11 @@ export async function DELETE(_req: NextRequest, { params }: { params: { id: stri
   const { db, ownerId } = auth;
   const { count } = await db.from("wa_mensagens").select("id", { count: "exact", head: true }).eq("modelo_id", params.id).in("status", ["fila", "aguardando_aprovacao", "processando"]);
   if ((count ?? 0) > 0) return erro("Há mensagens na fila usando este modelo. Cancele o disparo ou pause a automação antes.", 400);
+  const { data: modelo } = await db.from("wa_modelos").select("provedor_nome").eq("id", params.id).eq("owner_id", ownerId).maybeSingle();
+  if (modelo?.provedor_nome) {
+    const { config, conexao } = await carregarConexao(db, ownerId);
+    if (config.modo === "ativo" && conexao) await apagarModelo(conexao, String(modelo.provedor_nome)).catch(() => undefined);
+  }
   const { error } = await db.from("wa_modelos").delete().eq("id", params.id).eq("owner_id", ownerId);
   if (error) return erro(error.message);
   return NextResponse.json({ ok: true });

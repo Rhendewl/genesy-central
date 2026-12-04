@@ -20,6 +20,11 @@ export async function PUT(req: NextRequest) {
     const n = Math.round(Number(v));
     return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : padrao;
   };
+  const preco = (v: unknown) => {
+    if (v == null || v === "") return null;
+    const n = Number(String(v).replace(",", "."));
+    return Number.isFinite(n) && n >= 0 && n < 100 ? Math.round(n * 10000) / 10000 : null;
+  };
   const horaInicio = inteiro(body.hora_inicio, 0, 23, 9);
   const horaFim = inteiro(body.hora_fim, 1, 24, 19);
   if (horaFim <= horaInicio) return erro("O fim do horário de envio precisa ser depois do início", 400);
@@ -32,6 +37,9 @@ export async function PUT(req: NextRequest) {
       envia_domingo: body.envia_domingo !== false,
       max_por_minuto: inteiro(body.max_por_minuto, 1, 600, 20),
       limite_contato_dia: inteiro(body.limite_contato_dia, 1, 50, 3),
+      preco_marketing: preco(body.preco_marketing),
+      preco_utilidade: preco(body.preco_utilidade),
+      preco_servico: preco(body.preco_servico),
     },
     { onConflict: "owner_id" },
   );

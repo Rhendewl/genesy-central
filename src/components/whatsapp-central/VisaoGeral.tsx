@@ -6,7 +6,7 @@ import { CheckCheck, Eye, MessageCircleReply, Send } from "lucide-react";
 import { Botao } from "@/components/lp/admin/ui";
 import { GATILHO_ROTULO, type WaModo } from "@/lib/whatsapp-central/types";
 import type { AbaId } from "./Central";
-import { dataHora, numero, pct, waApi, type VisaoGeralPayload } from "./api";
+import { dataHora, numero, pct, reais, waApi, type VisaoGeralPayload } from "./api";
 import { Cartao, Etiqueta, VERDE } from "./pecas";
 
 const linha = "flex items-center justify-between gap-3 border-t border-[var(--border)] py-2.5 text-[13px]";
@@ -95,6 +95,15 @@ export function VisaoGeral({ abrir, onModo }: { abrir: (aba: AbaId) => void; onM
           <div className={linha}><span className="text-[var(--muted-foreground)]">Limite por contato</span><span>{dados.config.limite_contato_dia} por dia</span></div>
           <div className={linha}><span className="text-[var(--muted-foreground)]">Pediram para parar (7 dias)</span><span>{numero(n.pediram_para_parar)}</span></div>
           <div className={linha}><span className="text-[var(--muted-foreground)]">Falhas (7 dias)</span><span style={n.falhas ? { color: "#fcd34d" } : undefined}>{numero(n.falhas)}</span></div>
+          {!simulacao && (
+            <>
+              <div className={linha}><span className="text-[var(--muted-foreground)]">Número</span><span>{dados.config.numero ?? "–"}</span></div>
+              <div className={linha}>
+                <span className="text-[var(--muted-foreground)]">Custo estimado do mês</span>
+                <span title={`Marketing ${dados.custo.marketing} · Utilidade ${dados.custo.utilidade} · Atendimento ${dados.custo.servico} mensagens cobradas`}>{dados.custo.incompleto ? "Informe os preços" : reais(dados.custo.total)}</span>
+              </div>
+            </>
+          )}
         </Cartao>
 
         <Cartao cor="#7c6fe8" className="p-5">

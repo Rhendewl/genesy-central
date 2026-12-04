@@ -1,12 +1,45 @@
 # Central do WhatsApp
 
-Módulo em `/whatsapp` (área Marketing, só dono e administradores) que reúne disparos, automações, modelos, conversas e regras de envio.
+Módulo em `/whatsapp` (área Marketing, só dono e administradores) que reúne disparos, automações, modelos, conversas e regras de envio, pela API oficial da Meta.
 
-## Fase 1: modo simulação
+## Modos
 
-A API oficial ainda não está conectada. Tudo funciona de ponta a ponta, mas o único provedor é o de simulação: a mensagem passa pela fila e por todas as regras e termina com o status `simulada`. Nada chega ao WhatsApp de ninguém. A nutrição do Guia do Impulsionar (AstraCalls, `src/lib/whatsapp-nurture`) não foi alterada.
+- **Simulação** (padrão): a mensagem passa pela fila e por todas as regras e termina como `simulada`. Nada chega ao WhatsApp de ninguém. Modelos são aprovados pelos botões da aba Modelos.
+- **Envio real**: ligado em Contatos e regras, depois de conectar a conta. As mensagens saem pela API oficial da Meta (WhatsApp Cloud API) e a Meta cobra por mensagem entregue.
 
-Para conectar a API oficial (fase 2): implementar um `Provedor` em `src/lib/whatsapp-central/engine.ts` (`provedorDaConta`), criar o webhook que chama `registrarEntrada` e atualiza entrega, leitura e aprovação de modelos, e mudar `wa_config.modo` para `ativo`.
+Trocar de modo, nos dois sentidos, cancela o que está na fila, pausa as automações e encerra os disparos em andamento. Ao ligar o envio real, os modelos aprovados na simulação voltam a rascunho (a aprovação da simulação não vale na Meta).
+
+A nutrição do Guia do Impulsionar (AstraCalls, `src/lib/whatsapp-nurture`) não foi alterada.
+
+## Conexão com a Meta
+
+Na tela (Contatos e regras › API oficial da Meta): identificação da conta do WhatsApp, identificação do número e o token permanente de um usuário do sistema (permissões `whatsapp_business_messaging` e `whatsapp_business_management`). O token é guardado cifrado (`TOKEN_ENCRYPTION_KEY`) e nunca volta para a tela. Ao salvar, a plataforma lê o número na Meta e liga o app à conta (`subscribed_apps`).
+
+No app da Meta, o webhook do produto WhatsApp aponta para `https://dash.genesycompany.com/api/whatsapp-central/webhook`, com os campos `messages`, `message_template_status_update` e `template_category_update`.
+
+Variáveis no Coolify (as da direita valem como reserva):
+
+| Variável | Para quê |
+|---|---|
+| `WHATSAPP_APP_SECRET` ou `META_APP_SECRET` | conferir a assinatura do webhook |
+| `WHATSAPP_VERIFY_TOKEN` ou `META_VERIFY_TOKEN` | verificação do endereço do webhook |
+| `WHATSAPP_APP_ID` ou `META_APP_ID` | enviar o arquivo de exemplo de modelos com anexo |
+| `TOKEN_ENCRYPTION_KEY` | cifrar o token |
+| `WHATSAPP_GRAPH_VERSION` | opcional, padrão `v24.0` |
+
+## Modelos na Meta
+
+- O texto usa `{nome}`, `{primeiro_nome}` e `{perfil}`; na Meta viram parâmetros nomeados (`{{nome}}`). Sem valor, o parâmetro recebe um texto neutro ("tudo bem", "profissional do mercado"), porque a Meta não aceita parâmetro vazio.
+- A Meta recusa texto que começa ou termina com variável, ou com duas variáveis coladas: a plataforma barra antes de enviar (`problemasDoModelo`).
+- Anexo vira cabeçalho do modelo (JPG, PNG, MP4 ou PDF).
+- Mudar o texto de um modelo já enviado apaga a versão antiga na Meta e cria outra, que passa por nova análise.
+- A situação chega pelo webhook; a cada 15 min a fila também confere na Meta os modelos em análise.
+
+## Custo
+
+Desde 01/10/2026 a Meta cobra por mensagem entregue em todas as categorias: marketing, utilidade (inclusive dentro da janela de 24h) e atendimento (texto livre dentro da janela), esta com 1.000 mensagens grátis por número por mês. Dentro da janela aberta por anúncio de clique para o WhatsApp (até 7 dias) não há cobrança.
+
+A API não informa o preço. A conta registra o preço por categoria em Contatos e regras, e a plataforma estima o custo dos disparos e do mês a partir das mensagens que a Meta marcou como cobráveis no webhook (`cobravel`, `cobranca_categoria`). A estimativa do mês não desconta as 1.000 grátis de atendimento além do que a própria Meta já marca como não cobrável.
 
 ## Telas
 
@@ -29,7 +62,7 @@ Na ordem:
 4. Fora do horário de envio: espera a próxima abertura (menos mensagem escrita por uma pessoa e passos marcados para sair a qualquer hora).
 5. Janela de 24h: dentro dela sai texto livre. Fora dela só sai modelo aprovado; modelo em análise deixa a mensagem em `aguardando_aprovacao`; recusado vira falha.
 
-Texto livre de disparo ou de automação vira um modelo em análise automaticamente (origem `disparo` ou `automacao`). No modo simulação, a aprovação é feita pelos botões da aba Modelos.
+Texto livre de disparo ou de automação vira um modelo em análise automaticamente (origem `disparo` ou `automacao`) e, com o envio real ligado, é enviado à Meta na hora.
 
 ## Gatilhos das automações
 
@@ -45,17 +78,22 @@ Cada pessoa entra uma vez em cada automação. A resposta do lead encerra a sequ
 
 ## Código
 
-- `src/lib/whatsapp-central/`: `types.ts`, `rules.ts` (regras puras, com testes), `server.ts` (acesso, público), `engine.ts` (fila, automações, entrada), `automacoes-server.ts`
+- `src/lib/whatsapp-central/`: `types.ts`, `rules.ts` (regras puras, com testes), `meta.ts` (API da Meta e leitura do webhook, com testes), `server.ts` (acesso, público, conexão), `engine.ts` (fila, automações, entrada, modelos, webhook), `automacoes-server.ts`
 - `src/lib/event-bus/whatsapp-central/consumer.ts`: liga os eventos do CRM às automações
-- `src/app/api/whatsapp-central/*`: rotas do painel; `src/app/api/cron/whatsapp-central`: fila (a cada minuto, `CRON_SECRET`)
+- `src/app/api/whatsapp-central/*`: rotas do painel, `conexao` (conectar e trocar de modo) e `webhook` (público, assinado pela Meta); `src/app/api/cron/whatsapp-central`: fila (a cada minuto, `CRON_SECRET`)
 - `src/components/whatsapp-central/*`: telas
 - `supabase/migrations/20261204180000_whatsapp_central.sql`: tabelas `wa_*`, bucket `wa-midia`, job `whatsapp-central-tick`
+- `supabase/migrations/20261204210000_whatsapp_central_meta.sql`: conexão, preços, variáveis e cobrança das mensagens
 
 Pausar a fila na hora: `select cron.alter_job(job_id := jobid, active := false) from cron.job where jobname = 'whatsapp-central-tick';`
 
-## Fora desta fase
+## Ainda não existe
 
-- Conexão com a API oficial, custo por mensagem, entrega e leitura.
+- Atendimento por IA.
+- Mídia recebida do lead (imagem, áudio, documento) aparece só como marcação, por exemplo `[áudio]`; o arquivo não é baixado.
+- Números de fora do Brasil são ignorados (a normalização de telefone é brasileira).
+- Limite diário de conversas iniciadas da conta na Meta não é lido; só a qualidade do número.
+- Botões nos modelos.
 - Editor em canvas (hoje a automação é uma sequência de mensagens em ordem).
 - Mover o lead de etapa automaticamente quando ele responde.
 - Migrar a nutrição do Guia do Impulsionar para cá.

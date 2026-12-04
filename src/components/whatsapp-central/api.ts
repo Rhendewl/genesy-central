@@ -36,8 +36,12 @@ export interface VisaoGeralPayload {
   config: WaConfig;
   numeros: { enviadas: number; entregues: number; lidas: number; falhas: number; responderam: number; aguardam_voce: number; pediram_para_parar: number; enviadas_hoje: number };
   fila: { na_fila: number; aguardando_aprovacao: number; modelos_em_analise: number; proximas: { id: string; origem: string; corpo: string; agendada_para: string; status: string; wa_contatos: { nome: string } | { nome: string }[] | null }[] };
+  custo: { marketing: number; utilidade: number; servico: number; total: number; incompleto: boolean };
   automacoes: { id: string; nome: string; status: string; gatilho_tipo: WaGatilhoTipo }[];
 }
+
+export interface Ambiente { webhook_url: string; tem_segredo_do_app: boolean; tem_token_de_verificacao: boolean; tem_chave_de_cifra: boolean; tem_id_do_app: boolean }
+export const reais = (n: number) => n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 
 export type DisparoComFunil = WaDisparo & { funil: WaFunil };
 export type AutomacaoComMetricas = WaAutomacao & { metricas: WaAutomacaoMetricas };
