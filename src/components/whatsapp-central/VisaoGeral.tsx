@@ -1,0 +1,145 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+import { motion } from "framer-motion";
+import { CheckCheck, Eye, MessageCircleReply, Send } from "lucide-react";
+import { Botao } from "@/components/lp/admin/ui";
+import { GATILHO_ROTULO, type WaModo } from "@/lib/whatsapp-central/types";
+import type { AbaId } from "./Central";
+import { dataHora, numero, pct, waApi, type VisaoGeralPayload } from "./api";
+import { Cartao, Etiqueta, VERDE } from "./pecas";
+
+const linha = "flex items-center justify-between gap-3 border-t border-[var(--border)] py-2.5 text-[13px]";
+
+export function VisaoGeral({ abrir, onModo }: { abrir: (aba: AbaId) => void; onModo: (modo: WaModo) => void }) {
+  const [dados, setDados] = useState<VisaoGeralPayload | null>(null);
+  const [erro, setErro] = useState<string | null>(null);
+
+  const carregar = useCallback(async () => {
+    try {
+      const json = await waApi<VisaoGeralPayload>("");
+      setDados(json);
+      onModo(json.config.modo);
+      setErro(null);
+    } catch (e) {
+      setErro(e instanceof Error ? e.message : "Erro ao carregar");
+    }
+  }, [onModo]);
+
+  useEffect(() => {
+    void carregar();
+    const t = setInterval(() => void carregar(), 30000);
+    return () => clearInterval(t);
+  }, [carregar]);
+
+  if (!dados) {
+    return erro ? (
+      <Cartao className="p-8 text-center text-sm text-[var(--muted-foreground)]">
+        {erro}
+        <p className="mt-2 text-xs">Se as tabelas ainda não existem, rode o SQL da Central do WhatsApp no Supabase.</p>
+      </Cartao>
+    ) : (
+      <div className="lc-card h-56 animate-pulse rounded-2xl" />
+    );
+  }
+
+  const n = dados.numeros;
+  const simulacao = dados.config.modo === "simulacao";
+  const cartoes = [
+    { rotulo: "Enviadas", valor: numero(n.enviadas), detalhe: `${numero(n.enviadas_hoje)} hoje`, cor: "#38bdf8", icone: Send },
+    { rotulo: "Entregues", valor: simulacao ? "–" : numero(n.entregues), detalhe: simulacao ? "Chega com a API oficial" : `${pct(n.entregues, n.enviadas)} das enviadas`, cor: "#7c6fe8", icone: CheckCheck },
+    { rotulo: "Lidas", valor: simulacao ? "–" : numero(n.lidas), detalhe: simulacao ? "Chega com a API oficial" : `${pct(n.lidas, n.entregues)} das entregues`, cor: "#f59e0b", icone: Eye },
+    { rotulo: "Responderam", valor: numero(n.responderam), detalhe: n.aguardam_voce ? `${numero(n.aguardam_voce)} aguardam você` : "Nenhuma conversa aguardando", cor: VERDE, icone: MessageCircleReply },
+  ];
+
+  return (
+    <div className="space-y-5">
+      {simulacao && (
+        <Cartao cor="#f59e0b" brilho={0.16} className="flex flex-wrap items-center justify-between gap-3 px-5 py-4">
+          <div className="min-w-0">
+            <p className="text-sm font-semibold text-[var(--text-title)]">A API oficial ainda não está conectada</p>
+            <p className="mt-0.5 text-xs leading-5 text-[var(--muted-foreground)]">Tudo funciona em simulação: as mensagens passam pela fila e pelas regras, mas nenhuma chega ao WhatsApp de ninguém.</p>
+          </div>
+          <Botao tamanho="md" onClick={() => abrir("regras")}>Ver regras de envio</Botao>
+        </Cartao>
+      )}
+
+      <div className="flex items-center justify-between">
+        <p className="text-xs font-medium text-[var(--muted-foreground)]">Últimos 7 dias</p>
+      </div>
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        {cartoes.map((c, i) => (
+          <motion.div key={c.rotulo} initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.05 }}>
+            <Cartao cor={c.cor} brilho={0.32} className="p-4">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-medium text-[var(--muted-foreground)]">{c.rotulo}</span>
+                <span className="flex h-8 w-8 items-center justify-center rounded-xl" style={{ background: `color-mix(in srgb, ${c.cor} 18%, transparent)`, color: c.cor }}>
+                  <c.icone size={15} />
+                </span>
+              </div>
+              <p className="mt-2 text-[28px] font-bold leading-none tracking-tight tabular-nums text-[var(--text-title)]">{c.valor}</p>
+              <p className="mt-1.5 text-[11px] text-[var(--muted-foreground)]">{c.detalhe}</p>
+            </Cartao>
+          </motion.div>
+        ))}
+      </div>
+
+      <div className="grid gap-3 lg:grid-cols-3">
+        <Cartao cor={VERDE} className="p-5">
+          <div className="mb-2 flex items-center justify-between">
+            <h2 className="text-sm font-semibold text-[var(--text-title)]">Envio</h2>
+            <Etiqueta tom={simulacao ? "ambar" : "verde"}>{simulacao ? "Simulação" : "Conectado"}</Etiqueta>
+          </div>
+          <div className={linha}><span className="text-[var(--muted-foreground)]">Horário de envio</span><span>{dados.config.hora_inicio}h às {dados.config.hora_fim}h</span></div>
+          <div className={linha}><span className="text-[var(--muted-foreground)]">Ritmo máximo</span><span>{numero(dados.config.max_por_minuto)} por minuto</span></div>
+          <div className={linha}><span className="text-[var(--muted-foreground)]">Limite por contato</span><span>{dados.config.limite_contato_dia} por dia</span></div>
+          <div className={linha}><span className="text-[var(--muted-foreground)]">Pediram para parar (7 dias)</span><span>{numero(n.pediram_para_parar)}</span></div>
+          <div className={linha}><span className="text-[var(--muted-foreground)]">Falhas (7 dias)</span><span style={n.falhas ? { color: "#fcd34d" } : undefined}>{numero(n.falhas)}</span></div>
+        </Cartao>
+
+        <Cartao cor="#7c6fe8" className="p-5">
+          <div className="mb-2 flex items-center justify-between">
+            <h2 className="text-sm font-semibold text-[var(--text-title)]">Automações</h2>
+            <button type="button" onClick={() => abrir("automacoes")} className="text-xs font-semibold text-[var(--muted-foreground)] hover:text-[var(--text-title)]">Ver todas</button>
+          </div>
+          {dados.automacoes.length === 0 && <p className="border-t border-[var(--border)] py-6 text-center text-xs text-[var(--muted-foreground)]">Nenhuma automação criada ainda.</p>}
+          {dados.automacoes.slice(0, 5).map((a) => (
+            <div key={a.id} className={linha}>
+              <div className="min-w-0">
+                <p className="truncate text-[var(--text-title)]">{a.nome || "Sem nome"}</p>
+                <p className="text-[11px] text-[var(--muted-foreground)]">{GATILHO_ROTULO[a.gatilho_tipo]}</p>
+              </div>
+              <Etiqueta tom={a.status === "ativa" ? "verde" : a.status === "pausada" ? "ambar" : "neutro"}>{a.status === "ativa" ? "Ativa" : a.status === "pausada" ? "Pausada" : "Rascunho"}</Etiqueta>
+            </div>
+          ))}
+        </Cartao>
+
+        <Cartao cor="#38bdf8" className="p-5">
+          <div className="mb-2 flex items-center justify-between">
+            <h2 className="text-sm font-semibold text-[var(--text-title)]">Fila agora</h2>
+            <Etiqueta>{numero(dados.fila.na_fila)} na fila</Etiqueta>
+          </div>
+          {dados.fila.aguardando_aprovacao > 0 && (
+            <div className={linha}>
+              <span className="text-[var(--muted-foreground)]">Esperando aprovação de modelo</span>
+              <button type="button" onClick={() => abrir("modelos")} className="font-semibold" style={{ color: "#fcd34d" }}>{numero(dados.fila.aguardando_aprovacao)}</button>
+            </div>
+          )}
+          {dados.fila.proximas.length === 0 && <p className="border-t border-[var(--border)] py-6 text-center text-xs text-[var(--muted-foreground)]">Nada para sair agora.</p>}
+          {dados.fila.proximas.map((m) => {
+            const contato = Array.isArray(m.wa_contatos) ? m.wa_contatos[0] : m.wa_contatos;
+            return (
+              <div key={m.id} className={linha}>
+                <div className="min-w-0">
+                  <p className="truncate text-[var(--text-title)]">{contato?.nome || "Contato"}</p>
+                  <p className="truncate text-[11px] text-[var(--muted-foreground)]">{m.origem === "disparo" ? "Disparo" : m.origem === "automacao" ? "Automação" : "Manual"} · {m.corpo || "Arquivo"}</p>
+                </div>
+                <span className="shrink-0 text-[11px] text-[var(--muted-foreground)]">{dataHora(m.agendada_para)}</span>
+              </div>
+            );
+          })}
+        </Cartao>
+      </div>
+    </div>
+  );
+}

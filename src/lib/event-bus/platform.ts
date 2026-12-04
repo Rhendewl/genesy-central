@@ -12,6 +12,7 @@ import { createOnboardingNotificationConsumer } from "@/lib/event-bus/onboarding
 import { createWorkflowJobCanceller }         from "@/lib/event-bus/workflow/canceller";
 import { createWorkflowTriggerConsumer }      from "@/lib/event-bus/workflow/consumer";
 import { createNpsResponseNotificationConsumer } from "@/lib/event-bus/clientes/consumers/nps-notification";
+import { createWhatsappCentralConsumer }      from "@/lib/event-bus/whatsapp-central/consumer";
 import { createAdminSupabaseClient }          from "@/lib/supabase-admin";
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -63,6 +64,9 @@ export function getPlatformEventBus(): EventBus<DomainEventType> {
 
   // Clientes: push notification on nps.response_received
   _bus.subscribe(createNpsResponseNotificationConsumer(db));
+
+  // Central do WhatsApp: automações por lead novo, etapa e etiqueta
+  _bus.subscribe(createWhatsappCentralConsumer(db));
 
   return _bus;
 }
