@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { LP_MODELOS, linkWhatsapp, mascaraWhatsapp, normalizarConteudo, slugTexto, telefoneComDdi, telefoneValido, textoSobre, urlSegura } from "../types";
+import { LP_MODELOS, coresDaPagina, linkWhatsapp, mascaraWhatsapp, normalizarConteudo, slugTexto, telefoneComDdi, telefoneValido, textoSobre, urlSegura } from "../types";
 
 describe("landing pages: conteúdo", () => {
   it("os três modelos já vêm com título, botão e pelo menos uma pergunta", () => {
@@ -21,6 +21,7 @@ describe("landing pages: conteúdo", () => {
         fundo_url: "javascript:alert(1)",
         logo_url: "http://exemplo.com/logo.png",
         titulo: "  Um   título  ",
+        beneficios: [{ titulo: "Vista definitiva", icone: "nao-existe" }, { titulo: "Praia", icone: "praia", texto: "Perto" }],
         destaques: [{ valor: "", rotulo: "x" }, { valor: "58 m²", rotulo: "Planta" }, 1, 2, 3, { valor: "a" }, { valor: "b" }, { valor: "c" }, { valor: "d" }],
         galeria: [{ url: "https://cdn.exemplo.com/a.jpg", legenda: "Sala" }, { url: "data:image/png;base64,AAA" }],
         perguntas: [
@@ -32,7 +33,9 @@ describe("landing pages: conteúdo", () => {
       },
       "lancamento",
     );
-    expect(c.cor).toBe("#0e7c66");
+    expect(c.cor).toBe("#b08d57");
+    expect(c.cor_botao).toBe("");
+    expect(c.empreendimento_imagens).toEqual([]);
     expect(c.fundo_url).toBeNull();
     expect(c.logo_url).toBeNull();
     expect(c.titulo).toBe("Um título");
@@ -45,6 +48,28 @@ describe("landing pages: conteúdo", () => {
     expect(c.local_pontos).toEqual(["5 min da praia"]);
     expect(c.whatsapp_numero).toBe("85999990000");
     expect(c.form_botao).toBe("Quero saber mais");
+    expect(c.beneficios).toEqual([
+      { icone: "estrela", titulo: "Vista definitiva", texto: "" },
+      { icone: "praia", titulo: "Praia", texto: "Perto" },
+    ]);
+  });
+
+  it("resolve as três cores: botão herda o destaque e o formulário herda o botão", () => {
+    expect(coresDaPagina({ cor: "#111111", cor_botao: "", cor_form: "" })).toEqual({ destaque: "#111111", botao: "#111111", form: "#111111" });
+    expect(coresDaPagina({ cor: "#111111", cor_botao: "#222222", cor_form: "" })).toEqual({ destaque: "#111111", botao: "#222222", form: "#222222" });
+    expect(coresDaPagina({ cor: "#111111", cor_botao: "#222222", cor_form: "#333333" }).form).toBe("#333333");
+    expect(normalizarConteudo({ cor_botao: "azul", cor_form: "#ABCDEF" }, "oferta").cor_form).toBe("#abcdef");
+    expect(normalizarConteudo({ cor_botao: "azul" }, "oferta").cor_botao).toBe("");
+  });
+
+  it("cada modelo traz os blocos da estrutura validada, com 4 diferenciais", () => {
+    for (const m of LP_MODELOS) {
+      expect(m.conteudo.empreendimento_titulo).toBeTruthy();
+      expect(m.conteudo.beneficios).toHaveLength(4);
+      expect(m.conteudo.galeria_titulo).toBeTruthy();
+      expect(m.conteudo.final_titulo).toBeTruthy();
+      expect(m.conteudo.rodape).toContain("Imagens meramente ilustrativas");
+    }
   });
 
   it("no editor mantém a linha que acabou de ser adicionada", () => {

@@ -16,15 +16,37 @@ export default function LpPrevia() {
   useEffect(() => {
     function receber(e: MessageEvent) {
       if (e.origin !== window.location.origin) return;
-      const d = e.data as { tipo?: string; modelo?: unknown; conteudo?: unknown } | null;
+      const d = e.data as { tipo?: string; modelo?: unknown; conteudo?: unknown; secao?: string } | null;
+      if (d?.tipo === "lp-foco" && typeof d.secao === "string") {
+        // O painel abriu um bloco: rola até ele e destaca por um instante.
+        const alvo = document.querySelector<HTMLElement>(`[data-lp-secao="${d.secao.replace(/[^a-z]/g, "")}"]`);
+        if (!alvo) return;
+        alvo.scrollIntoView({ behavior: "smooth", block: "start" });
+        alvo.dataset.lpFoco = "true";
+        window.setTimeout(() => delete alvo.dataset.lpFoco, 1400);
+        return;
+      }
       if (!d || d.tipo !== "lp-previa" || !ehModelo(d.modelo)) return;
       setRascunho({ modelo: d.modelo, conteudo: normalizarConteudo(d.conteudo, d.modelo) });
     }
+    // Clique num bloco da prévia abre o mesmo bloco no painel.
+    function clicar(e: MouseEvent) {
+      const secao = (e.target as HTMLElement | null)?.closest<HTMLElement>("[data-lp-secao]")?.dataset.lpSecao;
+      if (secao) window.parent?.postMessage({ tipo: "lp-previa-secao", secao }, window.location.origin);
+    }
+    document.addEventListener("click", clicar);
     window.addEventListener("message", receber);
     window.parent?.postMessage({ tipo: "lp-previa-pronta" }, window.location.origin);
-    return () => window.removeEventListener("message", receber);
+    return () => {
+      window.removeEventListener("message", receber);
+      document.removeEventListener("click", clicar);
+    };
   }, []);
 
   if (!rascunho) return <div className="lp-aviso" />;
-  return <LpPagina slug="previa" modelo={rascunho.modelo} conteudo={rascunho.conteudo} previa />;
+  return (
+    <div className="lp-previa">
+      <LpPagina slug="previa" modelo={rascunho.modelo} conteudo={rascunho.conteudo} previa />
+    </div>
+  );
 }

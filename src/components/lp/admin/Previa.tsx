@@ -9,7 +9,9 @@ const TELAS = { celular: { largura: 390, altura: 780 }, computador: { largura: 1
 type Tela = keyof typeof TELAS;
 
 /** Prévia ao vivo do rascunho, num iframe com o tamanho real de celular ou computador. */
-export function Previa({ modelo, conteudo }: { modelo: LpModelo; conteudo: LpConteudo }) {
+export function Previa({ modelo, conteudo, foco, onSecao }: { modelo: LpModelo; conteudo: LpConteudo; foco: { secao: string; vez: number } | null; onSecao: (secao: string) => void }) {
+  const aoClicar = useRef(onSecao);
+  aoClicar.current = onSecao;
   const [tela, setTela] = useState<Tela>("celular");
   const [escala, setEscala] = useState(1);
   const caixa = useRef<HTMLDivElement>(null);
@@ -25,10 +27,12 @@ export function Previa({ modelo, conteudo }: { modelo: LpModelo; conteudo: LpCon
   useEffect(() => {
     function receber(e: MessageEvent) {
       if (e.origin !== window.location.origin || e.source !== quadro.current?.contentWindow) return;
-      if ((e.data as { tipo?: string } | null)?.tipo === "lp-previa-pronta") {
+      const d = e.data as { tipo?: string; secao?: string } | null;
+      if (d?.tipo === "lp-previa-pronta") {
         pronto.current = true;
         enviar();
       }
+      if (d?.tipo === "lp-previa-secao" && d.secao) aoClicar.current(d.secao);
     }
     window.addEventListener("message", receber);
     return () => window.removeEventListener("message", receber);
@@ -39,6 +43,11 @@ export function Previa({ modelo, conteudo }: { modelo: LpModelo; conteudo: LpCon
     const t = setTimeout(enviar, 120);
     return () => clearTimeout(t);
   }, [modelo, conteudo]);
+
+  useEffect(() => {
+    if (!foco || !pronto.current) return;
+    quadro.current?.contentWindow?.postMessage({ tipo: "lp-foco", secao: foco.secao }, window.location.origin);
+  }, [foco]);
 
   useEffect(() => {
     const el = caixa.current;
@@ -57,7 +66,9 @@ export function Previa({ modelo, conteudo }: { modelo: LpModelo; conteudo: LpCon
   return (
     <div className="flex h-full flex-col gap-3">
       <div className="flex items-center justify-between gap-3">
-        <span className="text-xs font-medium text-[var(--muted-foreground)]">Prévia do rascunho</span>
+        <span className="text-xs text-[var(--muted-foreground)]">
+          <b className="font-semibold text-[var(--text-title)]">Prévia ao vivo.</b> Clique num bloco para editar.
+        </span>
         <Segmentos
           valor={tela}
           onChange={setTela}

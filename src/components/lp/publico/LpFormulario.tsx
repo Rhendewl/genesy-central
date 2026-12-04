@@ -1,21 +1,21 @@
 "use client";
 
 import { useId, useState } from "react";
-import { Check, ChevronRight, Loader2, MessageCircle } from "lucide-react";
+import { Check, ChevronDown, Loader2, MessageCircle } from "lucide-react";
 import { linkWhatsapp, mascaraWhatsapp, telefoneValido, type LpConteudo } from "@/lib/lp/types";
 import { idsMeta, lerOrigem, rastrear } from "./rastreio";
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
 /**
- * Formulário em etapas: cada pergunta de qualificação é um toque; o contato
- * vem por último. Na prévia do editor nada é enviado.
+ * Formulário convencional: todos os campos à vista, as perguntas de
+ * qualificação como listas de escolha. Aparece duas vezes na página (primeira
+ * tela e bloco do formulário); `ancora` é o id de cada uma. Na prévia do
+ * editor nada é enviado.
  */
-export function LpFormulario({ slug, conteudo, previa = false }: { slug: string; conteudo: LpConteudo; previa?: boolean }) {
+export function LpFormulario({ slug, conteudo, ancora, titulo, previa = false }: { slug: string; conteudo: LpConteudo; ancora: string; titulo?: string; previa?: boolean }) {
   const perguntas = conteudo.perguntas.filter((p) => p.pergunta && p.opcoes.length >= 2);
-  const total = perguntas.length + 1;
   const base = useId();
-  const [etapa, setEtapa] = useState(0);
   const [respostas, setRespostas] = useState<Record<string, string>>({});
   const [nome, setNome] = useState("");
   const [whatsapp, setWhatsapp] = useState("");
@@ -25,15 +25,14 @@ export function LpFormulario({ slug, conteudo, previa = false }: { slug: string;
   const [enviando, setEnviando] = useState(false);
   const [enviado, setEnviado] = useState(false);
 
-  const atual = Math.min(etapa, perguntas.length);
-  const pergunta = perguntas[atual];
-
   async function enviar(e: React.FormEvent) {
     e.preventDefault();
     setErro(null);
     if (nome.trim().length < 2) return setErro("Informe seu nome.");
     if (!telefoneValido(whatsapp)) return setErro("Informe seu WhatsApp com DDD.");
     if (conteudo.pedir_email && !EMAIL.test(email.trim())) return setErro("Informe um e-mail válido.");
+    const semResposta = perguntas.find((p) => !respostas[p.id]);
+    if (semResposta) return setErro(`Escolha uma opção em "${semResposta.pergunta}".`);
     if (previa) return setEnviado(true);
     setEnviando(true);
     try {
@@ -58,10 +57,10 @@ export function LpFormulario({ slug, conteudo, previa = false }: { slug: string;
   if (enviado) {
     const whats = linkWhatsapp(conteudo.whatsapp_numero, conteudo.whatsapp_mensagem);
     return (
-      <div className="lp-form" id="cadastro" role="status">
+      <div className="lp-form" id={ancora} role="status">
         <div className="lp-obrigado">
           <span className="lp-obrigado-icone">
-            <Check size={28} strokeWidth={2.5} aria-hidden="true" />
+            <Check size={28} strokeWidth={2} aria-hidden="true" />
           </span>
           <h3>{conteudo.obrigado_titulo}</h3>
           {conteudo.obrigado_texto && <p>{conteudo.obrigado_texto}</p>}
@@ -75,92 +74,67 @@ export function LpFormulario({ slug, conteudo, previa = false }: { slug: string;
     );
   }
 
+  const tituloForm = titulo ?? conteudo.form_titulo;
   return (
-    <form className="lp-form" id="cadastro" onSubmit={enviar} noValidate>
-      {conteudo.form_titulo && <h2 className="lp-form-titulo">{conteudo.form_titulo}</h2>}
-      {total > 1 && (
-        <div className="lp-form-progresso" aria-hidden="true">
-          <span className="lp-form-trilho">
-            <span style={{ width: `${((atual + 1) / total) * 100}%` }} />
-          </span>
-          <span>
-            {atual + 1} de {total}
-          </span>
-        </div>
+    <form className="lp-form" id={ancora} onSubmit={enviar} noValidate>
+      {tituloForm && <h2 className="lp-form-titulo">{tituloForm}</h2>}
+      <div className="lp-campos">
+        <label className="lp-campo">
+          <span>Nome</span>
+          <input value={nome} onChange={(e) => setNome(e.target.value)} autoComplete="name" maxLength={120} placeholder="Seu nome" />
+        </label>
+        <label className="lp-campo">
+          <span>WhatsApp</span>
+          <input value={whatsapp} onChange={(e) => setWhatsapp(mascaraWhatsapp(e.target.value))} type="tel" inputMode="tel" autoComplete="tel-national" placeholder="(85) 99999-9999" />
+        </label>
+        {conteudo.pedir_email && (
+          <label className="lp-campo">
+            <span>E-mail</span>
+            <input value={email} onChange={(e) => setEmail(e.target.value)} type="email" inputMode="email" autoComplete="email" maxLength={200} placeholder="voce@email.com" />
+          </label>
+        )}
+        {perguntas.map((p) => (
+          <label className="lp-campo" key={p.id} htmlFor={`${base}-${p.id}`}>
+            <span>{p.pergunta}</span>
+            <span className="lp-select">
+              <select id={`${base}-${p.id}`} value={respostas[p.id] ?? ""} data-vazio={!respostas[p.id]} onChange={(e) => setRespostas((r) => ({ ...r, [p.id]: e.target.value }))}>
+                <option value="" disabled>
+                  Selecione
+                </option>
+                {p.opcoes.map((o) => (
+                  <option key={o} value={o}>
+                    {o}
+                  </option>
+                ))}
+              </select>
+              <ChevronDown size={18} aria-hidden="true" />
+            </span>
+          </label>
+        ))}
+        <input className="lp-armadilha" tabIndex={-1} autoComplete="off" aria-hidden="true" value={armadilha} onChange={(e) => setArmadilha(e.target.value)} name="site" />
+      </div>
+      {erro && (
+        <p className="lp-form-erro" role="alert">
+          {erro}
+        </p>
       )}
-
-      {pergunta ? (
-        <div role="radiogroup" aria-labelledby={`${base}-p`}>
-          <p className="lp-form-pergunta" id={`${base}-p`}>
-            {pergunta.pergunta}
-          </p>
-          <div className="lp-form-opcoes">
-            {pergunta.opcoes.map((opcao) => (
-              <button
-                key={opcao}
-                type="button"
-                role="radio"
-                aria-checked={respostas[pergunta.id] === opcao}
-                className="lp-opcao"
-                onClick={() => {
-                  setRespostas((r) => ({ ...r, [pergunta.id]: opcao }));
-                  setEtapa(atual + 1);
-                }}
-              >
-                {opcao}
-                <ChevronRight size={18} aria-hidden="true" />
-              </button>
-            ))}
-          </div>
-        </div>
-      ) : (
-        <>
-          <div className="lp-campos">
-            <label className="lp-campo">
-              <span>Seu nome</span>
-              <input value={nome} onChange={(e) => setNome(e.target.value)} autoComplete="name" maxLength={120} placeholder="Como podemos chamar você?" />
-            </label>
-            <label className="lp-campo">
-              <span>WhatsApp</span>
-              <input value={whatsapp} onChange={(e) => setWhatsapp(mascaraWhatsapp(e.target.value))} type="tel" inputMode="tel" autoComplete="tel-national" placeholder="(85) 99999-9999" />
-            </label>
-            {conteudo.pedir_email && (
-              <label className="lp-campo">
-                <span>E-mail</span>
-                <input value={email} onChange={(e) => setEmail(e.target.value)} type="email" inputMode="email" autoComplete="email" maxLength={200} placeholder="voce@email.com" />
-              </label>
-            )}
-            <input className="lp-armadilha" tabIndex={-1} autoComplete="off" aria-hidden="true" value={armadilha} onChange={(e) => setArmadilha(e.target.value)} name="site" />
-          </div>
-          {erro && (
-            <p className="lp-form-erro" role="alert">
-              {erro}
-            </p>
+      <button type="submit" className="lp-btn lp-btn-cheio lp-btn-form" disabled={enviando}>
+        {enviando && <Loader2 size={18} className="animate-spin" aria-hidden="true" />}
+        {enviando ? "Enviando…" : conteudo.form_botao}
+      </button>
+      {(conteudo.form_nota || conteudo.politica_url) && (
+        <p className="lp-form-nota">
+          {conteudo.form_nota}{" "}
+          {conteudo.politica_url && (
+            <>
+              Ao enviar, você aceita a{" "}
+              <a href={conteudo.politica_url} target="_blank" rel="noopener noreferrer">
+                política de privacidade
+              </a>
+              .
+            </>
           )}
-          <button type="submit" className="lp-btn lp-btn-cheio" disabled={enviando}>
-            {enviando && <Loader2 size={18} className="animate-spin" aria-hidden="true" />}
-            {enviando ? "Enviando…" : conteudo.form_botao}
-          </button>
-          {(conteudo.form_nota || conteudo.politica_url) && (
-            <p className="lp-form-nota">
-              {conteudo.form_nota}{" "}
-              {conteudo.politica_url && (
-                <>
-                  Ao enviar, você aceita a{" "}
-                  <a href={conteudo.politica_url} target="_blank" rel="noopener noreferrer">
-                    política de privacidade
-                  </a>
-                  .
-                </>
-              )}
-            </p>
-          )}
-        </>
-      )}
-      {atual > 0 && (
-        <button type="button" className="lp-form-voltar" onClick={() => setEtapa(atual - 1)}>
-          Voltar
-        </button>
+        </p>
       )}
     </form>
   );

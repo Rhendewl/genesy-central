@@ -10,6 +10,8 @@ export interface LpDestaque {
 }
 
 export interface LpBeneficio {
+  /** Chave de LP_ICONES (desenho ao lado do diferencial). */
+  icone: string;
   titulo: string;
   texto: string;
 }
@@ -25,22 +27,39 @@ export interface LpPergunta {
   opcoes: string[];
 }
 
-/** Tudo que aparece na página. Seção com conteúdo vazio não é mostrada. */
+/**
+ * Tudo que aparece na página, na ordem dos blocos: primeira tela, o
+ * empreendimento, diferenciais, áreas comuns, formulário, localização e
+ * rodapé. Bloco com conteúdo vazio não é mostrado.
+ */
 export interface LpConteudo {
+  // Aparência
+  /** Cor de destaque (selos, ícones, detalhes). */
   cor: string;
+  /** Cor dos botões de ação. Vazio = cor de destaque. */
+  cor_botao: string;
+  /** Cor do botão do formulário. Vazio = cor dos botões de ação. */
+  cor_form: string;
   logo_url: string | null;
+  cliente_nome: string;
+  // 1. Primeira tela
   fundo_url: string | null;
   selo: string;
   titulo: string;
   subtitulo: string;
   destaques: LpDestaque[];
+  // 2. O empreendimento
+  empreendimento_titulo: string;
+  empreendimento_texto: string;
+  empreendimento_imagens: LpImagem[];
+  // 3. Diferenciais
   beneficios_titulo: string;
   beneficios: LpBeneficio[];
+  // 4. Áreas comuns
   galeria_titulo: string;
+  galeria_texto: string;
   galeria: LpImagem[];
-  local_titulo: string;
-  local_texto: string;
-  local_pontos: string[];
+  // 5. Formulário (aparece na primeira tela e de novo neste bloco)
   form_titulo: string;
   form_botao: string;
   form_nota: string;
@@ -52,8 +71,16 @@ export interface LpConteudo {
   obrigado_texto: string;
   whatsapp_numero: string;
   whatsapp_mensagem: string;
+  // 6. Localização
+  local_titulo: string;
+  local_texto: string;
+  local_pontos: string[];
+  local_imagem_url: string | null;
+  local_mapa_url: string;
+  // 7. Rodapé
   rodape: string;
   politica_url: string;
+  // Compartilhamento
   seo_titulo: string;
   seo_descricao: string;
 }
@@ -128,7 +155,34 @@ export interface LpLead {
   created_at: string;
 }
 
-export const LP_LIMITES = { destaques: 4, beneficios: 6, galeria: 12, perguntas: 3, opcoes: 6, pontos: 6 } as const;
+export const LP_LIMITES = { destaques: 4, beneficios: 6, empreendimento: 8, galeria: 12, perguntas: 3, opcoes: 8, pontos: 6 } as const;
+
+/** Ícones dos diferenciais (chave gravada no conteúdo → rótulo no painel). */
+export const LP_ICONES: Record<string, string> = {
+  praia: "Praia",
+  vista: "Vista",
+  lazer: "Lazer",
+  piscina: "Piscina",
+  academia: "Academia",
+  gourmet: "Gourmet",
+  natureza: "Área verde",
+  seguranca: "Segurança",
+  local: "Localização",
+  vaga: "Garagem",
+  pet: "Pet place",
+  kids: "Espaço kids",
+  planta: "Planta",
+  suite: "Suíte",
+  acabamento: "Acabamento",
+  investimento: "Valorização",
+  financiamento: "Financiamento",
+  prazo: "Prazo",
+  comercio: "Comércio",
+  escola: "Escolas",
+  selo: "Garantia",
+  estrela: "Destaque",
+};
+export const LP_ICONE_PADRAO = "estrela";
 
 // ── Modelos prontos ──────────────────────────────────────────────────────────
 // Os textos abaixo são exemplos do formato que converte melhor: um título com o
@@ -146,19 +200,23 @@ export interface LpModeloInfo {
 
 const BASE: LpConteudo = {
   cor: "#0e7c66",
+  cor_botao: "",
+  cor_form: "",
   logo_url: null,
+  cliente_nome: "",
   fundo_url: null,
   selo: "",
   titulo: "",
   subtitulo: "",
   destaques: [],
+  empreendimento_titulo: "",
+  empreendimento_texto: "",
+  empreendimento_imagens: [],
   beneficios_titulo: "",
   beneficios: [],
   galeria_titulo: "",
+  galeria_texto: "",
   galeria: [],
-  local_titulo: "",
-  local_texto: "",
-  local_pontos: [],
   form_titulo: "",
   form_botao: "",
   form_nota: "",
@@ -170,7 +228,12 @@ const BASE: LpConteudo = {
   obrigado_texto: "Um corretor vai chamar você no WhatsApp em instantes.",
   whatsapp_numero: "",
   whatsapp_mensagem: "",
-  rodape: "",
+  local_titulo: "",
+  local_texto: "",
+  local_pontos: [],
+  local_imagem_url: null,
+  local_mapa_url: "",
+  rodape: "Imagens meramente ilustrativas.",
   politica_url: "",
   seo_titulo: "",
   seo_descricao: "",
@@ -181,10 +244,11 @@ export const LP_MODELOS: LpModeloInfo[] = [
     id: "lancamento",
     nome: "Lançamento",
     indicado: "Empreendimento na planta ou em obras, com tráfego pago para público frio",
-    resumo: "Foto em tela cheia, formulário já na primeira tela, números do imóvel, carrossel e localização.",
+    resumo: "Foto em tela cheia, tipografia leve e fundo escuro nas fotos. O visual de construtora.",
     conteudo: {
       ...BASE,
-      cor: "#0e7c66",
+      cor: "#b08d57",
+      cor_botao: "#b08d57",
       selo: "Lançamento",
       titulo: "2 e 3 quartos a 5 minutos da praia",
       subtitulo: "Entrada parcelada em até 36 vezes. Receba a tabela e as plantas no seu WhatsApp.",
@@ -194,23 +258,26 @@ export const LP_MODELOS: LpModeloInfo[] = [
         { valor: "36x", rotulo: "Entrada parcelada" },
         { valor: "2028", rotulo: "Entrega" },
       ],
-      beneficios_titulo: "O que você leva",
+      empreendimento_titulo: "Um endereço para viver perto do mar",
+      empreendimento_texto: "Torre única, fachada contemporânea e plantas pensadas para aproveitar a luz natural e a ventilação o dia inteiro.",
+      beneficios_titulo: "Por que morar aqui",
       beneficios: [
-        { titulo: "Lazer entregue equipado", texto: "Piscina, academia e espaço gourmet prontos para usar." },
-        { titulo: "Varanda em todas as plantas", texto: "Com ponto para churrasqueira." },
-        { titulo: "Vaga coberta", texto: "Uma por unidade, com opção de segunda vaga." },
-        { titulo: "Construtora com obras entregues", texto: "Conheça os empreendimentos já concluídos." },
+        { icone: "praia", titulo: "A 5 minutos da praia", texto: "Vá a pé, sem tirar o carro da garagem." },
+        { icone: "vista", titulo: "Vista definitiva", texto: "Nenhum terreno à frente para tirar o seu horizonte." },
+        { icone: "lazer", titulo: "Lazer completo", texto: "Piscina, academia e espaço gourmet entregues equipados." },
+        { icone: "financiamento", titulo: "Entrada facilitada", texto: "Parcelada durante a obra, direto com a construtora." },
       ],
-      galeria_titulo: "Veja por dentro",
+      galeria_titulo: "Áreas comuns",
+      galeria_texto: "Tudo entregue equipado e decorado.",
       local_titulo: "Perto do que importa",
       local_texto: "",
       local_pontos: ["5 min da praia", "8 min do shopping", "Escolas e mercados a pé"],
       form_titulo: "Receba a tabela de preços",
-      form_botao: "Quero a tabela no WhatsApp",
+      form_botao: "Quero receber a tabela",
       form_nota: "Um corretor responde em minutos.",
       perguntas: [{ id: "objetivo", pergunta: "Você busca para morar ou investir?", opcoes: ["Morar", "Investir"] }],
-      final_titulo: "Peça a tabela antes da próxima virada de preço",
-      final_texto: "Leva menos de um minuto.",
+      final_titulo: "Receba a tabela e as plantas agora",
+      final_texto: "Preencha e um corretor envia tudo no seu WhatsApp.",
       obrigado_titulo: "Tabela a caminho",
       obrigado_texto: "Um corretor vai enviar a tabela e as plantas no seu WhatsApp em instantes.",
     },
@@ -219,10 +286,11 @@ export const LP_MODELOS: LpModeloInfo[] = [
     id: "alto_padrao",
     nome: "Alto padrão",
     indicado: "Imóvel pronto ou de luxo, quando o que vende é a imagem e o atendimento reservado",
-    resumo: "Visual editorial claro, fotos grandes, ficha do imóvel e pedido de visita com hora marcada.",
+    resumo: "Editorial claro, com serifa clássica, muito respiro e fotos em destaque.",
     conteudo: {
       ...BASE,
       cor: "#8a6a3b",
+      cor_botao: "#1c1b19",
       selo: "Unidade única",
       titulo: "Cobertura duplex com vista definitiva para o mar",
       subtitulo: "4 suítes, 320 m² e piscina privativa. Visitas com hora marcada.",
@@ -231,13 +299,17 @@ export const LP_MODELOS: LpModeloInfo[] = [
         { valor: "4", rotulo: "Suítes" },
         { valor: "4", rotulo: "Vagas" },
       ],
-      beneficios_titulo: "",
+      empreendimento_titulo: "Um projeto para poucos",
+      empreendimento_texto: "Assinado por um escritório premiado, com uma unidade por andar e acabamentos escolhidos peça a peça.",
+      beneficios_titulo: "O que torna esta cobertura única",
       beneficios: [
-        { titulo: "Vista que não muda", texto: "Frente para o mar, sem terreno vago à frente." },
-        { titulo: "Piscina privativa", texto: "No terraço, com deck e espaço gourmet." },
-        { titulo: "Pronta para morar", texto: "Entregue com marcenaria e automação." },
+        { icone: "vista", titulo: "Vista que não muda", texto: "Frente para o mar, sem terreno vago à frente." },
+        { icone: "piscina", titulo: "Piscina privativa", texto: "No terraço, com deck e espaço gourmet." },
+        { icone: "acabamento", titulo: "Pronta para morar", texto: "Entregue com marcenaria e automação." },
+        { icone: "seguranca", titulo: "Privacidade total", texto: "Elevador privativo e portaria 24 horas." },
       ],
-      galeria_titulo: "A cobertura",
+      galeria_titulo: "Áreas comuns",
+      galeria_texto: "",
       local_titulo: "O endereço",
       local_texto: "Na quadra da praia, ao lado dos melhores restaurantes da cidade.",
       local_pontos: [],
@@ -245,8 +317,8 @@ export const LP_MODELOS: LpModeloInfo[] = [
       form_botao: "Agendar visita",
       form_nota: "Atendimento reservado, com hora marcada.",
       perguntas: [{ id: "prazo", pergunta: "Quando você pretende comprar?", opcoes: ["Nos próximos 3 meses", "Ainda este ano", "Estou pesquisando"] }],
-      final_titulo: "",
-      final_texto: "",
+      final_titulo: "Conheça pessoalmente",
+      final_texto: "Um consultor apresenta a cobertura no horário que você escolher.",
       obrigado_titulo: "Visita solicitada",
       obrigado_texto: "Nosso consultor vai confirmar o melhor horário com você pelo WhatsApp.",
     },
@@ -255,38 +327,44 @@ export const LP_MODELOS: LpModeloInfo[] = [
     id: "oferta",
     nome: "Oferta direta",
     indicado: "Condição comercial forte: Minha Casa Minha Vida, feirão, tabela especial ou lista VIP",
-    resumo: "Uma tela só no celular: a condição em destaque e perguntas rápidas que qualificam antes do contato.",
+    resumo: "A cor da marca em bloco, título forte e a condição em destaque.",
     conteudo: {
       ...BASE,
       cor: "#e4572e",
+      cor_botao: "#111111",
+      cor_form: "#e4572e",
       selo: "Minha Casa Minha Vida",
       titulo: "Seu apartamento com parcelas a partir de R$ 599",
-      subtitulo: "Use o FGTS na entrada. Responda 2 perguntas e veja se você se encaixa.",
+      subtitulo: "Use o FGTS na entrada. Preencha e veja se você se encaixa.",
       destaques: [
         { valor: "R$ 599", rotulo: "Parcelas a partir de" },
         { valor: "FGTS", rotulo: "Aceito na entrada" },
         { valor: "2 quartos", rotulo: "Com varanda" },
       ],
-      beneficios_titulo: "",
+      empreendimento_titulo: "Condomínio fechado, pronto para a sua família",
+      empreendimento_texto: "Apartamentos de 2 quartos com varanda, em condomínio com portaria e lazer.",
+      beneficios_titulo: "Por que vale a pena",
       beneficios: [
-        { titulo: "Sem burocracia", texto: "Cuidamos da aprovação do financiamento com você." },
-        { titulo: "Subsídio do governo", texto: "Desconto conforme a sua renda." },
-        { titulo: "Condomínio com lazer", texto: "Piscina, playground e portaria 24 horas." },
+        { icone: "financiamento", titulo: "Parcelas que cabem no bolso", texto: "A partir de R$ 599, menos que um aluguel." },
+        { icone: "investimento", titulo: "Subsídio do governo", texto: "Desconto conforme a renda da família." },
+        { icone: "lazer", titulo: "Lazer no condomínio", texto: "Piscina, playground e churrasqueira." },
+        { icone: "seguranca", titulo: "Portaria 24 horas", texto: "Mais segurança para quem você ama." },
       ],
       galeria_titulo: "Conheça o condomínio",
-      local_titulo: "",
+      galeria_texto: "",
+      local_titulo: "Onde fica",
       local_texto: "",
       local_pontos: [],
       form_titulo: "Veja se você se encaixa",
       form_botao: "Ver minha condição",
       form_nota: "Simulação gratuita, sem compromisso.",
       perguntas: [
-        { id: "renda", pergunta: "Qual é a renda mensal da sua família?", opcoes: ["Até R$ 2.850", "R$ 2.850 a R$ 4.700", "R$ 4.700 a R$ 8.600", "Acima de R$ 8.600"] },
-        { id: "entrada", pergunta: "Você tem FGTS ou valor para a entrada?", opcoes: ["Sim", "Não", "Não sei"] },
+        { id: "renda", pergunta: "Renda mensal da família", opcoes: ["Até R$ 2.850", "R$ 2.850 a R$ 4.700", "R$ 4.700 a R$ 8.600", "Acima de R$ 8.600"] },
+        { id: "entrada", pergunta: "Tem FGTS ou valor para a entrada?", opcoes: ["Sim", "Não", "Não sei"] },
       ],
-      final_titulo: "",
-      final_texto: "",
-      obrigado_titulo: "Recebemos suas respostas",
+      final_titulo: "Faça sua simulação gratuita",
+      final_texto: "Um especialista calcula a parcela e o subsídio para a sua renda.",
+      obrigado_titulo: "Recebemos seus dados",
       obrigado_texto: "Um especialista vai enviar sua simulação pelo WhatsApp em instantes.",
     },
   },
@@ -352,9 +430,20 @@ export function normalizarConteudo(raw: unknown, modelo: LpModelo, modoEdicao = 
   const c = obj(raw);
   const padrao = modeloInfo(modelo).conteudo;
   const manter = (preenchido: boolean) => preenchido || modoEdicao;
+  const corOpcional = (v: unknown) => (typeof v === "string" && /^#[0-9a-f]{6}$/i.test(v.trim()) ? v.trim().toLowerCase() : "");
+  const imagens = (v: unknown, max: number) =>
+    lista(v, max, (i) => {
+      const d = obj(i);
+      const url = urlSegura(d.url);
+      return url ? { url, legenda: texto(d.legenda, 80) } : null;
+    });
   return {
     cor: corSegura(c.cor, padrao.cor),
+    // Vazio (ou página criada antes das três cores): o botão usa a cor de destaque.
+    cor_botao: "cor_botao" in c ? corOpcional(c.cor_botao) : "",
+    cor_form: "cor_form" in c ? corOpcional(c.cor_form) : "",
     logo_url: urlSegura(c.logo_url),
+    cliente_nome: texto(c.cliente_nome, 80),
     fundo_url: urlSegura(c.fundo_url),
     selo: texto(c.selo, 40),
     titulo: texto(c.titulo, 120),
@@ -364,24 +453,19 @@ export function normalizarConteudo(raw: unknown, modelo: LpModelo, modoEdicao = 
       const item = { valor: texto(d.valor, 24), rotulo: texto(d.rotulo, 40) };
       return manter(Boolean(item.valor)) ? item : null;
     }),
+    empreendimento_titulo: texto(c.empreendimento_titulo, 100),
+    empreendimento_texto: textoLongo(c.empreendimento_texto, 400),
+    empreendimento_imagens: imagens(c.empreendimento_imagens, LP_LIMITES.empreendimento),
     beneficios_titulo: texto(c.beneficios_titulo, 80),
     beneficios: lista(c.beneficios, LP_LIMITES.beneficios, (i) => {
       const d = obj(i);
-      const item = { titulo: texto(d.titulo, 60), texto: texto(d.texto, 140) };
+      const icone = typeof d.icone === "string" && d.icone in LP_ICONES ? d.icone : LP_ICONE_PADRAO;
+      const item = { icone, titulo: texto(d.titulo, 60), texto: texto(d.texto, 140) };
       return manter(Boolean(item.titulo)) ? item : null;
     }),
     galeria_titulo: texto(c.galeria_titulo, 80),
-    galeria: lista(c.galeria, LP_LIMITES.galeria, (i) => {
-      const d = obj(i);
-      const url = urlSegura(d.url);
-      return url ? { url, legenda: texto(d.legenda, 80) } : null;
-    }),
-    local_titulo: texto(c.local_titulo, 80),
-    local_texto: textoLongo(c.local_texto, 320),
-    local_pontos: lista(c.local_pontos, LP_LIMITES.pontos, (i) => {
-      const s = texto(i, 60);
-      return manter(Boolean(s)) && typeof i === "string" ? s : null;
-    }),
+    galeria_texto: texto(c.galeria_texto, 200),
+    galeria: imagens(c.galeria, LP_LIMITES.galeria),
     form_titulo: texto(c.form_titulo, 80),
     form_botao: texto(c.form_botao, 40) || "Quero saber mais",
     form_nota: texto(c.form_nota, 120),
@@ -403,11 +487,25 @@ export function normalizarConteudo(raw: unknown, modelo: LpModelo, modoEdicao = 
     obrigado_texto: texto(c.obrigado_texto, 240),
     whatsapp_numero: texto(c.whatsapp_numero, 20).replace(/\D/g, "").slice(0, 13),
     whatsapp_mensagem: texto(c.whatsapp_mensagem, 240),
+    local_titulo: texto(c.local_titulo, 80),
+    local_texto: textoLongo(c.local_texto, 320),
+    local_pontos: lista(c.local_pontos, LP_LIMITES.pontos, (i) => {
+      const s = texto(i, 60);
+      return manter(Boolean(s)) && typeof i === "string" ? s : null;
+    }),
+    local_imagem_url: urlSegura(c.local_imagem_url),
+    local_mapa_url: urlSegura(c.local_mapa_url) ?? "",
     rodape: textoLongo(c.rodape, 600),
     politica_url: urlSegura(c.politica_url) ?? "",
     seo_titulo: texto(c.seo_titulo, 70),
     seo_descricao: texto(c.seo_descricao, 160),
   };
+}
+
+/** As três cores já resolvidas (botão herda o destaque; formulário herda o botão). */
+export function coresDaPagina(c: Pick<LpConteudo, "cor" | "cor_botao" | "cor_form">) {
+  const botao = c.cor_botao || c.cor;
+  return { destaque: c.cor, botao, form: c.cor_form || botao };
 }
 
 // ── Telefone e cores ─────────────────────────────────────────────────────────

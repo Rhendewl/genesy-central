@@ -3,7 +3,7 @@ import { encryptToken } from "@/lib/crypto";
 import { validateWebhookUrl } from "@/lib/forms/webhook-delivery";
 import { verifyPixelAccess } from "@/lib/site-meta-pixel";
 import { LP_SLUGS_RESERVADOS } from "@/lib/lp/host";
-import { LEAD_COLUNAS, PAGINA_COLUNAS, erro, linhaParaLead, linhaParaPagina, novoSegredo, paginaDoDono, paginaParaPainel, requireLpAdmin } from "@/lib/lp/server";
+import { LEAD_COLUNAS, PAGINA_COLUNAS, erro, limparCachePublico, linhaParaLead, linhaParaPagina, novoSegredo, paginaDoDono, paginaParaPainel, requireLpAdmin } from "@/lib/lp/server";
 import { ehModelo, normalizarConteudo, slugTexto } from "@/lib/lp/types";
 
 export const dynamic = "force-dynamic";
@@ -122,7 +122,9 @@ export async function PATCH(req: NextRequest, { params }: Params) {
   if (!Object.keys(campos).length) return NextResponse.json({ pagina: paginaParaPainel(pagina) });
   const { data, error } = await db.from("lp_paginas").update(campos).eq("id", pagina.id).select(PAGINA_COLUNAS).single();
   if (error) return erro(error.message);
-  return NextResponse.json({ pagina: paginaParaPainel(linhaParaPagina(data)) });
+  const salva = linhaParaPagina(data);
+  limparCachePublico(pagina.slug, salva.slug);
+  return NextResponse.json({ pagina: paginaParaPainel(salva) });
 }
 
 /** Exclui a página com os leads e as visitas dela. */
@@ -130,7 +132,9 @@ export async function DELETE(_req: NextRequest, { params }: Params) {
   const auth = await requireLpAdmin();
   if ("response" in auth) return auth.response;
   const { db, ownerId } = auth;
+  const pagina = await paginaDoDono(db, ownerId, params.id);
   const { error } = await db.from("lp_paginas").delete().eq("id", params.id).eq("owner_id", ownerId);
   if (error) return erro(error.message);
+  limparCachePublico(pagina?.slug);
   return NextResponse.json({ ok: true });
 }
