@@ -21,6 +21,18 @@ export interface WaConfig {
   envia_domingo: boolean;
   max_por_minuto: number;
   limite_contato_dia: number;
+  /** Conexão com a API oficial da Meta. O token nunca sai do servidor. */
+  waba_id: string | null;
+  phone_number_id: string | null;
+  tem_token: boolean;
+  nome_verificado: string | null;
+  qualidade: string | null;
+  conectado_em: string | null;
+  conexao_erro: string | null;
+  /** Preço por mensagem entregue (R$), informado pela conta a partir da tabela da Meta. */
+  preco_marketing: number | null;
+  preco_utilidade: number | null;
+  preco_servico: number | null;
 }
 
 export const WA_CONFIG_PADRAO: WaConfig = {
@@ -33,6 +45,16 @@ export const WA_CONFIG_PADRAO: WaConfig = {
   envia_domingo: true,
   max_por_minuto: 20,
   limite_contato_dia: 3,
+  waba_id: null,
+  phone_number_id: null,
+  tem_token: false,
+  nome_verificado: null,
+  qualidade: null,
+  conectado_em: null,
+  conexao_erro: null,
+  preco_marketing: null,
+  preco_utilidade: null,
+  preco_servico: null,
 };
 
 export interface WaMidia {

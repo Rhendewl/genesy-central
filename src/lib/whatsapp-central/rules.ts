@@ -264,7 +264,7 @@ export const AUTOMACOES_PRONTAS: { chave: string; nome: string; descricao: strin
     gatilho_config: { origens: [], pipeline_ids: [], perfis: [] },
     passos: [
       { corpo: "Oi, {nome}! Você pediu o nosso material, então tá aqui pra você já abrir. Salva este número pra não perder.", atraso_minutos: 0, respeitar_horario: false },
-      { corpo: "{nome}, me conta uma coisa: há quanto tempo você atua no mercado imobiliário e como o Instagram entra hoje na sua captação de clientes?", atraso_minutos: 3, respeitar_horario: false },
+      { corpo: "Me conta uma coisa, {nome}: há quanto tempo você atua no mercado imobiliário e como o Instagram entra hoje na sua captação de clientes?", atraso_minutos: 3, respeitar_horario: false },
       { corpo: "Oi, {nome}! Passando só pra saber se você conseguiu abrir o material. Se ficou alguma dúvida, é só me chamar por aqui.", atraso_minutos: 60 * 24, respeitar_horario: true },
     ],
   },
@@ -285,7 +285,7 @@ export const AUTOMACOES_PRONTAS: { chave: string; nome: string; descricao: strin
     gatilho_tipo: "entrou_etapa",
     gatilho_config: { stage_ids: [] },
     passos: [
-      { corpo: "{nome}, sua visita está agendada. Qualquer imprevisto, me avise por aqui.", atraso_minutos: 0, respeitar_horario: true },
+      { corpo: "Oi, {nome}! Sua visita está agendada. Qualquer imprevisto, me avise por aqui.", atraso_minutos: 0, respeitar_horario: true },
       { corpo: "Oi, {nome}! Passando para lembrar do nosso horário. Está confirmado?", atraso_minutos: 60 * 24, respeitar_horario: true },
     ],
   },
@@ -296,7 +296,7 @@ export const AUTOMACOES_PRONTAS: { chave: string; nome: string; descricao: strin
     gatilho_tipo: "entrou_etapa",
     gatilho_config: { stage_ids: [] },
     passos: [
-      { corpo: "{nome}, para seguirmos preciso destes documentos: [LISTA DE DOCUMENTOS]. Pode me enviar por aqui.", atraso_minutos: 0, respeitar_horario: true },
+      { corpo: "Oi, {nome}! Para seguirmos preciso destes documentos: [LISTA DE DOCUMENTOS]. Pode me enviar por aqui.", atraso_minutos: 0, respeitar_horario: true },
       { corpo: "Oi, {nome}! Conseguiu separar os documentos? Se precisar de ajuda com algum, me fala.", atraso_minutos: 60 * 24 * 2, respeitar_horario: true },
     ],
   },

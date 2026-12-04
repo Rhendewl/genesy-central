@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
-import { enfileirarDisparo } from "@/lib/whatsapp-central/engine";
+import { enfileirarDisparo, submeterModelo } from "@/lib/whatsapp-central/engine";
+import { problemasDoModelo } from "@/lib/whatsapp-central/meta";
 import { MAX_CORPO, filtrosVazios, normalizarFiltros, normalizarMidia } from "@/lib/whatsapp-central/rules";
-import { DISPARO_COLUNAS, MODELO_COLUNAS, erro, funilDe, montarPublico, requireWaAdmin, type LinhaFunil } from "@/lib/whatsapp-central/server";
+import { DISPARO_COLUNAS, MODELO_COLUNAS, carregarConfig, erro, funilDe, montarPublico, requireWaAdmin, type LinhaFunil } from "@/lib/whatsapp-central/server";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -62,6 +63,9 @@ export async function POST(req: NextRequest) {
     // Texto livre para quem está fora da janela de 24h precisa da aprovação da
     // Meta: o texto vira um modelo em análise, ligado às mensagens do disparo.
     if (!modeloId && publico.resumo.fora_da_janela > 0) {
+      const ativo = (await carregarConfig(db, ownerId)).modo === "ativo";
+      const problemas = ativo ? problemasDoModelo(corpo, Boolean(midia.midia_url)) : [];
+      if (problemas.length) return erro(`${problemas[0]}. Este texto precisa virar um modelo porque ${publico.resumo.fora_da_janela} leads estão fora da janela de 24h.`, 400);
       const { data: novo, error: erroModelo } = await db
         .from("wa_modelos")
         .insert({ owner_id: ownerId, nome: `Disparo: ${nome}`.slice(0, 120), categoria: "marketing", corpo, ...midia, status: "em_analise", origem: "disparo" })
@@ -69,6 +73,11 @@ export async function POST(req: NextRequest) {
         .single();
       if (erroModelo) return erro(erroModelo.message);
       modeloId = String(novo.id);
+      const envio = await submeterModelo(db, ownerId, modeloId);
+      if (envio.erro) {
+        await db.from("wa_modelos").delete().eq("id", modeloId);
+        return erro(`A Meta não aceitou o texto: ${envio.erro}`, 400);
+      }
     }
 
     const { data: disparo, error } = await db

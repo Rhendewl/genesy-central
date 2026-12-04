@@ -6,7 +6,8 @@ import { toast } from "sonner";
 import { Botao } from "@/components/lp/admin/ui";
 import { Field, inputClass } from "@/components/membros/admin/shared";
 import type { WaConfig, WaContato, WaModo } from "@/lib/whatsapp-central/types";
-import { dataHora, numero, telefone, waApi } from "./api";
+import { ConfirmActionModal } from "@/components/ui/ConfirmActionModal";
+import { dataHora, numero, telefone, waApi, type Ambiente } from "./api";
 import { Cartao, Etiqueta, VERDE } from "./pecas";
 
 export function ContatosRegras({ onModo }: { onModo: (modo: WaModo) => void }) {
@@ -16,11 +17,20 @@ export function ContatosRegras({ onModo }: { onModo: (modo: WaModo) => void }) {
   const [busca, setBusca] = useState("");
   const [erro, setErro] = useState<string | null>(null);
   const [ocupado, setOcupado] = useState(false);
+  const [ambiente, setAmbiente] = useState<Ambiente | null>(null);
+  const [wabaId, setWabaId] = useState("");
+  const [phoneId, setPhoneId] = useState("");
+  const [token, setToken] = useState("");
+  const [conectando, setConectando] = useState(false);
+  const [confirmar, setConfirmar] = useState<"ativar" | "simulacao" | null>(null);
 
   useEffect(() => {
-    waApi<{ config: WaConfig }>("/config")
+    waApi<{ config: WaConfig; ambiente: Ambiente }>("/conexao")
       .then((j) => {
         setConfig(j.config);
+        setAmbiente(j.ambiente);
+        setWabaId(j.config.waba_id ?? "");
+        setPhoneId(j.config.phone_number_id ?? "");
         onModo(j.config.modo);
       })
       .catch((e) => setErro(e instanceof Error ? e.message : "Erro ao carregar"));
@@ -53,6 +63,37 @@ export function ContatosRegras({ onModo }: { onModo: (modo: WaModo) => void }) {
     }
   }
 
+  async function conectar() {
+    setConectando(true);
+    try {
+      const j = await waApi<{ config: WaConfig; ambiente: Ambiente }>("/conexao", "POST", { waba_id: wabaId, phone_number_id: phoneId, token });
+      // Só os dados da conexão: as regras que estiverem sendo editadas na tela ficam como estão.
+      setConfig((c) => (c ? { ...c, waba_id: j.config.waba_id, phone_number_id: j.config.phone_number_id, tem_token: j.config.tem_token, numero: j.config.numero, nome_verificado: j.config.nome_verificado, qualidade: j.config.qualidade, conectado_em: j.config.conectado_em, provedor: j.config.provedor } : j.config));
+      setAmbiente(j.ambiente);
+      setToken("");
+      toast.success(`Conectado ao número ${j.config.numero ?? ""}`);
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Não foi possível conectar");
+    } finally {
+      setConectando(false);
+    }
+  }
+
+  async function mudarModo(acao: "ativar" | "simulacao") {
+    setConectando(true);
+    try {
+      const j = await waApi<{ config: WaConfig; limpeza: { canceladas: number; pausadas: number; modelos: number } }>("/conexao", "PATCH", { acao });
+      setConfig(j.config);
+      onModo(j.config.modo);
+      setConfirmar(null);
+      toast.success(acao === "ativar" ? "Envio real ligado. Reenvie os modelos para análise e reative as automações." : "De volta à simulação");
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Não foi possível mudar o modo");
+    } finally {
+      setConectando(false);
+    }
+  }
+
   async function alternar(c: WaContato) {
     try {
       await waApi(`/conversas/${c.id}`, "PATCH", { acao: c.opt_out_at ? "reativar" : "parar" });
@@ -82,29 +123,54 @@ export function ContatosRegras({ onModo }: { onModo: (modo: WaModo) => void }) {
               Enviar também aos domingos
             </label>
           </div>
+          <div className="border-t border-[var(--border)] pt-4">
+            <p className="text-xs font-semibold text-[var(--text-title)]">Preço por mensagem entregue (R$)</p>
+            <p className="mt-1 text-[11px] leading-4 text-[var(--muted-foreground)]">A Meta não informa o preço pela API. Copie os valores do Brasil da tabela de preços dela para a plataforma estimar o custo dos disparos e do mês.</p>
+            <div className="mt-3 grid gap-3 sm:grid-cols-3">
+              {([
+                ["preco_marketing", "Marketing"],
+                ["preco_utilidade", "Utilidade"],
+                ["preco_servico", "Atendimento"],
+              ] as const).map(([chave, rotulo]) => (
+                <Field key={chave} label={rotulo}>
+                  <input type="number" min={0} step={0.0001} value={config[chave] ?? ""} onChange={(e) => setConfig({ ...config, [chave]: e.target.value === "" ? null : Number(e.target.value) })} placeholder="0,0000" className={`${inputClass} w-full`} />
+                </Field>
+              ))}
+            </div>
+          </div>
           <div className="flex justify-end"><Botao variante="sucesso" tamanho="md" carregando={ocupado} onClick={() => void salvar()}>Salvar regras</Botao></div>
         </Cartao>
 
         <Cartao cor={config.modo === "simulacao" ? "#f59e0b" : VERDE} brilho={0.16} className="space-y-3 p-5">
           <div className="flex items-center justify-between">
-            <h2 className="text-sm font-semibold text-[var(--text-title)]">Número e API</h2>
-            <Etiqueta tom={config.modo === "simulacao" ? "ambar" : "verde"}>{config.modo === "simulacao" ? "Simulação" : "Conectado"}</Etiqueta>
+            <h2 className="text-sm font-semibold text-[var(--text-title)]">API oficial da Meta</h2>
+            <Etiqueta tom={config.modo === "ativo" ? "verde" : config.tem_token ? "azul" : "ambar"}>{config.modo === "ativo" ? "Envio real ligado" : config.tem_token ? "Conectada, em simulação" : "Não conectada"}</Etiqueta>
           </div>
-          <p className="text-xs leading-5 text-[var(--muted-foreground)]">
-            {config.modo === "simulacao"
-              ? "A API oficial do WhatsApp ainda não foi conectada. Até lá, tudo roda em simulação: as mensagens passam pela fila e pelas regras e ficam marcadas como simuladas, sem chegar a ninguém."
-              : `Número conectado: ${config.numero ?? "–"}`}
-          </p>
-          <div className="space-y-0 text-xs">
-            {[
-              ["Fora da janela de 24h", "Só modelo aprovado"],
-              ["Pedido de parar", "Bloqueia tudo na hora"],
-              ["Atendimento assumido", "Pausa as automações"],
-              ["Resposta do lead", "Encerra a sequência"],
-            ].map(([a, b]) => (
-              <div key={a} className="flex justify-between gap-3 border-t border-[var(--border)] py-2.5"><span className="text-[var(--muted-foreground)]">{a}</span><span className="text-right text-[var(--text-title)]">{b}</span></div>
+          {config.tem_token && (
+            <div className="text-xs">
+              <div className="flex justify-between gap-3 border-t border-[var(--border)] py-2"><span className="text-[var(--muted-foreground)]">Número</span><span className="text-[var(--text-title)]">{config.numero ?? "–"}</span></div>
+              <div className="flex justify-between gap-3 border-t border-[var(--border)] py-2"><span className="text-[var(--muted-foreground)]">Nome verificado</span><span className="truncate text-[var(--text-title)]">{config.nome_verificado || "–"}</span></div>
+              <div className="flex justify-between gap-3 border-t border-[var(--border)] py-2"><span className="text-[var(--muted-foreground)]">Qualidade</span><span className="text-[var(--text-title)]">{config.qualidade === "GREEN" ? "Alta" : config.qualidade === "YELLOW" ? "Média" : config.qualidade === "RED" ? "Baixa" : "Sem avaliação"}</span></div>
+            </div>
+          )}
+          <Field label="Identificação da conta do WhatsApp" hint="No app da Meta: WhatsApp › Configuração da API."><input value={wabaId} onChange={(e) => setWabaId(e.target.value)} inputMode="numeric" className={`${inputClass} w-full`} /></Field>
+          <Field label="Identificação do número de telefone"><input value={phoneId} onChange={(e) => setPhoneId(e.target.value)} inputMode="numeric" className={`${inputClass} w-full`} /></Field>
+          <Field label="Token de acesso" hint={config.tem_token ? "Já existe um token guardado (cifrado). Preencha só para trocar." : "Token permanente de um usuário do sistema. Fica cifrado no servidor e nunca volta para a tela."}>
+            <input type="password" value={token} onChange={(e) => setToken(e.target.value)} autoComplete="off" placeholder={config.tem_token ? "••••••••" : ""} className={`${inputClass} w-full`} />
+          </Field>
+          <Botao tamanho="md" className="w-full" carregando={conectando} disabled={!wabaId || !phoneId || (!token && !config.tem_token)} onClick={() => void conectar()}>{config.tem_token ? "Testar e salvar a conexão" : "Conectar"}</Botao>
+          {ambiente && (!ambiente.tem_segredo_do_app || !ambiente.tem_token_de_verificacao || !ambiente.tem_chave_de_cifra) && (
+            <p className="text-[11px] leading-4" style={{ color: "#fcd34d" }}>
+              Faltam variáveis no servidor:{!ambiente.tem_chave_de_cifra ? " TOKEN_ENCRYPTION_KEY" : ""}{!ambiente.tem_segredo_do_app ? " WHATSAPP_APP_SECRET" : ""}{!ambiente.tem_token_de_verificacao ? " WHATSAPP_VERIFY_TOKEN" : ""}.
+            </p>
+          )}
+          {ambiente && <p className="break-all text-[11px] leading-4 text-[var(--muted-foreground)]">Endereço do webhook na Meta: {ambiente.webhook_url}</p>}
+          {config.tem_token &&
+            (config.modo === "ativo" ? (
+              <Botao variante="perigo" tamanho="md" className="w-full" disabled={conectando} onClick={() => setConfirmar("simulacao")}>Voltar para a simulação</Botao>
+            ) : (
+              <Botao variante="sucesso" tamanho="md" className="w-full" disabled={conectando} onClick={() => setConfirmar("ativar")}>Ligar o envio real</Botao>
             ))}
-          </div>
         </Cartao>
       </div>
 
@@ -151,6 +217,19 @@ export function ContatosRegras({ onModo }: { onModo: (modo: WaModo) => void }) {
           </table>
         </div>
       </Cartao>
+      <ConfirmActionModal
+        open={confirmar !== null}
+        title={confirmar === "ativar" ? "Ligar o envio real?" : "Voltar para a simulação?"}
+        description={
+          confirmar === "ativar"
+            ? "A partir daqui as mensagens chegam de verdade aos leads e a Meta cobra por elas. A fila da simulação é cancelada, as automações ficam pausadas e os modelos voltam a rascunho, para você reenviar à Meta e reativar com calma."
+            : "As mensagens deixam de sair de verdade. O que está na fila é cancelado e as automações ficam pausadas."
+        }
+        confirmLabel={confirmar === "ativar" ? "Ligar o envio real" : "Voltar para a simulação"}
+        loading={conectando}
+        onCancel={() => setConfirmar(null)}
+        onConfirm={() => { if (confirmar) void mudarModo(confirmar); }}
+      />
     </div>
   );
 }

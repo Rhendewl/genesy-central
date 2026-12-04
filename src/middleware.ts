@@ -41,6 +41,9 @@ const PUBLIC_ROUTES = [
   "/api/agendar/",
   "/api/google-calendar/callback",
   "/api/marketing/instagram/webhook",
+  // Central do WhatsApp: webhook da API oficial da Meta — a rota valida a assinatura
+  // (X-Hub-Signature-256). Não inclui as rotas do painel (/api/whatsapp-central).
+  "/api/whatsapp-central/webhook",
   "/api/cron/",
   // Coleta pública do site institucional (sessões, eventos e leads) — CORS
   // controlado em src/lib/site-analytics.ts. Não inclui /api/site-analytics.

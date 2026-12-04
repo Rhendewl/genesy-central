@@ -13,16 +13,16 @@ import {
   MAX_TENTATIVAS, atrasoDeNovaTentativaMs, contemPalavra, decidirEnvio, dentroDoHorario, gatilhoAbreJanela, inicioDoDiaLocal,
   normalizarGatilhoConfig, normalizarPassos, pediuParaParar, renderizar,
 } from "./rules";
-import { CONTATO_COLUNAS, garantirContatos, linhaParaConfig, type ContatoLinha, type Destinatario, type WaDb } from "./server";
+import { MetaErro, apagarModelo, criarModelo, enviarMensagem, lerModelo, problemasDoModelo, type Conexao, type EntradaDoWebhook, type ModeloDoWebhook, type StatusDoWebhook, type VariaveisDaMensagem } from "./meta";
+import { CONTATO_COLUNAS, conexaoDaLinha, garantirContatos, linhaParaConfig, type ContatoLinha, type Destinatario, type WaDb } from "./server";
 import { PERFIL_ROTULO, WA_CONFIG_PADRAO, type WaConfig, type WaGatilhoTipo, type WaMidia, type WaModeloStatus, type WaPasso } from "./types";
 
 export interface EnvioProvedor {
   phone: string;
   corpo: string;
   midia: WaMidia;
-  /** true: fora da janela de 24h, sai como modelo aprovado. */
-  comoModelo: boolean;
-  modeloProvedorId: string | null;
+  /** Preenchido quando a mensagem sai como modelo aprovado (fora da janela de 24h). */
+  modelo: { nome: string | null; idioma: string; corpo: string; variaveis: VariaveisDaMensagem } | null;
 }
 
 export type ResultadoProvedor = { ok: true; id: string } | { ok: false; erro: string; permanente: boolean };
@@ -41,9 +41,28 @@ export const provedorSimulacao: Provedor = {
   },
 };
 
-/** Fase 2: devolver aqui o provedor da API oficial quando config.modo = "ativo". */
-export function provedorDaConta(config: WaConfig): Provedor | null {
-  return config.modo === "simulacao" ? provedorSimulacao : null;
+/** Envia de verdade, pela API oficial da Meta. */
+export function provedorMeta(conexao: Conexao): Provedor {
+  return {
+    nome: "meta",
+    simulado: false,
+    async enviar(envio) {
+      if (envio.modelo && !envio.modelo.nome) return { ok: false, erro: "O modelo ainda não foi enviado à Meta", permanente: true };
+      try {
+        const id = await enviarMensagem(conexao, { phone: envio.phone, corpo: envio.corpo, midia: envio.midia, modelo: envio.modelo ? { ...envio.modelo, nome: envio.modelo.nome! } : null });
+        return { ok: true, id };
+      } catch (e) {
+        if (e instanceof MetaErro) return { ok: false, erro: e.message, permanente: e.permanente };
+        return { ok: false, erro: e instanceof Error ? e.message : "Falha no envio", permanente: false };
+      }
+    },
+  };
+}
+
+/** Simulação até a conta ser ativada; depois, a API da Meta (null se a conexão sumiu). */
+export function provedorDaConta(config: WaConfig, conexao: Conexao | null = null): Provedor | null {
+  if (config.modo === "simulacao") return provedorSimulacao;
+  return conexao ? provedorMeta(conexao) : null;
 }
 
 const perfilLegivel = (perfil: string | null | undefined) => (perfil ? PERFIL_ROTULO[perfil] ?? "" : "");
@@ -74,6 +93,7 @@ export async function enfileirarDisparo(db: WaDb, ownerId: string, disparo: Disp
       disparo_id: disparo.id,
       modelo_id: disparo.modelo_id,
       corpo: renderizar(disparo.corpo, { nome: d.nome, perfil: perfilLegivel(d.perfil) }),
+      variaveis: { nome: d.nome, perfil: perfilLegivel(d.perfil) },
       midia_tipo: disparo.midia_tipo,
       midia_url: disparo.midia_url,
       midia_nome: disparo.midia_nome,
@@ -124,6 +144,7 @@ async function enfileirarPasso(db: WaDb, exec: Pick<ExecucaoLinha, "id" | "owner
       passo: indice,
       modelo_id: passo.modelo_id,
       corpo: renderizar(passo.corpo, { nome: dados.nome, perfil: perfilLegivel(dados.perfil) }),
+      variaveis: { nome: dados.nome, perfil: perfilLegivel(dados.perfil) },
       midia_tipo: passo.midia_tipo,
       midia_url: passo.midia_url,
       midia_nome: passo.midia_nome,
@@ -244,6 +265,8 @@ export interface Entrada {
   phone: string;
   texto: string;
   nome?: string | null;
+  /** Id da mensagem na Meta: a mesma mensagem nunca entra duas vezes. */
+  wamid?: string | null;
 }
 
 /**
@@ -255,6 +278,10 @@ export async function registrarEntrada(db: WaDb, ownerId: string, entrada: Entra
   const matchKey = phone ? phoneMatchKey(phone) : null;
   if (!phone || !matchKey) return { contatoId: null, parou: false };
   const texto = String(entrada.texto ?? "").slice(0, 4000);
+  if (entrada.wamid) {
+    const { data: repetida } = await db.from("wa_mensagens").select("id, contato_id").eq("provedor_msg_id", entrada.wamid).maybeSingle();
+    if (repetida) return { contatoId: String(repetida.contato_id), parou: false };
+  }
   const { error: upsertErro } = await db
     .from("wa_contatos")
     .upsert({ owner_id: ownerId, phone, match_key: matchKey, nome: String(entrada.nome ?? "").slice(0, 120) }, { onConflict: "owner_id,match_key", ignoreDuplicates: true });
@@ -264,9 +291,15 @@ export async function registrarEntrada(db: WaDb, ownerId: string, entrada: Entra
   if (!contato) return { contatoId: null, parou: false };
 
   const parou = pediuParaParar(texto);
-  await db.from("wa_mensagens").insert({
-    owner_id: ownerId, contato_id: contato.id, lead_id: contato.lead_id, direcao: "entrada", origem: "lead", corpo: texto, status: "recebida", agendada_para: agora.toISOString(), enviada_em: agora.toISOString(),
+  const { error: erroEntrada } = await db.from("wa_mensagens").insert({
+    owner_id: ownerId, contato_id: contato.id, lead_id: contato.lead_id, direcao: "entrada", origem: "lead", corpo: texto, status: "recebida", agendada_para: agora.toISOString(), enviada_em: agora.toISOString(), provedor_msg_id: entrada.wamid ?? null,
   });
+  if (erroEntrada) {
+    // 23505: outro processo gravou a mesma mensagem da Meta ao mesmo tempo.
+    if (erroEntrada.code === "23505") return { contatoId: contato.id, parou: false };
+    throw new Error(erroEntrada.message);
+  }
+  if (!contato.nome && entrada.nome) await db.from("wa_contatos").update({ nome: String(entrada.nome).slice(0, 120) }).eq("id", contato.id);
   await db
     .from("wa_contatos")
     .update({
@@ -337,6 +370,7 @@ interface MensagemFila extends WaMidia {
   passo: number | null;
   modelo_id: string | null;
   corpo: string;
+  variaveis: VariaveisDaMensagem | null;
   status: string;
   tentativas: number;
 }
@@ -368,10 +402,12 @@ export async function runFila(db: WaDb, opcoes: { agora?: Date; limite?: number;
   // para a fila; com a API oficial o resultado é incerto e reenviar duplicaria.
   const { data: presas } = await db.from("wa_mensagens").select("id, owner_id").eq("status", "processando").lt("processando_ate", agora.toISOString()).limit(200);
   const configs = new Map<string, WaConfig>();
+  const conexoes = new Map<string, Conexao | null>();
   const configDe = async (ownerId: string) => {
     if (!configs.has(ownerId)) {
       const { data } = await db.from("wa_config").select("*").eq("owner_id", ownerId).maybeSingle();
       configs.set(ownerId, data ? linhaParaConfig(data) : { ...WA_CONFIG_PADRAO });
+      conexoes.set(ownerId, conexaoDaLinha(data));
     }
     return configs.get(ownerId)!;
   };
@@ -382,7 +418,7 @@ export async function runFila(db: WaDb, opcoes: { agora?: Date; limite?: number;
 
   const { data: vencidas, error } = await db
     .from("wa_mensagens")
-    .select("id, owner_id, contato_id, origem, disparo_id, automacao_id, execucao_id, passo, modelo_id, corpo, midia_tipo, midia_url, midia_nome, status, tentativas")
+    .select("id, owner_id, contato_id, origem, disparo_id, automacao_id, execucao_id, passo, modelo_id, corpo, variaveis, midia_tipo, midia_url, midia_nome, status, tentativas")
     .in("status", ["fila", "aguardando_aprovacao"])
     .lte("agendada_para", agora.toISOString())
     .order("agendada_para", { ascending: true })
@@ -396,7 +432,7 @@ export async function runFila(db: WaDb, opcoes: { agora?: Date; limite?: number;
 
   for (const [ownerId, mensagens] of Array.from(porDono.entries())) {
     const config = await configDe(ownerId);
-    const provedor = opcoes.provedor ?? provedorDaConta(config);
+    const provedor = opcoes.provedor ?? provedorDaConta(config, conexoes.get(ownerId) ?? null);
     let saldo = config.max_por_minuto;
 
     const contatoIds = Array.from(new Set(mensagens.map((m) => m.contato_id)));
@@ -406,10 +442,10 @@ export async function runFila(db: WaDb, opcoes: { agora?: Date; limite?: number;
       for (const c of (data ?? []) as ContatoLinha[]) contatos.set(c.id, c);
     }
     const modeloIds = Array.from(new Set(mensagens.map((m) => m.modelo_id).filter((id): id is string => Boolean(id))));
-    const modelos = new Map<string, { status: WaModeloStatus; provedor_id: string | null }>();
+    const modelos = new Map<string, { status: WaModeloStatus; provedor_nome: string | null; idioma: string; corpo: string }>();
     if (modeloIds.length) {
-      const { data } = await db.from("wa_modelos").select("id, status, provedor_id").in("id", modeloIds);
-      for (const md of data ?? []) modelos.set(String(md.id), { status: md.status as WaModeloStatus, provedor_id: (md.provedor_id as string | null) ?? null });
+      const { data } = await db.from("wa_modelos").select("id, status, provedor_nome, idioma, corpo").in("id", modeloIds);
+      for (const md of data ?? []) modelos.set(String(md.id), { status: md.status as WaModeloStatus, provedor_nome: (md.provedor_nome as string | null) ?? null, idioma: String(md.idioma ?? "pt_BR"), corpo: String(md.corpo ?? "") });
     }
     const enviadasHoje = new Map<string, number>();
     for (let i = 0; i < contatoIds.length; i += 300) {
@@ -469,9 +505,10 @@ export async function runFila(db: WaDb, opcoes: { agora?: Date; limite?: number;
         continue;
       }
 
+      const comoModelo = decisao.comoModelo && modelo ? { nome: modelo.provedor_nome, idioma: modelo.idioma, corpo: modelo.corpo, variaveis: m.variaveis ?? {} } : null;
       const envio = provedor
-        ? await provedor.enviar({ phone: contato.phone, corpo: m.corpo, midia: { midia_tipo: m.midia_tipo, midia_url: m.midia_url, midia_nome: m.midia_nome }, comoModelo: decisao.comoModelo, modeloProvedorId: modelo?.provedor_id ?? null }).catch((e: unknown) => ({ ok: false as const, erro: e instanceof Error ? e.message : "Falha no envio", permanente: false }))
-        : { ok: false as const, erro: "API oficial ainda não conectada", permanente: true };
+        ? await provedor.enviar({ phone: contato.phone, corpo: m.corpo, midia: { midia_tipo: m.midia_tipo, midia_url: m.midia_url, midia_nome: m.midia_nome }, modelo: comoModelo }).catch((e: unknown) => ({ ok: false as const, erro: e instanceof Error ? e.message : "Falha no envio", permanente: false }))
+        : { ok: false as const, erro: "API oficial não conectada", permanente: true };
       if (!envio.ok) {
         const tentativas = m.tentativas + 1;
         if (envio.permanente || tentativas >= MAX_TENTATIVAS) {
@@ -508,7 +545,11 @@ export async function runFila(db: WaDb, opcoes: { agora?: Date; limite?: number;
   }
 
   // "Sem resposta há X dias": conferido a cada 15 minutos.
-  if (agora.getUTCMinutes() % 15 === 0) resultado.retomadas = await iniciarRetomadas(db, agora);
+  if (agora.getUTCMinutes() % 15 === 0) {
+    resultado.retomadas = await iniciarRetomadas(db, agora);
+    // Rede de segurança: se o webhook de aprovação não chegar, a situação dos modelos é lida da Meta.
+    await sincronizarModelos(db).catch((e) => console.error("[whatsapp-central] modelos", e));
+  }
   return resultado;
 }
 
@@ -544,4 +585,147 @@ export async function iniciarRetomadas(db: WaDb, agora: Date): Promise<number> {
 /** Texto livre só vale dentro da janela de 24h; fora dela a automação precisa de modelo. */
 export function passoPrecisaDeModelo(tipo: WaGatilhoTipo): boolean {
   return !gatilhoAbreJanela(tipo);
+}
+
+// ── API oficial: modelos e webhook ────────────────────────────────────────────
+
+async function conexaoDoDono(db: WaDb, ownerId: string): Promise<{ config: WaConfig; conexao: Conexao | null }> {
+  const { data } = await db.from("wa_config").select("*").eq("owner_id", ownerId).maybeSingle();
+  return { config: linhaParaConfig(data), conexao: conexaoDaLinha(data) };
+}
+
+/** Mensagens que esperavam um modelo voltam para a frente da fila quando ele é aprovado. */
+async function liberarMensagensDoModelo(db: WaDb, modeloId: string) {
+  await db.from("wa_mensagens").update({ status: "fila", agendada_para: new Date().toISOString(), motivo: null }).eq("modelo_id", modeloId).eq("status", "aguardando_aprovacao");
+}
+
+/**
+ * Envia o modelo para análise da Meta. Na simulação não faz nada (a aprovação é
+ * pelos botões do painel). Devolve o motivo quando a Meta ou as regras recusam.
+ */
+export async function submeterModelo(db: WaDb, ownerId: string, modeloId: string): Promise<{ enviado: boolean; erro?: string }> {
+  const { config, conexao } = await conexaoDoDono(db, ownerId);
+  if (config.modo !== "ativo") return { enviado: false };
+  const { data: modelo } = await db.from("wa_modelos").select("id, nome, categoria, idioma, corpo, midia_tipo, midia_url, midia_nome, resposta_rapida, provedor_nome").eq("id", modeloId).eq("owner_id", ownerId).maybeSingle();
+  if (!modelo || modelo.resposta_rapida) return { enviado: false };
+  const recusar = async (motivo: string) => {
+    await db.from("wa_modelos").update({ status: "recusado", motivo_recusa: motivo.slice(0, 300) }).eq("id", modeloId);
+    return { enviado: false, erro: motivo };
+  };
+  if (!conexao) return recusar("A conta não está conectada à API oficial");
+  const problemas = problemasDoModelo(String(modelo.corpo ?? ""), Boolean(modelo.midia_url));
+  if (problemas.length) return recusar(problemas[0]);
+  try {
+    // O texto de um modelo aprovado não pode ser trocado na Meta: a versão antiga sai e entra a nova.
+    if (modelo.provedor_nome) await apagarModelo(conexao, String(modelo.provedor_nome)).catch(() => undefined);
+    const criado = await criarModelo(conexao, {
+      id: randomUUID(), nome: String(modelo.nome ?? ""), categoria: modelo.categoria === "utilidade" ? "utilidade" : "marketing", idioma: String(modelo.idioma ?? "pt_BR"), corpo: String(modelo.corpo ?? ""),
+      midia_tipo: modelo.midia_tipo, midia_url: modelo.midia_url, midia_nome: modelo.midia_nome,
+    });
+    await db.from("wa_modelos").update({ status: criado.status, motivo_recusa: null, provedor_id: criado.id, provedor_nome: criado.nome, enviado_em: new Date().toISOString(), ...(criado.categoria ? { categoria: criado.categoria } : {}) }).eq("id", modeloId);
+    if (criado.status === "aprovado") await liberarMensagensDoModelo(db, modeloId);
+    return { enviado: true };
+  } catch (e) {
+    return recusar(e instanceof Error ? e.message : "A Meta recusou o modelo");
+  }
+}
+
+async function aplicarSituacaoDoModelo(db: WaDb, filtro: { ownerId?: string; idNaMeta: string }, situacao: { status: WaModeloStatus | null; motivo: string | null; categoria: "marketing" | "utilidade" | null }) {
+  let q = db.from("wa_modelos").select("id, status").eq("provedor_id", filtro.idNaMeta);
+  if (filtro.ownerId) q = q.eq("owner_id", filtro.ownerId);
+  const { data } = await q.maybeSingle();
+  if (!data) return;
+  const mudanca: Record<string, unknown> = {};
+  if (situacao.status && situacao.status !== data.status) {
+    mudanca.status = situacao.status;
+    mudanca.motivo_recusa = situacao.status === "recusado" ? situacao.motivo ?? "Recusado pela Meta" : null;
+  }
+  if (situacao.categoria) mudanca.categoria = situacao.categoria;
+  if (!Object.keys(mudanca).length) return;
+  await db.from("wa_modelos").update(mudanca).eq("id", data.id);
+  if (mudanca.status === "aprovado") await liberarMensagensDoModelo(db, String(data.id));
+}
+
+/** Confere na Meta os modelos que ainda estão em análise (até 30 por rodada). */
+export async function sincronizarModelos(db: WaDb): Promise<number> {
+  const { data } = await db.from("wa_modelos").select("id, owner_id, provedor_id").eq("status", "em_analise").not("provedor_id", "is", null).order("enviado_em", { ascending: true }).limit(30);
+  const conexoes = new Map<string, Conexao | null>();
+  let conferidos = 0;
+  for (const modelo of data ?? []) {
+    const ownerId = String(modelo.owner_id);
+    if (!conexoes.has(ownerId)) {
+      const { config, conexao } = await conexaoDoDono(db, ownerId);
+      conexoes.set(ownerId, config.modo === "ativo" ? conexao : null);
+    }
+    const conexao = conexoes.get(ownerId);
+    if (!conexao) continue;
+    const situacao = await lerModelo(conexao, String(modelo.provedor_id)).catch(() => null);
+    if (!situacao) continue;
+    await aplicarSituacaoDoModelo(db, { ownerId, idNaMeta: String(modelo.provedor_id) }, situacao);
+    conferidos++;
+  }
+  return conferidos;
+}
+
+const ORDEM_STATUS: Record<string, number> = { processando: 0, enviada: 1, entregue: 2, lida: 3 };
+
+/** Entregue, lida ou falhou, vindos do webhook. Nunca volta atrás (lida não vira entregue). */
+export async function aplicarStatus(db: WaDb, evento: StatusDoWebhook): Promise<boolean> {
+  const { data: m } = await db.from("wa_mensagens").select("id, status, execucao_id, entregue_em").eq("provedor_msg_id", evento.wamid).eq("direcao", "saida").maybeSingle();
+  if (!m) return false;
+  const cobranca = { ...(evento.cobravel != null ? { cobravel: evento.cobravel } : {}), ...(evento.categoria ? { cobranca_categoria: evento.categoria } : {}) };
+  if (evento.status === "falhou") {
+    if (m.status === "entregue" || m.status === "lida") return false;
+    await db.from("wa_mensagens").update({ status: "falhou", motivo: evento.erro ?? "A Meta não conseguiu entregar", ...cobranca }).eq("id", m.id);
+    if (m.execucao_id) await encerrarExecucao(db, String(m.execucao_id), "falhou");
+    return true;
+  }
+  const atual = ORDEM_STATUS[String(m.status)];
+  const novo = ORDEM_STATUS[evento.status];
+  if (atual == null || novo <= atual) {
+    if (Object.keys(cobranca).length) await db.from("wa_mensagens").update(cobranca).eq("id", m.id);
+    return false;
+  }
+  await db
+    .from("wa_mensagens")
+    .update({ status: evento.status, ...cobranca, ...(evento.status === "entregue" ? { entregue_em: evento.em.toISOString() } : {}), ...(evento.status === "lida" ? { lida_em: evento.em.toISOString(), ...(m.entregue_em ? {} : { entregue_em: evento.em.toISOString() }) } : {}) })
+    .eq("id", m.id);
+  return true;
+}
+
+export interface WebhookResultado { entradas: number; status: number; modelos: number; ignorados: number }
+
+/** Aplica os eventos do webhook da Meta. Só age para contas com a conexão ativa. */
+export async function processarWebhook(db: WaDb, eventos: { entradas: EntradaDoWebhook[]; status: StatusDoWebhook[]; modelos: ModeloDoWebhook[] }): Promise<WebhookResultado> {
+  const r: WebhookResultado = { entradas: 0, status: 0, modelos: 0, ignorados: 0 };
+  const donos = new Map<string, string | null>();
+  const donoDoNumero = async (phoneNumberId: string) => {
+    if (!donos.has(phoneNumberId)) {
+      const { data } = await db.from("wa_config").select("owner_id, modo").eq("phone_number_id", phoneNumberId).maybeSingle();
+      donos.set(phoneNumberId, data && data.modo === "ativo" ? String(data.owner_id) : null);
+    }
+    return donos.get(phoneNumberId) ?? null;
+  };
+  for (const e of eventos.entradas) {
+    const ownerId = await donoDoNumero(e.phoneNumberId);
+    if (!ownerId) {
+      r.ignorados++;
+      continue;
+    }
+    const res = await registrarEntrada(db, ownerId, { phone: e.de, texto: e.texto, nome: e.nome, wamid: e.wamid }, e.em);
+    if (res.contatoId) r.entradas++;
+    else r.ignorados++;
+  }
+  for (const s of eventos.status) {
+    if (!(await donoDoNumero(s.phoneNumberId))) {
+      r.ignorados++;
+      continue;
+    }
+    if (await aplicarStatus(db, s)) r.status++;
+  }
+  for (const m of eventos.modelos) {
+    await aplicarSituacaoDoModelo(db, { idNaMeta: m.idNaMeta }, m);
+    r.modelos++;
+  }
+  return r;
 }

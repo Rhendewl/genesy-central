@@ -1,4 +1,4 @@
-import { passoPrecisaDeModelo } from "./engine";
+import { passoPrecisaDeModelo, submeterModelo } from "./engine";
 import { normalizarGatilhoConfig, normalizarPassos, pendenciasDaAutomacao } from "./rules";
 import type { WaDb } from "./server";
 import type { WaGatilhoTipo, WaPasso } from "./types";
@@ -39,6 +39,7 @@ export async function sincronizarModelosDosPassos(db: WaDb, ownerId: string, aut
     if (atual && atual.origem === "automacao") {
       if (atual.corpo !== passo.corpo || atual.midia_url !== passo.midia_url) {
         await db.from("wa_modelos").update({ nome, corpo: passo.corpo, ...midia, status: "em_analise", motivo_recusa: null }).eq("id", atual.id);
+        await submeterModelo(db, ownerId, String(atual.id));
       }
       passos.push(passo);
       continue;
@@ -49,6 +50,7 @@ export async function sincronizarModelosDosPassos(db: WaDb, ownerId: string, aut
       .select("id")
       .single();
     if (error) throw new Error(error.message);
+    await submeterModelo(db, ownerId, String(novo.id));
     passos.push({ ...passo, modelo_id: String(novo.id) });
   }
   return passos;

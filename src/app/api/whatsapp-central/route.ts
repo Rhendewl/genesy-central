@@ -32,6 +32,20 @@ export async function GET() {
       db.from("wa_modelos").select("id", { count: "exact", head: true }).eq("owner_id", ownerId).eq("status", "em_analise"),
       db.from("wa_mensagens").select("id, origem, corpo, agendada_para, status, wa_contatos(nome)").eq("owner_id", ownerId).in("status", ["fila", "aguardando_aprovacao"]).order("agendada_para").limit(6),
     ]);
+    // Custo do mês: mensagens entregues que a Meta marcou como cobráveis, pelos preços informados pela conta.
+    const l = new Date(agora.getTime() - 3 * 3600_000);
+    const inicioDoMes = new Date(Date.UTC(l.getUTCFullYear(), l.getUTCMonth(), 1, 3)).toISOString();
+    const { data: cobradas } = await db.from("wa_mensagens").select("cobranca_categoria").eq("owner_id", ownerId).eq("direcao", "saida").eq("cobravel", true).gte("entregue_em", inicioDoMes).limit(50000);
+    const porCategoria = { marketing: 0, utilidade: 0, servico: 0 };
+    for (const m of cobradas ?? []) {
+      const c = String(m.cobranca_categoria ?? "").toLowerCase();
+      if (c === "marketing" || c === "marketing_lite") porCategoria.marketing++;
+      else if (c === "utility") porCategoria.utilidade++;
+      else if (c === "service") porCategoria.servico++;
+    }
+    const precos = { marketing: config.preco_marketing, utilidade: config.preco_utilidade, servico: config.preco_servico };
+    const semPreco = (Object.keys(porCategoria) as (keyof typeof porCategoria)[]).some((k) => porCategoria[k] > 0 && precos[k] == null);
+    const total = (Object.keys(porCategoria) as (keyof typeof porCategoria)[]).reduce((t, k) => t + porCategoria[k] * (precos[k] ?? 0), 0);
     const primeiroErro = [enviadas, entregues, lidas, falhas, fila, aguardando, hoje].find((r) => r.error)?.error ?? respostas.error ?? automacoes.error;
     if (primeiroErro) return erro(primeiroErro.message);
     return NextResponse.json({
@@ -47,6 +61,7 @@ export async function GET() {
         enviadas_hoje: hoje.count ?? 0,
       },
       fila: { na_fila: fila.count ?? 0, aguardando_aprovacao: aguardando.count ?? 0, modelos_em_analise: modelosAnalise.count ?? 0, proximas: proximas.data ?? [] },
+      custo: { ...porCategoria, total: Math.round(total * 100) / 100, incompleto: semPreco },
       automacoes: (automacoes.data ?? []).map((a) => ({ id: a.id, nome: a.nome, status: a.status, gatilho_tipo: a.gatilho_tipo })),
     });
   } catch (e) {

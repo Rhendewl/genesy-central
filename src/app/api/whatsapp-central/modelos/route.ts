@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { submeterModelo } from "@/lib/whatsapp-central/engine";
 import { MAX_CORPO, normalizarMidia } from "@/lib/whatsapp-central/rules";
 import { MODELO_COLUNAS, carregarConfig, erro, requireWaAdmin } from "@/lib/whatsapp-central/server";
 
@@ -45,5 +46,10 @@ export async function POST(req: NextRequest) {
     .select(MODELO_COLUNAS)
     .single();
   if (error) return erro(error.message);
+  if (data.status === "em_analise") {
+    const envio = await submeterModelo(db, ownerId, String(data.id));
+    const { data: atualizado } = await db.from("wa_modelos").select(MODELO_COLUNAS).eq("id", data.id).single();
+    return NextResponse.json({ modelo: atualizado ?? data, aviso: envio.erro ?? null });
+  }
   return NextResponse.json({ modelo: data });
 }

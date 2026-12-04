@@ -61,15 +61,20 @@ export function Modelos() {
     executar(async () => {
       if (!form) return;
       const corpo = { nome: form.nome, categoria: form.categoria, corpo: form.corpo, ...form.midia, resposta_rapida: form.resposta_rapida, enviar };
-      const r = form.id ? await waApi<{ modelo: WaModelo }>(`/modelos/${form.id}`, "PUT", corpo) : await waApi<{ modelo: WaModelo }>("/modelos", "POST", corpo);
-      if (form.id && enviar && r.modelo.status === "rascunho") await waApi(`/modelos/${r.modelo.id}`, "PATCH", { acao: "enviar_analise" });
+      let r = form.id ? await waApi<{ modelo: WaModelo; aviso?: string | null }>(`/modelos/${form.id}`, "PUT", corpo) : await waApi<{ modelo: WaModelo; aviso?: string | null }>("/modelos", "POST", corpo);
+      if (form.id && enviar && r.modelo.status === "rascunho") r = await waApi(`/modelos/${r.modelo.id}`, "PATCH", { acao: "enviar_analise" });
       setForm(null);
+      if (r.aviso) {
+        toast.error(`A Meta não aceitou: ${r.aviso}`);
+        return;
+      }
       toast.success(form.resposta_rapida ? "Resposta rápida salva" : enviar ? "Modelo enviado para análise" : "Modelo salvo em rascunho");
     });
 
   const acao = (m: WaModelo, a: string, ok: string) => executar(async () => {
-    await waApi(`/modelos/${m.id}`, "PATCH", { acao: a });
-    toast.success(ok);
+    const r = await waApi<{ aviso?: string | null }>(`/modelos/${m.id}`, "PATCH", { acao: a });
+    if (r.aviso) toast.error(`A Meta não aceitou: ${r.aviso}`);
+    else toast.success(ok);
   });
 
   const visiveis = (modelos ?? []).filter((m) => (filtro === "rapidas" ? m.resposta_rapida : !m.resposta_rapida));
@@ -110,9 +115,10 @@ export function Modelos() {
                 <p className="line-clamp-4 whitespace-pre-wrap text-xs leading-5 text-[var(--muted-foreground)]">{m.corpo || "Sem texto"}</p>
                 {m.midia_nome && <Etiqueta className="self-start">Anexo: {m.midia_nome}</Etiqueta>}
                 {m.status === "recusado" && m.motivo_recusa && <p className="text-xs" style={{ color: "#fca5a5" }}>Motivo: {m.motivo_recusa}</p>}
+                {m.status === "recusado" && m.origem === "manual" && <p className="text-[11px] text-[var(--muted-foreground)]">Edite o texto e envie de novo para análise.</p>}
                 <div className="mt-auto flex flex-wrap gap-2 pt-1">
                   {m.origem === "manual" && <Botao icone={<Pencil size={13} />} onClick={() => setForm({ id: m.id, nome: m.nome, categoria: m.categoria, corpo: m.corpo, midia: { midia_tipo: m.midia_tipo, midia_url: m.midia_url, midia_nome: m.midia_nome }, resposta_rapida: m.resposta_rapida })}>Editar</Botao>}
-                  {!m.resposta_rapida && m.status === "rascunho" && <Botao variante="sucesso" icone={<Send size={13} />} disabled={ocupado} onClick={() => void acao(m, "enviar_analise", "Enviado para análise")}>Enviar para análise</Botao>}
+                  {!m.resposta_rapida && (m.status === "rascunho" || (m.status === "recusado" && modo === "ativo")) && <Botao variante="sucesso" icone={<Send size={13} />} disabled={ocupado} onClick={() => void acao(m, "enviar_analise", "Enviado para análise")}>Enviar para análise</Botao>}
                   {!m.resposta_rapida && modo === "simulacao" && m.status === "em_analise" && (
                     <>
                       <Botao variante="sucesso" icone={<Check size={13} />} disabled={ocupado} onClick={() => void acao(m, "aprovar_simulacao", "Aprovado na simulação")}>Aprovar (simulação)</Botao>
