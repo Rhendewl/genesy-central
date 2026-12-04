@@ -153,10 +153,12 @@ export function ContatosRegras({ onModo }: { onModo: (modo: WaModo) => void }) {
               <div className="flex justify-between gap-3 border-t border-[var(--border)] py-2"><span className="text-[var(--muted-foreground)]">Qualidade</span><span className="text-[var(--text-title)]">{config.qualidade === "GREEN" ? "Alta" : config.qualidade === "YELLOW" ? "Média" : config.qualidade === "RED" ? "Baixa" : "Sem avaliação"}</span></div>
             </div>
           )}
-          <Field label="Identificação da conta do WhatsApp" hint="No app da Meta: WhatsApp › Configuração da API."><input value={wabaId} onChange={(e) => setWabaId(e.target.value)} inputMode="numeric" className={`${inputClass} w-full`} /></Field>
-          <Field label="Identificação do número de telefone"><input value={phoneId} onChange={(e) => setPhoneId(e.target.value)} inputMode="numeric" className={`${inputClass} w-full`} /></Field>
+          <Field label="Identificação da conta do WhatsApp" hint="No app da Meta: WhatsApp › Configuração da API."><input value={wabaId} onChange={(e) => setWabaId(e.target.value.replace(/\D/g, ""))} inputMode="numeric" name="wa-conta-id" autoComplete="off" data-1p-ignore data-lpignore="true" className={`${inputClass} w-full`} /></Field>
+          <Field label="Identificação do número de telefone"><input value={phoneId} onChange={(e) => setPhoneId(e.target.value.replace(/\D/g, ""))} inputMode="numeric" name="wa-numero-id" autoComplete="off" data-1p-ignore data-lpignore="true" className={`${inputClass} w-full`} /></Field>
           <Field label="Token de acesso" hint={config.tem_token ? "Já existe um token guardado (cifrado). Preencha só para trocar." : "Token permanente de um usuário do sistema. Fica cifrado no servidor e nunca volta para a tela."}>
-            <input type="password" value={token} onChange={(e) => setToken(e.target.value)} autoComplete="off" placeholder={config.tem_token ? "••••••••" : ""} className={`${inputClass} w-full`} />
+            {/* Campo de texto mascarado, e não type="password": com um campo de senha o navegador trata o
+                bloco como login e preenche sozinho e-mail e senha salvos. */}
+            <input type="text" value={token} onChange={(e) => setToken(e.target.value.trim())} name="wa-token-meta" autoComplete="off" spellCheck={false} data-1p-ignore data-lpignore="true" placeholder={config.tem_token ? "••••••••" : ""} className={`${inputClass} w-full`} style={{ WebkitTextSecurity: "disc" } as React.CSSProperties} />
           </Field>
           <Botao tamanho="md" className="w-full" carregando={conectando} disabled={!wabaId || !phoneId || (!token && !config.tem_token)} onClick={() => void conectar()}>{config.tem_token ? "Testar e salvar a conexão" : "Conectar"}</Botao>
           {ambiente && (!ambiente.tem_segredo_do_app || !ambiente.tem_token_de_verificacao || !ambiente.tem_chave_de_cifra) && (

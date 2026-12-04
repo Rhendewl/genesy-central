@@ -160,9 +160,20 @@ export async function lerNumero(conexao: Conexao): Promise<InfoDoNumero> {
   return { numero: r.display_phone_number ?? "", nome_verificado: r.verified_name ?? "", qualidade: r.quality_rating ?? null };
 }
 
-/** Liga o app da plataforma à conta do WhatsApp: sem isso a Meta não entrega os webhooks. */
-export async function assinarWebhooks(conexao: Conexao): Promise<void> {
-  await graph(`/${conexao.wabaId}/subscribed_apps`, conexao.token, { method: "POST" });
+/**
+ * Liga o app da plataforma à conta do WhatsApp e manda os webhooks DESTA conta
+ * para a Central. O endereço padrão do app continua sendo o da Inteligência de
+ * conversa do CRM (/api/crm/conversation-intelligence/webhook); sem o desvio, as
+ * respostas dos leads cairiam lá e nunca chegariam aqui.
+ */
+export async function assinarWebhooks(conexao: Conexao, desvio: { url: string; verifyToken: string }): Promise<void> {
+  await graph(`/${conexao.wabaId}/subscribed_apps`, conexao.token, { body: { override_callback_uri: desvio.url, verify_token: desvio.verifyToken } });
+}
+
+/** Para onde a Meta está mandando os webhooks desta conta (null: endereço padrão do app). */
+export async function lerDesvioDoWebhook(conexao: Conexao): Promise<string | null> {
+  const r = await graph<{ data?: { override_callback_uri?: string }[] }>(`/${conexao.wabaId}/subscribed_apps`, conexao.token);
+  return r.data?.find((a) => a.override_callback_uri)?.override_callback_uri ?? null;
 }
 
 // ── Modelos ───────────────────────────────────────────────────────────────────

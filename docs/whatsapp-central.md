@@ -15,7 +15,7 @@ A nutrição do Guia do Impulsionar (AstraCalls, `src/lib/whatsapp-nurture`) nã
 
 Na tela (Contatos e regras › API oficial da Meta): identificação da conta do WhatsApp, identificação do número e o token permanente de um usuário do sistema (permissões `whatsapp_business_messaging` e `whatsapp_business_management`). O token é guardado cifrado (`TOKEN_ENCRYPTION_KEY`) e nunca volta para a tela. Ao salvar, a plataforma lê o número na Meta e liga o app à conta (`subscribed_apps`).
 
-No app da Meta, o webhook do produto WhatsApp aponta para `https://dash.genesycompany.com/api/whatsapp-central/webhook`, com os campos `messages`, `message_template_status_update` e `template_category_update`.
+O endereço de webhook do app na Meta **não muda**: ele continua em `/api/crm/conversation-intelligence/webhook`, usado pela Inteligência de conversa do CRM. Ao conectar, a plataforma registra um desvio só para a conta do WhatsApp da Central (`override_callback_uri` em `subscribed_apps`), que passa a enviar seus eventos para `https://dash.genesycompany.com/api/whatsapp-central/webhook`. O desvio vale para os campos que o app já assina; se `message_template_status_update` não estiver assinado no app, a aprovação dos modelos chega pela conferência que a fila faz a cada 15 min.
 
 Variáveis no Coolify (as da direita valem como reserva):
 
