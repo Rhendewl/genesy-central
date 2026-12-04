@@ -48,6 +48,9 @@ export interface LpConteudo {
   titulo: string;
   subtitulo: string;
   destaques: LpDestaque[];
+  /** Preço em destaque: até 2 valores (ex.: entrada e parcela). */
+  precos: LpDestaque[];
+  preco_nota: string;
   // 2. O empreendimento
   empreendimento_titulo: string;
   empreendimento_texto: string;
@@ -173,7 +176,7 @@ export interface LpLead {
   created_at: string;
 }
 
-export const LP_LIMITES = { destaques: 4, beneficios: 6, empreendimento: 8, galeria: 12, perguntas: 3, opcoes: 8, pontos: 6 } as const;
+export const LP_LIMITES = { destaques: 4, precos: 2, beneficios: 6, empreendimento: 8, galeria: 12, perguntas: 3, opcoes: 8, pontos: 6 } as const;
 
 /** Ícones dos diferenciais (chave gravada no conteúdo → rótulo no painel). */
 export const LP_ICONES: Record<string, string> = {
@@ -227,6 +230,8 @@ const BASE: LpConteudo = {
   titulo: "",
   subtitulo: "",
   destaques: [],
+  precos: [],
+  preco_nota: "",
   empreendimento_titulo: "",
   empreendimento_texto: "",
   empreendimento_imagens: [],
@@ -276,6 +281,11 @@ export const LP_MODELOS: LpModeloInfo[] = [
         { valor: "36x", rotulo: "Entrada parcelada" },
         { valor: "2028", rotulo: "Entrega" },
       ],
+      precos: [
+        { rotulo: "Entrada a partir de", valor: "R$ 29.900" },
+        { rotulo: "Parcelas de", valor: "R$ 899" },
+      ],
+      preco_nota: "Consulte as condições.",
       empreendimento_titulo: "Um endereço para viver perto do mar",
       empreendimento_texto: "Torre única, fachada contemporânea e plantas pensadas para aproveitar a luz natural e a ventilação o dia inteiro.",
       beneficios_titulo: "Por que morar aqui",
@@ -317,6 +327,10 @@ export const LP_MODELOS: LpModeloInfo[] = [
         { valor: "4", rotulo: "Suítes" },
         { valor: "4", rotulo: "Vagas" },
       ],
+      precos: [
+        { rotulo: "Valor", valor: "R$ 4.900.000" },
+        { rotulo: "Entrada", valor: "R$ 980.000" },
+      ],
       empreendimento_titulo: "Um projeto para poucos",
       empreendimento_texto: "Assinado por um escritório premiado, com uma unidade por andar e acabamentos escolhidos peça a peça.",
       beneficios_titulo: "O que torna esta cobertura única",
@@ -355,10 +369,15 @@ export const LP_MODELOS: LpModeloInfo[] = [
       titulo: "Seu apartamento com parcelas a partir de R$ 599",
       subtitulo: "Use o FGTS na entrada. Preencha e veja se você se encaixa.",
       destaques: [
-        { valor: "R$ 599", rotulo: "Parcelas a partir de" },
-        { valor: "FGTS", rotulo: "Aceito na entrada" },
-        { valor: "2 quartos", rotulo: "Com varanda" },
+        { valor: "2", rotulo: "Quartos" },
+        { valor: "45 m²", rotulo: "Com varanda" },
+        { valor: "1", rotulo: "Vaga" },
       ],
+      precos: [
+        { rotulo: "Parcelas a partir de", valor: "R$ 599" },
+        { rotulo: "Entrada", valor: "Com FGTS" },
+      ],
+      preco_nota: "Sujeito a aprovação de crédito.",
       empreendimento_titulo: "Condomínio fechado, pronto para a sua família",
       empreendimento_texto: "Apartamentos de 2 quartos com varanda, em condomínio com portaria e lazer.",
       beneficios_titulo: "Por que vale a pena",
@@ -471,6 +490,12 @@ export function normalizarConteudo(raw: unknown, modelo: LpModelo, modoEdicao = 
       const item = { valor: texto(d.valor, 24), rotulo: texto(d.rotulo, 40) };
       return manter(Boolean(item.valor)) ? item : null;
     }),
+    precos: lista(c.precos, LP_LIMITES.precos, (i) => {
+      const d = obj(i);
+      const item = { valor: texto(d.valor, 24), rotulo: texto(d.rotulo, 40) };
+      return manter(Boolean(item.valor)) ? item : null;
+    }),
+    preco_nota: texto(c.preco_nota, 120),
     empreendimento_titulo: texto(c.empreendimento_titulo, 100),
     empreendimento_texto: textoLongo(c.empreendimento_texto, 400),
     empreendimento_imagens: imagens(c.empreendimento_imagens, LP_LIMITES.empreendimento),

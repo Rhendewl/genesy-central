@@ -68,6 +68,12 @@
     --ring: #27a3ff;
 
     --radius: 0.75rem;
+    /* O botão padrão (shadcn) usa estes nomes nos tamanhos pequenos; sem eles o
+       canto ficava reto. */
+    --radius-sm: calc(var(--radius) - 4px);
+    --radius-md: calc(var(--radius) - 2px);
+    --radius-lg: var(--radius);
+    --radius-xl: calc(var(--radius) + 4px);
 
     /* Lancaster custom tokens */
     --bg-base: #000000;

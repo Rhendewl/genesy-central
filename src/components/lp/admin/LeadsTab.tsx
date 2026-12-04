@@ -67,9 +67,9 @@ export function LeadsTab({ dados, onMudou }: { dados: PaginaCompleta; onMudou: (
           { rotulo: "Leads", valor: dados.total_leads.toLocaleString("pt-BR"), cor: "#f59e0b" },
           { rotulo: "Conversão", valor: conversao(dados.total_visitas, dados.total_leads), cor: "#34d399" },
         ].map((t) => (
-          <div key={t.rotulo} className="glass-folder-card relative overflow-hidden rounded-[22px] border p-5">
+          <div key={t.rotulo} className="glass-folder-card relative rounded-[22px] border p-5">
             <Contorno cor={t.cor} />
-            <Brilho cor={t.cor} className="-right-8 -top-10 h-28 w-28" opacidade={0.32} />
+            <Brilho cor={t.cor} canto="topo-direita" opacidade={0.32} />
             <p className="relative text-xs text-[var(--muted-foreground)]">{t.rotulo}</p>
             <p className="relative mt-1 text-[28px] font-bold leading-none tracking-tight tabular-nums text-[var(--text-title)]">{t.valor}</p>
           </div>

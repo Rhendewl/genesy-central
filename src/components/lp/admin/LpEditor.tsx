@@ -306,10 +306,26 @@ export function LpEditor({ id }: { id: string }) {
                 </div>
                 <Grupo titulo="Textos" dica="É o que decide se a pessoa fica: produto e benefício no título, a condição no apoio.">
                   <Texto papel="selo" rotulo="Selo acima do título" dica="opcional" valor={co.selo} onChange={(v) => c({ selo: v })} max={40} placeholder="Lançamento" />
-                  <Texto papel="titulo" rotulo="Título principal (headline)" valor={co.titulo} onChange={(v) => c({ titulo: v })} ideal={60} max={120} linhas={2} placeholder="2 e 3 quartos a 5 minutos da praia" />
-                  <Texto papel="apoio" rotulo="Linha de apoio (subheadline)" valor={co.subtitulo} onChange={(v) => c({ subtitulo: v })} ideal={110} max={220} linhas={2} placeholder="A condição e o que a pessoa recebe ao se cadastrar" />
+                  <Texto papel="titulo" negrito rotulo="Título principal (headline)" valor={co.titulo} onChange={(v) => c({ titulo: v })} ideal={60} max={120} linhas={2} placeholder="2 e 3 quartos a 5 minutos da praia" />
+                  <Texto papel="apoio" negrito rotulo="Linha de apoio (subheadline)" valor={co.subtitulo} onChange={(v) => c({ subtitulo: v })} ideal={110} max={220} linhas={2} placeholder="A condição e o que a pessoa recebe ao se cadastrar" />
                 </Grupo>
-                <Grupo titulo="Números do imóvel" dica="Até 4, logo abaixo do texto. Número no lugar de adjetivo: metragem, quartos, parcela, entrega.">
+                <Grupo titulo="Preço em destaque" dica="Dois valores lado a lado, logo abaixo da linha de apoio e de novo ao lado do formulário. Ex.: entrada e parcela, ou valor total e entrada. Vazio esconde.">
+                  {[0, 1].map((i) => {
+                    const item = co.precos[i] ?? { rotulo: "", valor: "" };
+                    const mudarPreco = (parcial: { rotulo?: string; valor?: string }) => {
+                      const lista = [0, 1].map((k) => ({ ...(co.precos[k] ?? { rotulo: "", valor: "" }), ...(k === i ? parcial : {}) }));
+                      c({ precos: lista });
+                    };
+                    return (
+                      <div key={i} className="grid grid-cols-[1fr_150px] gap-2">
+                        <input className={campo} value={item.rotulo} maxLength={40} placeholder={i === 0 ? "Entrada a partir de" : "Parcelas de"} aria-label={`Rótulo do valor ${i + 1}`} onChange={(e) => mudarPreco({ rotulo: e.target.value })} />
+                        <input className={`${campo} font-bold`} value={item.valor} maxLength={24} placeholder={i === 0 ? "R$ 29.900" : "R$ 899"} aria-label={`Valor ${i + 1}`} onChange={(e) => mudarPreco({ valor: e.target.value })} />
+                      </div>
+                    );
+                  })}
+                  <Texto papel="pequeno" rotulo="Observação do preço" dica="opcional" valor={co.preco_nota} onChange={(v) => c({ preco_nota: v })} max={120} placeholder="Consulte as condições." />
+                </Grupo>
+                <Grupo titulo="Números do imóvel" dica="Até 4, abaixo do preço. Ficha do imóvel: metragem, quartos, vagas, entrega.">
                   <ListaCampos
                     itens={co.destaques}
                     onChange={(v) => c({ destaques: v })}
@@ -330,7 +346,7 @@ export function LpEditor({ id }: { id: string }) {
               <BlocoPagina id="empreendimento" cor="#38bdf8" numero={2} icone={Building2} titulo="O empreendimento" resumo={co.empreendimento_titulo || "Fachada e imagens gerais"} {...estadoFotos(co.empreendimento_imagens.length, Boolean(co.empreendimento_titulo || co.empreendimento_texto))} aberto={bloco === "empreendimento"} onAbrir={abrirBloco}>
                 <Grupo titulo="Textos">
                   <Texto papel="titulo" rotulo="Título do bloco" valor={co.empreendimento_titulo} onChange={(v) => c({ empreendimento_titulo: v })} ideal={50} max={100} />
-                  <Texto papel="apoio" rotulo="Texto" dica="duas frases bastam" valor={co.empreendimento_texto} onChange={(v) => c({ empreendimento_texto: v })} ideal={180} max={400} linhas={3} />
+                  <Texto negrito papel="apoio" rotulo="Texto" dica="duas frases bastam" valor={co.empreendimento_texto} onChange={(v) => c({ empreendimento_texto: v })} ideal={180} max={400} linhas={3} />
                 </Grupo>
                 <Grupo titulo="Fachada e imagens gerais" dica="Uma foto fica fixa ao lado do texto. Com duas ou mais, vira carrossel.">
                   <GaleriaCampo paginaId={id} valor={co.empreendimento_imagens} onChange={(v) => c({ empreendimento_imagens: v })} limite={LP_LIMITES.empreendimento} />
@@ -362,7 +378,7 @@ export function LpEditor({ id }: { id: string }) {
               <BlocoPagina id="areas" cor="#f472b6" numero={4} icone={Images} titulo="Áreas comuns" resumo={co.galeria_titulo || "Carrossel de fotos"} {...estadoFotos(co.galeria.length, false)} aberto={bloco === "areas"} onAbrir={abrirBloco}>
                 <Grupo titulo="Textos">
                   <Texto papel="titulo" rotulo="Título do bloco" valor={co.galeria_titulo} onChange={(v) => c({ galeria_titulo: v })} ideal={40} max={80} />
-                  <Texto papel="apoio" rotulo="Linha de apoio" dica="opcional" valor={co.galeria_texto} onChange={(v) => c({ galeria_texto: v })} ideal={90} max={200} />
+                  <Texto negrito papel="apoio" rotulo="Linha de apoio" dica="opcional" valor={co.galeria_texto} onChange={(v) => c({ galeria_texto: v })} ideal={90} max={200} />
                 </Grupo>
                 <Grupo titulo="Fotos do carrossel" dica={`Até ${LP_LIMITES.galeria}. Piscina, academia, salão, playground. A legenda aparece abaixo da foto do centro.`}>
                   <GaleriaCampo paginaId={id} valor={co.galeria} onChange={(v) => c({ galeria: v })} limite={LP_LIMITES.galeria} />
@@ -396,11 +412,11 @@ export function LpEditor({ id }: { id: string }) {
                 </Grupo>
                 <Grupo titulo="Texto ao lado do formulário" dica="Só no bloco do formulário, mais abaixo na página.">
                   <Texto papel="titulo" rotulo="Título do bloco" valor={co.final_titulo} onChange={(v) => c({ final_titulo: v })} ideal={50} max={120} />
-                  <Texto papel="apoio" rotulo="Linha de apoio" valor={co.final_texto} onChange={(v) => c({ final_texto: v })} ideal={110} max={200} linhas={2} />
+                  <Texto negrito papel="apoio" rotulo="Linha de apoio" valor={co.final_texto} onChange={(v) => c({ final_texto: v })} ideal={110} max={200} linhas={2} />
                 </Grupo>
                 <Grupo titulo="Depois do cadastro" dica="Aparece no lugar do formulário. Com o número, a pessoa ganha um botão para chamar no WhatsApp na hora.">
                   <Texto papel="titulo" rotulo="Título" valor={co.obrigado_titulo} onChange={(v) => c({ obrigado_titulo: v })} max={80} />
-                  <Texto papel="apoio" rotulo="Texto" valor={co.obrigado_texto} onChange={(v) => c({ obrigado_texto: v })} ideal={120} max={240} linhas={2} />
+                  <Texto negrito papel="apoio" rotulo="Texto" valor={co.obrigado_texto} onChange={(v) => c({ obrigado_texto: v })} ideal={120} max={240} linhas={2} />
                   <label className="block">
                     <Rotulo dica="opcional, com DDD">WhatsApp do atendimento</Rotulo>
                     <input className={campo} value={mascaraWhatsapp(co.whatsapp_numero)} inputMode="tel" placeholder="(85) 99999-9999" onChange={(e) => c({ whatsapp_numero: e.target.value.replace(/\D/g, "").slice(0, 13) })} />
@@ -412,7 +428,7 @@ export function LpEditor({ id }: { id: string }) {
               <BlocoPagina id="localizacao" cor="#60a5fa" numero={6} icone={MapPin} titulo="Localização" resumo={co.local_titulo || "Endereço e pontos próximos"} estado={temLocal ? "ok" : "escondido"} aberto={bloco === "localizacao"} onAbrir={abrirBloco}>
                 <Grupo titulo="Textos">
                   <Texto papel="titulo" rotulo="Título do bloco" valor={co.local_titulo} onChange={(v) => c({ local_titulo: v })} ideal={40} max={80} />
-                  <Texto papel="apoio" rotulo="Texto" dica="opcional" valor={co.local_texto} onChange={(v) => c({ local_texto: v })} ideal={160} max={320} linhas={2} />
+                  <Texto negrito papel="apoio" rotulo="Texto" dica="opcional" valor={co.local_texto} onChange={(v) => c({ local_texto: v })} ideal={160} max={320} linhas={2} />
                 </Grupo>
                 <Grupo titulo="Pontos próximos" dica="Distância em minutos convence mais que o nome do bairro.">
                   <ListaCampos itens={co.local_pontos} onChange={(v) => c({ local_pontos: v })} novo={() => ""} limite={LP_LIMITES.pontos} adicionar="Adicionar ponto" linha={(p, m) => <input className={campo} value={p} maxLength={60} placeholder="5 min da praia" aria-label="Ponto próximo" onChange={(e) => m(e.target.value)} />} />
@@ -425,7 +441,7 @@ export function LpEditor({ id }: { id: string }) {
 
               <BlocoPagina id="rodape" cor="#94a3b8" numero={7} icone={Copyright} titulo="Rodapé e compartilhamento" resumo={co.rodape || "Logomarca e direitos"} estado="ok" aberto={bloco === "rodape"} onAbrir={abrirBloco}>
                 <Grupo titulo="Rodapé" dica="A logomarca (ou o nome do cliente) e o ano entram sozinhos.">
-                  <Texto papel="pequeno" rotulo="Texto legal" dica="imagens ilustrativas, registro de incorporação, CRECI" valor={co.rodape} onChange={(v) => c({ rodape: v })} max={600} linhas={3} />
+                  <Texto negrito papel="pequeno" rotulo="Texto legal" dica="imagens ilustrativas, registro de incorporação, CRECI" valor={co.rodape} onChange={(v) => c({ rodape: v })} max={600} linhas={3} />
                   <Texto rotulo="Link da política de privacidade" dica="https://" valor={co.politica_url} onChange={(v) => c({ politica_url: v.trim() })} max={1000} />
                 </Grupo>
                 <Grupo titulo="Compartilhamento" dica="Como a página aparece no WhatsApp e no Google. Vazio usa o título e a linha de apoio.">

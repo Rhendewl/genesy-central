@@ -101,6 +101,7 @@ const COPY_SCHEMA = {
       const descricao = `${f.bloco}. ${f.como}${f.ideal ? ` Ideal até ${f.ideal} caracteres.` : ""}`;
       if (f.tipo === "texto") return [f.chave, { type: "string", maxLength: f.max, description: descricao }];
       if (f.tipo === "lista") return [f.chave, { type: "array", items: { type: "string", maxLength: 60 }, description: descricao }];
+      if (f.tipo === "precos") return [f.chave, { type: "array", maxItems: 2, description: descricao, items: { type: "object", properties: { rotulo: { type: "string", maxLength: 40 }, valor: { type: "string", maxLength: 24 } }, required: ["rotulo", "valor"] } }];
       if (f.tipo === "numeros") return [f.chave, { type: "array", description: descricao, items: { type: "object", properties: { valor: { type: "string", maxLength: 24 }, rotulo: { type: "string", maxLength: 40 } }, required: ["valor", "rotulo"] } }];
       if (f.tipo === "diferenciais") return [f.chave, { type: "array", description: descricao, items: { type: "object", properties: { icone: { type: "string" }, titulo: { type: "string", maxLength: 60 }, texto: { type: "string", maxLength: 140 } }, required: ["titulo"] } }];
       return [f.chave, { type: "array", description: descricao, items: { type: "object", properties: { pergunta: { type: "string", maxLength: 120 }, opcoes: { type: "array", items: { type: "string", maxLength: 60 } } }, required: ["pergunta", "opcoes"] } }];

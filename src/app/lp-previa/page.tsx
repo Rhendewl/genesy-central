@@ -21,7 +21,9 @@ export default function LpPrevia() {
         // O painel abriu um bloco: rola até ele e destaca por um instante.
         const alvo = document.querySelector<HTMLElement>(`[data-lp-secao="${d.secao.replace(/[^a-z]/g, "")}"]`);
         if (!alvo) return;
-        alvo.scrollIntoView({ behavior: "smooth", block: "start" });
+        // window.scrollTo (e não scrollIntoView): o segundo também rola as caixas da
+        // janela de fora e tirava o quadro do lugar na prévia de computador.
+        window.scrollTo({ top: alvo.getBoundingClientRect().top + window.scrollY - 8, behavior: "smooth" });
         alvo.dataset.lpFoco = "true";
         window.setTimeout(() => delete alvo.dataset.lpFoco, 1400);
         return;

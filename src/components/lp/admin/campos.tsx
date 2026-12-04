@@ -1,8 +1,9 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { ArrowLeft, ArrowRight, Check, ImagePlus, Loader2, Plus, Trash2, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, Bold, Check, ImagePlus, Loader2, Plus, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
+import { alternarNegrito, semMarcas } from "@/lib/lp/rico";
 import { LP_ICONES, type LpImagem } from "@/lib/lp/types";
 import { LpIcone } from "@/components/lp/publico/icones";
 import { enviarImagem, enviarImagens } from "./api";
@@ -58,7 +59,10 @@ export function Texto({
   max,
   linhas,
   placeholder,
+  negrito = false,
 }: {
+  /** Mostra o botão de negrito (o trecho selecionado fica entre **asteriscos**). */
+  negrito?: boolean;
   papel?: Papel;
   rotulo: string;
   dica?: string;
@@ -70,8 +74,33 @@ export function Texto({
   placeholder?: string;
 }) {
   const p = PAPEL[papel];
-  const longo = ideal !== undefined && valor.length > ideal;
+  // Os asteriscos do negrito não contam no tamanho.
+  const tamanho = semMarcas(valor).length;
+  const longo = ideal !== undefined && tamanho > ideal;
   const area = useRef<HTMLTextAreaElement>(null);
+  const linha = useRef<HTMLInputElement>(null);
+  function aplicarNegrito() {
+    const el = area.current ?? linha.current;
+    if (!el) return;
+    const inicio = el.selectionStart ?? 0;
+    const fim = el.selectionEnd ?? 0;
+    if (inicio === fim) {
+      el.focus();
+      return;
+    }
+    const r = alternarNegrito(valor, inicio, fim);
+    onChange(r.texto);
+    requestAnimationFrame(() => {
+      el.focus();
+      el.setSelectionRange(r.inicio, r.fim);
+    });
+  }
+  const atalho = (e: React.KeyboardEvent) => {
+    if (negrito && (e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "b") {
+      e.preventDefault();
+      aplicarNegrito();
+    }
+  };
   // A caixa cresce com o texto (sem barra de rolagem dentro do campo).
   useEffect(() => {
     const el = area.current;
@@ -92,14 +121,30 @@ export function Texto({
         </span>
         {ideal !== undefined && (
           <span className="shrink-0 text-[11px] tabular-nums" style={{ color: longo ? "#f59e0b" : "var(--muted-foreground)" }}>
-            {longo ? `Longo para o celular · ${valor.length}/${ideal}` : `${valor.length}/${ideal}`}
+            {longo ? `Longo para o celular · ${tamanho}/${ideal}` : `${tamanho}/${ideal}`}
           </span>
         )}
       </span>
+      {negrito && (
+        <span className="mb-1.5 flex items-center gap-2">
+          <button
+            type="button"
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={aplicarNegrito}
+            title="Negrito: selecione o trecho e clique (Ctrl/Cmd + B)"
+            aria-label="Negrito no trecho selecionado"
+            className="inline-flex h-7 items-center gap-1 rounded-full px-2.5 text-[11px] font-semibold text-[var(--text-title)] transition hover:brightness-125"
+            style={{ background: "color-mix(in srgb, var(--text-title) 8%, transparent)", boxShadow: "inset 0 0 0 1px color-mix(in srgb, var(--text-title) 14%, transparent)" }}
+          >
+            <Bold size={12} strokeWidth={3} /> Negrito
+          </button>
+          <span className="text-[11px] text-[var(--muted-foreground)]">Selecione o trecho (ex.: o preço) e clique. Fica entre **asteriscos**.</span>
+        </span>
+      )}
       {linhas ? (
-        <textarea ref={area} rows={linhas} className={`${classe} resize-none overflow-hidden py-2.5`} style={{ borderLeft: `3px solid ${p.cor}` }} value={valor} maxLength={max} placeholder={placeholder} onChange={(e) => onChange(e.target.value)} />
+        <textarea ref={area} onKeyDown={atalho} rows={linhas} className={`${classe} resize-none overflow-hidden py-2.5`} style={{ borderLeft: `3px solid ${p.cor}` }} value={valor} maxLength={max} placeholder={placeholder} onChange={(e) => onChange(e.target.value)} />
       ) : (
-        <input className={`${classe} h-11`} style={{ borderLeft: `3px solid ${p.cor}` }} value={valor} maxLength={max} placeholder={placeholder} onChange={(e) => onChange(e.target.value)} />
+        <input ref={linha} onKeyDown={atalho} className={`${classe} h-11`} style={{ borderLeft: `3px solid ${p.cor}` }} value={valor} maxLength={max} placeholder={placeholder} onChange={(e) => onChange(e.target.value)} />
       )}
     </label>
   );

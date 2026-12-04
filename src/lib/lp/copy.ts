@@ -5,7 +5,7 @@
 
 import { LP_ICONES, LP_ICONE_PADRAO, LP_LIMITES, LP_MODELOS, type LpConteudo } from "./types";
 
-type Tipo = "texto" | "numeros" | "diferenciais" | "perguntas" | "lista";
+type Tipo = "texto" | "numeros" | "precos" | "diferenciais" | "perguntas" | "lista";
 
 export interface CampoCopy {
   chave: string;
@@ -37,7 +37,9 @@ export const CAMPOS_COPY: CampoCopy[] = [
   { chave: "selo", interno: "selo", bloco: B1, tipo: "texto", ideal: 24, max: 40, como: "Etiqueta curta acima do título. Ex.: Lançamento, Últimas unidades (só se for verdade), Minha Casa Minha Vida." },
   { chave: "titulo", interno: "titulo", bloco: B1, tipo: "texto", ideal: 60, max: 120, obrigatorio: true, como: "A headline. Produto + o benefício mais forte, com número ou lugar. Sem adjetivo vazio (exclusivo, incrível, sonho)." },
   { chave: "subtitulo", interno: "subtitulo", bloco: B1, tipo: "texto", ideal: 110, max: 220, obrigatorio: true, como: "A subheadline. A condição comercial e o que a pessoa recebe ao se cadastrar (tabela, plantas, simulação)." },
-  { chave: "numeros", interno: "destaques", bloco: B1, tipo: "numeros", como: `De 3 a ${LP_LIMITES.destaques} itens {valor, rotulo}. Valor até 24 caracteres (58 a 84 m², 2 e 3, 36x, 2028); rótulo até 40 (Plantas, Quartos, Entrada parcelada, Entrega). Só dados reais do briefing.` },
+  { chave: "precos", interno: "precos", bloco: B1, tipo: "precos", como: "O preço em destaque: exatamente 2 itens {rotulo, valor}, mostrados lado a lado na primeira tela e de novo ao lado do formulário. Rótulo até 40 caracteres, valor até 24. Ex.: {Entrada a partir de, R$ 29.900} e {Parcelas de, R$ 899}; ou valor total e entrada. Só com os valores reais do briefing; sem preço no briefing, pergunte ou deixe de fora." },
+  { chave: "preco_nota", interno: "preco_nota", bloco: B1, tipo: "texto", ideal: 60, max: 120, como: "Observação miúda abaixo do preço (opcional). Ex.: Consulte as condições." },
+  { chave: "numeros", interno: "destaques", bloco: B1, tipo: "numeros", como: `De 3 a ${LP_LIMITES.destaques} itens {valor, rotulo}. A ficha do imóvel, não o preço (o preço vai em precos). Valor até 24 caracteres (58 a 84 m², 2 e 3, 2028); rótulo até 40 (Plantas, Quartos, Vagas, Entrega). Só dados reais do briefing.` },
   { chave: "empreendimento_titulo", interno: "empreendimento_titulo", bloco: B2, tipo: "texto", ideal: 50, max: 100, obrigatorio: true, como: "Título do bloco com a fachada. O conceito do empreendimento numa frase." },
   { chave: "empreendimento_texto", interno: "empreendimento_texto", bloco: B2, tipo: "texto", ideal: 180, max: 400, obrigatorio: true, como: "Duas frases sobre o projeto: torre, plantas, arquitetura. Fatos, não elogios." },
   { chave: "diferenciais_titulo", interno: "beneficios_titulo", bloco: B3, tipo: "texto", ideal: 40, max: 80, obrigatorio: true, como: "Título do bloco. Ex.: Por que morar aqui." },
@@ -112,6 +114,17 @@ export function lerCopy(raw: unknown, completa: boolean): CopyLida {
       if (!s && completa && campo.obrigatorio) throw new ErroCopy(`"${campo.chave}" está vazio (${campo.bloco}). ${campo.como}`);
       if (campo.ideal && s.length > campo.ideal) avisos.push(`"${campo.chave}" tem ${s.length} caracteres; o ideal para o celular é até ${campo.ideal}.`);
       conteudo[campo.interno] = s;
+    } else if (campo.tipo === "precos") {
+      const itens = arranjo(v, "precos", LP_LIMITES.precos).map((item, i) => {
+        const d = obj(item);
+        if (!d) throw new ErroCopy(`precos[${i}] precisa ser {rotulo, valor}.`);
+        const valor = curto(d.valor, `precos[${i}].valor`, 24);
+        const rotulo = curto(d.rotulo, `precos[${i}].rotulo`, 40);
+        if (!valor || !rotulo) throw new ErroCopy(`precos[${i}] precisa de "rotulo" e "valor".`);
+        return { valor, rotulo };
+      });
+      if (itens.length === 1) avisos.push("Veio só 1 valor em precos; o destaque de preço foi pensado para 2 (ex.: entrada e parcela).");
+      conteudo[campo.interno] = itens;
     } else if (campo.tipo === "numeros") {
       conteudo[campo.interno] = arranjo(v, "numeros", LP_LIMITES.destaques).map((item, i) => {
         const d = obj(item);
@@ -161,6 +174,7 @@ export function copyDoConteudo(c: LpConteudo): Record<string, unknown> {
   for (const campo of CAMPOS_COPY) {
     const v = c[campo.interno];
     if (campo.tipo === "perguntas") out[campo.chave] = c.perguntas.map((p) => ({ pergunta: p.pergunta, opcoes: p.opcoes }));
+    else if (campo.tipo === "precos") out[campo.chave] = c.precos.map((p) => ({ rotulo: p.rotulo, valor: p.valor }));
     else out[campo.chave] = v;
   }
   return out;
@@ -188,6 +202,7 @@ export function guiaDaCopy() {
       "Use só fatos do briefing. Sem briefing suficiente, pergunte ao dono (condição comercial, plantas, lazer, endereço, entrega) antes de escrever. Nunca invente preço, prazo, metragem, distância, escassez ou prova social.",
       "O formulário já pede Nome e WhatsApp. As perguntas de qualificação são no máximo 3 e viram listas de escolha.",
       "O botão diz o que a pessoa recebe (tabela, plantas, simulação, visita).",
+      "Preço: os dois valores principais vão no campo precos (destaque próprio na página). Na subheadline, se citar preço ou condição, ponha esse trecho em negrito com dois asteriscos de cada lado (**assim**). Negrito só nesse caso; nunca em frase inteira.",
       "O rodapé sempre começa com 'Imagens meramente ilustrativas.'",
       "Frases completas, tom direto, sem ponto de exclamação em série e sem letras maiúsculas para dar ênfase.",
     ],

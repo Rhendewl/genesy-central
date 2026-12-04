@@ -120,6 +120,25 @@
   .lp-hero + * { padding-top: 120px; }
 }
 
+/* ── Preço em destaque (primeira tela e bloco do formulário) ───────────── */
+.lp :where(strong) { font-weight: 700; }
+.lp-preco { margin-top: 28px; max-width: 520px; }
+.lp-preco dl { display: grid; grid-template-columns: repeat(var(--n, 2), minmax(0, 1fr)); border-radius: calc(var(--lp-raio) * 2); background: rgba(255, 255, 255, 0.1); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.2); overflow: hidden; }
+.lp-preco dl > div { position: relative; padding: 16px 20px 18px; }
+.lp-preco dl > div + div { border-left: 1px solid rgba(255, 255, 255, 0.2); }
+.lp-preco dl > div:first-child::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: var(--lp-cor); }
+.lp-preco dt { font-size: 0.8125rem; font-weight: 500; opacity: 0.8; }
+.lp-preco dd { margin-top: 4px; font-family: var(--lp-display); font-weight: 600; letter-spacing: -0.02em; font-size: clamp(1.625rem, 3.4vw, 2.375rem); line-height: 1.05; white-space: nowrap; }
+.lp-preco-nota { margin-top: 10px; font-size: 0.75rem; opacity: 0.7; }
+@media (max-width: 420px) { .lp-preco dl > div { padding: 14px 14px 16px; } .lp-preco dd { font-size: 1.5rem; } }
+/* No bloco do formulário o preço é o argumento principal: maior e em cartão cheio. */
+.lp-contato .lp-preco { margin-top: 32px; }
+.lp-contato .lp-preco dl { background: color-mix(in srgb, currentColor 10%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 26%, transparent); }
+.lp-contato .lp-preco dl > div + div { border-left-color: color-mix(in srgb, currentColor 26%, transparent); }
+.lp-contato .lp-preco dl > div:first-child::before { background: currentColor; }
+.lp-contato .lp-preco dd { font-size: clamp(1.875rem, 3.8vw, 2.75rem); }
+.lp-hero .lp-preco + .lp-fatos { margin-top: 26px; }
+
 /* ── 2. O empreendimento ────────────────────────────────────────────────── */
 .lp-emp-grade { display: grid; gap: 40px; }
 .lp-moldura { position: relative; }
@@ -195,11 +214,6 @@
 .lp-contato-grade { display: grid; gap: 36px; }
 @media (min-width: 900px) { .lp-contato-grade { grid-template-columns: minmax(0, 1fr) 440px; gap: 96px; align-items: center; } }
 .lp-contato .lp-form { box-shadow: 0 34px 70px -34px rgba(0, 0, 0, 0.55); }
-.lp-resumo { display: grid; gap: 0; margin-top: 30px; max-width: 420px; }
-.lp-resumo li { display: flex; align-items: baseline; gap: 10px; padding: 13px 0; border-top: 1px solid color-mix(in srgb, currentColor 24%, transparent); font-size: 0.9375rem; }
-.lp-resumo li:last-child { border-bottom: 1px solid color-mix(in srgb, currentColor 24%, transparent); }
-.lp-resumo strong { font-weight: 600; font-size: 1.0625rem; }
-.lp-resumo li > :not(strong) { opacity: 0.8; }
 
 /* ── 6. Localização ─────────────────────────────────────────────────────── */
 .lp-local-grade { display: grid; gap: 40px; }
@@ -252,6 +266,10 @@
 .lp-alto .lp-hero-grade { position: relative; margin-top: calc(min(64svh, 640px) - 84px - 72px); padding: 34px 22px 0; background: var(--lp-fundo); max-width: 1104px; width: calc(100% - 28px); }
 .lp-alto .lp-hero .lp-sub { color: var(--lp-suave); }
 .lp-alto .lp-fatos { border-top-color: var(--lp-linha); }
+.lp-alto .lp-hero .lp-preco dl { background: var(--lp-fundo-2); box-shadow: none; }
+.lp-alto .lp-hero .lp-preco dl > div + div { border-left-color: var(--lp-linha); }
+.lp-alto .lp-hero .lp-preco dd { color: var(--lp-cor); }
+.lp-alto .lp-preco dd { font-weight: 500; font-size: clamp(1.875rem, 3.8vw, 2.75rem); }
 .lp-alto .lp-fatos dd { color: var(--lp-suave); }
 .lp-alto .lp-form { border: 1px solid var(--lp-linha); box-shadow: none; }
 .lp-alto .lp-hero-form { margin-bottom: 0; }
@@ -286,6 +304,11 @@
 .lp-oferta .lp-selo { padding: 7px 14px; border: 1.5px solid currentColor; border-radius: 999px; color: inherit; font-weight: 700; }
 .lp-oferta .lp-selo::before { display: none; }
 .lp-oferta .lp-hero .lp-sub { color: inherit; opacity: 0.92; }
+.lp-oferta .lp-hero .lp-preco dl { background: var(--lp-sobre); color: var(--lp-cor); box-shadow: 0 18px 40px -22px rgba(0, 0, 0, 0.5); }
+.lp-oferta .lp-hero .lp-preco dl > div + div { border-left-color: color-mix(in srgb, var(--lp-cor) 30%, transparent); }
+.lp-oferta .lp-hero .lp-preco dl > div:first-child::before { display: none; }
+.lp-oferta .lp-preco dd { font-weight: 800; letter-spacing: -0.04em; }
+.lp-oferta .lp-contato .lp-preco dl > div:first-child::before { background: var(--lp-cor); }
 .lp-oferta .lp-fatos { display: grid; grid-template-columns: repeat(var(--n, 3), minmax(0, 1fr)); gap: 8px; padding-top: 0; border-top: 0; margin-top: 28px; }
 .lp-oferta .lp-fatos > div { padding: 14px 12px; border-radius: 12px; background: color-mix(in srgb, var(--lp-sobre) 13%, transparent); }
 .lp-oferta .lp-fatos dt { white-space: normal; font-size: clamp(1.1875rem, 2.2vw, 1.625rem); }
