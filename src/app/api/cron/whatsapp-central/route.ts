@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createAdminSupabaseClient } from "@/lib/supabase-admin";
 import { runFila } from "@/lib/whatsapp-central/engine";
+import { runIa } from "@/lib/whatsapp-central/ia-server";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -12,7 +13,10 @@ async function handle(req: NextRequest) {
     return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   }
   try {
-    return NextResponse.json(await runFila(createAdminSupabaseClient()));
+    const db = createAdminSupabaseClient();
+    // A IA responde antes da fila rodar: a resposta sai no mesmo minuto.
+    const ia = await runIa(db).catch((e) => ({ erro: e instanceof Error ? e.message : "erro" }));
+    return NextResponse.json({ ...(await runFila(db)), ia });
   } catch (e) {
     return NextResponse.json({ error: e instanceof Error ? e.message : "erro" }, { status: 500 });
   }

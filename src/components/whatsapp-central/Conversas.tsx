@@ -7,13 +7,15 @@ import { Botao } from "@/components/lp/admin/ui";
 import { inputClass } from "@/components/membros/admin/shared";
 import { crmNotificationUrl } from "@/lib/crm/notification-url";
 import { janelaAberta, janelaRestanteMs } from "@/lib/whatsapp-central/rules";
-import { PERFIL_ROTULO, type WaContato, type WaMensagem, type WaMidia } from "@/lib/whatsapp-central/types";
+import { fichaEmLinhas } from "@/lib/whatsapp-central/ia";
+import { IA_ESTADO_ROTULO, PERFIL_ROTULO, type WaContato, type WaMensagem, type WaMidia } from "@/lib/whatsapp-central/types";
 import { dataHora, duracao, telefone, waApi, type ConversaPayload } from "./api";
 import { Cartao, Compositor, Etiqueta, VERDE, Vazio } from "./pecas";
 
 const SEM_MIDIA: WaMidia = { midia_tipo: null, midia_url: null, midia_nome: null };
 const FILTROS = [
   { id: "aguardando", rotulo: "Aguardando você" },
+  { id: "qualificados", rotulo: "Qualificados pela IA" },
   { id: "automatico", rotulo: "No automático" },
   { id: "todas", rotulo: "Todas" },
 ] as const;
@@ -29,7 +31,8 @@ const STATUS_MSG: Record<string, string> = {
   pulada: "não enviada",
   cancelada: "cancelada",
 };
-const ORIGEM_MSG: Record<string, string> = { disparo: "Disparo", automacao: "Automação", manual: "Você" };
+const ORIGEM_MSG: Record<string, string> = { disparo: "Disparo", automacao: "Automação", manual: "Você", ia: "IA" };
+const IA_TOM = { ativa: "neutro", nutricao: "ambar", transferida: "verde" } as const;
 
 function Janela({ contato }: { contato: Pick<WaContato, "last_inbound_at" | "opt_out_at"> }) {
   if (contato.opt_out_at) return <Etiqueta tom="vermelho">Pediu para parar</Etiqueta>;
@@ -109,6 +112,7 @@ export function Conversas() {
                 <Janela contato={c} />
                 {c.nao_lidas > 0 && <Etiqueta tom="verde">{c.nao_lidas} {c.nao_lidas === 1 ? "nova" : "novas"}</Etiqueta>}
                 {c.assumido_por && <Etiqueta tom="azul">Com uma pessoa</Etiqueta>}
+                {c.ia_estado && !c.assumido_por && <Etiqueta tom={IA_TOM[c.ia_estado]}>{c.ia_estado === "transferida" ? "Qualificado: aguarda você" : `IA: ${IA_ESTADO_ROTULO[c.ia_estado].toLowerCase()}`}</Etiqueta>}
               </span>
             </button>
           ))}
@@ -225,6 +229,7 @@ function Conversa({ id, onVoltar, onMudou }: { id: string; onVoltar: () => void;
               <p className="text-[11px] text-[var(--muted-foreground)]">{telefone(contato.phone)}</p>
             </div>
             <Janela contato={contato} />
+            {contato.ia_estado && !contato.assumido_por && <Etiqueta tom={IA_TOM[contato.ia_estado]}>IA: {IA_ESTADO_ROTULO[contato.ia_estado].toLowerCase()}</Etiqueta>}
           </div>
           {contato.assumido_por ? (
             <Botao icone={<Undo2 size={13} />} disabled={ocupado} onClick={() => void acao("devolver", "Devolvido ao automático")}>Devolver ao automático</Botao>
@@ -281,6 +286,20 @@ function Conversa({ id, onVoltar, onMudou }: { id: string; onVoltar: () => void;
         )}
       </Cartao>
 
+      <div className="space-y-4">
+      {contato.ia_ficha && (
+        <Cartao cor={VERDE} brilho={0.14} className="p-4">
+          <h3 className="mb-1 text-sm font-semibold text-[var(--text-title)]">Ficha de qualificação</h3>
+          {contato.ia_resumo && <p className="pb-2.5 text-xs leading-5 text-[var(--muted-foreground)]">{contato.ia_resumo}</p>}
+          {fichaEmLinhas(contato.ia_ficha).map(([rotulo, valor]) => (
+            <div key={rotulo} className="flex justify-between gap-3 border-t border-[var(--border)] py-2 text-xs">
+              <span className="shrink-0 text-[var(--muted-foreground)]">{rotulo}</span>
+              <span className="text-right text-[var(--text-title)]">{valor}</span>
+            </div>
+          ))}
+          {contato.ia_motivo && <p className="border-t border-[var(--border)] pt-2.5 text-[11px] leading-4 text-[var(--muted-foreground)]">{contato.ia_motivo}</p>}
+        </Cartao>
+      )}
       <Cartao cor="#7c6fe8" brilho={0.14} className="p-4">
         <h3 className="mb-1 text-sm font-semibold text-[var(--text-title)]">Lead no CRM</h3>
         {!lead ? (
@@ -312,6 +331,7 @@ function Conversa({ id, onVoltar, onMudou }: { id: string; onVoltar: () => void;
           <Botao variante="perigo" className="mt-1 w-full" disabled={ocupado} onClick={() => void acao("parar", "Contato marcado para não receber")}>Parar de enviar</Botao>
         )}
       </Cartao>
+      </div>
     </div>
   );
 }

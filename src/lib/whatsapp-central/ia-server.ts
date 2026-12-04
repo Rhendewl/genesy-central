@@ -1,0 +1,264 @@
+// Central do WhatsApp — atendimento por IA: chamada ao modelo, fila de respostas
+// e o que acontece no CRM quando ela decide.
+
+import Anthropic from "@anthropic-ai/sdk";
+import { LeadScoreEngine } from "@/lib/crm/lead-score-engine";
+import { getPlatformEventBus } from "@/lib/event-bus/platform";
+import { persistOperationalAlert } from "@/lib/notifications/operational-alert";
+import {
+  FERRAMENTA_RESPONDER, IA_MAX_HISTORICO, WA_IA_CONFIG_PADRAO, montarSistema, montarTranscricao, normalizarFicha, normalizarIaConfig, normalizarResposta, notaDaFicha,
+  type ContextoDaIa, type FalaDaConversa,
+} from "./ia";
+import { dentroDoHorario, janelaAberta, proximoHorario } from "./rules";
+import { CONTATO_COLUNAS, linhaParaConfig, type ContatoLinha, type WaDb } from "./server";
+import { WA_IA_FICHA_VAZIA, type WaIaConfig, type WaIaResposta } from "./types";
+
+export const IA_MODELO = () => process.env.WHATSAPP_IA_MODEL || "claude-sonnet-5-5";
+export const iaTemChave = () => Boolean(process.env.ANTHROPIC_API_KEY);
+const IA_MAX_TENTATIVAS = 3;
+
+export async function carregarIa(db: WaDb, ownerId: string): Promise<WaIaConfig> {
+  const { data, error } = await db.from("wa_ia_config").select("*").eq("owner_id", ownerId).maybeSingle();
+  if (error || !data) return { ...WA_IA_CONFIG_PADRAO };
+  return normalizarIaConfig(data);
+}
+
+/** Uma resposta do modelo, já conferida. Lança erro se a IA não puder ser chamada. */
+export async function gerarResposta(config: WaIaConfig, ctx: ContextoDaIa, falas: FalaDaConversa[]): Promise<WaIaResposta> {
+  if (!iaTemChave()) throw new Error("O servidor está sem a chave da IA");
+  const ai = new Anthropic({ timeout: 45_000, maxRetries: 1 });
+  const res = await ai.messages.create({
+    model: IA_MODELO(),
+    max_tokens: 1200,
+    system: montarSistema(config, ctx),
+    tools: [FERRAMENTA_RESPONDER as unknown as Anthropic.Tool],
+    tool_choice: { type: "tool", name: FERRAMENTA_RESPONDER.name },
+    messages: [{ role: "user", content: montarTranscricao(falas, config.nome) }],
+  });
+  const uso = res.content.find((b): b is Anthropic.ToolUseBlock => b.type === "tool_use");
+  if (!uso) throw new Error("A IA não devolveu uma resposta");
+  const resposta = normalizarResposta(uso.input, ctx.ficha, config);
+  if (!resposta.mensagens.length) throw new Error("A IA devolveu uma resposta vazia");
+  return resposta;
+}
+
+/**
+ * Chamado quando o lead escreve: a IA responde depois de uma pausa curta.
+ * Devolve true quando a conversa ficou com ela (aí ninguém é avisado da resposta).
+ */
+export async function marcarParaIa(db: WaDb, ownerId: string, contato: Pick<ContatoLinha, "id" | "assumido_por" | "ia_estado">, agora: Date): Promise<boolean> {
+  if (contato.assumido_por || contato.ia_estado === "transferida" || !iaTemChave()) return false;
+  const { data } = await db.from("wa_ia_config").select("ativa").eq("owner_id", ownerId).maybeSingle();
+  if (!data?.ativa) return false;
+  const { error } = await db.from("wa_contatos").update({ ia_pendente_desde: agora.toISOString() }).eq("id", contato.id);
+  return !error;
+}
+
+/** A IA não vai responder este contato: avisa a equipe, como acontece sem IA. */
+async function avisarQueRespondeu(db: WaDb, contato: Pick<ContatoLinha, "id" | "owner_id" | "nome" | "ultima_previa">, agora: Date) {
+  await persistOperationalAlert(db, {
+    ownerUserId: contato.owner_id, roles: ["admin"], eventId: `wa-central-resposta:${contato.id}:${agora.toISOString().slice(0, 13)}`, source: "whatsapp_central",
+    title: `${contato.nome || "Um contato"} respondeu no WhatsApp`, body: contato.ultima_previa || "Nova mensagem na Central do WhatsApp.", actionUrl: `/whatsapp?aba=conversas&contato=${contato.id}`,
+  }).catch(() => undefined);
+}
+
+async function moverLead(db: WaDb, ownerId: string, leadId: string, stageId: string, nota: string): Promise<boolean> {
+  const { data, error } = await db.rpc("wa_ia_move_lead", { p_owner_id: ownerId, p_lead_id: leadId, p_stage_id: stageId, p_note: nota.slice(0, 2000) });
+  const linha = (data as { pipeline_id: string; from_stage_id: string | null }[] | null)?.[0];
+  if (error || !linha) {
+    console.error("[whatsapp-central/ia] mover lead", error?.message);
+    return false;
+  }
+  if (linha.from_stage_id === stageId) return true;
+  const [{ data: etapa }, { count }] = await Promise.all([
+    db.from("crm_stages").select("order_index").eq("id", stageId).maybeSingle(),
+    db.from("crm_stages").select("id", { count: "exact", head: true }).eq("pipeline_id", linha.pipeline_id).eq("is_active", true),
+  ]);
+  if (etapa) await db.from("leads").update({ ie_score: LeadScoreEngine.calculateIE(Number(etapa.order_index), count ?? 0) }).eq("id", leadId);
+  const bus = getPlatformEventBus();
+  try {
+    if (linha.from_stage_id) await bus.publish("lead.stage.left", { leadId, pipelineId: linha.pipeline_id, stageId: linha.from_stage_id, toStageId: stageId, userId: "" });
+    await bus.publish("lead.stage.entered", { leadId, pipelineId: linha.pipeline_id, stageId, fromStageId: linha.from_stage_id ?? null, userId: "" });
+  } catch (e) {
+    console.error("[whatsapp-central/ia] eventos do CRM", e);
+  }
+  return true;
+}
+
+async function anotarNoLead(db: WaDb, ownerId: string, leadId: string, autor: string, corpo: string) {
+  await db.from("crm_lead_notes").insert({ lead_id: leadId, owner_id: ownerId, author_name: `${autor} (atendimento automático)`, body: corpo.slice(0, 9000) });
+}
+
+export interface IaResultado { respondidas: number; qualificados: number; nutricao: number; encaminhados: number; ignoradas: number; falhas: number }
+
+type ContatoIa = ContatoLinha & { ia_pendente_desde: string | null; ia_tentativas: number };
+const ENVIADAS_OU_RECEBIDAS = ["simulada", "enviada", "entregue", "lida", "recebida"];
+
+/** Responde um contato. Devolve o que foi feito; lança erro se o modelo falhar. */
+async function responderContato(db: WaDb, contato: ContatoIa, agora: Date): Promise<keyof IaResultado> {
+  const ownerId = contato.owner_id;
+  const config = await carregarIa(db, ownerId);
+  if (!config.ativa || contato.opt_out_at || contato.assumido_por || contato.ia_estado === "transferida") return "ignoradas";
+  if (!janelaAberta(contato.last_inbound_at, agora)) return "ignoradas";
+
+  if (config.so_no_horario) {
+    const { data: regras } = await db.from("wa_config").select("*").eq("owner_id", ownerId).maybeSingle();
+    const horario = linhaParaConfig(regras);
+    if (!dentroDoHorario(horario, agora)) {
+      await db.from("wa_contatos").update({ ia_pendente_desde: proximoHorario(horario, agora).toISOString() }).eq("id", contato.id);
+      return "ignoradas";
+    }
+  }
+
+  const { data: leadRow } = contato.lead_id
+    ? await db.from("leads").select("id, name, perfil, perfil_manual, source, stage_id").eq("id", contato.lead_id).eq("user_id", ownerId).maybeSingle()
+    : { data: null };
+  const lead = leadRow as { id: string; name: string | null; perfil: string | null; perfil_manual: boolean | null; source: string | null; stage_id: string | null } | null;
+  if (!lead && !config.atende_sem_lead) {
+    await avisarQueRespondeu(db, contato, agora);
+    return "ignoradas";
+  }
+  // A regra principal de transferência: fora das etapas dela, a IA não fala.
+  // Na etapa de nutrição ela segue respondendo dúvidas, sem levar para reunião.
+  const etapasDela = config.stage_nutricao_id ? [...config.stage_ids, config.stage_nutricao_id] : config.stage_ids;
+  if (lead && (!lead.stage_id || !etapasDela.includes(lead.stage_id))) {
+    // Saiu das etapas dela: a conversa volta a aparecer como aguardando uma pessoa.
+    if (contato.ia_estado) await db.from("wa_contatos").update({ ia_estado: null }).eq("id", contato.id);
+    await avisarQueRespondeu(db, contato, agora);
+    return "ignoradas";
+  }
+
+  const desde = new Date(agora.getTime() - 24 * 60 * 60 * 1000).toISOString();
+  const { count: respostasHoje } = await db.from("wa_mensagens").select("id", { count: "exact", head: true }).eq("contato_id", contato.id).eq("origem", "ia").gte("created_at", desde);
+  if ((respostasHoje ?? 0) >= config.max_respostas_dia) {
+    await persistOperationalAlert(db, {
+      ownerUserId: ownerId, roles: ["admin"], eventId: `wa-central-ia-limite:${contato.id}:${agora.toISOString().slice(0, 10)}`, source: "whatsapp_central",
+      title: `${config.nome} parou de responder ${contato.nome || "um contato"}`, body: "A conversa passou do limite diário de respostas automáticas.", actionUrl: `/whatsapp?aba=conversas&contato=${contato.id}`,
+    }).catch(() => undefined);
+    return "ignoradas";
+  }
+
+  const { data: msgs } = await db
+    .from("wa_mensagens")
+    .select("direcao, origem, corpo, midia_nome, status, created_at")
+    .eq("contato_id", contato.id)
+    .in("status", ENVIADAS_OU_RECEBIDAS)
+    .order("created_at", { ascending: false })
+    .limit(IA_MAX_HISTORICO);
+  const falas: FalaDaConversa[] = ((msgs ?? []) as { direcao: string; origem: string; corpo: string; midia_nome: string | null }[])
+    .reverse()
+    .map((m) => ({ de: m.direcao === "entrada" ? ("lead" as const) : ("nos" as const), texto: m.corpo || (m.midia_nome ? `[arquivo: ${m.midia_nome}]` : "") }))
+    .filter((f) => f.texto);
+  if (!falas.length || falas[falas.length - 1].de !== "lead") return "ignoradas";
+
+  const { data: etapa } = lead?.stage_id ? await db.from("crm_stages").select("name").eq("id", lead.stage_id).maybeSingle() : { data: null };
+  const fichaAnterior = normalizarFicha(contato.ia_ficha, WA_IA_FICHA_VAZIA);
+  const jaFalou = ((msgs ?? []) as { origem: string }[]).some((m) => m.origem === "ia");
+  const resposta = await gerarResposta(
+    config,
+    {
+      lead: lead ? { nome: lead.name, perfil: lead.perfil, origem: lead.source, etapa: (etapa?.name as string | undefined) ?? null } : null,
+      ficha: fichaAnterior,
+      estado: contato.ia_estado === "nutricao" ? "nutricao" : "ativa",
+      primeiraResposta: !jaFalou,
+    },
+    falas,
+  );
+
+  // Enquanto o modelo pensava, uma pessoa pode ter assumido ou o lead pode ter escrito de novo.
+  const { data: atual } = await db.from("wa_contatos").select("assumido_por, opt_out_at, ia_pendente_desde").eq("id", contato.id).maybeSingle();
+  if (atual?.assumido_por || atual?.opt_out_at) return "ignoradas";
+  if (atual?.ia_pendente_desde) return "ignoradas"; // chegou mensagem nova: a próxima rodada responde com tudo
+
+  const linhas = resposta.mensagens.map((corpo, i) => ({
+    owner_id: ownerId, contato_id: contato.id, lead_id: contato.lead_id, direcao: "saida", origem: "ia", corpo, status: "fila", agendada_para: new Date(agora.getTime() + i * 1000).toISOString(),
+  }));
+  const { error: erroFila } = await db.from("wa_mensagens").insert(linhas);
+  if (erroFila) throw new Error(erroFila.message);
+
+  const decisao = resposta.decisao;
+  const estado = decisao === "qualificado" || decisao === "encaminhar" ? "transferida" : decisao === "nao_qualificado" ? "nutricao" : contato.ia_estado === "nutricao" ? "nutricao" : "ativa";
+  await db
+    .from("wa_contatos")
+    .update({
+      ia_estado: estado, ia_ficha: resposta.ficha, ia_resumo: resposta.resumo || contato.ia_resumo, ia_motivo: resposta.motivo || null, ia_tentativas: 0,
+      ...(estado === "transferida" ? { ia_transferida_em: agora.toISOString() } : {}),
+    })
+    .eq("id", contato.id);
+
+  const perfilCrm = resposta.ficha.perfil === "imobiliaria" || resposta.ficha.perfil === "construtora" || resposta.ficha.perfil === "corretor" ? resposta.ficha.perfil : null;
+  if (lead && perfilCrm && !lead.perfil && !lead.perfil_manual) await db.from("leads").update({ perfil: perfilCrm }).eq("id", lead.id);
+
+  const mudouDeEstado = estado !== contato.ia_estado;
+  const quem = contato.nome || lead?.name || "Um contato";
+  if (decisao === "qualificado" && mudouDeEstado) {
+    if (lead) {
+      await anotarNoLead(db, ownerId, lead.id, config.nome, notaDaFicha(config.nome, "Lead qualificado: ficha de qualificação", resposta));
+      if (config.stage_qualificado_id) await moverLead(db, ownerId, lead.id, config.stage_qualificado_id, `Qualificado por ${config.nome} no WhatsApp`);
+    }
+    await persistOperationalAlert(db, {
+      ownerUserId: ownerId, roles: ["admin"], eventId: `wa-central-ia-qualificado:${contato.id}`, source: "whatsapp_central",
+      title: `Lead qualificado: ${quem}`, body: (resposta.resumo || "A ficha de qualificação está na conversa.").slice(0, 180), actionUrl: `/whatsapp?aba=conversas&contato=${contato.id}`,
+    }).catch(() => undefined);
+    return "qualificados";
+  }
+  if (decisao === "encaminhar" && mudouDeEstado) {
+    if (lead) await anotarNoLead(db, ownerId, lead.id, config.nome, notaDaFicha(config.nome, "Conversa passada para a equipe", resposta));
+    await persistOperationalAlert(db, {
+      ownerUserId: ownerId, roles: ["admin"], eventId: `wa-central-ia-encaminhar:${contato.id}:${agora.toISOString().slice(0, 10)}`, source: "whatsapp_central",
+      title: `${quem} precisa de uma pessoa`, body: (resposta.motivo || resposta.resumo || "Assunto que não é venda.").slice(0, 180), actionUrl: `/whatsapp?aba=conversas&contato=${contato.id}`,
+    }).catch(() => undefined);
+    return "encaminhados";
+  }
+  if (decisao === "nao_qualificado" && mudouDeEstado) {
+    if (lead) {
+      await anotarNoLead(db, ownerId, lead.id, config.nome, notaDaFicha(config.nome, "Lead não qualificado: segue em nutrição", resposta));
+      if (config.stage_nutricao_id) await moverLead(db, ownerId, lead.id, config.stage_nutricao_id, `Não qualificado por ${config.nome}: segue em nutrição`);
+    }
+    return "nutricao";
+  }
+  if (lead && !jaFalou && config.stage_em_contato_id && lead.stage_id !== config.stage_em_contato_id && config.stage_ids.includes(config.stage_em_contato_id)) {
+    await moverLead(db, ownerId, lead.id, config.stage_em_contato_id, `${config.nome} iniciou o atendimento no WhatsApp`);
+  }
+  return "respondidas";
+}
+
+/** Contatos que escreveram e já passaram da pausa. Roda a cada minuto, antes da fila. */
+export async function runIa(db: WaDb, opcoes: { agora?: Date; limite?: number } = {}): Promise<IaResultado> {
+  const agora = opcoes.agora ?? new Date();
+  const resultado: IaResultado = { respondidas: 0, qualificados: 0, nutricao: 0, encaminhados: 0, ignoradas: 0, falhas: 0 };
+  if (!iaTemChave()) return resultado;
+  const { data: ativas } = await db.from("wa_ia_config").select("owner_id, espera_segundos").eq("ativa", true);
+  for (const dono of (ativas ?? []) as { owner_id: string; espera_segundos: number }[]) {
+    const corte = new Date(agora.getTime() - Math.max(0, Number(dono.espera_segundos) || 0) * 1000).toISOString();
+    const { data } = await db
+      .from("wa_contatos")
+      .select(`${CONTATO_COLUNAS}, ia_pendente_desde, ia_tentativas`)
+      .eq("owner_id", dono.owner_id)
+      .lte("ia_pendente_desde", corte)
+      .order("ia_pendente_desde", { ascending: true })
+      .limit(opcoes.limite ?? 8);
+    for (const contato of (data ?? []) as unknown as ContatoIa[]) {
+      // Só um processo pega cada contato.
+      const { data: pego } = await db.from("wa_contatos").update({ ia_pendente_desde: null }).eq("id", contato.id).eq("ia_pendente_desde", contato.ia_pendente_desde).select("id").maybeSingle();
+      if (!pego) continue;
+      try {
+        resultado[await responderContato(db, contato, agora)]++;
+      } catch (e) {
+        resultado.falhas++;
+        console.error("[whatsapp-central/ia] resposta", e instanceof Error ? e.message : e);
+        const tentativas = (contato.ia_tentativas ?? 0) + 1;
+        if (tentativas < IA_MAX_TENTATIVAS) {
+          await db.from("wa_contatos").update({ ia_tentativas: tentativas, ia_pendente_desde: agora.toISOString() }).eq("id", contato.id).is("ia_pendente_desde", null);
+        } else {
+          await db.from("wa_contatos").update({ ia_tentativas: 0 }).eq("id", contato.id);
+          await persistOperationalAlert(db, {
+            ownerUserId: contato.owner_id, roles: ["admin"], eventId: `wa-central-ia-falha:${contato.id}:${agora.toISOString().slice(0, 13)}`, source: "whatsapp_central",
+            title: `A IA não conseguiu responder ${contato.nome || "um contato"}`, body: "Abra a conversa e responda por ela.", actionUrl: `/whatsapp?aba=conversas&contato=${contato.id}`,
+          }).catch(() => undefined);
+        }
+      }
+    }
+  }
+  return resultado;
+}

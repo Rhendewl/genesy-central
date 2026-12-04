@@ -9,7 +9,7 @@ export type WaAutomacaoStatus = "rascunho" | "ativa" | "pausada";
 export type WaGatilhoTipo = "lead_novo" | "entrou_etapa" | "tag_adicionada" | "mensagem_recebida" | "sem_resposta" | "fora_horario";
 export type WaMensagemStatus =
   | "fila" | "processando" | "aguardando_aprovacao" | "simulada" | "enviada" | "entregue" | "lida" | "recebida" | "falhou" | "pulada" | "cancelada";
-export type WaMensagemOrigem = "disparo" | "automacao" | "manual" | "lead";
+export type WaMensagemOrigem = "disparo" | "automacao" | "manual" | "lead" | "ia";
 
 export interface WaConfig {
   modo: WaModo;
@@ -183,6 +183,11 @@ export interface WaContato {
   nao_lidas: number;
   ultima_previa: string | null;
   ultima_em: string | null;
+  ia_estado?: WaIaEstado | null;
+  ia_ficha?: WaIaFicha | null;
+  ia_resumo?: string | null;
+  ia_motivo?: string | null;
+  ia_transferida_em?: string | null;
 }
 
 export interface WaMensagem extends WaMidia {
@@ -214,3 +219,56 @@ export const PERFIL_ROTULO: Record<string, string> = {
   imobiliaria: "Imobiliária",
   construtora: "Construtora/Incorporadora",
 };
+
+// ── Atendimento por IA ────────────────────────────────────────────────────────
+
+export type WaIaEstado = "ativa" | "nutricao" | "transferida";
+export type WaIaDecisao = "continuar" | "qualificado" | "nao_qualificado" | "encaminhar";
+export type WaIaPerfil = "imobiliaria" | "construtora" | "corretor" | "outro" | "desconhecido";
+
+/** Ficha de qualificação que a IA preenche durante a conversa. */
+export interface WaIaFicha {
+  perfil: WaIaPerfil;
+  empresa: string;
+  cidade: string;
+  investe_trafego: "acima" | "abaixo" | "nao_investe" | "desconhecido";
+  investimento_informado: string;
+  aceita_investimento: "sim" | "nao" | "desconhecido";
+  necessidade: string;
+  observacoes: string;
+}
+
+export const WA_IA_FICHA_VAZIA: WaIaFicha = {
+  perfil: "desconhecido", empresa: "", cidade: "", investe_trafego: "desconhecido", investimento_informado: "", aceita_investimento: "desconhecido", necessidade: "", observacoes: "",
+};
+
+export interface WaIaConfig {
+  ativa: boolean;
+  nome: string;
+  apresentacao: string;
+  instrucoes: string;
+  base_conhecimento: string;
+  exemplos: string;
+  perfis_qualificados: string[];
+  trafego_minimo: number;
+  servico_minimo: number;
+  servico_maximo: number;
+  stage_ids: string[];
+  stage_em_contato_id: string | null;
+  stage_qualificado_id: string | null;
+  stage_nutricao_id: string | null;
+  atende_sem_lead: boolean;
+  so_no_horario: boolean;
+  espera_segundos: number;
+  max_respostas_dia: number;
+}
+
+export interface WaIaResposta {
+  mensagens: string[];
+  decisao: WaIaDecisao;
+  motivo: string;
+  resumo: string;
+  ficha: WaIaFicha;
+}
+
+export const IA_ESTADO_ROTULO: Record<WaIaEstado, string> = { ativa: "Em qualificação", nutricao: "Em nutrição", transferida: "Passado para uma pessoa" };

@@ -1,12 +1,13 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Bot, LayoutDashboard, MessageSquareText, MessagesSquare, Send, ShieldCheck } from "lucide-react";
+import { Bot, LayoutDashboard, Sparkles, MessageSquareText, MessagesSquare, Send, ShieldCheck } from "lucide-react";
 import { Header } from "@/components/layout/Header";
 import { Automacoes } from "./Automacoes";
 import { ContatosRegras } from "./ContatosRegras";
 import { Conversas } from "./Conversas";
 import { Disparos } from "./Disparos";
+import { Ia } from "./Ia";
 import { Modelos } from "./Modelos";
 import { VisaoGeral } from "./VisaoGeral";
 import { Etiqueta, VERDE } from "./pecas";
@@ -17,6 +18,7 @@ const ABAS = [
   { id: "automacoes", rotulo: "Automações", icone: Bot },
   { id: "modelos", rotulo: "Modelos", icone: MessageSquareText },
   { id: "conversas", rotulo: "Conversas", icone: MessagesSquare },
+  { id: "ia", rotulo: "Atendimento IA", icone: Sparkles },
   { id: "regras", rotulo: "Contatos e regras", icone: ShieldCheck },
 ] as const;
 export type AbaId = (typeof ABAS)[number]["id"];
@@ -72,6 +74,7 @@ export function CentralWhatsapp() {
         {aba === "automacoes" && <Automacoes />}
         {aba === "modelos" && <Modelos />}
         {aba === "conversas" && <Conversas />}
+        {aba === "ia" && <Ia />}
         {aba === "regras" && <ContatosRegras onModo={(modo) => setSimulacao(modo === "simulacao")} />}
       </div>
     </div>

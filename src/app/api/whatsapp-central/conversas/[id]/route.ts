@@ -111,14 +111,15 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
   let mudanca: Record<string, unknown>;
   switch (body?.acao) {
     case "assumir": {
-      mudanca = { assumido_por: userId, assumido_em: agora };
+      mudanca = { assumido_por: userId, assumido_em: agora, ia_pendente_desde: null };
       const { data: execs } = await db.from("wa_execucoes").update({ status: "parada" }).eq("contato_id", contato.id).eq("status", "ativa").select("id");
       const ids = (execs ?? []).map((e) => String(e.id));
       if (ids.length) await db.from("wa_mensagens").update({ status: "cancelada", motivo: "Atendimento assumido por uma pessoa" }).in("execucao_id", ids).in("status", ["fila", "aguardando_aprovacao"]);
       break;
     }
     case "devolver":
-      mudanca = { assumido_por: null, assumido_em: null };
+      // Volta para a IA também (ela só fala se o lead ainda estiver numa etapa dela).
+      mudanca = { assumido_por: null, assumido_em: null, ...(contato.ia_estado === "transferida" ? { ia_estado: "ativa", ia_transferida_em: null } : {}) };
       break;
     case "parar":
       mudanca = { opt_out_at: agora, opt_out_motivo: "Marcado manualmente no painel" };
