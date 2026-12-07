@@ -52,16 +52,22 @@ export async function POST(req: NextRequest) {
   const verifyToken = process.env.WHATSAPP_VERIFY_TOKEN ?? process.env.META_VERIFY_TOKEN;
   if (!verifyToken) return erro("Falta a variável WHATSAPP_VERIFY_TOKEN no servidor: sem ela a Meta não confirma o endereço que recebe as respostas dos leads", 503);
   const conexao = { wabaId, phoneNumberId, token };
+  // Em qual chamada a Meta recusou: sem isso o erro dela não diz se o problema é o número, o registro ou a conta.
+  let etapa = "ao ler o número (confira a identificação do número e as permissões do token)";
   try {
     let info = await lerNumero(conexao);
     // Número novo: precisa ser registrado na API antes de enviar qualquer coisa.
     if (!info.registrado && !pin) return NextResponse.json({ error: "Este número ainda não está registrado na API. Escolha um PIN de 6 números no campo abaixo e conecte de novo.", precisa_pin: true }, { status: 400 });
     if (pin) {
+      etapa = "ao registrar o número na API com o PIN";
       await registrarNumero(conexao, pin);
+      etapa = "ao ler o número depois do registro";
       info = await lerNumero(conexao);
     }
     // A Meta chama o nosso endereço na hora para conferir o token de verificação.
+    etapa = "ao ligar o app à conta do WhatsApp para receber as respostas (confira a identificação da conta: precisa ser a da conta de mensagens da API, e o token precisa ter acesso a ela)";
     await assinarWebhooks(conexao, { url: WEBHOOK, verifyToken });
+    etapa = "ao salvar";
     const { error } = await db.from("wa_config").upsert(
       {
         owner_id: ownerId,
@@ -81,7 +87,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ config: await carregarConfig(db, ownerId), ambiente: ambiente() });
   } catch (e) {
     const mensagem = e instanceof MetaErro ? e.message : e instanceof Error ? e.message : "Não foi possível falar com a Meta";
-    return erro(`A Meta não aceitou a conexão: ${mensagem}`, 400);
+    return erro(`A Meta não aceitou a conexão ${etapa}: ${mensagem}`, 400);
   }
 }
 
