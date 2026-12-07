@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { encryptToken } from "@/lib/crypto";
-import { MetaErro, assinarWebhooks, lerNumero } from "@/lib/whatsapp-central/meta";
+import { MetaErro, assinarWebhooks, lerNumero, pinValido, registrarNumero } from "@/lib/whatsapp-central/meta";
 import { carregarConexao, carregarConfig, erro, requireWaAdmin, type WaDb } from "@/lib/whatsapp-central/server";
 
 export const dynamic = "force-dynamic";
@@ -37,11 +37,13 @@ export async function POST(req: NextRequest) {
   const auth = await requireWaAdmin();
   if ("response" in auth) return auth.response;
   const { db, ownerId } = auth;
-  const body = (await req.json().catch(() => null)) as { waba_id?: unknown; phone_number_id?: unknown; token?: unknown } | null;
+  const body = (await req.json().catch(() => null)) as { waba_id?: unknown; phone_number_id?: unknown; token?: unknown; pin?: unknown } | null;
   const wabaId = String(body?.waba_id ?? "").replace(/\D/g, "");
   const phoneNumberId = String(body?.phone_number_id ?? "").replace(/\D/g, "");
   const tokenNovo = typeof body?.token === "string" ? body.token.trim() : "";
+  const pin = String(body?.pin ?? "").trim();
   if (!wabaId || !phoneNumberId) return erro("Informe a identificação da conta do WhatsApp e a do número", 400);
+  if (pin && !pinValido(pin)) return erro("O PIN precisa ter exatamente 6 números", 400);
   if (!process.env.TOKEN_ENCRYPTION_KEY) return erro("Falta a variável TOKEN_ENCRYPTION_KEY no servidor para guardar o token com segurança", 503);
 
   const atual = await carregarConexao(db, ownerId);
@@ -51,7 +53,13 @@ export async function POST(req: NextRequest) {
   if (!verifyToken) return erro("Falta a variável WHATSAPP_VERIFY_TOKEN no servidor: sem ela a Meta não confirma o endereço que recebe as respostas dos leads", 503);
   const conexao = { wabaId, phoneNumberId, token };
   try {
-    const info = await lerNumero(conexao);
+    let info = await lerNumero(conexao);
+    // Número novo: precisa ser registrado na API antes de enviar qualquer coisa.
+    if (!info.registrado && !pin) return NextResponse.json({ error: "Este número ainda não está registrado na API. Escolha um PIN de 6 números no campo abaixo e conecte de novo.", precisa_pin: true }, { status: 400 });
+    if (pin) {
+      await registrarNumero(conexao, pin);
+      info = await lerNumero(conexao);
+    }
     // A Meta chama o nosso endereço na hora para conferir o token de verificação.
     await assinarWebhooks(conexao, { url: WEBHOOK, verifyToken });
     const { error } = await db.from("wa_config").upsert(
