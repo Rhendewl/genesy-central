@@ -188,6 +188,9 @@ export async function registrarNumero(conexao: Conexao, pin: string): Promise<vo
  * respostas dos leads cairiam lá e nunca chegariam aqui.
  */
 export async function assinarWebhooks(conexao: Conexao, desvio: { url: string; verifyToken: string }): Promise<void> {
+  // Dois passos, nesta ordem: a Meta só aceita o desvio de endereço depois que o app já está
+  // inscrito na conta ("Before override the current callback uri, your app must be subscribed").
+  await graph(`/${conexao.wabaId}/subscribed_apps`, conexao.token, { body: {} });
   await graph(`/${conexao.wabaId}/subscribed_apps`, conexao.token, { body: { override_callback_uri: desvio.url, verify_token: desvio.verifyToken } });
 }
 
