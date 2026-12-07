@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { registrarEntrada } from "@/lib/whatsapp-central/engine";
+import { registrarEntrada, runFila } from "@/lib/whatsapp-central/engine";
 import { MAX_CORPO, janelaAberta, normalizarMidia, renderizar } from "@/lib/whatsapp-central/rules";
 import { PERFIL_ROTULO } from "@/lib/whatsapp-central/types";
 import { CONTATO_COLUNAS, MENSAGEM_COLUNAS, MODELO_COLUNAS, carregarConfig, erro, requireWaAdmin, type ContatoLinha } from "@/lib/whatsapp-central/server";
@@ -103,6 +103,14 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
     .select(MENSAGEM_COLUNAS)
     .single();
   if (error) return erro(error.message);
+  // Sai na hora, sem esperar o minuto da fila. Se falhar aqui, a fila tenta de novo sozinha.
+  try {
+    await runFila(db, { apenasId: String((data as { id: string }).id) });
+    const { data: atual } = await db.from("wa_mensagens").select(MENSAGEM_COLUNAS).eq("id", String((data as { id: string }).id)).maybeSingle();
+    if (atual) return NextResponse.json({ mensagem: atual });
+  } catch (e) {
+    console.error("[whatsapp-central/conversas] envio imediato", e instanceof Error ? e.message : e);
+  }
   return NextResponse.json({ mensagem: data });
 }
 
