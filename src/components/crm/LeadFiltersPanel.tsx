@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Filter, X } from "lucide-react";
+import { Check, ChevronDown, Filter, Search, X } from "lucide-react";
 import { useUsers } from "@/hooks/useUsers";
 import { useTags } from "@/hooks/useTags";
 import { useLeadOrigins } from "@/hooks/useLeadOrigins";
@@ -12,7 +12,6 @@ import {
   EMPTY_LEAD_FILTERS, NONE, countActiveFilters, filterOptionCounts,
   type LeadFilterKey, type LeadFilters,
 } from "@/lib/crm/lead-filters";
-import { semanticChipStyle } from "@/lib/semantic-chip";
 
 interface LeadFiltersPanelProps {
   /** Leads da pipeline antes de busca e filtros — de onde saem as opções. */
@@ -23,6 +22,13 @@ interface LeadFiltersPanelProps {
 }
 
 interface Option { value: string; label: string; count: number; color?: string }
+
+/** Quantas opções cada grupo mostra antes do "Ver todas". */
+const VISIBLE_OPTIONS = 5;
+/** A busca só aparece quando há opções demais para achar no olho. */
+const SEARCH_FROM = 12;
+const ACCENT = "#38bdf8";
+const normalize = (text: string) => text.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 
 const SECTIONS: { key: LeadFilterKey; title: string; none: string }[] = [
   { key: "perfis", title: "Perfil", none: SEM_PERFIL_LABEL },
@@ -45,6 +51,8 @@ export function LeadFiltersPanel({ leads, pipelineId, filters, onChange }: LeadF
   const { origins } = useLeadOrigins();
   const { tags } = useTags("crm", pipelineId);
   const active = countActiveFilters(filters);
+  const [query, setQuery] = useState("");
+  const [expanded, setExpanded] = useState<Partial<Record<LeadFilterKey, boolean>>>({});
 
   useEffect(() => {
     if (!open) return;
@@ -105,6 +113,13 @@ export function LeadFiltersPanel({ leads, pipelineId, filters, onChange }: LeadF
   const visibleSections = SECTIONS.filter(({ key }) =>
     key === "perfis" || key === "responsaveis" || options[key].some(option => option.value !== NONE) || filters[key].length > 0);
 
+  const totalOptions = visibleSections.reduce((sum, { key }) => sum + options[key].length, 0);
+  const term = normalize(query.trim());
+  const searching = term.length > 0 && totalOptions >= SEARCH_FROM;
+  const shownSections = visibleSections
+    .map(section => ({ ...section, list: searching ? options[section.key].filter(option => normalize(option.label).includes(term)) : options[section.key] }))
+    .filter(section => section.list.length > 0);
+
   return (
     <div ref={rootRef} className="relative shrink-0">
       <button
@@ -124,39 +139,86 @@ export function LeadFiltersPanel({ leads, pipelineId, filters, onChange }: LeadF
           id={panelId}
           role="dialog"
           aria-label="Filtros de leads"
-          className="lc-glass-popover fixed z-[60] max-h-[70vh] w-[min(92vw,380px)] overflow-y-auto rounded-2xl p-4"
+          className="lc-glass-popover fixed z-[60] flex max-h-[min(76vh,640px)] w-[min(92vw,360px)] flex-col overflow-hidden rounded-2xl"
           style={{ top: position.top, right: position.right }}
         >
-          <div className="mb-3 flex items-center justify-between gap-2">
-            <h3 className="text-sm font-semibold text-[var(--text-title)]">Filtrar leads</h3>
-            <div className="flex items-center gap-1">
-              {active > 0 && <button type="button" onClick={() => onChange(EMPTY_LEAD_FILTERS)} className="min-h-9 rounded-lg px-2 text-xs text-sky-500 hover:bg-[var(--hover)]">Limpar filtros</button>}
-              <button type="button" aria-label="Fechar filtros" onClick={() => setOpen(false)} className="grid h-9 w-9 place-items-center rounded-lg hover:bg-[var(--hover)]"><X size={15} /></button>
+          <div className="flex items-center justify-between gap-2 border-b border-[var(--border)] px-4 py-3">
+            <div className="min-w-0">
+              <h3 className="text-sm font-semibold text-[var(--text-title)]">Filtrar leads</h3>
+              <p className="mt-0.5 text-[11px] text-[var(--muted-foreground)]">{active > 0 ? `${active} ${active === 1 ? "filtro ativo" : "filtros ativos"}` : `${leads.length} ${leads.length === 1 ? "lead" : "leads"} nesta pipeline`}</p>
+            </div>
+            <div className="flex shrink-0 items-center gap-1">
+              {active > 0 && <button type="button" onClick={() => onChange(EMPTY_LEAD_FILTERS)} className="min-h-8 rounded-lg px-2 text-xs font-medium text-sky-400 hover:bg-[var(--hover)]">Limpar tudo</button>}
+              <button type="button" aria-label="Fechar filtros" onClick={() => setOpen(false)} className="grid h-8 w-8 place-items-center rounded-lg text-[var(--muted-foreground)] hover:bg-[var(--hover)] hover:text-[var(--text-title)]"><X size={15} /></button>
             </div>
           </div>
-          <div className="space-y-4">
-            {visibleSections.map(({ key, title }) => (
-              <fieldset key={key}>
-                <legend className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-[var(--muted-foreground)]">{title}</legend>
-                <div className="flex flex-wrap gap-1.5">
-                  {options[key].map(option => {
-                    const checked = filters[key].includes(option.value);
-                    return (
-                      <label
-                        key={option.value}
-                        className={`lc-semantic-chip flex min-h-9 cursor-pointer items-center gap-1.5 rounded-full border px-3 text-xs transition ${checked ? "font-semibold" : "opacity-80 hover:opacity-100"}`}
-                        style={checked && option.color ? semanticChipStyle(option.color) : checked ? { borderColor: "rgb(56 189 248 / .6)", background: "rgb(56 189 248 / .12)" } : { borderColor: "var(--border)" }}
-                      >
-                        <input type="checkbox" className="sr-only" checked={checked} onChange={() => toggle(key, option.value)} />
-                        {option.color && !checked && <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: option.color }} aria-hidden="true" />}
-                        <span className="max-w-48 truncate">{option.label}</span>
-                        <span className="text-[10px] text-[var(--muted-foreground)]">{option.count}</span>
-                      </label>
-                    );
-                  })}
+
+          {totalOptions >= SEARCH_FROM && (
+            <div className="border-b border-[var(--border)] px-4 py-2.5">
+              <label className="flex h-9 items-center gap-2 rounded-xl px-3 text-[var(--muted-foreground)] focus-within:ring-1 focus-within:ring-sky-400/60" style={{ background: "color-mix(in srgb, var(--text-title) 6%, transparent)" }}>
+                <Search size={14} aria-hidden="true" className="shrink-0" />
+                <input value={query} onChange={event => setQuery(event.target.value)} placeholder="Buscar origem, etiqueta, responsável" aria-label="Buscar nos filtros" className="min-w-0 flex-1 bg-transparent text-xs text-[var(--text-title)] outline-none placeholder:text-[var(--muted-foreground)]" />
+                {query && <button type="button" aria-label="Limpar busca" onClick={() => setQuery("")} className="grid h-5 w-5 shrink-0 place-items-center rounded-full hover:bg-[var(--hover)]"><X size={12} /></button>}
+              </label>
+            </div>
+          )}
+
+          <div className="min-h-0 flex-1 overflow-y-auto px-2 py-2">
+            {shownSections.length === 0 && <p className="px-2 py-6 text-center text-xs text-[var(--muted-foreground)]">Nenhum filtro com &ldquo;{query.trim()}&rdquo;.</p>}
+            {shownSections.map(({ key, title, list }, index) => {
+              const selected = filters[key].length;
+              const showAll = searching || expanded[key] === true || list.length <= VISIBLE_OPTIONS + 1;
+              // As marcadas nunca ficam escondidas atrás do "Ver todas".
+              const rows = showAll ? list : list.filter((option, position) => position < VISIBLE_OPTIONS || filters[key].includes(option.value));
+              const hidden = list.length - rows.length;
+              const top = Math.max(1, ...list.map(option => option.count));
+              return (
+                <div key={key} role="group" aria-labelledby={`${panelId}-${key}`} className={index > 0 ? "mt-1 border-t border-[var(--border)] pt-1" : ""}>
+                  <div className="flex h-8 items-center justify-between gap-2 px-2">
+                    <span id={`${panelId}-${key}`} className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.08em] text-[var(--muted-foreground)]">
+                      {title}
+                      {selected > 0 && <span className="grid h-4 min-w-4 place-items-center rounded-full bg-sky-500 px-1 text-[10px] font-bold normal-case tracking-normal text-white" aria-label={`${selected} marcados`}>{selected}</span>}
+                    </span>
+                    {selected > 0 && <button type="button" onClick={() => onChange({ ...filters, [key]: [] })} className="rounded-md px-1.5 py-0.5 text-[11px] text-[var(--muted-foreground)] hover:bg-[var(--hover)] hover:text-[var(--text-title)]">Limpar</button>}
+                  </div>
+                  <div>
+                    {rows.map(option => {
+                      const checked = filters[key].includes(option.value);
+                      const color = option.color ?? ACCENT;
+                      return (
+                        <label
+                          key={option.value}
+                          className={`group relative flex min-h-9 cursor-pointer items-center gap-2.5 overflow-hidden rounded-lg px-2 text-[13px] transition-colors focus-within:ring-1 focus-within:ring-sky-400/60 text-[var(--text-title)] ${checked ? "" : "hover:bg-[var(--hover)]"}`}
+                          style={checked ? { background: `color-mix(in srgb, ${color} 13%, transparent)` } : undefined}
+                        >
+                          <input type="checkbox" className="sr-only" checked={checked} onChange={() => toggle(key, option.value)} />
+                          <span
+                            aria-hidden="true"
+                            className="grid h-4 w-4 shrink-0 place-items-center rounded-[5px] border transition-colors"
+                            style={checked ? { background: color, borderColor: color } : { borderColor: "color-mix(in srgb, var(--text-title) 26%, transparent)" }}
+                          >
+                            {checked && <Check size={11} strokeWidth={3.5} color="#04121c" />}
+                          </span>
+                          {option.color && <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: option.color }} aria-hidden="true" />}
+                          <span className={`min-w-0 flex-1 truncate ${checked ? "font-semibold" : ""}`} title={option.label}>{option.label}</span>
+                          <span className="shrink-0 text-[11px] tabular-nums text-[var(--muted-foreground)]">{option.count}</span>
+                          {/* Régua de proporção: quanto este valor pesa dentro do grupo. */}
+                          <span aria-hidden="true" className="pointer-events-none absolute bottom-0 left-2 right-2 h-px" style={{ background: "color-mix(in srgb, var(--text-title) 6%, transparent)" }}>
+                            <span className="block h-px" style={{ width: `${Math.round((option.count / top) * 100)}%`, background: `color-mix(in srgb, ${color} ${checked ? 90 : 45}%, transparent)` }} />
+                          </span>
+                        </label>
+                      );
+                    })}
+                    {!searching && list.length > VISIBLE_OPTIONS + 1 && (
+                      <button type="button" aria-expanded={showAll} onClick={() => setExpanded(current => ({ ...current, [key]: !showAll }))} className="mt-0.5 flex min-h-8 w-full items-center gap-1.5 rounded-lg px-2 text-xs text-[var(--muted-foreground)] hover:bg-[var(--hover)] hover:text-[var(--text-title)]">
+                        <ChevronDown size={13} aria-hidden="true" className={`transition-transform ${showAll ? "rotate-180" : ""}`} />
+                        {showAll ? "Ver menos" : `Ver todas (${hidden} a mais)`}
+                      </button>
+                    )}
+                  </div>
                 </div>
-              </fieldset>
-            ))}
+              );
+            })}
           </div>
         </div>,
         document.body,
