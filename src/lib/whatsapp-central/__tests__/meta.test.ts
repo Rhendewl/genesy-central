@@ -125,3 +125,15 @@ describe("webhook", () => {
     expect(lerWebhook(null)).toEqual({ entradas: [], status: [], modelos: [] });
   });
 });
+
+describe("registro do número", () => {
+  it("só bloqueia quando a Meta diz que o número não está em nenhuma API", async () => {
+    const { numeroRegistrado, pinValido } = await import("../meta");
+    expect(numeroRegistrado("NOT_APPLICABLE")).toBe(false);
+    expect(numeroRegistrado("CLOUD_API")).toBe(true);
+    expect(numeroRegistrado(undefined)).toBe(true);
+    expect(pinValido("123456")).toBe(true);
+    expect(pinValido("12345")).toBe(false);
+    expect(pinValido("12345a")).toBe(false);
+  });
+});

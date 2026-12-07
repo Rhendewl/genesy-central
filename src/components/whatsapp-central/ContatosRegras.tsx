@@ -21,6 +21,7 @@ export function ContatosRegras({ onModo }: { onModo: (modo: WaModo) => void }) {
   const [wabaId, setWabaId] = useState("");
   const [phoneId, setPhoneId] = useState("");
   const [token, setToken] = useState("");
+  const [pin, setPin] = useState("");
   const [conectando, setConectando] = useState(false);
   const [confirmar, setConfirmar] = useState<"ativar" | "simulacao" | null>(null);
 
@@ -66,11 +67,12 @@ export function ContatosRegras({ onModo }: { onModo: (modo: WaModo) => void }) {
   async function conectar() {
     setConectando(true);
     try {
-      const j = await waApi<{ config: WaConfig; ambiente: Ambiente }>("/conexao", "POST", { waba_id: wabaId, phone_number_id: phoneId, token });
+      const j = await waApi<{ config: WaConfig; ambiente: Ambiente }>("/conexao", "POST", { waba_id: wabaId, phone_number_id: phoneId, token, pin });
       // Só os dados da conexão: as regras que estiverem sendo editadas na tela ficam como estão.
       setConfig((c) => (c ? { ...c, waba_id: j.config.waba_id, phone_number_id: j.config.phone_number_id, tem_token: j.config.tem_token, numero: j.config.numero, nome_verificado: j.config.nome_verificado, qualidade: j.config.qualidade, conectado_em: j.config.conectado_em, provedor: j.config.provedor } : j.config));
       setAmbiente(j.ambiente);
       setToken("");
+      setPin("");
       toast.success(`Conectado ao número ${j.config.numero ?? ""}`);
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Não foi possível conectar");
@@ -160,7 +162,10 @@ export function ContatosRegras({ onModo }: { onModo: (modo: WaModo) => void }) {
                 bloco como login e preenche sozinho e-mail e senha salvos. */}
             <input type="text" value={token} onChange={(e) => setToken(e.target.value.trim())} name="wa-token-meta" autoComplete="off" spellCheck={false} data-1p-ignore data-lpignore="true" placeholder={config.tem_token ? "••••••••" : ""} className={`${inputClass} w-full`} style={{ WebkitTextSecurity: "disc" } as React.CSSProperties} />
           </Field>
-          <Botao tamanho="md" className="w-full" carregando={conectando} disabled={!wabaId || !phoneId || (!token && !config.tem_token)} onClick={() => void conectar()}>{config.tem_token ? "Testar e salvar a conexão" : "Conectar"}</Botao>
+          <Field label="PIN do número (só na primeira conexão)" hint="Número novo precisa ser registrado na API. Escolha 6 números e guarde: é a verificação em duas etapas dele. Se o número já tiver um PIN, use o mesmo. Não fica salvo na plataforma.">
+            <input type="text" value={pin} onChange={(e) => setPin(e.target.value.replace(/\D/g, "").slice(0, 6))} inputMode="numeric" name="wa-pin-numero" autoComplete="off" data-1p-ignore data-lpignore="true" placeholder="Deixe vazio se o número já envia" className={`${inputClass} w-full`} style={{ WebkitTextSecurity: "disc" } as React.CSSProperties} />
+          </Field>
+          <Botao tamanho="md" className="w-full" carregando={conectando} disabled={!wabaId || !phoneId || (!token && !config.tem_token) || (pin.length > 0 && pin.length < 6)} onClick={() => void conectar()}>{config.tem_token ? "Testar e salvar a conexão" : "Conectar"}</Botao>
           {ambiente && (!ambiente.tem_segredo_do_app || !ambiente.tem_token_de_verificacao || !ambiente.tem_chave_de_cifra) && (
             <p className="text-[11px] leading-4" style={{ color: "#fcd34d" }}>
               Faltam variáveis no servidor:{!ambiente.tem_chave_de_cifra ? " TOKEN_ENCRYPTION_KEY" : ""}{!ambiente.tem_segredo_do_app ? " WHATSAPP_APP_SECRET" : ""}{!ambiente.tem_token_de_verificacao ? " WHATSAPP_VERIFY_TOKEN" : ""}.

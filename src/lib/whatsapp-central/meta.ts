@@ -153,11 +153,32 @@ export async function enviarMensagem(conexao: Conexao, envio: EnvioMeta): Promis
 
 // ── Conta e número ────────────────────────────────────────────────────────────
 
-export interface InfoDoNumero { numero: string; nome_verificado: string; qualidade: string | null }
+export interface InfoDoNumero { numero: string; nome_verificado: string; qualidade: string | null   /** O número já está registrado na API (pode enviar). */
+  registrado: boolean;
+}
 
 export async function lerNumero(conexao: Conexao): Promise<InfoDoNumero> {
-  const r = await graph<{ display_phone_number?: string; verified_name?: string; quality_rating?: string }>(`/${conexao.phoneNumberId}?fields=display_phone_number,verified_name,quality_rating`, conexao.token);
-  return { numero: r.display_phone_number ?? "", nome_verificado: r.verified_name ?? "", qualidade: r.quality_rating ?? null };
+  const r = await graph<{ display_phone_number?: string; verified_name?: string; quality_rating?: string; platform_type?: string }>(
+    `/${conexao.phoneNumberId}?fields=display_phone_number,verified_name,quality_rating,platform_type`,
+    conexao.token,
+  );
+  return { numero: r.display_phone_number ?? "", nome_verificado: r.verified_name ?? "", qualidade: r.quality_rating ?? null, registrado: numeroRegistrado(r.platform_type) };
+}
+
+/** `false` só quando a Meta diz que o número ainda não está em nenhuma API. Sem a informação, não bloqueia. */
+export function numeroRegistrado(platformType: string | null | undefined): boolean {
+  return String(platformType ?? "").toUpperCase() !== "NOT_APPLICABLE";
+}
+
+export const pinValido = (pin: string) => /^\d{6}$/.test(pin);
+
+/**
+ * Registra o número na Cloud API. Número recém-adicionado no Gerenciador do
+ * WhatsApp fica "pendente" e não envia nada até isto ser feito. O PIN vira a
+ * verificação em duas etapas do número; se ela já existir, tem de ser o mesmo.
+ */
+export async function registrarNumero(conexao: Conexao, pin: string): Promise<void> {
+  await graph(`/${conexao.phoneNumberId}/register`, conexao.token, { body: { messaging_product: "whatsapp", pin } });
 }
 
 /**
