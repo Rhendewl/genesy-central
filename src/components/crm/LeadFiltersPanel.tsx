@@ -188,7 +188,7 @@ export function LeadFiltersPanel({ leads, pipelineId, filters, onChange }: LeadF
                       return (
                         <label
                           key={option.value}
-                          className={`group relative flex min-h-9 cursor-pointer items-center gap-2.5 overflow-hidden rounded-lg px-2 text-[13px] transition-colors focus-within:ring-1 focus-within:ring-sky-400/60 text-[var(--text-title)] ${checked ? "" : "hover:bg-[var(--hover)]"}`}
+                          className={`group relative flex min-h-10 cursor-pointer items-center gap-2.5 overflow-hidden rounded-lg px-2 pb-1.5 text-[13px] transition-colors focus-within:ring-1 focus-within:ring-sky-400/60 text-[var(--text-title)] ${checked ? "" : "hover:bg-[var(--hover)]"}`}
                           style={checked ? { background: `color-mix(in srgb, ${color} 13%, transparent)` } : undefined}
                         >
                           <input type="checkbox" className="sr-only" checked={checked} onChange={() => toggle(key, option.value)} />
@@ -202,9 +202,17 @@ export function LeadFiltersPanel({ leads, pipelineId, filters, onChange }: LeadF
                           {option.color && <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: option.color }} aria-hidden="true" />}
                           <span className={`min-w-0 flex-1 truncate ${checked ? "font-semibold" : ""}`} title={option.label}>{option.label}</span>
                           <span className="shrink-0 text-[11px] tabular-nums text-[var(--muted-foreground)]">{option.count}</span>
-                          {/* Régua de proporção: quanto este valor pesa dentro do grupo. */}
-                          <span aria-hidden="true" className="pointer-events-none absolute bottom-0 left-2 right-2 h-px" style={{ background: "color-mix(in srgb, var(--text-title) 6%, transparent)" }}>
-                            <span className="block h-px" style={{ width: `${Math.round((option.count / top) * 100)}%`, background: `color-mix(in srgb, ${color} ${checked ? 90 : 45}%, transparent)` }} />
+                          {/* Barra de proporção: quanto este valor pesa dentro do grupo. Gradiente na cor da
+                              opção; as cores saem de color-mix com a própria cor, então vale nos dois temas. */}
+                          <span aria-hidden="true" className="pointer-events-none absolute bottom-[3px] left-2 right-2 h-[3px] overflow-hidden rounded-full" style={{ background: "color-mix(in srgb, var(--text-title) 8%, transparent)" }}>
+                            <span
+                              className="block h-full rounded-full transition-[width,opacity] duration-300"
+                              style={{
+                                width: option.count > 0 ? `max(6px, ${Math.round((option.count / top) * 100)}%)` : 0,
+                                opacity: checked ? 1 : 0.75,
+                                background: `linear-gradient(90deg, color-mix(in srgb, ${color} 30%, transparent) 0%, ${color} 100%)`,
+                              }}
+                            />
                           </span>
                         </label>
                       );
