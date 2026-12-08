@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  AUTOMACOES_PRONTAS, contemPalavra, decidirEnvio, dentroDoHorario, janelaAberta, midiaTipoDoNome, normalizarFiltros, normalizarGatilhoConfig,
+  AUTOMACOES_PRONTAS, contemPalavra, decidirEnvio, dentroDoHorario, janelaAberta, midiaTipoDoNome, normalizarAcoesDoDisparo, normalizarFiltros, normalizarGatilhoConfig,
   normalizarPassos, pediuParaParar, pendenciasDaAutomacao, proximoHorario, renderizar, type ContextoEnvio,
 } from "../rules";
 import { gatilhoCasa } from "../engine";
@@ -153,5 +153,20 @@ describe("público e funil", () => {
       { status: "cancelada", enviada_em: null },
     ]);
     expect(f).toMatchObject({ total: 6, enviadas: 2, respondidas: 1, na_fila: 1, aguardando_aprovacao: 1, falhas: 1, puladas: 1 });
+  });
+});
+
+describe("ações do disparo no CRM", () => {
+  const etapa = "3f1c2a52-9a0b-4c1d-8e2f-1a2b3c4d5e6f";
+  it("aceita etapa e lembrete válidos", () => {
+    expect(normalizarAcoesDoDisparo({ mover_para_stage_id: etapa, lembrete: { titulo: "  Fazer follow 02 ", quando: "2026-12-09T10:00:00-03:00" } })).toEqual({
+      mover_para_stage_id: etapa,
+      lembrete: { titulo: "Fazer follow 02", quando: "2026-12-09T13:00:00.000Z" },
+    });
+  });
+  it("descarta o que vier inválido", () => {
+    expect(normalizarAcoesDoDisparo({ mover_para_stage_id: "etapa-2", lembrete: { titulo: "", quando: "amanhã" } })).toEqual({ mover_para_stage_id: null, lembrete: null });
+    expect(normalizarAcoesDoDisparo({ lembrete: { titulo: "Ligar", quando: "sem data" } }).lembrete).toBeNull();
+    expect(normalizarAcoesDoDisparo(null)).toEqual({ mover_para_stage_id: null, lembrete: null });
   });
 });

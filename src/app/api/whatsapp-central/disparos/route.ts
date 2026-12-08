@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { enfileirarDisparo, submeterModelo } from "@/lib/whatsapp-central/engine";
 import { problemasDoModelo } from "@/lib/whatsapp-central/meta";
-import { MAX_CORPO, filtrosVazios, normalizarFiltros, normalizarMidia } from "@/lib/whatsapp-central/rules";
+import { MAX_CORPO, filtrosVazios, normalizarAcoesDoDisparo, normalizarFiltros, normalizarMidia } from "@/lib/whatsapp-central/rules";
 import { DISPARO_COLUNAS, MODELO_COLUNAS, carregarConfig, erro, funilDe, montarPublico, requireWaAdmin, type LinhaFunil } from "@/lib/whatsapp-central/server";
 
 export const dynamic = "force-dynamic";
@@ -43,6 +43,15 @@ export async function POST(req: NextRequest) {
     inicio = data;
   }
 
+  // O que acontece no CRM depois que a mensagem de cada lead sai.
+  const acoes = normalizarAcoesDoDisparo(body.acoes);
+  if (acoes.mover_para_stage_id) {
+    const { data: etapa } = await db.from("crm_stages").select("id, is_won, is_lost").eq("id", acoes.mover_para_stage_id).eq("user_id", ownerId).eq("is_active", true).maybeSingle();
+    if (!etapa) return erro("A etapa de destino não existe mais. Escolha outra.", 400);
+    if (etapa.is_won || etapa.is_lost) return erro("O disparo não move para etapas de venda ou de perda. Escolha outra etapa.", 400);
+  }
+  if (acoes.lembrete && new Date(acoes.lembrete.quando).getTime() <= inicio.getTime()) return erro("O lembrete precisa ser para depois do início do disparo", 400);
+
   let corpo = String(body.corpo ?? "").slice(0, MAX_CORPO);
   let midia = normalizarMidia(body);
   let modeloId: string | null = null;
@@ -82,7 +91,7 @@ export async function POST(req: NextRequest) {
 
     const { data: disparo, error } = await db
       .from("wa_disparos")
-      .insert({ owner_id: ownerId, nome, filtros, modelo_id: modeloId, corpo, ...midia, status: "agendado", agendado_para: inicio.toISOString(), ritmo_por_minuto: ritmo, criado_por: userId })
+      .insert({ owner_id: ownerId, nome, filtros, modelo_id: modeloId, corpo, ...midia, status: "agendado", agendado_para: inicio.toISOString(), ritmo_por_minuto: ritmo, criado_por: userId, acoes })
       .select(DISPARO_COLUNAS)
       .single();
     if (error) return erro(error.message);

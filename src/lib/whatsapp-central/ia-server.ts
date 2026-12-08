@@ -98,7 +98,7 @@ async function avisarQueRespondeu(db: WaDb, contato: Pick<ContatoLinha, "id" | "
   }).catch(() => undefined);
 }
 
-async function moverLead(db: WaDb, ownerId: string, leadId: string, stageId: string, nota: string): Promise<boolean> {
+export async function moverLead(db: WaDb, ownerId: string, leadId: string, stageId: string, nota: string): Promise<boolean> {
   const { data, error } = await db.rpc("wa_ia_move_lead", { p_owner_id: ownerId, p_lead_id: leadId, p_stage_id: stageId, p_note: nota.slice(0, 2000) });
   const linha = (data as { pipeline_id: string; from_stage_id: string | null }[] | null)?.[0];
   if (error || !linha) {
