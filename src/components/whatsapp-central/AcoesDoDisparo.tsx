@@ -37,13 +37,16 @@ export function AcoesDoDisparo({ opcoes, pipelineIds, etapasFiltradas, inicio, o
 }) {
   const [ligadas, setLigadas] = useState<Record<AcaoId, boolean>>({ mover: false, etiqueta: false, lembrete: false });
   const [etapaId, setEtapaId] = useState("");
+  const [pipelineId, setPipelineId] = useState("");
   const [etiqueta, setEtiqueta] = useState("");
   const [titulo, setTitulo] = useState("");
   const [dia, setDia] = useState(() => emDias(1));
   const [hora, setHora] = useState("10:00");
 
   const destinos = useMemo(() => (opcoes?.pipelines ?? []).filter((p) => !pipelineIds.length || pipelineIds.includes(p.id)).map((p) => ({ ...p, etapas: p.etapas.filter((e) => !e.final) })).filter((p) => p.etapas.length), [opcoes, pipelineIds]);
-  const etiquetas = useMemo(() => Array.from(new Set((opcoes?.tags ?? []).filter((t) => !pipelineIds.length || pipelineIds.includes(t.pipeline_id ?? "")).map((t) => t.nome))).sort(), [opcoes, pipelineIds]);
+  const etiquetas = useMemo(() => (pipelineIds.length ? Array.from(new Set((opcoes?.tags ?? []).filter((t) => pipelineIds.includes(t.pipeline_id ?? "")).map((t) => t.nome))).sort() : []), [opcoes, pipelineIds]);
+  // Com mais de um pipeline possível, primeiro se escolhe o pipeline: mostrar as etapas de todos vira uma parede.
+  const pipelineAtivo = destinos.length === 1 ? destinos[0] : destinos.find((p) => p.id === pipelineId) ?? null;
   const nomeDaEtapa = destinos.flatMap((p) => p.etapas).find((e) => e.id === etapaId)?.nome ?? "";
   const quando = new Date(`${dia}T${hora}:00-03:00`);
   const quandoLegivel = `${dia.split("-").reverse().slice(0, 2).join("/")} às ${hora}`;
@@ -113,14 +116,18 @@ export function AcoesDoDisparo({ opcoes, pipelineIds, etapasFiltradas, inicio, o
       <AnimatePresence initial={false}>
         {ligadas.mover && (
           <Bloco key="mover" cor={ACOES[0].cor} icone={ArrowRightLeft} titulo="Para qual etapa?" dica={etapasFiltradas ? "Só é movido quem ainda estiver na etapa filtrada quando a mensagem sair." : "As automações do CRM ligadas a essa etapa também rodam."}>
-            {destinos.map((p) => (
-              <div key={p.id} className="space-y-1.5">
-                {destinos.length > 1 && <p className="text-[10px] font-semibold uppercase tracking-wide text-[var(--muted-foreground)]">{p.nome}</p>}
-                <div className="flex flex-wrap gap-1.5">
-                  {p.etapas.map((e) => <Pilula key={e.id} ativa={e.id === etapaId} cor={ACOES[0].cor} onClick={() => setEtapaId(e.id)}>{e.nome}</Pilula>)}
-                </div>
+            {destinos.length > 1 && (
+              <div className="flex flex-wrap gap-1.5">
+                {destinos.map((p) => <Pilula key={p.id} ativa={p.id === pipelineAtivo?.id} cor="#94a3b8" onClick={() => { setPipelineId(p.id); setEtapaId(""); }}>{p.nome}</Pilula>)}
               </div>
-            ))}
+            )}
+            {pipelineAtivo ? (
+              <div className="flex flex-wrap gap-1.5">
+                {pipelineAtivo.etapas.map((e) => <Pilula key={e.id} ativa={e.id === etapaId} cor={ACOES[0].cor} onClick={() => setEtapaId(e.id)}>{e.nome}</Pilula>)}
+              </div>
+            ) : destinos.length > 1 ? (
+              <p className="text-xs text-[var(--muted-foreground)]">Escolha o pipeline para ver as etapas.</p>
+            ) : null}
             {!destinos.length && <p className="text-xs text-[var(--muted-foreground)]">Carregando as etapas…</p>}
           </Bloco>
         )}
