@@ -1,5 +1,6 @@
 "use client";
 
+import { motion } from "framer-motion";
 import { useState, useEffect, useCallback } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { ArrowLeft, Globe, Loader2, Send } from "lucide-react";
@@ -189,13 +190,14 @@ export function FormularioShell({ id, children }: FormularioShellProps) {
                 role="tab"
                 aria-selected={active}
                 onClick={() => router.push(contextualHref(`/formularios/${id}${tab.suffix}`))}
-                className="flex-shrink-0 px-4 py-2 text-xs font-medium transition-all border-b-2"
+                className={`flex-shrink-0 px-4 py-2 text-xs font-medium transition-colors border-b-2 ${active ? "lc-aba-linha" : ""}`}
                 style={{
                   color: active ? "var(--text-title)" : "var(--muted-foreground)",
-                  borderColor: active ? "var(--primary)" : "transparent",
+                  borderColor: "transparent",
                   background: "transparent",
                 }}
               >
+                {active && <motion.span layoutId="formulario-aba" aria-hidden="true" className="lc-linha-luz" transition={{ type: "spring", stiffness: 420, damping: 36, mass: 0.9 }} />}
                 {tab.label}
               </button>
             );

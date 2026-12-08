@@ -71,11 +71,7 @@ function AgendamentosPageContent() {
           >
             {tab === "calendarios" ? "Calendários" : tab === "agendamentos" ? "Agendamentos" : "Integrações"}
             {mainTab === tab && (
-              <motion.span
-                layoutId="main-tab-indicator"
-                className="absolute bottom-0 left-0 right-0 h-0.5 rounded-t"
-                style={{ background: "var(--primary)" }}
-              />
+              <motion.span layoutId="main-tab-indicator" aria-hidden="true" className="lc-linha-luz" />
             )}
           </button>
         ))}

@@ -1,5 +1,6 @@
 "use client";
 
+import { motion } from "framer-motion";
 import type { ComponentType, SVGProps } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -52,10 +53,11 @@ export function MarketingSubNav() {
                 href={item.href}
                 className={cn(
                   "flex min-h-11 items-center gap-1.5 px-3 pb-2 pt-1 text-sm font-medium transition-colors sm:min-h-0 sm:pb-3 sm:pt-0",
-                  active ? "text-[var(--text-title)]" : "text-[var(--muted-foreground)] hover:text-[var(--text-title)]",
+                  active ? "lc-aba-linha text-[var(--text-title)]" : "text-[var(--muted-foreground)] hover:text-[var(--text-title)]",
                 )}
-                style={{ borderBottom: active ? "2px solid var(--primary)" : "2px solid transparent" }}
+                style={{ borderBottom: "2px solid transparent" }}
               >
+                {active && <motion.span layoutId="marketing-subnav" aria-hidden="true" className="lc-linha-luz" transition={{ type: "spring", stiffness: 420, damping: 36, mass: 0.9 }} />}
                 <Icon size={15} />
                 {item.label}
               </Link>

@@ -12,6 +12,7 @@ import { Cartao, Etiqueta, SeletorMultiplo, VERDE, type Tom } from "./pecas";
 
 interface IaPayload { config: WaIaConfig; pendencias: string[]; tem_chave: boolean; modelo: string; numeros: { em_qualificacao: number; em_nutricao: number; com_pessoa: number } }
 interface Fala { de: "lead" | "nos"; texto: string }
+const PERFIS_QUALIFICAVEIS = [{ id: "imobiliaria", nome: "Imobiliária" }, { id: "construtora", nome: "Construtora/Incorporadora" }, { id: "corretor", nome: "Corretor" }] as const;
 
 const DECISAO: Record<WaIaDecisao, { rotulo: string; tom: Tom; efeito: string }> = {
   continuar: { rotulo: "Segue conversando", tom: "neutro", efeito: "Ainda falta confirmar algum critério." },
@@ -178,7 +179,7 @@ export function Ia() {
       </select>
     </Field>
   );
-  const valor = (campo: "trafego_minimo" | "servico_minimo" | "servico_maximo") => (
+  const valor = (campo: "servico_minimo" | "servico_maximo") => (
     <input type="number" min={0} step={1} value={config[campo]} onChange={(e) => mudar(campo, Number(e.target.value) || 0)} className={`${inputClass} w-full`} />
   );
 
@@ -217,6 +218,7 @@ export function Ia() {
               <Field label="Nome"><input value={config.nome} onChange={(e) => mudar("nome", e.target.value)} maxLength={40} className={`${inputClass} w-full`} /></Field>
               <Field label="Como se apresenta" hint="Se o lead perguntar diretamente se é um robô, ela não nega: diz que é da equipe e que uma pessoa entra quando for o caso."><input value={config.apresentacao} onChange={(e) => mudar("apresentacao", e.target.value)} maxLength={160} className={`${inputClass} w-full`} /></Field>
             </div>
+            <Field label="Quem ela é" hint="Texto livre: a história dela, o papel na equipe, há quanto tempo atende, o que ela conhece do mercado, o jeito dela. Ela lê isso antes de cada resposta."><textarea value={config.sobre} onChange={(e) => mudar("sobre", e.target.value)} rows={6} maxLength={6000} placeholder="Ex.: Gabi faz parte do time de relacionamento da Genesy e é o primeiro contato de quem chega pelo site. Conhece o dia a dia de imobiliárias e construtoras..." className={`${textareaClass} w-full`} /></Field>
             <Field label="Como falar" hint="Tom de voz, objetivo e o que ela nunca deve dizer."><textarea value={config.instrucoes} onChange={(e) => mudar("instrucoes", e.target.value)} rows={7} maxLength={6000} className={`${textareaClass} w-full`} /></Field>
           </Secao>
 
@@ -225,10 +227,23 @@ export function Ia() {
             <Field label="Exemplos de bons atendimentos (opcional)" hint="Cole conversas suas que deram certo. Ela segue o estilo, sem copiar."><textarea value={config.exemplos} onChange={(e) => mudar("exemplos", e.target.value)} rows={5} maxLength={12000} className={`${textareaClass} w-full`} /></Field>
           </Secao>
 
-          <Secao titulo="Quem vai para uma pessoa" texto="Os três critérios precisam ser confirmados pelo próprio lead. Quem confere é a plataforma, não a IA: sem os três, o lead não é passado adiante.">
-            <SeletorMultiplo rotulo="Perfis que qualificam" opcoes={[{ id: "imobiliaria", nome: "Imobiliária" }, { id: "construtora", nome: "Construtora/Incorporadora" }, { id: "corretor", nome: "Corretor" }]} valor={config.perfis_qualificados} onChange={(v) => mudar("perfis_qualificados", v)} vazio="Escolha ao menos um" />
-            <div className="grid gap-4 sm:grid-cols-3">
-              <Field label="Tráfego pago mínimo (R$/mês)" hint="Investe mais que isso em anúncios.">{valor("trafego_minimo")}</Field>
+          <Secao titulo="Quem vai para uma pessoa" texto="Os três critérios precisam ser confirmados pelo próprio lead. Quem confere é a plataforma, não a IA: sem os três, o lead não é passado adiante. O mínimo de tráfego é o do perfil de cada lead.">
+            <SeletorMultiplo rotulo="Perfis que qualificam" opcoes={[...PERFIS_QUALIFICAVEIS]} valor={config.perfis_qualificados} onChange={(v) => mudar("perfis_qualificados", v)} vazio="Escolha ao menos um" />
+            <div>
+              <span className="mb-1.5 block text-xs font-semibold text-[var(--text-title)]">Tráfego pago mínimo por perfil (R$/mês)</span>
+              <div className="grid gap-4 sm:grid-cols-3">
+                {PERFIS_QUALIFICAVEIS.map((p) => {
+                  const marcado = config.perfis_qualificados.includes(p.id);
+                  return (
+                    <Field key={p.id} label={p.nome} hint={marcado ? "Investe pelo menos isso em anúncios." : "Perfil não marcado acima: não qualifica."}>
+                      <input type="number" min={0} step={1} disabled={!marcado} value={config.trafego_minimo_por_perfil[p.id]} onChange={(e) => mudar("trafego_minimo_por_perfil", { ...config.trafego_minimo_por_perfil, [p.id]: Number(e.target.value) || 0 })} className={`${inputClass} w-full disabled:opacity-50`} />
+                    </Field>
+                  );
+                })}
+              </div>
+              <p className="mt-2 text-[11px] leading-4 text-[var(--muted-foreground)]">A Gabi pergunta o valor e anota o número. Quem compara com o mínimo do perfil é a plataforma: sem um número dito pelo lead, ninguém é passado adiante.</p>
+            </div>
+            <div className="grid gap-4 sm:grid-cols-2">
               <Field label="Serviço: de (R$/mês)">{valor("servico_minimo")}</Field>
               <Field label="Serviço: até (R$/mês)" hint="Faixa que ela informa ao lead.">{valor("servico_maximo")}</Field>
             </div>

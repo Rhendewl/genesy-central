@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { conferirDecisao, fichaDescarta, fichaQualifica, limparMensagens, montarSistema, montarTranscricao, normalizarFicha, normalizarIaConfig, normalizarResposta, pendenciasDaIa, WA_IA_CONFIG_PADRAO } from "../ia";
+import { conferirDecisao, fichaDescarta, fichaQualifica, limparMensagens, montarSistema, montarTranscricao, normalizarFicha, normalizarIaConfig, normalizarResposta, pendenciasDaIa, situarInvestimento, valorEmReais, WA_IA_CONFIG_PADRAO } from "../ia";
 import { decidirEnvio } from "../rules";
 import { WA_CONFIG_PADRAO, WA_IA_FICHA_VAZIA, type WaIaFicha } from "../types";
 
@@ -114,5 +114,46 @@ describe("envio da resposta da IA", () => {
     expect(decidirEnvio({ ...base, origem: "ia", contato: { opt_out_at: null, last_inbound_at: "2026-12-06T01:59:00Z", assumido_por: "u" } }).acao).toBe("pular");
     expect(decidirEnvio({ ...base, origem: "ia", contato: { opt_out_at: "2026-12-01T00:00:00Z", last_inbound_at: "2026-12-06T01:59:00Z", assumido_por: null } }).acao).toBe("pular");
     expect(decidirEnvio({ ...base, origem: "ia", contato: { opt_out_at: null, last_inbound_at: "2026-12-01T00:00:00Z", assumido_por: null } }).acao).toBe("pular");
+  });
+});
+
+describe("mínimo de tráfego por perfil", () => {
+  const comCorretor = { ...config, perfis_qualificados: ["imobiliaria", "construtora", "corretor"] };
+
+  it("compara o valor dito com o mínimo do perfil", () => {
+    expect(situarInvestimento(ficha({ perfil: "corretor", investimento_valor: 2500 }), config)).toBe("acima");
+    expect(situarInvestimento(ficha({ perfil: "corretor", investimento_valor: 1900 }), config)).toBe("abaixo");
+    expect(situarInvestimento(ficha({ perfil: "imobiliaria", investimento_valor: 2500 }), config)).toBe("abaixo");
+    expect(situarInvestimento(ficha({ perfil: "imobiliaria", investimento_valor: 4000 }), config)).toBe("acima");
+  });
+
+  it("sem número ou sem perfil, o 'acima' do modelo não vale", () => {
+    expect(situarInvestimento(ficha({ perfil: "imobiliaria", investe_trafego: "acima" }), config)).toBe("desconhecido");
+    expect(situarInvestimento(ficha({ perfil: "desconhecido", investe_trafego: "acima", investimento_valor: 9000 }), config)).toBe("desconhecido");
+    expect(situarInvestimento(ficha({ investe_trafego: "nao_investe" }), config)).toBe("nao_investe");
+  });
+
+  it("o corretor com R$ 2.500 qualifica quando o perfil está marcado; a imobiliária com o mesmo valor, não", () => {
+    const resposta = (perfil: string) => normalizarResposta({ mensagens: ["ok"], decisao: "qualificado", ficha: { perfil, investe_trafego: "acima", investimento_valor: 2500, aceita_investimento: "sim" } }, WA_IA_FICHA_VAZIA, comCorretor);
+    expect(resposta("corretor").decisao).toBe("qualificado");
+    expect(resposta("imobiliaria").decisao).toBe("continuar");
+    expect(resposta("imobiliaria").ficha.investe_trafego).toBe("abaixo");
+  });
+
+  it("lê valores escritos de vários jeitos", () => {
+    expect(valorEmReais("6.000")).toBe(6000);
+    expect(valorEmReais("R$ 2.500,00")).toBe(2500);
+    expect(valorEmReais(4000)).toBe(4000);
+    expect(valorEmReais("")).toBeNull();
+    expect(valorEmReais("muito")).toBeNull();
+    expect(valorEmReais(-5)).toBeNull();
+  });
+
+  it("herda o mínimo único antigo e mostra os mínimos nas instruções", () => {
+    const antiga = normalizarIaConfig({ trafego_minimo: 6000 });
+    expect(antiga.trafego_minimo_por_perfil).toEqual({ imobiliaria: 6000, construtora: 6000, corretor: 2000 });
+    const sistema = montarSistema({ ...comCorretor, sobre: "Gabi cuida do primeiro contato." }, { lead: null, ficha: WA_IA_FICHA_VAZIA, estado: "ativa", primeiraResposta: true });
+    expect(sistema).toContain("corretores: R$ 2.000 por mês");
+    expect(sistema).toContain("Gabi cuida do primeiro contato.");
   });
 });

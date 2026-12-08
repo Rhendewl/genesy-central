@@ -1,5 +1,6 @@
 "use client";
 
+import { motion } from "framer-motion";
 import { useEffect, useState } from "react";
 import { BookOpen, ExternalLink, Eye, Settings2, Users } from "lucide-react";
 import { Header } from "@/components/layout/Header";
@@ -62,12 +63,13 @@ export function AreaMembrosAdmin() {
               key={key}
               type="button"
               onClick={() => trocarAba(key)}
-              className="-mb-px flex shrink-0 items-center gap-2 border-b-2 px-4 py-3 text-sm transition"
+              className={`-mb-px flex shrink-0 items-center gap-2 border-b-2 px-4 py-3 text-sm transition ${aba === key ? "lc-aba-linha" : ""}`}
               style={{
-                borderColor: aba === key ? "var(--text-title)" : "transparent",
+                borderColor: "transparent",
                 color: aba === key ? "var(--text-title)" : "var(--muted-foreground)",
               }}
             >
+              {aba === key && <motion.span layoutId="membros-aba" aria-hidden="true" className="lc-linha-luz" transition={{ type: "spring", stiffness: 420, damping: 36, mass: 0.9 }} />}
               <Icon size={15} />
               {label}
               {key === "formacoes" && dados ? <span className="rounded-full bg-[var(--hover)] px-1.5 text-[11px] tabular-nums">{dados.cursos.length}</span> : null}

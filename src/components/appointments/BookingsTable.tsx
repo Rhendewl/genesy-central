@@ -568,11 +568,7 @@ function BookingDrawer({
             >
               {t.label}
               {tab === t.id && (
-                <motion.span
-                  layoutId="drawer-tab-indicator"
-                  className="absolute bottom-0 left-0 right-0 h-0.5 rounded-t"
-                  style={{ background: "var(--primary)" }}
-                />
+                <motion.span layoutId="drawer-tab-indicator" aria-hidden="true" className="lc-linha-luz" />
               )}
             </button>
           ))}

@@ -1,4 +1,5 @@
 "use client";
+import { motion } from "framer-motion";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useMarketingAccess } from "@/hooks/useMarketingAccess";
 import Link from "next/link";
@@ -117,7 +118,7 @@ export function InstagramStudio({ initialTab = "overview", embedded = false }: {
   return <div className={`ig-studio${embedded ? " ig-studio-embedded" : ""}`}>{!embedded && <header className="ig-studio-header"><div><span className="ig-eyebrow">MARKETING · CONTEÚDO E CONVERSAS</span><h1>Central do Instagram</h1><p>Planeje, publique e transforme interações em oportunidades.</p></div><div className="ig-header-actions">{headerActions}</div></header>}
     {error && <div className="ig-error" role="alert">{error}<button className="ig-btn" onClick={() => void load()}>Tentar novamente</button></div>}
     {embedded && <div className="ig-header-actions mb-5 justify-end">{headerActions}</div>}
-    {!embedded && <nav className="ig-studio-tabs" aria-label="Central do Instagram">{visibleTabs.map(item => <button key={item.id} aria-current={tab === item.id ? "page" : undefined} onClick={() => setTab(item.id)}><item.icon size={17} />{item.label}{item.id === "calendar" && pending.length > 0 && <span>{pending.length}</span>}</button>)}</nav>}
+    {!embedded && <nav className="ig-studio-tabs" aria-label="Central do Instagram">{visibleTabs.map(item => <button key={item.id} aria-current={tab === item.id ? "page" : undefined} className={tab === item.id ? "lc-aba-linha" : undefined} onClick={() => setTab(item.id)}>{tab === item.id && <motion.span layoutId="ig-studio-aba" aria-hidden="true" className="lc-linha-luz" transition={{ type: "spring", stiffness: 420, damping: 36, mass: 0.9 }} />}<item.icon size={17} />{item.label}{item.id === "calendar" && pending.length > 0 && <span>{pending.length}</span>}</button>)}</nav>}
     {!data.connections.length ? <div className="ig-glass ig-connect"><Empty title="Seu Instagram começa aqui" text="Conecte uma conta profissional para reunir publicações, agenda e automações neste painel." />{canManageAccounts && <a href="/api/marketing/instagram/auth" className="ig-btn ig-primary">Conectar Instagram <ArrowUpRight size={16} /></a>}</div> : <>
       {!account?.can_publish && <div className="ig-notice">Esta conta precisa autorizar publicações.{canManageAccounts && <a href="/api/marketing/instagram/auth" className="ig-btn">Reconectar Instagram</a>}</div>}
       {!data.is_admin && <div className="ig-notice">Você pode acompanhar o conteúdo publicado. A criação e a agenda de envios ficam disponíveis para administradores.</div>}
