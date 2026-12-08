@@ -44,7 +44,7 @@ export function Bloco({
 /** Botões lado a lado para escolher uma opção. */
 export function Segmentos<T extends string>({ valor, opcoes, onChange }: { valor: T; opcoes: { valor: T; rotulo: React.ReactNode }[]; onChange: (v: T) => void }) {
   return (
-    <div className="inline-flex flex-wrap gap-1 rounded-xl bg-[var(--hover)] p-1">
+    <div className="lc-capsula inline-flex flex-wrap gap-1 rounded-xl p-1">
       {opcoes.map((o) => {
         const ativo = o.valor === valor;
         return (

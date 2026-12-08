@@ -2035,13 +2035,14 @@
    A cor da luz é a do tema do módulo. Módulo sem cor de tema (CRM, Performance, Financeiro...)
    usa branco no tema escuro e azul no tema claro. O branco é mais contido que as cores, para
    continuar nítido sem clarear o fundo atrás do texto branco da opção selecionada.
+   (--selecao-fio ficou sem uso desde que a seleção perdeu o fio de luz; mantido para temas.)
 
    Para dar cor de tema a um módulo: uma classe no contêiner dele que defina --selecao-luz
    (R, G, B) e as três intensidades, como .wa-tema abaixo. */
 :root {
   --selecao-luz: 255, 255, 255;
-  --selecao-topo: 0.2;
-  --selecao-meio: 0.055;
+  --selecao-topo: 0.26;
+  --selecao-meio: 0.07;
   --selecao-fio: 0.5;
 }
 .light {
@@ -2063,22 +2064,31 @@
   --selecao-meio: 0.08;
   --selecao-fio: 0.5;
 }
+/* Só a luz: sem contorno e sem fio na borda. */
 .lc-selecao,
 .wa-selecao {
-  background:
-    radial-gradient(70% 85% at 50% 0%, rgba(var(--selecao-luz), var(--selecao-topo)) 0%, rgba(var(--selecao-luz), var(--selecao-meio)) 45%, transparent 75%),
-    color-mix(in srgb, var(--text-title) 3%, transparent);
-  box-shadow:
-    inset 0 1px 0 rgba(var(--selecao-luz), var(--selecao-fio)),
-    inset 0 0 0 1px color-mix(in srgb, var(--text-title) 7%, transparent);
+  background: radial-gradient(70% 85% at 50% 0%, rgba(var(--selecao-luz), var(--selecao-topo)) 0%, rgba(var(--selecao-luz), var(--selecao-meio)) 45%, transparent 75%);
   pointer-events: none;
 }
-.light .lc-selecao,
-.light .wa-selecao {
-  background:
-    radial-gradient(70% 85% at 50% 0%, rgba(var(--selecao-luz), var(--selecao-topo)) 0%, rgba(var(--selecao-luz), var(--selecao-meio)) 45%, transparent 75%),
-    rgba(255, 255, 255, 0.7);
-  box-shadow:
-    inset 0 1px 0 rgba(var(--selecao-luz), var(--selecao-fio)),
-    inset 0 0 0 1px rgba(15, 23, 42, 0.08);
+
+/* Cápsula que abriga as abas: sem fundo, com um contorno que aparece embaixo e some para
+   cima, de onde vem a luz da aba selecionada. O contorno é um pseudo-elemento mascarado,
+   então o interior continua transparente sobre o vidro do módulo. */
+.lc-capsula {
+  position: relative;
+  background: transparent !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+}
+.lc-capsula::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1px;
+  background: linear-gradient(to top, color-mix(in srgb, var(--text-title) 26%, transparent) 0%, color-mix(in srgb, var(--text-title) 8%, transparent) 45%, transparent 100%);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  pointer-events: none;
 }

@@ -54,7 +54,8 @@ export function CentralWhatsapp() {
             actions={simulacao ? <Etiqueta tom="ambar">Modo simulação · nada é enviado de verdade</Etiqueta> : undefined}
           />
         </div>
-        <nav aria-label="Seções da Central do WhatsApp" className="-mx-1 flex gap-1 overflow-x-auto px-1 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        <nav aria-label="Seções da Central do WhatsApp" className="-mx-1 overflow-x-auto px-1 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          <div className="lc-capsula inline-flex gap-1 rounded-full p-1">
           {ABAS.map((a) => {
             const ativa = a.id === aba;
             return (
@@ -72,6 +73,7 @@ export function CentralWhatsapp() {
               </button>
             );
           })}
+        </div>
         </nav>
         {aba === "visao" && <VisaoGeral abrir={abrir} onModo={(modo) => setSimulacao(modo === "simulacao")} />}
         {aba === "disparos" && <Disparos />}

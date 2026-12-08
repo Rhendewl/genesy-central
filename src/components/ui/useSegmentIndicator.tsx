@@ -58,6 +58,20 @@ export function useSegmentIndicator(style: CSSProperties, { activeSelector = '[d
   }, [track, activeSelector]);
 
   const luz = seletorNeutro(style);
+
+  // A cápsula que abriga as opções troca o fundo cheio pelo contorno em gradiente (.lc-capsula),
+  // mas só quando ela já era uma cápsula: listas sem fundo nem borda continuam sem moldura.
+  useLayoutEffect(() => {
+    if (!track || !luz) return;
+    const estilo = getComputedStyle(track);
+    const transparente = (cor: string) => cor === "transparent" || /rgba?\([^)]*,\s*0\)$/.test(cor) || /\/\s*0\)$/.test(cor);
+    const temFundo = !transparente(estilo.backgroundColor) || estilo.backgroundImage !== "none";
+    const temBorda = parseFloat(estilo.borderTopWidth) > 0 && !transparente(estilo.borderTopColor);
+    if (!temFundo && !temBorda) return;
+    track.classList.add("lc-capsula");
+    return () => track.classList.remove("lc-capsula");
+  }, [track, luz]);
+
   const indicator = box
     ? <span aria-hidden className={`pointer-events-none absolute left-0 top-0 z-0 ${luz ? "lc-selecao" : ""} ${animate ? "transition-[transform,width,height] duration-300 ease-out motion-reduce:transition-none" : ""}`}
         style={{ boxSizing: "border-box", transform: `translate(${box.left}px, ${box.top}px)`, width: box.width, height: box.height, borderRadius: box.radius, ...(luz ? {} : style) }} />
