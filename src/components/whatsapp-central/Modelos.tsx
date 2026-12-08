@@ -117,6 +117,7 @@ export function Modelos() {
                 {m.status === "recusado" && m.motivo_recusa && <p className="text-xs" style={{ color: "#fca5a5" }}>Motivo: {m.motivo_recusa}</p>}
                 {m.status === "recusado" && m.origem === "manual" && <p className="text-[11px] text-[var(--muted-foreground)]">Edite o texto e envie de novo para análise.</p>}
                 <div className="mt-auto flex flex-wrap gap-2 pt-1">
+                  {m.origem !== "manual" && <span className="self-center text-[11px] leading-4 text-[var(--muted-foreground)]">Criado por {m.origem === "automacao" ? "uma automação" : "um disparo"}: o texto é editado lá.</span>}
                   {m.origem === "manual" && <Botao icone={<Pencil size={13} />} onClick={() => setForm({ id: m.id, nome: m.nome, categoria: m.categoria, corpo: m.corpo, midia: { midia_tipo: m.midia_tipo, midia_url: m.midia_url, midia_nome: m.midia_nome }, resposta_rapida: m.resposta_rapida })}>Editar</Botao>}
                   {!m.resposta_rapida && (m.status === "rascunho" || (m.status === "recusado" && modo === "ativo")) && <Botao variante="sucesso" icone={<Send size={13} />} disabled={ocupado} onClick={() => void acao(m, "enviar_analise", "Enviado para análise")}>Enviar para análise</Botao>}
                   {!m.resposta_rapida && modo === "simulacao" && m.status === "em_analise" && (

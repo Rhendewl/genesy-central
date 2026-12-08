@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ArrowLeft, ExternalLink, FileText, Hand, Search, Send, Undo2 } from "lucide-react";
+import { ArrowLeft, BadgeCheck, BellRing, Bot, ExternalLink, FileText, Hand, MessagesSquare, Search, Send, Undo2, type LucideIcon } from "lucide-react";
 import { toast } from "sonner";
 import { Botao } from "@/components/lp/admin/ui";
 import { inputClass } from "@/components/membros/admin/shared";
@@ -13,12 +13,35 @@ import { dataHora, duracao, telefone, waApi, type ConversaPayload } from "./api"
 import { Cartao, Compositor, Etiqueta, VERDE, Vazio } from "./pecas";
 
 const SEM_MIDIA: WaMidia = { midia_tipo: null, midia_url: null, midia_nome: null };
-const FILTROS = [
-  { id: "aguardando", rotulo: "Aguardando você" },
-  { id: "qualificados", rotulo: "Qualificados pela IA" },
-  { id: "automatico", rotulo: "No automático" },
-  { id: "todas", rotulo: "Todas" },
-] as const;
+type FiltroId = "todas" | "aguardando" | "qualificados" | "automatico";
+type Contagens = Record<FiltroId, number>;
+/** `aviso`: a aba ganha um selo com a contagem quando há conversa ali pedindo atenção. */
+const FILTROS: { id: FiltroId; rotulo: string; titulo: string; icone: LucideIcon; aviso?: string }[] = [
+  { id: "todas", rotulo: "Todas", titulo: "Todas as conversas", icone: MessagesSquare },
+  { id: "aguardando", rotulo: "Aguardando", titulo: "Aguardando você", icone: BellRing, aviso: "#fbbf24" },
+  { id: "qualificados", rotulo: "Qualificados", titulo: "Qualificados pela IA", icone: BadgeCheck, aviso: "#34d399" },
+  { id: "automatico", rotulo: "Automático", titulo: "No automático", icone: Bot },
+];
+const VAZIO: Record<FiltroId, string> = {
+  todas: "Nenhuma conversa ainda. Elas aparecem aqui quando um lead recebe ou manda mensagem.",
+  aguardando: "Ninguém aguardando resposta.",
+  qualificados: "Nenhum lead qualificado esperando por você.",
+  automatico: "Nenhuma conversa no automático.",
+};
+const iniciais = (nome: string | null) => {
+  const partes = String(nome ?? "").trim().split(/\s+/).filter(Boolean);
+  return partes.length ? (partes[0][0] + (partes.length > 1 ? partes[partes.length - 1][0] : "")).toUpperCase() : "#";
+};
+/** Hora se for de hoje, "Ontem", ou a data: como numa lista de conversas. */
+function quando(iso: string | null): string {
+  if (!iso) return "";
+  const d = new Date(iso);
+  const dia = (x: Date) => x.toLocaleDateString("pt-BR", { timeZone: "America/Fortaleza" });
+  const agora = new Date();
+  if (dia(d) === dia(agora)) return d.toLocaleTimeString("pt-BR", { timeZone: "America/Fortaleza", hour: "2-digit", minute: "2-digit" });
+  if (dia(d) === dia(new Date(agora.getTime() - 86_400_000))) return "Ontem";
+  return d.toLocaleDateString("pt-BR", { timeZone: "America/Fortaleza", day: "2-digit", month: "2-digit" });
+}
 const STATUS_MSG: Record<string, string> = {
   fila: "na fila",
   processando: "enviando",
@@ -42,7 +65,8 @@ function Janela({ contato }: { contato: Pick<WaContato, "last_inbound_at" | "opt
 }
 
 export function Conversas() {
-  const [filtro, setFiltro] = useState<(typeof FILTROS)[number]["id"]>("aguardando");
+  const [filtro, setFiltro] = useState<FiltroId>("todas");
+  const [contagens, setContagens] = useState<Contagens | null>(null);
   const [busca, setBusca] = useState("");
   const [contatos, setContatos] = useState<WaContato[] | null>(null);
   const [erro, setErro] = useState<string | null>(null);
@@ -50,8 +74,9 @@ export function Conversas() {
 
   const carregar = useCallback(async () => {
     try {
-      const j = await waApi<{ contatos: WaContato[] }>(`/conversas?filtro=${filtro}&busca=${encodeURIComponent(busca)}`);
+      const j = await waApi<{ contatos: WaContato[]; contagens?: Contagens }>(`/conversas?filtro=${filtro}&busca=${encodeURIComponent(busca)}`);
       setContatos(j.contatos);
+      if (j.contagens) setContagens(j.contagens);
       setErro(null);
     } catch (e) {
       setErro(e instanceof Error ? e.message : "Erro ao carregar");
@@ -84,38 +109,67 @@ export function Conversas() {
   }
 
   return (
-    <div className="grid items-start gap-3 lg:grid-cols-[300px_minmax(0,1fr)]">
+    <div className="grid items-start gap-3 lg:grid-cols-[320px_minmax(0,1fr)]">
       <Cartao brilho={0} className={`p-3 ${abertoId ? "hidden lg:block" : ""}`}>
-        <div className="flex flex-wrap gap-1.5 px-1 pb-2">
-          {FILTROS.map((f) => (
-            <button key={f.id} type="button" onClick={() => setFiltro(f.id)} aria-pressed={filtro === f.id} className="rounded-full px-2.5 py-1 text-[11px] font-semibold transition" style={filtro === f.id ? { background: `color-mix(in srgb, ${VERDE} 16%, transparent)`, color: "#4ade80" } : { color: "var(--muted-foreground)" }}>
-              {f.rotulo}
-            </button>
-          ))}
+        <div role="tablist" aria-label="Filtrar conversas" className="mb-2.5 grid grid-cols-4 gap-1 rounded-2xl p-1" style={{ background: "color-mix(in srgb, var(--text-title) 5%, transparent)", boxShadow: "inset 0 0 0 1px var(--border)" }}>
+          {FILTROS.map((f) => {
+            const ativo = filtro === f.id;
+            const total = contagens?.[f.id] ?? 0;
+            const avisar = Boolean(f.aviso) && total > 0;
+            const Icone = f.icone;
+            return (
+              <button
+                key={f.id}
+                type="button"
+                role="tab"
+                aria-selected={ativo}
+                title={avisar ? `${f.titulo}: ${total}` : f.titulo}
+                onClick={() => setFiltro(f.id)}
+                className="relative flex min-h-[52px] flex-col items-center justify-center gap-1 rounded-xl px-1 transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-emerald-400/60"
+                style={ativo ? { background: `linear-gradient(160deg, color-mix(in srgb, ${VERDE} 24%, transparent), color-mix(in srgb, ${VERDE} 9%, transparent))`, boxShadow: `inset 0 0 0 1px color-mix(in srgb, ${VERDE} 38%, transparent)`, color: "var(--text-title)" } : { color: "var(--muted-foreground)" }}
+              >
+                <Icone size={15} aria-hidden="true" style={ativo ? { color: VERDE } : undefined} />
+                <span className="text-[10px] font-semibold leading-none">{f.rotulo}</span>
+                {avisar && (
+                  <span className="absolute right-1.5 top-1.5 grid h-[15px] min-w-[15px] place-items-center rounded-full px-1 text-[9px] font-bold leading-none" style={{ background: f.aviso, color: "#0b0f0d", boxShadow: `0 0 0 2px var(--background), 0 0 10px ${f.aviso}` }} aria-label={`${total} ${total === 1 ? "conversa" : "conversas"}`}>
+                    {total > 99 ? "99+" : total}
+                  </span>
+                )}
+              </button>
+            );
+          })}
         </div>
         <div className="relative mb-2">
           <Search size={13} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[var(--muted-foreground)]" />
           <input value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Buscar nome ou número" aria-label="Buscar conversa" className={`${inputClass} h-9 w-full pl-8 text-xs`} />
         </div>
-        <div className="max-h-[62vh] space-y-1 overflow-y-auto">
+        <div className="max-h-[62vh] overflow-y-auto">
           {!contatos && !erro && <div className="h-24 animate-pulse rounded-xl bg-[var(--hover)]" />}
           {erro && <p className="px-2 py-6 text-center text-xs text-[var(--muted-foreground)]">{erro}</p>}
-          {contatos?.length === 0 && <p className="px-2 py-8 text-center text-xs leading-5 text-[var(--muted-foreground)]">{filtro === "aguardando" ? "Ninguém aguardando resposta." : "Nenhuma conversa por aqui."}</p>}
-          {contatos?.map((c) => (
-            <button key={c.id} type="button" onClick={() => abrir(c.id)} className="flex w-full flex-col gap-1 rounded-xl p-3 text-left transition hover:bg-[var(--hover)]" style={abertoId === c.id ? { background: `color-mix(in srgb, ${VERDE} 12%, transparent)` } : undefined}>
-              <span className="flex items-center justify-between gap-2">
-                <span className="truncate text-[13px] font-semibold text-[var(--text-title)]">{c.nome || telefone(c.phone)}</span>
-                <span className="shrink-0 text-[11px] text-[var(--muted-foreground)]">{dataHora(c.ultima_em)}</span>
-              </span>
-              <span className="truncate text-xs text-[var(--muted-foreground)]">{c.ultima_previa || "Sem mensagens"}</span>
-              <span className="flex flex-wrap items-center gap-1.5">
-                <Janela contato={c} />
-                {c.nao_lidas > 0 && <Etiqueta tom="verde">{c.nao_lidas} {c.nao_lidas === 1 ? "nova" : "novas"}</Etiqueta>}
-                {c.assumido_por && <Etiqueta tom="azul">Com uma pessoa</Etiqueta>}
-                {c.ia_estado && !c.assumido_por && <Etiqueta tom={IA_TOM[c.ia_estado]}>{c.ia_estado === "transferida" ? "Qualificado: aguarda você" : `IA: ${IA_ESTADO_ROTULO[c.ia_estado].toLowerCase()}`}</Etiqueta>}
-              </span>
-            </button>
-          ))}
+          {contatos?.length === 0 && <p className="px-3 py-8 text-center text-xs leading-5 text-[var(--muted-foreground)]">{busca ? "Nenhuma conversa com essa busca." : VAZIO[filtro]}</p>}
+          {contatos?.map((c) => {
+            const nova = c.nao_lidas > 0;
+            const estado = c.opt_out_at ? "Pediu para parar" : c.assumido_por ? "Com uma pessoa" : c.ia_estado === "transferida" ? "Qualificado: aguarda você" : c.ia_estado ? `IA: ${IA_ESTADO_ROTULO[c.ia_estado].toLowerCase()}` : null;
+            const corEstado = c.opt_out_at ? "#f87171" : c.assumido_por ? "#60a5fa" : c.ia_estado === "transferida" ? "#34d399" : "var(--muted-foreground)";
+            return (
+              <button key={c.id} type="button" onClick={() => abrir(c.id)} className="flex w-full items-center gap-3 rounded-xl px-2.5 py-2.5 text-left transition-colors hover:bg-[var(--hover)]" style={abertoId === c.id ? { background: `color-mix(in srgb, ${VERDE} 12%, transparent)` } : undefined}>
+                <span aria-hidden="true" className="grid h-10 w-10 shrink-0 place-items-center rounded-full text-[12px] font-bold" style={{ background: `linear-gradient(145deg, color-mix(in srgb, ${VERDE} 30%, transparent), color-mix(in srgb, var(--text-title) 8%, transparent))`, color: "var(--text-title)", boxShadow: "inset 0 0 0 1px var(--border)" }}>
+                  {iniciais(c.nome)}
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="flex items-baseline justify-between gap-2">
+                    <span className={`truncate text-[13px] text-[var(--text-title)] ${nova ? "font-bold" : "font-semibold"}`}>{c.nome || telefone(c.phone)}</span>
+                    <span className="shrink-0 text-[10.5px] tabular-nums" style={{ color: nova ? VERDE : "var(--muted-foreground)" }}>{quando(c.ultima_em)}</span>
+                  </span>
+                  <span className="mt-0.5 flex items-center justify-between gap-2">
+                    <span className={`truncate text-xs ${nova ? "text-[var(--text-title)]" : "text-[var(--muted-foreground)]"}`}>{c.ultima_previa || "Sem mensagens"}</span>
+                    {nova && <span className="grid h-[18px] min-w-[18px] shrink-0 place-items-center rounded-full px-1 text-[10px] font-bold" style={{ background: VERDE, color: "#04140c" }} aria-label={`${c.nao_lidas} ${c.nao_lidas === 1 ? "mensagem nova" : "mensagens novas"}`}>{c.nao_lidas > 99 ? "99+" : c.nao_lidas}</span>}
+                  </span>
+                  {estado && <span className="mt-1 block truncate text-[10.5px] font-medium" style={{ color: corEstado }}>{estado}</span>}
+                </span>
+              </button>
+            );
+          })}
         </div>
       </Cartao>
       {abertoId ? (
@@ -134,20 +188,20 @@ function Bolha({ m }: { m: WaMensagem }) {
   const apagada = ["pulada", "cancelada", "falhou"].includes(m.status);
   return (
     <div className={`flex flex-col ${saida ? "items-end" : "items-start"}`}>
-      <div className="max-w-[78%] px-3 py-2 text-[13px] leading-[1.45] text-[#e9edef]" style={{ background: saida ? "#144d37" : "#1f2c34", borderRadius: saida ? "12px 4px 12px 12px" : "4px 12px 12px 12px", opacity: apagada ? 0.55 : 1 }}>
+      <div className={`max-w-[78%] px-3 py-2 text-[13px] leading-[1.45] ${saida ? "wa-bolha-saida" : "wa-bolha-entrada"}`} style={{ borderRadius: saida ? "14px 4px 14px 14px" : "4px 14px 14px 14px", opacity: apagada ? 0.55 : 1 }}>
         {m.midia_url &&
           (m.midia_tipo === "imagem" ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img src={m.midia_url} alt="" className="mb-2 max-h-52 rounded-lg object-cover" />
           ) : (
-            <a href={m.midia_url} target="_blank" rel="noreferrer" className="mb-2 flex items-center gap-2 rounded-lg px-2.5 py-2 text-xs text-[#e9edef]" style={{ background: "rgba(0,0,0,.25)" }}>
+            <a href={m.midia_url} target="_blank" rel="noreferrer" className="wa-bolha-anexo mb-2 flex items-center gap-2 rounded-lg px-2.5 py-2 text-xs">
               <FileText size={14} />
               <span className="truncate">{m.midia_nome ?? "Arquivo"}</span>
             </a>
           ))}
         {m.corpo && <p className="whitespace-pre-wrap break-words">{m.corpo}</p>}
       </div>
-      <span className="mt-1 text-[10px] text-[#8696a0]">
+      <span className="wa-chat-meta mt-1 text-[10px]">
         {saida ? `${ORIGEM_MSG[m.origem] ?? ""} · ${STATUS_MSG[m.status] ?? m.status}` : "Lead"} · {dataHora(m.enviada_em ?? m.agendada_para)}
         {apagada && m.motivo ? ` · ${m.motivo}` : ""}
       </span>
@@ -238,8 +292,8 @@ function Conversa({ id, onVoltar, onMudou }: { id: string; onVoltar: () => void;
           )}
         </div>
 
-        <div className="flex max-h-[52vh] min-h-[220px] flex-col gap-2.5 overflow-y-auto rounded-2xl p-4" style={{ background: "#0b141a" }}>
-          {dados.mensagens.length === 0 && <p className="m-auto text-xs text-[#8696a0]">Nenhuma mensagem ainda.</p>}
+        <div className="wa-chat flex max-h-[52vh] min-h-[220px] flex-col gap-2.5 overflow-y-auto rounded-2xl p-4">
+          {dados.mensagens.length === 0 && <p className="wa-chat-meta m-auto text-xs">Nenhuma mensagem ainda.</p>}
           {dados.mensagens.map((m) => <Bolha key={m.id} m={m} />)}
           <div ref={fim} />
         </div>

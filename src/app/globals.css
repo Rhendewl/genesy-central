@@ -1986,3 +1986,40 @@
 @media (prefers-reduced-motion: reduce) {
   .esteira-vivo, .esteira-fita { animation: none; }
 }
+
+/* ── Central do WhatsApp: fundo e balões da conversa ───────────────────────────
+   Preto da plataforma com um brilho verde no canto e uma trama de pontos discreta.
+   As cores ficam em variáveis para o tema claro só trocar os valores. */
+.wa-chat {
+  --wa-fundo: #040605;
+  --wa-ponto: rgba(255, 255, 255, 0.04);
+  --wa-brilho: rgba(37, 211, 102, 0.08);
+  --wa-saida: linear-gradient(140deg, #114231 0%, #0a2a1f 100%);
+  --wa-saida-borda: rgba(37, 211, 102, 0.24);
+  --wa-entrada: rgba(255, 255, 255, 0.06);
+  --wa-entrada-borda: rgba(255, 255, 255, 0.09);
+  --wa-texto: #eef3f1;
+  --wa-meta: rgba(255, 255, 255, 0.46);
+  --wa-anexo: rgba(0, 0, 0, 0.28);
+  background:
+    radial-gradient(110% 65% at 100% 0%, var(--wa-brilho), transparent 62%),
+    radial-gradient(var(--wa-ponto) 1px, transparent 1px) 0 0 / 18px 18px,
+    var(--wa-fundo);
+  box-shadow: inset 0 0 0 1px var(--border);
+}
+.light .wa-chat {
+  --wa-fundo: #eef1ef;
+  --wa-ponto: rgba(15, 23, 42, 0.06);
+  --wa-brilho: rgba(37, 211, 102, 0.12);
+  --wa-saida: linear-gradient(140deg, #d9f7e4 0%, #c4efd4 100%);
+  --wa-saida-borda: rgba(22, 163, 74, 0.3);
+  --wa-entrada: #ffffff;
+  --wa-entrada-borda: rgba(15, 23, 42, 0.09);
+  --wa-texto: #0d1a14;
+  --wa-meta: rgba(15, 23, 42, 0.55);
+  --wa-anexo: rgba(15, 23, 42, 0.07);
+}
+.wa-chat .wa-bolha-saida { background: var(--wa-saida); box-shadow: inset 0 0 0 1px var(--wa-saida-borda); color: var(--wa-texto); }
+.wa-chat .wa-bolha-entrada { background: var(--wa-entrada); box-shadow: inset 0 0 0 1px var(--wa-entrada-borda); color: var(--wa-texto); }
+.wa-chat .wa-bolha-anexo { background: var(--wa-anexo); color: var(--wa-texto); }
+.wa-chat .wa-chat-meta { color: var(--wa-meta); }
