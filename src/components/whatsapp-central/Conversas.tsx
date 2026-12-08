@@ -118,7 +118,7 @@ export function Conversas() {
     <div className={`grid items-start gap-3 lg:grid-cols-[320px_minmax(0,1fr)] xl:items-stretch xl:h-[clamp(580px,calc(100vh-300px),860px)]`}>
       <div className={`min-h-0 xl:h-full ${abertoId ? "hidden lg:block" : ""}`}>
       <Cartao brilho={0} cheio className="flex flex-col p-3">
-        <div role="tablist" aria-label="Filtrar conversas" className="mb-2.5 grid shrink-0 grid-cols-4 gap-1 rounded-[18px] p-1" style={{ background: "color-mix(in srgb, var(--text-title) 5%, transparent)", boxShadow: "inset 0 0 0 1px var(--border)" }}>
+        <div role="tablist" aria-label="Filtrar conversas" className="lc-capsula mb-2.5 grid shrink-0 grid-cols-4 gap-1 rounded-[18px] p-1">
           {FILTROS.map((f) => {
             const ativo = filtro === f.id;
             const total = contagens?.[f.id] ?? 0;
