@@ -12,7 +12,7 @@ import { enviarArquivo, type Opcao } from "./api";
 export const VERDE = "#25d366";
 
 /** Cartão de vidro no padrão da plataforma: contorno em gradiente e brilho no canto. */
-export function Cartao({ cor = "#94a3b8", brilho = 0.22, className = "", children }: { cor?: string; brilho?: number; className?: string; children: ReactNode }) {
+export function Cartao({ cor = "#94a3b8", brilho = 0.22, className = "", cheio = false, children }: { cor?: string; brilho?: number; className?: string; /** Ocupa toda a altura da coluna, com ou sem conteúdo (o que passar disso rola por dentro). */ cheio?: boolean; children: ReactNode }) {
   // Classes que arrumam os filhos (flex, gap, space-y...) só funcionam nos filhos diretos, e
   // os filhos diretos do cartão são o contorno e o brilho (absolutos) mais um bloco único de
   // conteúdo. No cartão elas não arrumavam nada, e a margem do space-y ainda empurrava o
@@ -20,10 +20,10 @@ export function Cartao({ cor = "#94a3b8", brilho = 0.22, className = "", childre
   const classes = className.split(/\s+/).filter(Boolean);
   const ehEspaco = (c: string) => /^(?:[a-z0-9-]+:)*(?:-?space-[xy]-|gap-|items-|justify-|content-|place-|grid-cols-|grid-rows-|flex-(?:col|row|wrap|nowrap)|(?:flex|inline-flex|grid)$)/.test(c);
   return (
-    <div className={`glass-folder-card relative rounded-[22px] border ${classes.filter((c) => !ehEspaco(c)).join(" ")}`}>
+    <div className={`glass-folder-card relative rounded-[22px] border ${cheio ? "h-full min-h-0" : ""} ${classes.filter((c) => !ehEspaco(c)).join(" ")}`}>
       <Contorno cor={cor} />
       {brilho > 0 && <Brilho cor={cor} canto="topo-direita" opacidade={brilho} />}
-      <div className={`relative ${classes.filter(ehEspaco).join(" ")}`}>{children}</div>
+      <div className={`relative ${cheio ? "h-full min-h-0" : ""} ${classes.filter(ehEspaco).join(" ")}`}>{children}</div>
     </div>
   );
 }
