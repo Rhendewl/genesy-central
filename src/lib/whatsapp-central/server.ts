@@ -7,7 +7,7 @@ import { decryptToken } from "@/lib/crypto";
 import { leadOriginKey } from "@/lib/crm/lead-filters";
 import { normalizeBrazilPhone, phoneMatchKey } from "@/lib/whatsapp-nurture/rules";
 import type { Conexao } from "./meta";
-import { janelaAberta } from "./rules";
+import { comNonoDigito, janelaAberta } from "./rules";
 import { WA_CONFIG_PADRAO, type WaConfig, type WaFiltros, type WaIaEstado, type WaIaFicha, type WaPublicoResumo } from "./types";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -155,7 +155,8 @@ export function destinatariosDosLeads(leads: LeadDoPublico[]): { destinatarios: 
   let semWhatsapp = 0;
   let repetidos = 0;
   for (const lead of leads) {
-    const phone = normalizeBrazilPhone(lead.contact);
+    const normalizado = normalizeBrazilPhone(lead.contact);
+    const phone = normalizado ? comNonoDigito(normalizado) : null;
     const matchKey = phone ? phoneMatchKey(phone) : null;
     if (!phone || !matchKey) {
       semWhatsapp++;

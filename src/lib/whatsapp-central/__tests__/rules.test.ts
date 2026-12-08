@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  AUTOMACOES_PRONTAS, contemPalavra, decidirEnvio, dentroDoHorario, janelaAberta, midiaTipoDoNome, normalizarAcoesDoDisparo, normalizarFiltros, normalizarGatilhoConfig,
+  AUTOMACOES_PRONTAS, comNonoDigito, contemPalavra, diasComFalha, falhaDeEntrega, decidirEnvio, dentroDoHorario, janelaAberta, midiaTipoDoNome, normalizarAcoesDoDisparo, normalizarFiltros, normalizarGatilhoConfig,
   normalizarPassos, pediuParaParar, pendenciasDaAutomacao, proximoHorario, renderizar, type ContextoEnvio,
 } from "../rules";
 import { gatilhoCasa } from "../engine";
@@ -168,5 +168,23 @@ describe("ações do disparo no CRM", () => {
     expect(normalizarAcoesDoDisparo({ mover_para_stage_id: "etapa-2", lembrete: { titulo: "", quando: "amanhã" } })).toEqual({ mover_para_stage_id: null, lembrete: null });
     expect(normalizarAcoesDoDisparo({ lembrete: { titulo: "Ligar", quando: "sem data" } }).lembrete).toBeNull();
     expect(normalizarAcoesDoDisparo(null)).toEqual({ mover_para_stage_id: null, lembrete: null });
+  });
+});
+
+describe("mensagem não entregue", () => {
+  it("põe o nono dígito só em celular de 8 números", () => {
+    expect(comNonoDigito("552199671234")).toBe("5521999671234");
+    expect(comNonoDigito("5521999671234")).toBe("5521999671234");
+    expect(comNonoDigito("552133334444")).toBe("552133334444"); // fixo
+  });
+  it("reconhece a falha de entrega pelo código ou pelo texto", () => {
+    expect(falhaDeEntrega(131026, null)).toBe(true);
+    expect(falhaDeEntrega(null, "Message Undeliverable.")).toBe(true);
+    expect(falhaDeEntrega(131049, "In order to maintain a healthy ecosystem engagement")).toBe(false);
+  });
+  it("conta dias diferentes no horário de Fortaleza", () => {
+    // 23h e 23h30 do dia 8 em Fortaleza (já dia 9 em UTC) são o mesmo dia.
+    expect(diasComFalha(["2026-12-09T02:00:00Z", "2026-12-09T02:30:00Z"])).toBe(1);
+    expect(diasComFalha(["2026-12-08T21:46:00Z", "2026-12-09T13:00:00Z"])).toBe(2);
   });
 });

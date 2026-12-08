@@ -297,7 +297,7 @@ export function motivoLegivel(motivo: string | null | undefined): string | null 
 // ── Webhook ───────────────────────────────────────────────────────────────────
 
 export interface EntradaDoWebhook { phoneNumberId: string; wamid: string; de: string; nome: string | null; texto: string; em: Date }
-export interface StatusDoWebhook { phoneNumberId: string; wamid: string; status: "enviada" | "entregue" | "lida" | "falhou"; em: Date; erro: string | null; cobravel: boolean | null; categoria: string | null }
+export interface StatusDoWebhook { phoneNumberId: string; wamid: string; status: "enviada" | "entregue" | "lida" | "falhou"; em: Date; erro: string | null; erroCodigo: number | null; cobravel: boolean | null; categoria: string | null }
 export interface ModeloDoWebhook { wabaId: string; idNaMeta: string; status: WaModeloStatus | null; motivo: string | null; categoria: WaModeloCategoria | null }
 export interface EventosDoWebhook { entradas: EntradaDoWebhook[]; status: StatusDoWebhook[]; modelos: ModeloDoWebhook[] }
 
@@ -358,6 +358,7 @@ export function lerWebhook(payload: unknown): EventosDoWebhook {
             wamid,
             status,
             em: quando(s.timestamp),
+            erroCodigo: erro && Number.isFinite(Number(erro.code)) ? Number(erro.code) : null,
             erro: erro ? (txt(obj(erro.error_data).details) || txt(erro.title) || txt(erro.message) || "Falha na entrega").slice(0, 300) : null,
             cobravel: typeof preco.billable === "boolean" ? preco.billable : null,
             categoria: txt(preco.category) || null,
