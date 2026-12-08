@@ -57,7 +57,7 @@ export function Vazio({ titulo, texto, acao }: { titulo: string; texto: string; 
 }
 
 /** Texto livre, variáveis e anexo: a mesma caixa em disparos, automações, modelos e conversas. */
-export function Compositor({ corpo, midia, onCorpo, onMidia, linhas = 5, placeholder = "Escreva a mensagem" }: { corpo: string; midia: WaMidia; onCorpo: (v: string) => void; onMidia: (m: WaMidia) => void; linhas?: number; placeholder?: string }) {
+export function Compositor({ corpo, midia, onCorpo, onMidia, linhas = 5, placeholder = "Escreva a mensagem", onEnviar }: { corpo: string; midia: WaMidia; onCorpo: (v: string) => void; onMidia: (m: WaMidia) => void; linhas?: number; placeholder?: string; /** Com isto, Enter envia e Shift+Enter pula linha (conversa). Sem isto, Enter pula linha (disparo, automação, modelo). */ onEnviar?: () => void }) {
   const input = useRef<HTMLInputElement>(null);
   const area = useRef<HTMLTextAreaElement>(null);
   const [enviando, setEnviando] = useState(false);
@@ -88,7 +88,13 @@ export function Compositor({ corpo, midia, onCorpo, onMidia, linhas = 5, placeho
 
   return (
     <div className="space-y-2">
-      <textarea ref={area} value={corpo} onChange={(e) => onCorpo(e.target.value.slice(0, MAX_CORPO))} rows={linhas} placeholder={placeholder} aria-label="Mensagem" className={`${textareaClass} w-full`} style={{ minHeight: linhas * 24 + 20 }} />
+      <textarea ref={area} value={corpo} onChange={(e) => onCorpo(e.target.value.slice(0, MAX_CORPO))} rows={linhas} placeholder={placeholder} aria-label="Mensagem"
+        onKeyDown={onEnviar ? (e) => {
+          // isComposing: Enter que confirma acento ou sugestão do teclado não envia.
+          if (e.key !== "Enter" || e.shiftKey || e.nativeEvent.isComposing) return;
+          e.preventDefault();
+          onEnviar();
+        } : undefined} className={`${textareaClass} w-full`} style={{ minHeight: linhas * 24 + 20 }} />
       <div className="flex flex-wrap items-center gap-2">
         <button type="button" onClick={() => input.current?.click()} disabled={enviando} className="inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-xs font-semibold text-[var(--text-title)] transition hover:brightness-125 disabled:opacity-50" style={{ background: "color-mix(in srgb, var(--text-title) 8%, transparent)", boxShadow: "inset 0 0 0 1px color-mix(in srgb, var(--text-title) 14%, transparent)" }}>
           {enviando ? <Loader2 size={13} className="animate-spin" /> : <Paperclip size={13} />}
