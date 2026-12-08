@@ -1,14 +1,16 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { ArrowLeft, ArrowRightLeft, Ban, BellPlus, Plus, Send, Trash2 } from "lucide-react";
+import { ArrowLeft, ArrowRightLeft, Ban, BellPlus, ChevronDown, Plus, Send, Tag, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Botao } from "@/components/lp/admin/ui";
 import { Field, inputClass } from "@/components/membros/admin/shared";
 import { ConfirmActionModal } from "@/components/ui/ConfirmActionModal";
 import { filtrosVazios } from "@/lib/whatsapp-central/rules";
-import { PERFIL_ROTULO, WA_FILTROS_VAZIOS, type WaConfig, type WaDisparoAcoes, type WaFiltros, type WaMidia, type WaModelo } from "@/lib/whatsapp-central/types";
+import { PERFIL_ROTULO, WA_DISPARO_ACOES_VAZIAS, WA_FILTROS_VAZIOS, type WaConfig, type WaDisparoAcoes, type WaFiltros, type WaMidia, type WaModelo } from "@/lib/whatsapp-central/types";
 import { dataHora, numero, pct, reais, waApi, type DisparoComFunil, type Opcoes, type WaPublicoResumo } from "./api";
+import { AcoesDoDisparo } from "./AcoesDoDisparo";
+import { DisparoDetalhe } from "./DisparoDetalhe";
 import { Cartao, Compositor, Etiqueta, PreviaWhatsapp, SeletorMultiplo, VERDE, Vazio, type Tom } from "./pecas";
 
 const SEM_MIDIA: WaMidia = { midia_tipo: null, midia_url: null, midia_nome: null };
@@ -29,10 +31,12 @@ export function Disparos() {
   const [cancelar, setCancelar] = useState<DisparoComFunil | null>(null);
   const [excluir, setExcluir] = useState<DisparoComFunil | null>(null);
   const [ocupado, setOcupado] = useState(false);
-  const [nomeDaEtapa, setNomeDaEtapa] = useState<Map<string, string>>(new Map());
+  const [opcoes, setOpcoes] = useState<Opcoes | null>(null);
+  const [aberto, setAberto] = useState<string | null>(null);
+  const nomeDaEtapa = useMemo(() => new Map((opcoes?.pipelines ?? []).flatMap((p) => p.etapas.map((e) => [e.id, e.nome] as const))), [opcoes]);
 
   useEffect(() => {
-    void waApi<Opcoes>("/opcoes").then((o) => setNomeDaEtapa(new Map(o.pipelines.flatMap((p) => p.etapas.map((e) => [e.id, e.nome] as const))))).catch(() => undefined);
+    void waApi<Opcoes>("/opcoes").then(setOpcoes).catch(() => undefined);
   }, []);
 
   const carregar = useCallback(async () => {
@@ -91,14 +95,16 @@ export function Disparos() {
                     </div>
                     <p className="mt-1 line-clamp-2 max-w-2xl text-xs leading-5 text-[var(--muted-foreground)]">{d.corpo || d.midia_nome || "Sem texto"}</p>
                     <p className="mt-1 text-[11px] text-[var(--muted-foreground)]">{d.status === "agendado" ? "Começa" : "Início"}: {dataHora(d.agendado_para)} · {numero(d.ritmo_por_minuto)} por minuto</p>
-                    {(d.acoes?.mover_para_stage_id || d.acoes?.lembrete) && (
+                    {(d.acoes?.mover_para_stage_id || d.acoes?.lembrete || d.acoes?.etiqueta) && (
                       <div className="mt-2 flex flex-wrap gap-1.5">
                         {d.acoes.mover_para_stage_id && <Etiqueta tom="azul"><ArrowRightLeft size={11} /> Move para {nomeDaEtapa.get(d.acoes.mover_para_stage_id) ?? "outra etapa"}</Etiqueta>}
+                        {d.acoes.etiqueta && <Etiqueta tom="azul"><Tag size={11} /> Etiqueta: {d.acoes.etiqueta}</Etiqueta>}
                         {d.acoes.lembrete && <Etiqueta tom="azul"><BellPlus size={11} /> Lembrete: {d.acoes.lembrete.titulo} · {dataHora(d.acoes.lembrete.quando)}</Etiqueta>}
                       </div>
                     )}
                   </div>
                   <div className="flex gap-2">
+                    <Botao icone={<ChevronDown size={13} className={`transition-transform ${aberto === d.id ? "rotate-180" : ""}`} />} onClick={() => setAberto(aberto === d.id ? null : d.id)}>{aberto === d.id ? "Fechar" : f.falhas > 0 ? `Ver detalhes · ${numero(f.falhas)} ${f.falhas === 1 ? "falha" : "falhas"}` : "Ver detalhes"}</Botao>
                     {emAndamento ? (
                       <Botao variante="perigo" icone={<Ban size={13} />} onClick={() => setCancelar(d)}>Cancelar</Botao>
                     ) : (
@@ -121,6 +127,7 @@ export function Disparos() {
                     </div>
                   ))}
                 </div>
+                {aberto === d.id && <DisparoDetalhe id={d.id} opcoes={opcoes} onMudou={() => void carregar()} />}
               </Cartao>
             );
           })}
@@ -195,12 +202,14 @@ function NovoDisparo({ onVoltar }: { onVoltar: () => void }) {
   const [ocupado, setOcupado] = useState(false);
   const [config, setConfig] = useState<WaConfig | null>(null);
   // Depois do envio: o que muda no CRM para cada lead que recebeu.
-  const [mover, setMover] = useState(false);
-  const [etapaDestino, setEtapaDestino] = useState("");
-  const [lembrar, setLembrar] = useState(false);
-  const [lembreteTitulo, setLembreteTitulo] = useState("");
-  const [lembreteDia, setLembreteDia] = useState(amanhaLocal);
-  const [lembreteHora, setLembreteHora] = useState("10:00");
+  const [acoes, setAcoes] = useState<WaDisparoAcoes>(WA_DISPARO_ACOES_VAZIAS);
+  const [problemaDasAcoes, setProblemaDasAcoes] = useState<string | null>(null);
+  const [resumoDasAcoes, setResumoDasAcoes] = useState({ etapa: "", lembrete: "" });
+  const aoMudarAcoes = useCallback((a: WaDisparoAcoes, problema: string | null, r: { etapa: string; lembrete: string }) => {
+    setAcoes(a);
+    setProblemaDasAcoes(problema);
+    setResumoDasAcoes(r);
+  }, []);
 
   useEffect(() => {
     void waApi<{ config: WaConfig }>("/config").then((j) => setConfig(j.config)).catch(() => undefined);
@@ -226,16 +235,7 @@ function NovoDisparo({ onVoltar }: { onVoltar: () => void }) {
 
   const etapas = useMemo(() => (opcoes?.pipelines ?? []).filter((p) => !filtros.pipeline_ids.length || filtros.pipeline_ids.includes(p.id)).flatMap((p) => p.etapas.map((e) => ({ id: e.id, nome: opcoes && opcoes.pipelines.length > 1 ? `${e.nome} · ${p.nome}` : e.nome }))), [opcoes, filtros.pipeline_ids]);
   const tags = useMemo(() => (opcoes?.tags ?? []).filter((t) => !filtros.pipeline_ids.length || filtros.pipeline_ids.includes(t.pipeline_id ?? "")), [opcoes, filtros.pipeline_ids]);
-  // Destinos possíveis: etapas dos pipelines filtrados, menos as de venda e de perda.
-  const destinos = useMemo(() => (opcoes?.pipelines ?? []).filter((p) => !filtros.pipeline_ids.length || filtros.pipeline_ids.includes(p.id)).map((p) => ({ ...p, etapas: p.etapas.filter((e) => !e.final) })).filter((p) => p.etapas.length), [opcoes, filtros.pipeline_ids]);
-  const nomeDestino = destinos.flatMap((p) => p.etapas).find((e) => e.id === etapaDestino)?.nome ?? "";
-  const lembreteQuando = new Date(`${lembreteDia}T${lembreteHora}:00-03:00`);
-  const inicioDoDisparo = quando === "agendar" ? new Date(`${dia}T${hora}:00-03:00`) : new Date();
-  const problemaDasAcoes = mover && !nomeDestino ? "Escolha a etapa de destino" : lembrar && !lembreteTitulo.trim() ? "Escreva o título do lembrete" : lembrar && !(lembreteQuando.getTime() > inicioDoDisparo.getTime()) ? "O lembrete precisa ser para depois do início do disparo" : null;
-  const acoes: WaDisparoAcoes = {
-    mover_para_stage_id: mover && nomeDestino ? etapaDestino : null,
-    lembrete: lembrar && lembreteTitulo.trim() && Number.isFinite(lembreteQuando.getTime()) ? { titulo: lembreteTitulo.trim(), quando: lembreteQuando.toISOString() } : null,
-  };
+  const inicioDoDisparo = useMemo(() => (quando === "agendar" ? new Date(`${dia}T${hora}:00-03:00`) : new Date()), [quando, dia, hora]);
   const modelo = modelos.find((m) => m.id === modeloId) ?? null;
   const previaCorpo = modo === "modelo" ? modelo?.corpo ?? "" : corpo;
   const previaMidia = modo === "modelo" && modelo ? { midia_tipo: modelo.midia_tipo, midia_url: modelo.midia_url, midia_nome: modelo.midia_nome } : midia;
@@ -347,40 +347,7 @@ function NovoDisparo({ onVoltar }: { onVoltar: () => void }) {
           </Passo>
 
           <Passo n={4} titulo="Depois que a mensagem sair">
-            <p className="text-xs leading-5 text-[var(--muted-foreground)]">Opcional. Vale para cada lead no momento em que a mensagem dele sai. Quem não recebe (pulado, falha, pediu para parar) fica como está.</p>
-            <div className="space-y-3">
-              <label className="flex cursor-pointer items-center gap-2.5 text-[13px] font-medium text-[var(--text-title)]">
-                <input type="checkbox" checked={mover} onChange={(e) => setMover(e.target.checked)} className="h-4 w-4 accent-[#22c55e]" />
-                <ArrowRightLeft size={14} className="text-[var(--muted-foreground)]" /> Mover o lead de etapa
-              </label>
-              {mover && (
-                <Field label="Etapa de destino" hint={filtros.stage_ids.length ? "Só é movido quem ainda estiver na etapa filtrada quando a mensagem sair." : "Automações do CRM ligadas a essa etapa também rodam."}>
-                  <select value={etapaDestino} onChange={(e) => setEtapaDestino(e.target.value)} className={`${inputClass} w-full`}>
-                    <option value="">Escolha a etapa</option>
-                    {destinos.map((p) => (
-                      <optgroup key={p.id} label={p.nome}>
-                        {p.etapas.map((e) => <option key={e.id} value={e.id}>{e.nome}</option>)}
-                      </optgroup>
-                    ))}
-                  </select>
-                </Field>
-              )}
-              <label className="flex cursor-pointer items-center gap-2.5 border-t border-[var(--border)] pt-3 text-[13px] font-medium text-[var(--text-title)]">
-                <input type="checkbox" checked={lembrar} onChange={(e) => setLembrar(e.target.checked)} className="h-4 w-4 accent-[#22c55e]" />
-                <BellPlus size={14} className="text-[var(--muted-foreground)]" /> Criar um lembrete
-              </label>
-              {lembrar && (
-                <>
-                  <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_150px_110px]">
-                    <Field label="Lembrete"><input value={lembreteTitulo} onChange={(e) => setLembreteTitulo(e.target.value)} placeholder="Ex.: Fazer follow 02" maxLength={160} className={`${inputClass} w-full`} /></Field>
-                    <Field label="Dia"><input type="date" value={lembreteDia} onChange={(e) => setLembreteDia(e.target.value)} className={`${inputClass} w-full`} /></Field>
-                    <Field label="Hora"><input type="time" value={lembreteHora} onChange={(e) => setLembreteHora(e.target.value)} className={`${inputClass} w-full`} /></Field>
-                  </div>
-                  <p className="text-xs leading-5 text-[var(--muted-foreground)]">O lembrete fica no cartão de cada lead no CRM, para você. No horário chega um aviso só na plataforma, não um por lead, e nada é criado no Google Agenda.</p>
-                </>
-              )}
-              {problemaDasAcoes && <p className="text-xs font-medium" style={{ color: "#fbbf24" }}>{problemaDasAcoes}.</p>}
-            </div>
+            <AcoesDoDisparo opcoes={opcoes} pipelineIds={filtros.pipeline_ids} etapasFiltradas={filtros.stage_ids.length > 0} inicio={inicioDoDisparo} onChange={aoMudarAcoes} />
           </Passo>
         </div>
 
@@ -396,8 +363,9 @@ function NovoDisparo({ onVoltar }: { onVoltar: () => void }) {
             <div className="mt-3 space-y-0 text-[13px]">
               <div className="flex justify-between border-t border-[var(--border)] py-2.5"><span className="text-[var(--muted-foreground)]">Destinatários</span><span className="tabular-nums">{resumo ? numero(resumo.destinatarios) : "–"}</span></div>
               <div className="flex justify-between border-t border-[var(--border)] py-2.5"><span className="text-[var(--muted-foreground)]">Duração estimada</span><span>{resumo ? `cerca de ${minutos} min` : "–"}</span></div>
-              {acoes.mover_para_stage_id && <div className="flex justify-between gap-3 border-t border-[var(--border)] py-2.5"><span className="text-[var(--muted-foreground)]">Move para</span><span className="truncate text-right">{nomeDestino}</span></div>}
-              {acoes.lembrete && <div className="flex justify-between gap-3 border-t border-[var(--border)] py-2.5"><span className="text-[var(--muted-foreground)]">Lembrete</span><span className="text-right">{lembreteDia.split("-").reverse().join("/")} às {lembreteHora}</span></div>}
+              {acoes.mover_para_stage_id && <div className="flex justify-between gap-3 border-t border-[var(--border)] py-2.5"><span className="text-[var(--muted-foreground)]">Move para</span><span className="truncate text-right">{resumoDasAcoes.etapa}</span></div>}
+              {acoes.etiqueta && <div className="flex justify-between gap-3 border-t border-[var(--border)] py-2.5"><span className="text-[var(--muted-foreground)]">Etiqueta</span><span className="truncate text-right">{acoes.etiqueta}</span></div>}
+              {acoes.lembrete && <div className="flex justify-between gap-3 border-t border-[var(--border)] py-2.5"><span className="text-[var(--muted-foreground)]">Lembrete</span><span className="text-right">{resumoDasAcoes.lembrete}</span></div>}
               <div className="flex justify-between border-t border-[var(--border)] py-2.5"><span className="text-[var(--muted-foreground)]">Custo</span><span className="text-right text-[var(--muted-foreground)]">{custo == null ? "Simulação: sem custo" : custo === "sem_preco" ? "Informe os preços em Contatos e regras" : `cerca de ${reais(custo)}`}</span></div>
             </div>
             <Botao variante="sucesso" tamanho="md" className="mt-3 w-full" icone={<Send size={15} />} disabled={!pronto} onClick={() => setConfirmar(true)}>
@@ -409,7 +377,7 @@ function NovoDisparo({ onVoltar }: { onVoltar: () => void }) {
       <ConfirmActionModal
         open={confirmar}
         title={quando === "agendar" ? "Agendar este disparo?" : "Enviar este disparo agora?"}
-        description={`${numero(resumo?.destinatarios ?? 0)} ${resumo?.destinatarios === 1 ? "lead entra" : "leads entram"} na fila${quando === "agendar" ? `, a partir de ${dia.split("-").reverse().join("/")} às ${hora}` : " agora"}.${acoes.mover_para_stage_id ? ` Quem receber vai para a etapa "${nomeDestino}".` : ""}${acoes.lembrete ? ` Lembrete "${acoes.lembrete.titulo}" em ${lembreteDia.split("-").reverse().join("/")} às ${lembreteHora}.` : ""} Dá para cancelar o que ainda não saiu.`}
+        description={`${numero(resumo?.destinatarios ?? 0)} ${resumo?.destinatarios === 1 ? "lead entra" : "leads entram"} na fila${quando === "agendar" ? `, a partir de ${dia.split("-").reverse().join("/")} às ${hora}` : " agora"}.${acoes.mover_para_stage_id ? ` Quem receber vai para a etapa "${resumoDasAcoes.etapa}".` : ""}${acoes.etiqueta ? ` Ganha a etiqueta "${acoes.etiqueta}".` : ""}${acoes.lembrete ? ` Lembrete "${acoes.lembrete.titulo}" em ${resumoDasAcoes.lembrete}.` : ""} Dá para cancelar o que ainda não saiu.`}
         confirmLabel={quando === "agendar" ? "Agendar" : "Enviar"}
         loading={ocupado}
         onCancel={() => setConfirmar(false)}

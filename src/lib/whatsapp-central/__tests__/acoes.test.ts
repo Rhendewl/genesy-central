@@ -30,7 +30,7 @@ function banco(etapaDoLead: string | null, primeiroLembrete: boolean) {
 
 const disparo = (parcial: Partial<DisparoComAcoes> = {}): DisparoComAcoes => ({
   id: "d1", nome: "Follow 01", criadoPor: "u1", perfilId: "p1", etapasDoFiltro: ["follow-1"],
-  acoes: { mover_para_stage_id: "follow-2", lembrete: { titulo: "Fazer follow 02", quando: AMANHA_10H } },
+  acoes: { mover_para_stage_id: "follow-2", lembrete: { titulo: "Fazer follow 02", quando: AMANHA_10H }, etiqueta: null },
   ...parcial,
 });
 
