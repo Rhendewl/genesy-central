@@ -2029,22 +2029,27 @@
 .wa-grafico { --wa-serie-enviadas: #3b82f6; --wa-serie-responderam: #1fb055; --wa-custo-marketing: #3b82f6; --wa-custo-utilidade: #1fb055; --wa-custo-servico: #a855f7; }
 .light .wa-grafico { --wa-serie-enviadas: #2563eb; --wa-serie-responderam: #15803d; --wa-custo-marketing: #2563eb; --wa-custo-utilidade: #15803d; --wa-custo-servico: #a21caf; }
 
-/* Central do WhatsApp: item selecionado (aba de filtro, conversa aberta).
-   Em vez de preencher, uma luz verde que entra por cima, no centro, e some para baixo. */
+/* Item selecionado em cápsulas de abas e seletores de toda a plataforma, e na conversa aberta
+   do WhatsApp. Em vez de preencher, uma luz verde que entra por cima, no centro, e some para
+   baixo. Para trocar a cor da luz em toda a plataforma, mude --selecao-luz (R, G, B). */
+:root { --selecao-luz: 37, 211, 102; }
+.light { --selecao-luz: 22, 163, 74; }
+.lc-selecao,
 .wa-selecao {
   background:
-    radial-gradient(70% 85% at 50% 0%, rgba(37, 211, 102, 0.34) 0%, rgba(37, 211, 102, 0.1) 45%, transparent 75%),
+    radial-gradient(70% 85% at 50% 0%, rgba(var(--selecao-luz), 0.34) 0%, rgba(var(--selecao-luz), 0.1) 45%, transparent 75%),
     color-mix(in srgb, var(--text-title) 3%, transparent);
   box-shadow:
-    inset 0 1px 0 rgba(37, 211, 102, 0.55),
+    inset 0 1px 0 rgba(var(--selecao-luz), 0.55),
     inset 0 0 0 1px color-mix(in srgb, var(--text-title) 7%, transparent);
   pointer-events: none;
 }
+.light .lc-selecao,
 .light .wa-selecao {
   background:
-    radial-gradient(70% 85% at 50% 0%, rgba(22, 163, 74, 0.26) 0%, rgba(22, 163, 74, 0.08) 45%, transparent 75%),
+    radial-gradient(70% 85% at 50% 0%, rgba(var(--selecao-luz), 0.26) 0%, rgba(var(--selecao-luz), 0.08) 45%, transparent 75%),
     rgba(255, 255, 255, 0.7);
   box-shadow:
-    inset 0 1px 0 rgba(22, 163, 74, 0.5),
+    inset 0 1px 0 rgba(var(--selecao-luz), 0.5),
     inset 0 0 0 1px rgba(15, 23, 42, 0.08);
 }

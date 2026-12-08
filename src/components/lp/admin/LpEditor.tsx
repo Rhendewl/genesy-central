@@ -251,7 +251,7 @@ export function LpEditor({ id }: { id: string }) {
         <div className="flex gap-1 overflow-x-auto">
           {ABAS.map(({ key, label, icon: Icon }) => (
             <button key={key} type="button" onClick={() => trocarAba(key)} className="relative flex shrink-0 items-center gap-2 rounded-xl px-4 py-2.5 text-sm transition" style={{ color: aba === key ? "var(--text-title)" : "var(--muted-foreground)" }}>
-              {aba === key && <motion.span layoutId="lp-aba" className="absolute inset-0 rounded-xl bg-[var(--hover)]" transition={{ type: "spring", stiffness: 500, damping: 40 }} />}
+              {aba === key && <motion.span layoutId="lp-aba" aria-hidden="true" className="lc-selecao absolute inset-0 rounded-xl" transition={{ type: "spring", stiffness: 500, damping: 40 }} />}
               <Icon size={15} className="relative" />
               <span className="relative">{label}</span>
               {key === "leads" && <span className="relative rounded-full bg-[var(--card)] px-1.5 text-[11px] tabular-nums">{dados.total_leads}</span>}

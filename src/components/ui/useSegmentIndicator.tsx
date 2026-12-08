@@ -17,6 +17,15 @@ type Box = { left: number; top: number; width: number; height: number; radius: s
  *    Barras estilizadas por CSS podem indicar a opção ativa de outro jeito: passe `activeSelector`
  *    (ex.: `[aria-pressed="true"]`, `[aria-current="page"]`, `.is-active`).
  */
+/**
+ * Fundos neutros (cinza, vidro, branco) viram a seleção padrão da plataforma: a luz que entra
+ * por cima (`.lc-selecao`). Quem passa uma cor de propósito (a marca do Instagram, a cor
+ * primária, um tom de alerta) mantém o fundo que pediu, porque o texto da opção ativa foi
+ * escolhido para ele.
+ */
+const FUNDO_NEUTRO = /^(?:var\(--(?:tab-active-bg|segment-active-bg|hover|border-card-hover|border-card-drag|background|bg-modal)\)|rgba\(255, ?255, ?255, ?0?\.1\d?\)|color-mix\(in srgb, ?var\(--foreground\) 10%, ?transparent\))$/;
+const seletorNeutro = (style: CSSProperties) => typeof style.background === "string" && FUNDO_NEUTRO.test(style.background.trim());
+
 export function useSegmentIndicator(style: CSSProperties, { activeSelector = '[data-active="true"]' }: { activeSelector?: string } = {}) {
   const [track, setTrack] = useState<HTMLElement | null>(null);
   const [box, setBox] = useState<Box | null>(null);
@@ -48,9 +57,10 @@ export function useSegmentIndicator(style: CSSProperties, { activeSelector = '[d
     };
   }, [track, activeSelector]);
 
+  const luz = seletorNeutro(style);
   const indicator = box
-    ? <span aria-hidden className={`pointer-events-none absolute left-0 top-0 z-0 ${animate ? "transition-[transform,width,height] duration-300 ease-out motion-reduce:transition-none" : ""}`}
-        style={{ boxSizing: "border-box", transform: `translate(${box.left}px, ${box.top}px)`, width: box.width, height: box.height, borderRadius: box.radius, ...style }} />
+    ? <span aria-hidden className={`pointer-events-none absolute left-0 top-0 z-0 ${luz ? "lc-selecao" : ""} ${animate ? "transition-[transform,width,height] duration-300 ease-out motion-reduce:transition-none" : ""}`}
+        style={{ boxSizing: "border-box", transform: `translate(${box.left}px, ${box.top}px)`, width: box.width, height: box.height, borderRadius: box.radius, ...(luz ? {} : style) }} />
     : null;
 
   return { trackRef, indicator };

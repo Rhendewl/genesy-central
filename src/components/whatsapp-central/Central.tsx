@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { motion, useReducedMotion } from "framer-motion";
 import { Bot, LayoutDashboard, Sparkles, MessageSquareText, MessagesSquare, Send, ShieldCheck } from "lucide-react";
 import { Header } from "@/components/layout/Header";
 import { Automacoes } from "./Automacoes";
@@ -26,6 +27,7 @@ export type AbaId = (typeof ABAS)[number]["id"];
 
 export function CentralWhatsapp() {
   const [aba, setAba] = useState<AbaId>("visao");
+  const semMovimento = useReducedMotion();
   const [simulacao, setSimulacao] = useState<boolean | null>(null);
 
   useEffect(() => {
@@ -61,11 +63,12 @@ export function CentralWhatsapp() {
                 type="button"
                 onClick={() => abrir(a.id)}
                 aria-current={ativa ? "page" : undefined}
-                className="inline-flex h-10 shrink-0 items-center gap-2 rounded-full px-4 text-[13px] font-semibold transition"
-                style={ativa ? { background: `color-mix(in srgb, ${VERDE} 16%, transparent)`, color: "#4ade80", boxShadow: `inset 0 0 0 1px color-mix(in srgb, ${VERDE} 40%, transparent)` } : { color: "var(--muted-foreground)" }}
+                className={`relative inline-flex h-10 shrink-0 items-center gap-2 rounded-full px-4 text-[13px] font-semibold transition-colors duration-200 ${ativa ? "" : "hover:text-[var(--text-title)]"}`}
+                style={{ color: ativa ? "var(--text-title)" : "var(--muted-foreground)" }}
               >
-                <a.icone size={15} />
-                {a.rotulo}
+                {ativa && <motion.span layoutId="wa-aba-ativa" aria-hidden="true" className="lc-selecao absolute inset-0 rounded-full" transition={semMovimento ? { duration: 0 } : { type: "spring", stiffness: 420, damping: 36, mass: 0.9 }} />}
+                <a.icone size={15} className="relative" style={ativa ? { color: VERDE } : undefined} />
+                <span className="relative">{a.rotulo}</span>
               </button>
             );
           })}
