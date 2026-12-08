@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { normalizarFicha, normalizarIaConfig, type FalaDaConversa } from "@/lib/whatsapp-central/ia";
-import { gerarResposta, iaTemChave } from "@/lib/whatsapp-central/ia-server";
+import { carregarConhecimento, gerarResposta, iaTemChave } from "@/lib/whatsapp-central/ia-server";
 import { erro, requireWaAdmin } from "@/lib/whatsapp-central/server";
 import { WA_IA_FICHA_VAZIA } from "@/lib/whatsapp-central/types";
 
@@ -33,6 +33,8 @@ export async function POST(req: NextRequest) {
         primeiraResposta: !falas.some((f) => f.de === "nos"),
       },
       falas,
+      // O teste usa os documentos e as observações já salvos e ativos, como na conversa real.
+      await carregarConhecimento(auth.db, auth.ownerId),
     );
     return NextResponse.json({ resposta });
   } catch (e) {

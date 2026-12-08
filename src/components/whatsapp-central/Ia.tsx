@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { RotateCcw, Send } from "lucide-react";
+import { FileText, MessageSquarePlus, RotateCcw, Send, Trash2, Upload } from "lucide-react";
 import { toast } from "sonner";
 import { Botao } from "@/components/lp/admin/ui";
 import { Field, inputClass, textareaClass } from "@/components/membros/admin/shared";
@@ -125,6 +125,158 @@ function Simulador({ config }: { config: WaIaConfig }) {
   );
 }
 
+interface DocumentosPayload { documentos: { id: string; nome: string; tipo: string; caracteres: number; ativo: boolean }[]; em_uso: number; limite: number }
+
+/** Arquivos .md, .txt e .pdf que ela lê antes de cada resposta. O texto é extraído no envio. */
+function Documentos() {
+  const [dados, setDados] = useState<DocumentosPayload | null>(null);
+  const [ocupado, setOcupado] = useState(false);
+  const campo = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    waApi<DocumentosPayload>("/ia/documentos").then(setDados).catch(() => setDados({ documentos: [], em_uso: 0, limite: 0 }));
+  }, []);
+
+  async function enviar(arquivos: FileList | null) {
+    if (!arquivos?.length) return;
+    setOcupado(true);
+    try {
+      for (const arquivo of Array.from(arquivos)) {
+        const corpo = new FormData();
+        corpo.append("arquivo", arquivo);
+        const r = await fetch("/api/whatsapp-central/ia/documentos", { method: "POST", body: corpo });
+        const j = (await r.json().catch(() => ({}))) as DocumentosPayload & { error?: string };
+        if (!r.ok) throw new Error(`${arquivo.name}: ${j.error ?? "não foi possível enviar"}`);
+        setDados(j);
+      }
+      toast.success("Documento lido e guardado");
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Não foi possível enviar");
+    } finally {
+      setOcupado(false);
+      if (campo.current) campo.current.value = "";
+    }
+  }
+  async function mudar(acao: () => Promise<DocumentosPayload>) {
+    setOcupado(true);
+    try {
+      setDados(await acao());
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Não foi possível concluir");
+    } finally {
+      setOcupado(false);
+    }
+  }
+
+  const uso = dados && dados.limite ? Math.min(100, Math.round((dados.em_uso / dados.limite) * 100)) : 0;
+  return (
+    <div>
+      <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
+        <span className="text-xs font-semibold text-[var(--text-title)]">Documentos de referência</span>
+        <Botao icone={<Upload size={13} />} carregando={ocupado} onClick={() => campo.current?.click()}>Enviar .md, .txt ou .pdf</Botao>
+        <input ref={campo} type="file" accept=".md,.markdown,.txt,.pdf,text/markdown,text/plain,application/pdf" multiple className="hidden" onChange={(e) => void enviar(e.target.files)} />
+      </div>
+      <p className="mb-2 text-[11px] leading-4 text-[var(--muted-foreground)]">Apresentações, tabelas de serviço, roteiros, perguntas frequentes. O texto é lido do arquivo no envio; PDF escaneado (só imagem) não funciona. Ela relê tudo a cada resposta, então quanto mais texto, maior o custo por mensagem.</p>
+      {!dados ? (
+        <div className="h-12 animate-pulse rounded-xl bg-[var(--hover)]" />
+      ) : dados.documentos.length === 0 ? (
+        <p className="rounded-xl px-3 py-4 text-center text-xs text-[var(--muted-foreground)]" style={{ boxShadow: "inset 0 0 0 1px var(--border)" }}>Nenhum documento enviado.</p>
+      ) : (
+        <>
+          <ul className="space-y-1.5">
+            {dados.documentos.map((d) => (
+              <li key={d.id} className="flex items-center gap-3 rounded-xl px-3 py-2" style={{ boxShadow: "inset 0 0 0 1px var(--border)", opacity: d.ativo ? 1 : 0.6 }}>
+                <FileText size={15} aria-hidden="true" className="shrink-0 text-[var(--muted-foreground)]" />
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-xs font-semibold text-[var(--text-title)]">{d.nome}</span>
+                  <span className="block text-[11px] text-[var(--muted-foreground)]">{numero(d.caracteres)} caracteres · {d.ativo ? "ela lê" : "desativado"}</span>
+                </span>
+                <label className="flex shrink-0 items-center gap-1.5 text-[11px] text-[var(--muted-foreground)]">
+                  <input type="checkbox" checked={d.ativo} disabled={ocupado} onChange={(e) => void mudar(() => waApi<DocumentosPayload>("/ia/documentos", "PATCH", { id: d.id, ativo: e.target.checked }))} />
+                  Usar
+                </label>
+                <Botao variante="fantasma" tamanho="icone" aria-label={`Remover ${d.nome}`} disabled={ocupado} icone={<Trash2 size={14} />} onClick={() => void mudar(() => waApi<DocumentosPayload>(`/ia/documentos?id=${d.id}`, "DELETE"))} />
+              </li>
+            ))}
+          </ul>
+          <div className="mt-2 flex items-center gap-2 text-[11px] text-[var(--muted-foreground)]">
+            <div className="h-1.5 flex-1 overflow-hidden rounded-full" style={{ background: "color-mix(in srgb, var(--text-title) 8%, transparent)" }} role="img" aria-label={`${uso}% do espaço de leitura usado`}>
+              <div className="h-full rounded-full" style={{ width: `${uso}%`, background: uso > 85 ? "#f59e0b" : VERDE }} />
+            </div>
+            <span className="tabular-nums">{numero(dados.em_uso)} de {numero(dados.limite)} caracteres</span>
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
+interface ObservacoesPayload { observacoes: { id: string; texto: string; created_at: string }[]; limite: number }
+
+/** Correções que o dono vai deixando: erros e tom errado vistos nos atendimentos. Ela lê antes de cada resposta. */
+function Observacoes({ nome }: { nome: string }) {
+  const [dados, setDados] = useState<ObservacoesPayload | null>(null);
+  const [texto, setTexto] = useState("");
+  const [ocupado, setOcupado] = useState(false);
+  const fim = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    waApi<ObservacoesPayload>("/ia/observacoes").then(setDados).catch(() => setDados({ observacoes: [], limite: 0 }));
+  }, []);
+  useEffect(() => {
+    fim.current?.scrollIntoView({ block: "nearest" });
+  }, [dados?.observacoes.length]);
+
+  async function registrar() {
+    const t = texto.trim();
+    if (t.length < 5 || ocupado) return;
+    setOcupado(true);
+    try {
+      setDados(await waApi<ObservacoesPayload>("/ia/observacoes", "POST", { texto: t }));
+      setTexto("");
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Não foi possível registrar");
+    } finally {
+      setOcupado(false);
+    }
+  }
+  async function remover(id: string) {
+    setOcupado(true);
+    try {
+      setDados(await waApi<ObservacoesPayload>(`/ia/observacoes?id=${id}`, "DELETE"));
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Não foi possível remover");
+    } finally {
+      setOcupado(false);
+    }
+  }
+
+  return (
+    <Secao titulo={`Observações para a ${nome}`} texto="Viu um erro ou um tom errado num atendimento? Escreva aqui, como num recado. Cada observação vale a partir da próxima resposta dela e fica valendo até você remover.">
+      <div className="flex max-h-72 min-h-[120px] flex-col gap-2 overflow-y-auto rounded-2xl p-3" style={{ background: "color-mix(in srgb, var(--text-title) 4%, transparent)" }}>
+        {!dados ? (
+          <div className="h-10 animate-pulse rounded-xl bg-[var(--hover)]" />
+        ) : dados.observacoes.length === 0 ? (
+          <p className="m-auto max-w-sm text-center text-xs leading-5 text-[var(--muted-foreground)]">Nenhuma observação ainda. Exemplos: &ldquo;Não chame o lead de querido.&rdquo; &ldquo;Quando perguntarem de prazo, diga que depende do diagnóstico.&rdquo;</p>
+        ) : dados.observacoes.map((o) => (
+          <div key={o.id} className="group flex max-w-[92%] items-start gap-2 self-end">
+            <button type="button" aria-label="Remover observação" disabled={ocupado} onClick={() => void remover(o.id)} className="mt-1 rounded-lg p-1 text-[var(--muted-foreground)] opacity-60 transition hover:bg-[var(--hover)] hover:text-[var(--text-title)] hover:opacity-100"><Trash2 size={13} /></button>
+            <div className="rounded-2xl rounded-tr-md px-3 py-2 text-[13px] leading-5 text-[var(--text-title)]" style={{ background: `color-mix(in srgb, ${VERDE} 16%, transparent)`, boxShadow: `inset 0 0 0 1px color-mix(in srgb, ${VERDE} 26%, transparent)` }}>
+              <p className="whitespace-pre-wrap break-words">{o.texto}</p>
+              <p className="mt-1 text-[10px] text-[var(--muted-foreground)]">{new Date(o.created_at).toLocaleDateString("pt-BR", { timeZone: "America/Fortaleza", day: "2-digit", month: "2-digit" })} · ela lê antes de cada resposta</p>
+            </div>
+          </div>
+        ))}
+        <div ref={fim} />
+      </div>
+      <div className="flex items-end gap-2">
+        <textarea value={texto} onChange={(e) => setTexto(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); void registrar(); } }} rows={2} maxLength={800} placeholder={`Recado para a ${nome}: o que ela errou e como deve fazer`} aria-label="Nova observação" className={`${textareaClass} min-w-0 flex-1`} />
+        <Botao variante="sucesso" tamanho="md" icone={<MessageSquarePlus size={14} />} carregando={ocupado} disabled={texto.trim().length < 5} onClick={() => void registrar()}>Registrar</Botao>
+      </div>
+    </Secao>
+  );
+}
+
 export function Ia() {
   const [dados, setDados] = useState<IaPayload | null>(null);
   const [config, setConfig] = useState<WaIaConfig | null>(null);
@@ -224,8 +376,10 @@ export function Ia() {
 
           <Secao titulo="O que ela sabe" texto="Ela só afirma o que estiver aqui. O que não souber, diz que vai confirmar com a equipe.">
             <Field label="Base de conhecimento" hint="Serviços, o que está incluso, como funciona o começo, perguntas frequentes e objeções."><textarea value={config.base_conhecimento} onChange={(e) => mudar("base_conhecimento", e.target.value)} rows={9} maxLength={20000} className={`${textareaClass} w-full`} /></Field>
-            <Field label="Exemplos de bons atendimentos (opcional)" hint="Cole conversas suas que deram certo. Ela segue o estilo, sem copiar."><textarea value={config.exemplos} onChange={(e) => mudar("exemplos", e.target.value)} rows={5} maxLength={12000} className={`${textareaClass} w-full`} /></Field>
+            <Documentos />
           </Secao>
+
+          <Observacoes nome={config.nome} />
 
           <Secao titulo="Quem vai para uma pessoa" texto="Os três critérios precisam ser confirmados pelo próprio lead. Quem confere é a plataforma, não a IA: sem os três, o lead não é passado adiante. O mínimo de tráfego é o do perfil de cada lead.">
             <SeletorMultiplo rotulo="Perfis que qualificam" opcoes={[...PERFIS_QUALIFICAVEIS]} valor={config.perfis_qualificados} onChange={(v) => mudar("perfis_qualificados", v)} vazio="Escolha ao menos um" />
