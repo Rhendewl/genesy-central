@@ -3,18 +3,28 @@
 // A mesma janela do cartão do lead no CRM, aberta de dentro do chat: mover de
 // etapa, lembrete, etiquetas, notas e dados. Só é montada quando o botão é
 // clicado, porque carrega os leads e os pipelines do CRM.
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import "@/components/crm/crm-mobile.css";
 import { LeadModal } from "@/components/crm/LeadModal";
 import { useLeads } from "@/hooks/useLeads";
 import { usePipelines } from "@/hooks/usePipelines";
+import { getSupabaseClient } from "@/lib/supabase";
+import type { Lead } from "@/types";
 
 export function JanelaDoLead({ leadId, onFechar }: { leadId: string; onFechar: () => void }) {
-  const { getLeadById, isLoading, error, createLead, updateLead, deleteLead, moveLead, transferLead } = useLeads();
+  const { getLeadById, createLead, updateLead, deleteLead, moveLead, transferLead } = useLeads();
   const { pipelines, isLoading: carregandoPipelines } = usePipelines();
-  const lead = getLeadById(leadId) ?? null;
-  const carregando = isLoading || carregandoPipelines;
+  // O lead é buscado direto pelo id: a lista do CRM pode demorar ou vir incompleta.
+  const [direto, setDireto] = useState<Lead | null | undefined>(undefined);
+  useEffect(() => {
+    let vivo = true;
+    void getSupabaseClient().from("leads").select("*").eq("id", leadId).maybeSingle().then(({ data }) => {
+      if (vivo) setDireto(data ? ({ ...(data as Lead), deal_value: (data as Lead).deal_value ?? 0 }) : null);
+    });
+    return () => { vivo = false; };
+  }, [leadId]);
+  const lead = getLeadById(leadId) ?? direto ?? null;
   const todasAsEtapas = useMemo(() => pipelines.flatMap((p) => p.crm_stages), [pipelines]);
   const etapas = useMemo(
     () => (pipelines.find((p) => p.id === lead?.pipeline_id)?.crm_stages ?? []).filter((e) => e.is_active).sort((a, b) => a.order_index - b.order_index),
@@ -22,12 +32,12 @@ export function JanelaDoLead({ leadId, onFechar }: { leadId: string; onFechar: (
   );
 
   useEffect(() => {
-    if (carregando || lead) return;
-    toast.error(error ?? "Este lead não foi encontrado no CRM");
+    if (direto !== null || lead) return;
+    toast.error("Este lead não foi encontrado no CRM");
     onFechar();
-  }, [carregando, lead, error, onFechar]);
+  }, [direto, lead, onFechar]);
 
-  if (!lead) return null;
+  if (!lead || carregandoPipelines) return null;
   return (
     <LeadModal
       isOpen
