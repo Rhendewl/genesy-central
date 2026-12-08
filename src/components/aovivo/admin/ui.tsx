@@ -55,7 +55,7 @@ export function Segmentos<T extends string>({ valor, opcoes, onChange }: { valor
             className="relative rounded-lg px-3 py-1.5 text-xs font-medium transition-colors"
             style={{ color: ativo ? "var(--text-title)" : "var(--muted-foreground)" }}
           >
-            {ativo && <motion.span layoutId={`seg-${opcoes.map((x) => x.valor).join("")}`} className="absolute inset-0 rounded-lg bg-[var(--background)] shadow-sm" transition={{ type: "spring", stiffness: 500, damping: 38 }} />}
+            {ativo && <motion.span layoutId={`seg-${opcoes.map((x) => x.valor).join("")}`} className="lc-selecao absolute inset-0 rounded-lg" transition={{ type: "spring", stiffness: 500, damping: 38 }} />}
             <span className="relative">{o.rotulo}</span>
           </button>
         );
