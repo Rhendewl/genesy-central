@@ -28,19 +28,13 @@ export function Cartao({ cor = "#94a3b8", brilho = 0.22, className = "", cheio =
   );
 }
 
-const TONS = {
-  verde: { cor: "#6ee7b7", fundo: "rgba(6,78,59,.5)", borda: "rgba(52,211,153,.45)" },
-  ambar: { cor: "#fcd34d", fundo: "rgba(120,53,15,.45)", borda: "rgba(245,158,11,.45)" },
-  vermelho: { cor: "#fca5a5", fundo: "rgba(127,29,29,.45)", borda: "rgba(239,68,68,.45)" },
-  azul: { cor: "#93c5fd", fundo: "rgba(30,58,138,.45)", borda: "rgba(96,165,250,.45)" },
-  neutro: { cor: "var(--muted-foreground)", fundo: "color-mix(in srgb, var(--text-title) 7%, transparent)", borda: "color-mix(in srgb, var(--text-title) 14%, transparent)" },
-} as const;
+// As cores de cada tom ficam no CSS (.wa-etiqueta), com valores próprios para o tema claro.
+const TONS = { verde: 1, ambar: 1, vermelho: 1, azul: 1, neutro: 1 } as const;
 export type Tom = keyof typeof TONS;
 
 export function Etiqueta({ tom = "neutro", children, className = "" }: { tom?: Tom; children: ReactNode; className?: string }) {
-  const t = TONS[tom];
   return (
-    <span className={`inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-1 text-[11px] font-semibold ${className}`} style={{ color: t.cor, background: t.fundo, boxShadow: `inset 0 0 0 1px ${t.borda}` }}>
+    <span data-tom={tom} className={`wa-etiqueta inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-1 text-[11px] font-semibold ${className}`}>
       {children}
     </span>
   );
@@ -163,7 +157,7 @@ export function SeletorMultiplo({ rotulo, opcoes, valor, onChange, vazio = "Qual
         {valor.map((id) => (
           <Etiqueta key={id} tom="verde">
             <span className="max-w-[160px] truncate">{nome(id)}</span>
-            <button type="button" aria-label={`Remover ${nome(id)}`} onClick={() => alternar(id)} className="rounded-full p-0.5 hover:bg-white/10">
+            <button type="button" aria-label={`Remover ${nome(id)}`} onClick={() => alternar(id)} className="rounded-full p-0.5 hover:bg-[color-mix(in_srgb,currentColor_16%,transparent)]">
               <X size={10} />
             </button>
           </Etiqueta>

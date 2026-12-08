@@ -2092,3 +2092,44 @@
   mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
   pointer-events: none;
 }
+
+/* Central do WhatsApp: etiquetas por tom. No tema escuro, texto claro sobre fundo escuro do
+   mesmo tom; no claro, texto escuro sobre fundo pastel (os tons claros sumiam no fundo branco). */
+.wa-etiqueta { color: var(--muted-foreground); background: color-mix(in srgb, var(--text-title) 7%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text-title) 14%, transparent); }
+.wa-etiqueta[data-tom="verde"] { color: #6ee7b7; background: rgba(6, 78, 59, 0.5); box-shadow: inset 0 0 0 1px rgba(52, 211, 153, 0.45); }
+.wa-etiqueta[data-tom="ambar"] { color: #fcd34d; background: rgba(120, 53, 15, 0.45); box-shadow: inset 0 0 0 1px rgba(245, 158, 11, 0.45); }
+.wa-etiqueta[data-tom="vermelho"] { color: #fca5a5; background: rgba(127, 29, 29, 0.45); box-shadow: inset 0 0 0 1px rgba(239, 68, 68, 0.45); }
+.wa-etiqueta[data-tom="azul"] { color: #93c5fd; background: rgba(30, 58, 138, 0.45); box-shadow: inset 0 0 0 1px rgba(96, 165, 250, 0.45); }
+.light .wa-etiqueta { color: #475569; background: rgba(15, 23, 42, 0.05); box-shadow: inset 0 0 0 1px rgba(15, 23, 42, 0.14); }
+.light .wa-etiqueta[data-tom="verde"] { color: #14532d; background: #dcfce7; box-shadow: inset 0 0 0 1px #86efac; }
+.light .wa-etiqueta[data-tom="ambar"] { color: #78350f; background: #fef3c7; box-shadow: inset 0 0 0 1px #fcd34d; }
+.light .wa-etiqueta[data-tom="vermelho"] { color: #7f1d1d; background: #fee2e2; box-shadow: inset 0 0 0 1px #fca5a5; }
+.light .wa-etiqueta[data-tom="azul"] { color: #1e3a8a; background: #dbeafe; box-shadow: inset 0 0 0 1px #93c5fd; }
+
+/* Abas sublinhadas (Área de membros, Instagram, Agendamentos, subnavegações): a aba ativa
+   ganha uma luz que sobe da linha e a linha esmaece nas pontas. Espelha a cápsula, onde a
+   luz desce. Use .lc-aba-linha no botão e um <span class="lc-linha-luz"> dentro dele. */
+.lc-aba-linha { position: relative; isolation: isolate; border-bottom-color: transparent !important; }
+/* Quem só recebe o <span> (barras que já tinham indicador deslizante) também vira contexto próprio. */
+:has(> .lc-linha-luz) { position: relative; isolation: isolate; }
+.lc-linha-luz {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: radial-gradient(75% 95% at 50% 100%, rgba(var(--selecao-luz), var(--selecao-topo)) 0%, rgba(var(--selecao-luz), var(--selecao-meio)) 45%, transparent 75%);
+}
+.lc-linha-luz::after {
+  content: "";
+  position: absolute;
+  left: 18%;
+  right: 18%;
+  bottom: 0;
+  height: 2px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, transparent, rgb(var(--selecao-luz)), transparent);
+}
+
+/* Central do Instagram: rosa da marca como cor de tema da seleção. */
+.ig-studio { --selecao-luz: 225, 48, 108; --selecao-topo: 0.5; --selecao-meio: 0.14; }
+.light .ig-studio { --selecao-luz: 190, 24, 93; --selecao-topo: 0.3; --selecao-meio: 0.09; }

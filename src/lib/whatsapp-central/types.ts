@@ -226,6 +226,7 @@ export const PERFIL_ROTULO: Record<string, string> = {
 
 export type WaIaEstado = "ativa" | "nutricao" | "transferida";
 export type WaIaDecisao = "continuar" | "qualificado" | "nao_qualificado" | "encaminhar";
+export type WaIaPerfilQualificavel = "imobiliaria" | "construtora" | "corretor";
 export type WaIaPerfil = "imobiliaria" | "construtora" | "corretor" | "outro" | "desconhecido";
 
 /** Ficha de qualificação que a IA preenche durante a conversa. */
@@ -235,24 +236,31 @@ export interface WaIaFicha {
   cidade: string;
   investe_trafego: "acima" | "abaixo" | "nao_investe" | "desconhecido";
   investimento_informado: string;
+  /** Quanto o lead disse investir em tráfego por mês, em reais. É com este número que o servidor compara com o mínimo do perfil. */
+  investimento_valor: number | null;
   aceita_investimento: "sim" | "nao" | "desconhecido";
   necessidade: string;
   observacoes: string;
 }
 
 export const WA_IA_FICHA_VAZIA: WaIaFicha = {
-  perfil: "desconhecido", empresa: "", cidade: "", investe_trafego: "desconhecido", investimento_informado: "", aceita_investimento: "desconhecido", necessidade: "", observacoes: "",
+  perfil: "desconhecido", empresa: "", cidade: "", investe_trafego: "desconhecido", investimento_informado: "", investimento_valor: null, aceita_investimento: "desconhecido", necessidade: "", observacoes: "",
 };
 
 export interface WaIaConfig {
   ativa: boolean;
   nome: string;
   apresentacao: string;
+  /** Texto longo: quem ela é (história, papel na equipe, jeito). */
+  sobre: string;
   instrucoes: string;
   base_conhecimento: string;
   exemplos: string;
   perfis_qualificados: string[];
+  /** Mínimo antigo, único. Mantido como reserva para perfis sem valor próprio. */
   trafego_minimo: number;
+  /** Mínimo de tráfego pago por mês para cada perfil (R$). */
+  trafego_minimo_por_perfil: Record<WaIaPerfilQualificavel, number>;
   servico_minimo: number;
   servico_maximo: number;
   stage_ids: string[];

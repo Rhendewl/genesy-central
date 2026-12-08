@@ -4,7 +4,7 @@
 // de conhecimento e a conversa. Quem decide se o lead vai para uma pessoa é o
 // servidor, a partir da ficha: o modelo propõe, `conferirDecisao` confirma.
 
-import { WA_IA_FICHA_VAZIA, type WaIaConfig, type WaIaDecisao, type WaIaFicha, type WaIaPerfil, type WaIaResposta } from "./types";
+import { WA_IA_FICHA_VAZIA, type WaIaConfig, type WaIaDecisao, type WaIaFicha, type WaIaPerfil, type WaIaPerfilQualificavel, type WaIaResposta } from "./types";
 
 export const IA_MAX_MENSAGENS = 3;
 export const IA_MAX_CARACTERES = 600;
@@ -29,11 +29,13 @@ export const WA_IA_CONFIG_PADRAO: WaIaConfig = {
   ativa: false,
   nome: "Gabi",
   apresentacao: "Gabi, da equipe do Lancaster",
+  sobre: "",
   instrucoes: IA_INSTRUCOES_PADRAO,
   base_conhecimento: IA_BASE_PADRAO,
   exemplos: "",
   perfis_qualificados: ["imobiliaria", "construtora"],
   trafego_minimo: 4000,
+  trafego_minimo_por_perfil: { imobiliaria: 4000, construtora: 4000, corretor: 2000 },
   servico_minimo: 1699,
   servico_maximo: 3999,
   stage_ids: [],
@@ -57,21 +59,28 @@ export function normalizarIaConfig(v: unknown): WaIaConfig {
   const o = (v && typeof v === "object" ? v : {}) as Record<string, unknown>;
   const p = WA_IA_CONFIG_PADRAO;
   const numero = (x: unknown, padrao: number, min: number, max: number) => {
-    const n = Number(String(x ?? "").replace(",", "."));
+    if (x == null || x === "") return padrao; // campo ausente não é zero
+    const n = Number(String(x).replace(",", "."));
     return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : padrao;
   };
   const longo = (x: unknown, padrao: string, max: number) => (typeof x === "string" ? x.trim().slice(0, max) : padrao);
   const perfis = Array.isArray(o.perfis_qualificados) ? o.perfis_qualificados.map(String).filter((x) => ["imobiliaria", "construtora", "corretor"].includes(x)) : p.perfis_qualificados;
+  const trafegoUnico = numero(o.trafego_minimo, p.trafego_minimo, 0, 10_000_000);
+  const porPerfilBruto = (o.trafego_minimo_por_perfil && typeof o.trafego_minimo_por_perfil === "object" ? o.trafego_minimo_por_perfil : {}) as Record<string, unknown>;
+  // Perfil sem valor próprio herda o mínimo único antigo (imobiliária e construtora) ou o padrão (corretor).
+  const minimoDe = (perfil: WaIaPerfilQualificavel) => numero(porPerfilBruto[perfil], perfil === "corretor" ? p.trafego_minimo_por_perfil.corretor : trafegoUnico, 0, 10_000_000);
   const servicoMin = numero(o.servico_minimo, p.servico_minimo, 0, 1_000_000);
   return {
     ativa: o.ativa === true,
     nome: texto(o.nome, 40) || p.nome,
     apresentacao: texto(o.apresentacao, 160) || p.apresentacao,
+    sobre: longo(o.sobre, "", 6000),
     instrucoes: longo(o.instrucoes, p.instrucoes, 6000),
     base_conhecimento: longo(o.base_conhecimento, p.base_conhecimento, 20000),
     exemplos: longo(o.exemplos, "", 12000),
     perfis_qualificados: perfis.length ? Array.from(new Set(perfis)) : p.perfis_qualificados,
-    trafego_minimo: numero(o.trafego_minimo, p.trafego_minimo, 0, 10_000_000),
+    trafego_minimo: trafegoUnico,
+    trafego_minimo_por_perfil: { imobiliaria: minimoDe("imobiliaria"), construtora: minimoDe("construtora"), corretor: minimoDe("corretor") },
     servico_minimo: servicoMin,
     servico_maximo: Math.max(servicoMin, numero(o.servico_maximo, p.servico_maximo, 0, 1_000_000)),
     stage_ids: Array.isArray(o.stage_ids) ? Array.from(new Set(o.stage_ids.map(uuid).filter((x): x is string => Boolean(x)))).slice(0, 50) : [],
@@ -96,6 +105,31 @@ export function pendenciasDaIa(config: WaIaConfig, ambiente: { temChave: boolean
   return p;
 }
 
+/** Número de reais por mês, ou null. Aceita "6.000", "6000,50" e números; recusa negativos e absurdos. */
+export function valorEmReais(v: unknown): number | null {
+  if (v == null || v === "") return null;
+  const limpo = typeof v === "number" ? String(v) : String(v).replace(/[^\d.,-]/g, "").replace(/\.(?=\d{3}(?:\D|$))/g, "").replace(",", ".");
+  if (!/\d/.test(limpo)) return null;
+  const n = Number(limpo);
+  return Number.isFinite(n) && n >= 0 && n <= 100_000_000 ? Math.round(n) : null;
+}
+
+const QUALIFICAVEIS: WaIaPerfilQualificavel[] = ["imobiliaria", "construtora", "corretor"];
+export const minimoDoPerfil = (config: Pick<WaIaConfig, "trafego_minimo_por_perfil">, perfil: WaIaPerfil): number | null =>
+  (QUALIFICAVEIS as string[]).includes(perfil) ? config.trafego_minimo_por_perfil[perfil as WaIaPerfilQualificavel] : null;
+
+/**
+ * "Acima" ou "abaixo" do mínimo é conta do servidor, com o mínimo do perfil do lead: o modelo
+ * informa o valor e o perfil, não o veredito. Sem valor ou sem perfil conhecido, um "acima"
+ * do modelo não vale (vira "desconhecido" e a conversa segue perguntando).
+ */
+export function situarInvestimento(ficha: WaIaFicha, config: Pick<WaIaConfig, "trafego_minimo_por_perfil">): WaIaFicha["investe_trafego"] {
+  if (ficha.investe_trafego === "nao_investe") return "nao_investe";
+  const minimo = minimoDoPerfil(config, ficha.perfil);
+  if (ficha.investimento_valor != null && minimo != null) return ficha.investimento_valor >= minimo ? "acima" : "abaixo";
+  return ficha.investe_trafego === "abaixo" ? "abaixo" : "desconhecido";
+}
+
 export function normalizarFicha(v: unknown, anterior: WaIaFicha = WA_IA_FICHA_VAZIA): WaIaFicha {
   const o = (v && typeof v === "object" ? v : {}) as Record<string, unknown>;
   const escolha = <T extends string>(x: unknown, opcoes: readonly T[], antes: T, vazio: T): T => {
@@ -110,6 +144,7 @@ export function normalizarFicha(v: unknown, anterior: WaIaFicha = WA_IA_FICHA_VA
     cidade: campo(o.cidade, anterior.cidade, 80),
     investe_trafego: escolha(o.investe_trafego, ["acima", "abaixo", "nao_investe", "desconhecido"] as const, anterior.investe_trafego, "desconhecido"),
     investimento_informado: campo(o.investimento_informado, anterior.investimento_informado, 120),
+    investimento_valor: valorEmReais(o.investimento_valor) ?? anterior.investimento_valor ?? null,
     aceita_investimento: escolha(o.aceita_investimento, ["sim", "nao", "desconhecido"] as const, anterior.aceita_investimento, "desconhecido"),
     necessidade: campo(o.necessidade, anterior.necessidade, 400),
     observacoes: campo(o.observacoes, anterior.observacoes, 400),
@@ -146,9 +181,10 @@ export function limparMensagens(v: unknown): string[] {
     .slice(0, IA_MAX_MENSAGENS);
 }
 
-export function normalizarResposta(v: unknown, fichaAnterior: WaIaFicha, config: Pick<WaIaConfig, "perfis_qualificados">): WaIaResposta {
+export function normalizarResposta(v: unknown, fichaAnterior: WaIaFicha, config: Pick<WaIaConfig, "perfis_qualificados" | "trafego_minimo_por_perfil">): WaIaResposta {
   const o = (v && typeof v === "object" ? v : {}) as Record<string, unknown>;
-  const ficha = normalizarFicha(o.ficha, fichaAnterior);
+  const lida = normalizarFicha(o.ficha, fichaAnterior);
+  const ficha = { ...lida, investe_trafego: situarInvestimento(lida, config) };
   const proposta = (["continuar", "qualificado", "nao_qualificado", "encaminhar"] as const).find((d) => d === o.decisao) ?? "continuar";
   return {
     mensagens: limparMensagens(o.mensagens),
@@ -171,10 +207,12 @@ export interface ContextoDaIa {
 
 export function montarSistema(config: WaIaConfig, ctx: ContextoDaIa): string {
   const perfis = config.perfis_qualificados.map((p) => PERFIL_NOME[p] ?? p).join(" e ");
+  const minimos = config.perfis_qualificados.map((p) => `${PERFIL_NOME[p] ?? p}: ${reais(config.trafego_minimo_por_perfil[p as WaIaPerfilQualificavel] ?? config.trafego_minimo)} por mês`).join("; ");
   const faixa = `${reais(config.servico_minimo)} a ${reais(config.servico_maximo)} por mês`;
   const partes = [
     `Você é ${config.nome} e atende pelo WhatsApp da Genesy. Apresente-se assim: "${config.apresentacao}".`,
     "Nunca diga cargo técnico (assistente virtual, bot, sistema, atendente automático) por conta própria. Se o lead perguntar diretamente se está falando com um robô ou uma IA, não negue: diga com naturalidade que é a assistente da equipe e que uma pessoa do time entra na conversa quando for o caso.",
+    config.sobre.trim() ? `# Quem você é\n${config.sobre}` : "",
     `# Como falar\n${config.instrucoes}`,
     `# Base de conhecimento (só afirme o que está aqui)\n${config.base_conhecimento}`,
     config.exemplos.trim() ? `# Exemplos de bons atendimentos (siga o estilo, não copie)\n${config.exemplos}` : "",
@@ -182,7 +220,7 @@ export function montarSistema(config: WaIaConfig, ctx: ContextoDaIa): string {
       "# Qualificação",
       `Só vai para uma pessoa da equipe o lead com chance real de reunião e venda. Para isso, os três pontos precisam estar confirmados pelo próprio lead:`,
       `1. É de ${perfis}.`,
-      `2. Investe mais de ${reais(config.trafego_minimo)} por mês em tráfego pago (anúncios).`,
+      `2. Investe em tráfego pago (anúncios) pelo menos o mínimo do perfil dele. Mínimos: ${minimos}.`,
       `3. Concorda com o investimento no serviço da Genesy, de ${faixa}, conforme a necessidade.`,
       "Descubra isso em conversa natural, uma pergunta por vez, sem parecer formulário. Fale do investimento só depois de entender a necessidade.",
       "Não é qualificado: corretor autônomo, quem está começando, quem investe menos que o mínimo ou não aceita o investimento. Com esses, seja útil e simpática, não ofereça reunião e diga que vai continuar mandando conteúdo por aqui.",
@@ -198,7 +236,8 @@ export function montarSistema(config: WaIaConfig, ctx: ContextoDaIa): string {
     [
       "# Ficha (campo ficha)",
       "Preencha só com o que o lead disse. O que não foi dito fica como desconhecido ou vazio. Nunca deduza valor de investimento.",
-      `investe_trafego: "acima" se disse investir mais de ${reais(config.trafego_minimo)} por mês, "abaixo" se menos, "nao_investe" se não anuncia.`,
+      "investimento_valor: o número, em reais por mês, que o lead disse investir em tráfego pago. Só números (6000, não \"uns 6 mil\"). Se ele deu uma faixa, use o menor valor. Se apenas confirmou investir mais que um valor que você citou, registre esse valor. Sem número dito por ele, deixe vazio: quem compara com o mínimo do perfil é o sistema, não você.",
+      'investe_trafego: "nao_investe" se ele disse que não anuncia; nos outros casos o sistema calcula a partir de investimento_valor e do perfil.',
     ].join("\n"),
     [
       "# Situação deste lead",
@@ -239,6 +278,7 @@ export const FERRAMENTA_RESPONDER = {
           cidade: { type: "string" },
           investe_trafego: { type: "string", enum: ["acima", "abaixo", "nao_investe", "desconhecido"] },
           investimento_informado: { type: "string", description: "O valor que o lead disse investir em tráfego, com as palavras dele." },
+          investimento_valor: { type: "number", description: "O mesmo valor em reais por mês, só o número. Omita se ele não disse um número." },
           aceita_investimento: { type: "string", enum: ["sim", "nao", "desconhecido"] },
           necessidade: { type: "string" },
           observacoes: { type: "string" },
@@ -252,7 +292,7 @@ export const FERRAMENTA_RESPONDER = {
 
 const FICHA_ROTULO: Record<string, Record<string, string>> = {
   perfil: { imobiliaria: "Imobiliária", construtora: "Construtora/Incorporadora", corretor: "Corretor", outro: "Outro", desconhecido: "Não informado" },
-  investe_trafego: { acima: "Acima do mínimo", abaixo: "Abaixo do mínimo", nao_investe: "Não investe", desconhecido: "Não informado" },
+  investe_trafego: { acima: "Acima do mínimo do perfil", abaixo: "Abaixo do mínimo do perfil", nao_investe: "Não investe", desconhecido: "Não informado" },
   aceita_investimento: { sim: "Sim", nao: "Não", desconhecido: "Não informado" },
 };
 
@@ -262,7 +302,7 @@ export function fichaEmLinhas(ficha: WaIaFicha): [string, string][] {
     ["Perfil", FICHA_ROTULO.perfil[ficha.perfil]],
     ["Empresa", ficha.empresa || "–"],
     ["Cidade", ficha.cidade || "–"],
-    ["Tráfego pago", FICHA_ROTULO.investe_trafego[ficha.investe_trafego] + (ficha.investimento_informado ? ` (${ficha.investimento_informado})` : "")],
+    ["Tráfego pago", FICHA_ROTULO.investe_trafego[ficha.investe_trafego] + (ficha.investimento_valor != null ? ` (${reais(ficha.investimento_valor)}/mês)` : ficha.investimento_informado ? ` (${ficha.investimento_informado})` : "")],
     ["Aceita o investimento", FICHA_ROTULO.aceita_investimento[ficha.aceita_investimento]],
     ["Necessidade", ficha.necessidade || "–"],
     ["Observações", ficha.observacoes || "–"],

@@ -604,11 +604,11 @@ export default function FormulariosPage() {
             <button
               key={tab.id}
               onClick={() => navigateList("root", tab.id)}
-              className="relative flex items-center gap-2 px-4 py-3 text-sm font-medium"
+              className={`relative flex items-center gap-2 px-4 py-3 text-sm font-medium ${activeOrigin === tab.id ? "lc-aba-linha" : ""}`}
               style={{ color: activeOrigin === tab.id ? "var(--text-title)" : "var(--muted-foreground)" }}
             >
               {tab.icon}{tab.label}<span className="rounded-full px-1.5 py-0.5 text-[10px]" style={{ background: "var(--hover)" }}>{tab.count}</span>
-              {activeOrigin === tab.id && <motion.span layoutId="form-origin-tab" className="absolute inset-x-2 bottom-0 h-0.5 rounded-full" style={{ background: "var(--text-title)" }} />}
+              {activeOrigin === tab.id && <motion.span layoutId="form-origin-tab" aria-hidden="true" className="lc-linha-luz" />}
             </button>
           ))}
         </div>
