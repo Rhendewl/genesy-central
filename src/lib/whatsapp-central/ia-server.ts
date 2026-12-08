@@ -6,8 +6,8 @@ import { LeadScoreEngine } from "@/lib/crm/lead-score-engine";
 import { getPlatformEventBus } from "@/lib/event-bus/platform";
 import { persistOperationalAlert } from "@/lib/notifications/operational-alert";
 import {
-  FERRAMENTA_RESPONDER, IA_MAX_HISTORICO, WA_IA_CONFIG_PADRAO, montarSistema, montarTranscricao, normalizarFicha, normalizarIaConfig, normalizarResposta, notaDaFicha,
-  type ContextoDaIa, type FalaDaConversa,
+  FERRAMENTA_RESPONDER, IA_MAX_DOCUMENTOS_CARACTERES, IA_MAX_HISTORICO, IA_MAX_OBSERVACOES, WA_IA_CONFIG_PADRAO, montarSistemaEmPartes, montarTranscricao, normalizarFicha, normalizarIaConfig, normalizarResposta, notaDaFicha,
+  type ContextoDaIa, type DocumentoDaIa, type FalaDaConversa,
 } from "./ia";
 import { dentroDoHorario, janelaAberta, proximoHorario } from "./rules";
 import { CONTATO_COLUNAS, linhaParaConfig, type ContatoLinha, type WaDb } from "./server";
@@ -23,16 +23,48 @@ export async function carregarIa(db: WaDb, ownerId: string): Promise<WaIaConfig>
   return normalizarIaConfig(data);
 }
 
+/** Documentos ativos da conta, na ordem em que foram enviados, até o limite de leitura. */
+export async function carregarDocumentos(db: WaDb, ownerId: string): Promise<DocumentoDaIa[]> {
+  const { data, error } = await db.from("wa_ia_documentos").select("nome, texto").eq("owner_id", ownerId).eq("ativo", true).order("created_at", { ascending: true }).limit(50);
+  if (error || !data) return [];
+  const docs: DocumentoDaIa[] = [];
+  let total = 0;
+  for (const d of data as DocumentoDaIa[]) {
+    if (total + d.texto.length > IA_MAX_DOCUMENTOS_CARACTERES) break;
+    total += d.texto.length;
+    docs.push({ nome: d.nome, texto: d.texto });
+  }
+  return docs;
+}
+
+/** Observações ativas do dono, das mais antigas para as mais novas. */
+export async function carregarObservacoes(db: WaDb, ownerId: string): Promise<string[]> {
+  const { data, error } = await db.from("wa_ia_observacoes").select("texto").eq("owner_id", ownerId).eq("ativo", true).order("created_at", { ascending: true }).limit(IA_MAX_OBSERVACOES);
+  return error || !data ? [] : (data as { texto: string }[]).map((o) => o.texto);
+}
+
+/** O que a IA lê além da configuração: documentos e correções. */
+export async function carregarConhecimento(db: WaDb, ownerId: string): Promise<{ documentos: DocumentoDaIa[]; observacoes: string[] }> {
+  const [documentos, observacoes] = await Promise.all([carregarDocumentos(db, ownerId), carregarObservacoes(db, ownerId)]);
+  return { documentos, observacoes };
+}
+
 /** Uma resposta do modelo, já conferida. Lança erro se a IA não puder ser chamada. */
-export async function gerarResposta(config: WaIaConfig, ctx: ContextoDaIa, falas: FalaDaConversa[]): Promise<WaIaResposta> {
+export async function gerarResposta(config: WaIaConfig, ctx: ContextoDaIa, falas: FalaDaConversa[], conhecimento: { documentos?: DocumentoDaIa[]; observacoes?: string[] } = {}): Promise<WaIaResposta> {
   if (!iaTemChave()) throw new Error("O servidor está sem a chave da IA");
+  const { fixo, variavel } = montarSistemaEmPartes(config, ctx, conhecimento.documentos ?? [], conhecimento.observacoes ?? []);
   const ai = new Anthropic({ timeout: 45_000, maxRetries: 1 });
   // tool_choice fica em "auto": os modelos atuais (Sonnet 5.5 em diante) recusam o uso
   // forçado de ferramenta com erro 400. A instrução de usar a ferramenta vai no pedido.
   const res = await ai.messages.create({
     model: IA_MODELO(),
     max_tokens: 4000,
-    system: montarSistema(config, ctx),
+    // A parte fixa (personagem, base, documentos) é igual em todas as conversas: marcada para
+    // cache, o provedor cobra uma fração dela nas respostas seguintes dentro de alguns minutos.
+    system: [
+      { type: "text", text: fixo, cache_control: { type: "ephemeral" } },
+      { type: "text", text: variavel },
+    ],
     tools: [FERRAMENTA_RESPONDER as unknown as Anthropic.Tool],
     tool_choice: { type: "auto" },
     messages: [{ role: "user", content: montarTranscricao(falas, config.nome) }],
@@ -167,6 +199,7 @@ async function responderContato(db: WaDb, contato: ContatoIa, agora: Date): Prom
       primeiraResposta: !jaFalou,
     },
     falas,
+    await carregarConhecimento(db, ownerId),
   );
 
   // Enquanto o modelo pensava, uma pessoa pode ter assumido ou o lead pode ter escrito de novo.
