@@ -1,7 +1,8 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ArrowLeft, BadgeCheck, BellRing, Bot, ChevronDown, Paperclip, Zap, ExternalLink, FileText, Hand, MessagesSquare, Search, Send, Undo2, type LucideIcon } from "lucide-react";
+import { ArrowLeft, BadgeCheck, BellRing, Bot, ChevronDown, Paperclip, Zap, ExternalLink, FileText, Hand, IdCard, MessagesSquare, Search, Send, Undo2, type LucideIcon } from "lucide-react";
 import { motion, useReducedMotion } from "framer-motion";
 import { toast } from "sonner";
 import { Botao } from "@/components/lp/admin/ui";
@@ -12,6 +13,11 @@ import { fichaEmLinhas } from "@/lib/whatsapp-central/ia";
 import { IA_ESTADO_ROTULO, PERFIL_ROTULO, type WaContato, type WaMensagem, type WaMidia, type WaModelo } from "@/lib/whatsapp-central/types";
 import { dataHora, duracao, telefone, waApi, type ConversaPayload } from "./api";
 import { Cartao, Compositor, Etiqueta, VERDE } from "./pecas";
+
+const JanelaDoLead = dynamic(() => import("./JanelaDoLead").then((m) => m.JanelaDoLead), { ssr: false });
+
+const ETIQUETA_MENOR = "!px-2 !py-0.5 !text-[10px]";
+const BOTAO_MENOR = "!h-7 !px-2.5 !text-[11px]";
 
 const SEM_MIDIA: WaMidia = { midia_tipo: null, midia_url: null, midia_nome: null };
 type FiltroId = "todas" | "aguardando" | "qualificados" | "automatico";
@@ -59,11 +65,11 @@ const STATUS_MSG: Record<string, string> = {
 const ORIGEM_MSG: Record<string, string> = { disparo: "Disparo", automacao: "Automação", manual: "Você", ia: "IA" };
 const IA_TOM = { ativa: "neutro", nutricao: "ambar", transferida: "verde" } as const;
 
-function Janela({ contato }: { contato: Pick<WaContato, "last_inbound_at" | "opt_out_at"> }) {
-  if (contato.opt_out_at) return <Etiqueta tom="vermelho">Pediu para parar</Etiqueta>;
+function Janela({ contato, className }: { contato: Pick<WaContato, "last_inbound_at" | "opt_out_at">; className?: string }) {
+  if (contato.opt_out_at) return <Etiqueta tom="vermelho" className={className}>Pediu para parar</Etiqueta>;
   const agora = new Date();
-  if (!janelaAberta(contato.last_inbound_at, agora)) return <Etiqueta>Janela fechada</Etiqueta>;
-  return <Etiqueta tom="ambar">Janela fecha em {duracao(janelaRestanteMs(contato.last_inbound_at, agora))}</Etiqueta>;
+  if (!janelaAberta(contato.last_inbound_at, agora)) return <Etiqueta className={className}>Janela fechada</Etiqueta>;
+  return <Etiqueta tom="ambar" className={className}>Janela fecha em {duracao(janelaRestanteMs(contato.last_inbound_at, agora))}</Etiqueta>;
 }
 
 export function Conversas() {
@@ -233,6 +239,7 @@ function Conversa({ id, onVoltar, onMudou }: { id: string; onVoltar: () => void;
   const [resposta, setResposta] = useState("");
   const [ocupado, setOcupado] = useState(false);
   const [indice, setIndice] = useState(0);
+  const [janelaDoLead, setJanelaDoLead] = useState(false);
   const fim = useRef<HTMLDivElement>(null);
   const total = useRef(0);
 
@@ -312,22 +319,45 @@ function Conversa({ id, onVoltar, onMudou }: { id: string; onVoltar: () => void;
     <div className="grid min-h-0 items-start gap-3 xl:h-full xl:grid-cols-[minmax(0,1fr)_280px] xl:items-stretch">
       <div className="min-h-0 min-w-0 xl:h-full">
       <Cartao brilho={0} cheio className="flex flex-col gap-3 p-4">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border)] pb-3">
+        <div className="flex items-center justify-between gap-3 border-b border-[var(--border)] pb-3">
           <div className="flex min-w-0 items-center gap-2">
             <button type="button" onClick={onVoltar} aria-label="Voltar à lista" className="rounded-lg p-1.5 text-[var(--muted-foreground)] hover:bg-[var(--hover)] lg:hidden"><ArrowLeft size={16} /></button>
             <div className="min-w-0">
               <h2 className="truncate text-sm font-semibold text-[var(--text-title)]">{contato.nome || telefone(contato.phone)}</h2>
               <p className="text-[11px] text-[var(--muted-foreground)]">{telefone(contato.phone)}</p>
+              <div className="mt-1 flex flex-wrap gap-1">
+                <Janela contato={contato} className={ETIQUETA_MENOR} />
+                {contato.ia_estado && !contato.assumido_por && <Etiqueta tom={IA_TOM[contato.ia_estado]} className={ETIQUETA_MENOR}>IA: {IA_ESTADO_ROTULO[contato.ia_estado].toLowerCase()}</Etiqueta>}
+              </div>
             </div>
-            <Janela contato={contato} />
-            {contato.ia_estado && !contato.assumido_por && <Etiqueta tom={IA_TOM[contato.ia_estado]}>IA: {IA_ESTADO_ROTULO[contato.ia_estado].toLowerCase()}</Etiqueta>}
           </div>
-          {contato.assumido_por ? (
-            <Botao icone={<Undo2 size={13} />} disabled={ocupado} onClick={() => void acao("devolver", "Devolvido ao automático")}>Devolver ao automático</Botao>
-          ) : (
-            <Botao variante="sucesso" icone={<Hand size={13} />} disabled={ocupado} onClick={() => void acao("assumir", "Atendimento assumido: as automações pararam para este contato")}>Assumir atendimento</Botao>
-          )}
+          <div className="flex shrink-0 items-center gap-1.5">
+            <Botao
+              tamanho="icone"
+              className="!h-7 !w-7"
+              icone={<IdCard size={14} />}
+              disabled={!lead}
+              onClick={() => setJanelaDoLead(true)}
+              aria-label="Abrir o lead: mover de etapa, lembrete, etiquetas e notas"
+              title={lead ? "Abrir o lead: mover de etapa, lembrete, etiquetas e notas" : "Este contato ainda não é um lead no CRM"}
+            />
+            {contato.assumido_por ? (
+              <Botao className={BOTAO_MENOR} icone={<Undo2 size={12} />} disabled={ocupado} onClick={() => void acao("devolver", "Devolvido ao automático")} title="Devolver ao automático">Devolver</Botao>
+            ) : (
+              <Botao variante="sucesso" className={BOTAO_MENOR} icone={<Hand size={12} />} disabled={ocupado} onClick={() => void acao("assumir", "Atendimento assumido: as automações pararam para este contato")} title="Assumir atendimento">Assumir</Botao>
+            )}
+          </div>
         </div>
+        {janelaDoLead && lead && (
+          <JanelaDoLead
+            leadId={lead.id}
+            onFechar={() => {
+              setJanelaDoLead(false);
+              void carregar();
+              onMudou();
+            }}
+          />
+        )}
 
         <div className="wa-chat flex max-h-[52vh] min-h-[220px] flex-col gap-2.5 overflow-y-auto rounded-2xl p-4 xl:max-h-none xl:flex-1">
           {dados.mensagens.length === 0 && <p className="wa-chat-meta m-auto text-xs">Nenhuma mensagem ainda.</p>}

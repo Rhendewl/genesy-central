@@ -12,7 +12,7 @@ export async function GET() {
   if ("response" in auth) return auth.response;
   const { db, ownerId } = auth;
   const [pipelines, tags, origens, perfis, leads] = await Promise.all([
-    db.from("crm_pipelines").select("id,name,is_active,crm_stages(id,name,order_index,is_active)").eq("user_id", ownerId).eq("is_active", true).order("created_at"),
+    db.from("crm_pipelines").select("id,name,is_active,crm_stages(id,name,order_index,is_active,is_won,is_lost)").eq("user_id", ownerId).eq("is_active", true).order("created_at"),
     db.from("crm_pipeline_tags").select("id,name,color,pipeline_id").eq("user_id", ownerId).order("name"),
     db.from("crm_lead_origins").select("id,name").eq("user_id", ownerId),
     db.from("user_profiles").select("id,full_name,is_active").eq("owner_id", ownerId).eq("is_active", true).order("full_name"),
@@ -33,10 +33,10 @@ export async function GET() {
     pipelines: (pipelines.data ?? []).map((p) => ({
       id: String(p.id),
       nome: String(p.name),
-      etapas: ((p.crm_stages ?? []) as { id: string; name: string; order_index: number; is_active: boolean }[])
+      etapas: ((p.crm_stages ?? []) as { id: string; name: string; order_index: number; is_active: boolean; is_won: boolean | null; is_lost: boolean | null }[])
         .filter((s) => s.is_active !== false)
         .sort((a, b) => a.order_index - b.order_index)
-        .map((s) => ({ id: s.id, nome: s.name })),
+        .map((s) => ({ id: s.id, nome: s.name, final: Boolean(s.is_won || s.is_lost) })),
     })),
     tags: (tags.data ?? []).map((t) => ({ id: String(t.id), nome: String(t.name), cor: String(t.color ?? "#4a8fd4"), pipeline_id: String(t.pipeline_id) })),
     origens: ordenar(contagemOrigem)

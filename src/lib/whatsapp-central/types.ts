@@ -102,6 +102,13 @@ export interface WaPublicoResumo {
   amostra: { nome: string; phone: string }[];
 }
 
+/** O que acontece no CRM com cada lead depois que a mensagem do disparo sai. */
+export interface WaDisparoAcoes {
+  mover_para_stage_id: string | null;
+  lembrete: { titulo: string; quando: string } | null;
+}
+export const WA_DISPARO_ACOES_VAZIAS: WaDisparoAcoes = { mover_para_stage_id: null, lembrete: null };
+
 export interface WaDisparo extends WaMidia {
   id: string;
   nome: string;
@@ -115,6 +122,7 @@ export interface WaDisparo extends WaMidia {
   iniciado_em: string | null;
   concluido_em: string | null;
   created_at: string;
+  acoes: WaDisparoAcoes;
 }
 
 export interface WaFunil {

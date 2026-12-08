@@ -25,7 +25,7 @@ export async function enviarArquivo(file: File): Promise<WaMidia> {
 
 export interface Opcao { id: string; nome: string; total?: number; cor?: string; pipeline_id?: string }
 export interface Opcoes {
-  pipelines: { id: string; nome: string; etapas: { id: string; nome: string }[] }[];
+  pipelines: { id: string; nome: string; etapas: { id: string; nome: string; final?: boolean }[] }[];
   tags: Opcao[];
   origens: Opcao[];
   campanhas: Opcao[];

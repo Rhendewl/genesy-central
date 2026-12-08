@@ -20,7 +20,7 @@ export const CONTATO_COLUNAS =
 export const MODELO_COLUNAS =
   "id, nome, categoria, idioma, corpo, midia_tipo, midia_url, midia_nome, status, motivo_recusa, origem, resposta_rapida, grupo, provedor_id, provedor_nome, enviado_em, created_at, updated_at";
 export const DISPARO_COLUNAS =
-  "id, nome, filtros, modelo_id, corpo, midia_tipo, midia_url, midia_nome, status, agendado_para, ritmo_por_minuto, total, iniciado_em, concluido_em, created_at";
+  "id, nome, filtros, modelo_id, corpo, midia_tipo, midia_url, midia_nome, status, agendado_para, ritmo_por_minuto, total, iniciado_em, concluido_em, created_at, acoes";
 export const AUTOMACAO_COLUNAS = "id, nome, status, gatilho_tipo, gatilho_config, passos, parar_ao_responder, created_at, updated_at";
 export const MENSAGEM_COLUNAS =
   "id, contato_id, direcao, origem, disparo_id, automacao_id, corpo, midia_tipo, midia_url, midia_nome, status, motivo, agendada_para, enviada_em, created_at";

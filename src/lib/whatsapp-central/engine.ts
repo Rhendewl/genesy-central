@@ -16,6 +16,7 @@ import {
 import { MetaErro, apagarModelo, criarModelo, enviarMensagem, lerModelo, problemasDoModelo, type Conexao, type EntradaDoWebhook, type ModeloDoWebhook, type StatusDoWebhook, type VariaveisDaMensagem } from "./meta";
 import { CONTATO_COLUNAS, conexaoDaLinha, garantirContatos, linhaParaConfig, type ContatoLinha, type Destinatario, type WaDb } from "./server";
 import { marcarParaIa } from "./ia-server";
+import { aplicarAcoesDoDisparo, carregarAcoesDoDisparo, type DisparoComAcoes } from "./acoes-server";
 import { PERFIL_ROTULO, WA_CONFIG_PADRAO, type WaConfig, type WaGatilhoTipo, type WaMidia, type WaModeloStatus, type WaPasso } from "./types";
 
 export interface EnvioProvedor {
@@ -437,6 +438,7 @@ export async function runFila(db: WaDb, opcoes: { agora?: Date; limite?: number;
   const porDono = new Map<string, MensagemFila[]>();
   for (const m of fila) porDono.set(m.owner_id, [...(porDono.get(m.owner_id) ?? []), m]);
   const disparosTocados = new Set<string>();
+  const acoesDosDisparos = new Map<string, DisparoComAcoes | null>();
 
   for (const [ownerId, mensagens] of Array.from(porDono.entries())) {
     const config = await configDe(ownerId);
@@ -538,6 +540,16 @@ export async function runFila(db: WaDb, opcoes: { agora?: Date; limite?: number;
       await db.from("wa_contatos").update({ last_outbound_at: agora.toISOString(), ultima_previa: previa(m.corpo, m.midia_nome), ultima_em: agora.toISOString() }).eq("id", contato.id);
       if (m.origem === "disparo" || m.origem === "automacao") enviadasHoje.set(contato.id, (enviadasHoje.get(contato.id) ?? 0) + 1);
       resultado.enviadas++;
+      // Ações do disparo no CRM (mover de etapa, lembrete). Na simulação nada muda no CRM.
+      if (m.disparo_id && contato.lead_id && !provedor?.simulado) {
+        try {
+          if (!acoesDosDisparos.has(m.disparo_id)) acoesDosDisparos.set(m.disparo_id, await carregarAcoesDoDisparo(db, ownerId, m.disparo_id));
+          const acoes = acoesDosDisparos.get(m.disparo_id);
+          if (acoes) await aplicarAcoesDoDisparo(db, ownerId, acoes, contato.lead_id, agora);
+        } catch (e) {
+          console.error("[whatsapp-central] ações do disparo", e);
+        }
+      }
       if (m.execucao_id && m.passo != null) await avancarExecucao(db, m.execucao_id, m.passo, contato, agora);
     }
   }

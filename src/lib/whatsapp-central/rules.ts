@@ -1,7 +1,7 @@
 // Central do WhatsApp — regras puras (sem banco, sem rede), usadas pelo servidor,
 // pelo painel e pelos testes.
 
-import type { WaConfig, WaFiltros, WaGatilhoConfig, WaGatilhoTipo, WaMensagemOrigem, WaMidiaTipo, WaModeloStatus, WaPasso } from "./types";
+import type { WaConfig, WaDisparoAcoes, WaFiltros, WaGatilhoConfig, WaGatilhoTipo, WaMensagemOrigem, WaMidiaTipo, WaModeloStatus, WaPasso } from "./types";
 import { WA_FILTROS_VAZIOS } from "./types";
 
 /** A API oficial só aceita texto livre até 24h depois da última mensagem do lead. */
@@ -179,6 +179,21 @@ export function normalizarFiltros(v: unknown): WaFiltros {
   for (const chave of Object.keys(WA_FILTROS_VAZIOS) as (keyof WaFiltros)[]) filtros[chave] = lista(o[chave]);
   return filtros;
 }
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** Ações do disparo no CRM. O que vier inválido vira "sem ação". */
+export function normalizarAcoesDoDisparo(v: unknown): WaDisparoAcoes {
+  const o = (v && typeof v === "object" ? v : {}) as Record<string, unknown>;
+  const etapa = typeof o.mover_para_stage_id === "string" && UUID_RE.test(o.mover_para_stage_id) ? o.mover_para_stage_id : null;
+  const l = (o.lembrete && typeof o.lembrete === "object" ? o.lembrete : null) as Record<string, unknown> | null;
+  const titulo = String(l?.titulo ?? "").trim().slice(0, 160);
+  const quando = new Date(String(l?.quando ?? ""));
+  const lembrete = l && titulo && Number.isFinite(quando.getTime()) ? { titulo, quando: quando.toISOString() } : null;
+  return { mover_para_stage_id: etapa, lembrete };
+}
+
+export const disparoTemAcoes = (a: WaDisparoAcoes): boolean => Boolean(a.mover_para_stage_id || a.lembrete);
 
 export function filtrosVazios(f: WaFiltros): boolean {
   return (Object.keys(f) as (keyof WaFiltros)[]).every((k) => f[k].length === 0);
