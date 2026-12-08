@@ -211,7 +211,7 @@ function Conversa({ id, onVoltar, onMudou }: { id: string; onVoltar: () => void;
     setCorpo("");
     setMidia(SEM_MIDIA);
     setModeloId("");
-    toast.success("Mensagem na fila: sai em até 1 minuto");
+    toast.success("Mensagem enviada");
   });
   const acao = (a: string, ok: string) => executar(async () => {
     await waApi(`/conversas/${id}`, "PATCH", { acao: a });
@@ -257,8 +257,9 @@ function Conversa({ id, onVoltar, onMudou }: { id: string; onVoltar: () => void;
                 ))}
               </div>
             )}
-            <Compositor corpo={corpo} midia={midia} onCorpo={setCorpo} onMidia={setMidia} linhas={2} placeholder="Escreva sua resposta" />
-            <div className="flex justify-end">
+            <Compositor corpo={corpo} midia={midia} onCorpo={setCorpo} onMidia={setMidia} linhas={2} placeholder="Escreva sua resposta" onEnviar={() => { if (!ocupado && (corpo.trim() || midia.midia_url)) void enviar(); }} />
+            <div className="flex items-center justify-between gap-3">
+              <span className="text-[11px] text-[var(--muted-foreground)]">Enter envia · Shift + Enter pula linha</span>
               <Botao variante="sucesso" tamanho="md" icone={<Send size={14} />} carregando={ocupado} disabled={!corpo.trim() && !midia.midia_url} onClick={() => void enviar()}>Enviar</Botao>
             </div>
           </div>
