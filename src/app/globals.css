@@ -2026,5 +2026,5 @@
 
 /* Central do WhatsApp: cores das duas séries do gráfico da visão geral.
    Par conferido para daltonismo e contraste em cada tema (fundo escuro e claro). */
-.wa-grafico { --wa-serie-enviadas: #3b82f6; --wa-serie-responderam: #1fb055; }
-.light .wa-grafico { --wa-serie-enviadas: #2563eb; --wa-serie-responderam: #15803d; }
+.wa-grafico { --wa-serie-enviadas: #3b82f6; --wa-serie-responderam: #1fb055; --wa-custo-marketing: #3b82f6; --wa-custo-utilidade: #1fb055; --wa-custo-servico: #a855f7; }
+.light .wa-grafico { --wa-serie-enviadas: #2563eb; --wa-serie-responderam: #15803d; --wa-custo-marketing: #2563eb; --wa-custo-utilidade: #15803d; --wa-custo-servico: #a21caf; }

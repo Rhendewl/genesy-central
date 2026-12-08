@@ -8,6 +8,7 @@ import { Field, inputClass } from "@/components/membros/admin/shared";
 import type { WaConfig, WaContato, WaModo } from "@/lib/whatsapp-central/types";
 import { ConfirmActionModal } from "@/components/ui/ConfirmActionModal";
 import { dataHora, numero, telefone, waApi, type Ambiente } from "./api";
+import { CustoDaOperacao } from "./GraficoCusto";
 import { Cartao, Etiqueta, VERDE } from "./pecas";
 
 export function ContatosRegras({ onModo }: { onModo: (modo: WaModo) => void }) {
@@ -17,6 +18,7 @@ export function ContatosRegras({ onModo }: { onModo: (modo: WaModo) => void }) {
   const [busca, setBusca] = useState("");
   const [erro, setErro] = useState<string | null>(null);
   const [ocupado, setOcupado] = useState(false);
+  const [versaoCusto, setVersaoCusto] = useState(0);
   const [ambiente, setAmbiente] = useState<Ambiente | null>(null);
   const [wabaId, setWabaId] = useState("");
   const [phoneId, setPhoneId] = useState("");
@@ -56,6 +58,7 @@ export function ContatosRegras({ onModo }: { onModo: (modo: WaModo) => void }) {
     try {
       const j = await waApi<{ config: WaConfig }>("/config", "PUT", config);
       setConfig(j.config);
+      setVersaoCusto((v) => v + 1);
       toast.success("Regras salvas");
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Não foi possível salvar");
@@ -180,6 +183,8 @@ export function ContatosRegras({ onModo }: { onModo: (modo: WaModo) => void }) {
             ))}
         </Cartao>
       </div>
+
+      <CustoDaOperacao versao={versaoCusto} />
 
       <Cartao brilho={0} className="p-5">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-3">

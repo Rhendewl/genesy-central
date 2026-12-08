@@ -10,7 +10,7 @@ import { janelaAberta, janelaRestanteMs } from "@/lib/whatsapp-central/rules";
 import { fichaEmLinhas } from "@/lib/whatsapp-central/ia";
 import { IA_ESTADO_ROTULO, PERFIL_ROTULO, type WaContato, type WaMensagem, type WaMidia, type WaModelo } from "@/lib/whatsapp-central/types";
 import { dataHora, duracao, telefone, waApi, type ConversaPayload } from "./api";
-import { Cartao, Compositor, Etiqueta, VERDE, Vazio } from "./pecas";
+import { Cartao, Compositor, Etiqueta, VERDE } from "./pecas";
 
 const SEM_MIDIA: WaMidia = { midia_tipo: null, midia_url: null, midia_nome: null };
 type FiltroId = "todas" | "aguardando" | "qualificados" | "automatico";
@@ -109,10 +109,12 @@ export function Conversas() {
     window.history.replaceState(null, "", url);
   }
 
+  // No desktop as três colunas têm a mesma altura fixa, com ou sem conteúdo; o que não couber rola dentro do cartão.
   return (
-    <div className="grid items-start gap-3 lg:grid-cols-[320px_minmax(0,1fr)]">
-      <Cartao brilho={0} className={`p-3 ${abertoId ? "hidden lg:block" : ""}`}>
-        <div role="tablist" aria-label="Filtrar conversas" className="mb-2.5 grid grid-cols-4 gap-1 rounded-2xl p-1" style={{ background: "color-mix(in srgb, var(--text-title) 5%, transparent)", boxShadow: "inset 0 0 0 1px var(--border)" }}>
+    <div className={`grid items-start gap-3 lg:grid-cols-[320px_minmax(0,1fr)] xl:items-stretch xl:h-[clamp(580px,calc(100vh-300px),860px)]`}>
+      <div className={`min-h-0 xl:h-full ${abertoId ? "hidden lg:block" : ""}`}>
+      <Cartao brilho={0} cheio className="flex flex-col p-3">
+        <div role="tablist" aria-label="Filtrar conversas" className="mb-2.5 grid shrink-0 grid-cols-4 gap-1 rounded-[18px] p-1" style={{ background: "color-mix(in srgb, var(--text-title) 5%, transparent)", boxShadow: "inset 0 0 0 1px var(--border)" }}>
           {FILTROS.map((f) => {
             const ativo = filtro === f.id;
             const total = contagens?.[f.id] ?? 0;
@@ -126,7 +128,7 @@ export function Conversas() {
                 aria-selected={ativo}
                 title={avisar ? `${f.titulo}: ${total}` : f.titulo}
                 onClick={() => setFiltro(f.id)}
-                className="relative flex min-h-[52px] flex-col items-center justify-center gap-1 rounded-xl px-1 transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-emerald-400/60"
+                className="relative flex min-h-[52px] flex-col items-center justify-center gap-1 rounded-[14px] px-1 transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-emerald-400/60"
                 style={ativo ? { background: `linear-gradient(160deg, color-mix(in srgb, ${VERDE} 24%, transparent), color-mix(in srgb, ${VERDE} 9%, transparent))`, boxShadow: `inset 0 0 0 1px color-mix(in srgb, ${VERDE} 38%, transparent)`, color: "var(--text-title)" } : { color: "var(--muted-foreground)" }}
               >
                 <Icone size={15} aria-hidden="true" style={ativo ? { color: VERDE } : undefined} />
@@ -140,11 +142,11 @@ export function Conversas() {
             );
           })}
         </div>
-        <div className="relative mb-2">
+        <div className="relative mb-2 shrink-0">
           <Search size={13} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[var(--muted-foreground)]" />
           <input value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Buscar nome ou número" aria-label="Buscar conversa" className={`${inputClass} h-9 w-full pl-8 text-xs`} />
         </div>
-        <div className="max-h-[62vh] overflow-y-auto">
+        <div className="max-h-[62vh] min-h-0 overflow-y-auto xl:max-h-none xl:flex-1">
           {!contatos && !erro && <div className="h-24 animate-pulse rounded-xl bg-[var(--hover)]" />}
           {erro && <p className="px-2 py-6 text-center text-xs text-[var(--muted-foreground)]">{erro}</p>}
           {contatos?.length === 0 && <p className="px-3 py-8 text-center text-xs leading-5 text-[var(--muted-foreground)]">{busca ? "Nenhuma conversa com essa busca." : VAZIO[filtro]}</p>}
@@ -173,11 +175,16 @@ export function Conversas() {
           })}
         </div>
       </Cartao>
+      </div>
       {abertoId ? (
         <Conversa key={abertoId} id={abertoId} onVoltar={() => abrir(null)} onMudou={() => void carregar()} />
       ) : (
-        <div className="hidden lg:block">
-          <Vazio titulo="Escolha uma conversa" texto="As respostas dos leads chegam aqui. Quando alguém responde, a automação para e você pode assumir o atendimento." />
+        <div className="hidden min-h-0 lg:block xl:h-full">
+          <Cartao brilho={0} cheio className="flex flex-col items-center justify-center gap-2 p-10 text-center">
+            <MessagesSquare size={26} aria-hidden="true" className="text-[var(--muted-foreground)]" />
+            <p className="text-sm font-semibold text-[var(--text-title)]">Escolha uma conversa</p>
+            <p className="max-w-sm text-xs leading-5 text-[var(--muted-foreground)]">As respostas dos leads chegam aqui. Quando alguém responde, a automação para e você pode assumir o atendimento.</p>
+          </Cartao>
         </div>
       )}
     </div>
@@ -256,7 +263,7 @@ function Conversa({ id, onVoltar, onMudou }: { id: string; onVoltar: () => void;
     }
   }
 
-  if (!dados) return erro ? <Cartao className="p-8 text-center text-sm text-[var(--muted-foreground)]">{erro}</Cartao> : <div className="lc-card h-72 animate-pulse rounded-2xl" />;
+  if (!dados) return erro ? <div className="min-h-0 xl:h-full"><Cartao cheio className="flex flex-col items-center justify-center p-8 text-center text-sm text-[var(--muted-foreground)]">{erro}</Cartao></div> : <div className="lc-card h-72 animate-pulse rounded-2xl xl:h-full" />;
 
   const { contato, lead } = dados;
   const aberta = janelaAberta(contato.last_inbound_at, new Date());
@@ -295,8 +302,9 @@ function Conversa({ id, onVoltar, onMudou }: { id: string; onVoltar: () => void;
   }
 
   return (
-    <div className="grid items-start gap-3 xl:grid-cols-[minmax(0,1fr)_280px]">
-      <Cartao brilho={0} className="flex flex-col gap-3 p-4">
+    <div className="grid min-h-0 items-start gap-3 xl:h-full xl:grid-cols-[minmax(0,1fr)_280px] xl:items-stretch">
+      <div className="min-h-0 min-w-0 xl:h-full">
+      <Cartao brilho={0} cheio className="flex flex-col gap-3 p-4">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border)] pb-3">
           <div className="flex min-w-0 items-center gap-2">
             <button type="button" onClick={onVoltar} aria-label="Voltar à lista" className="rounded-lg p-1.5 text-[var(--muted-foreground)] hover:bg-[var(--hover)] lg:hidden"><ArrowLeft size={16} /></button>
@@ -314,7 +322,7 @@ function Conversa({ id, onVoltar, onMudou }: { id: string; onVoltar: () => void;
           )}
         </div>
 
-        <div className="wa-chat flex max-h-[52vh] min-h-[220px] flex-col gap-2.5 overflow-y-auto rounded-2xl p-4">
+        <div className="wa-chat flex max-h-[52vh] min-h-[220px] flex-col gap-2.5 overflow-y-auto rounded-2xl p-4 xl:max-h-none xl:flex-1">
           {dados.mensagens.length === 0 && <p className="wa-chat-meta m-auto text-xs">Nenhuma mensagem ainda.</p>}
           {dados.mensagens.map((m) => <Bolha key={m.id} m={m} />)}
           <div ref={fim} />
@@ -375,7 +383,8 @@ function Conversa({ id, onVoltar, onMudou }: { id: string; onVoltar: () => void;
         )}
       </Cartao>
 
-      <div className="space-y-4">
+      </div>
+      <div className="flex min-h-0 flex-col gap-3 xl:h-full xl:overflow-y-auto">
       {contato.ia_ficha && (
         <Cartao cor={VERDE} brilho={0.14} className="p-4">
           <h3 className="mb-1 text-sm font-semibold text-[var(--text-title)]">Ficha de qualificação</h3>
@@ -431,15 +440,16 @@ function RespostasRapidas({ rapidas, aberta, onUsar }: { rapidas: WaModelo[]; ab
   const [abertas, setAbertas] = useState<Record<string, boolean>>({});
   const nomes = Array.from(new Set(rapidas.map((r) => r.grupo || "Sem categoria"))).sort((a, b) => (a === "Sem categoria" ? 1 : b === "Sem categoria" ? -1 : a.localeCompare(b, "pt-BR")));
   return (
-    <Cartao cor={VERDE} brilho={0.12} className="p-4">
-      <div className="mb-1 flex items-center justify-between gap-2">
+    <div className="min-h-[180px] xl:flex-1">
+    <Cartao cor={VERDE} brilho={0.12} cheio className="flex flex-col p-4">
+      <div className="mb-1 flex shrink-0 items-center justify-between gap-2">
         <h3 className="flex items-center gap-1.5 text-sm font-semibold text-[var(--text-title)]"><Zap size={14} style={{ color: VERDE }} aria-hidden="true" />Respostas rápidas</h3>
         <a href="/whatsapp?aba=modelos" className="text-[11px] font-semibold text-[var(--muted-foreground)] hover:text-[var(--text-title)]">Gerenciar</a>
       </div>
       {rapidas.length === 0 ? (
         <p className="border-t border-[var(--border)] pt-3 text-xs leading-5 text-[var(--muted-foreground)]">Nenhuma ainda. Crie em Modelos › Respostas rápidas e organize por categoria, como Objeções.</p>
       ) : (
-        <>
+        <div className="min-h-0 overflow-y-auto xl:flex-1">
           {!aberta && <p className="pb-2 text-[11px] leading-4 text-[var(--muted-foreground)]">Disponíveis quando a janela de 24h estiver aberta.</p>}
           {nomes.map((nome) => {
             const itens = rapidas.filter((r) => (r.grupo || "Sem categoria") === nome);
@@ -464,8 +474,9 @@ function RespostasRapidas({ rapidas, aberta, onUsar }: { rapidas: WaModelo[]; ab
               </div>
             );
           })}
-        </>
+        </div>
       )}
     </Cartao>
+    </div>
   );
 }
