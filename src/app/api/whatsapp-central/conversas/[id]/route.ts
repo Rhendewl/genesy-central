@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
-import { registrarEntrada } from "@/lib/whatsapp-central/engine";
-import { MAX_CORPO, janelaAberta, normalizarMidia } from "@/lib/whatsapp-central/rules";
+import { registrarEntrada, runFila } from "@/lib/whatsapp-central/engine";
+import { MAX_CORPO, janelaAberta, normalizarMidia, renderizar } from "@/lib/whatsapp-central/rules";
+import { PERFIL_ROTULO } from "@/lib/whatsapp-central/types";
 import { CONTATO_COLUNAS, MENSAGEM_COLUNAS, MODELO_COLUNAS, carregarConfig, erro, requireWaAdmin, type ContatoLinha } from "@/lib/whatsapp-central/server";
 
 export const dynamic = "force-dynamic";
@@ -90,12 +91,26 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
   if (!janelaAberta(contato.last_inbound_at, agora) && !modeloId) {
     return erro("A janela de 24h está fechada: fora dela só é possível enviar um modelo aprovado pela Meta", 400);
   }
+  // {primeiro_nome}, {nome} e {perfil} valem também na resposta escrita à mão. O nome do CRM
+  // tem prioridade; sem lead, vale o nome do perfil de WhatsApp do contato.
+  const { data: lead } = contato.lead_id ? await db.from("leads").select("name, perfil").eq("id", contato.lead_id).eq("user_id", ownerId).maybeSingle() : { data: null };
+  const variaveis = { nome: (lead?.name as string | null | undefined) || contato.nome || "", perfil: lead?.perfil ? PERFIL_ROTULO[String(lead.perfil)] ?? "" : "" };
+  corpo = renderizar(corpo, variaveis);
+  if (!corpo && !midia.midia_url) return erro("A mensagem ficou vazia depois de preencher as variáveis", 400);
   const { data, error } = await db
     .from("wa_mensagens")
-    .insert({ owner_id: ownerId, contato_id: contato.id, lead_id: contato.lead_id, direcao: "saida", origem: "manual", modelo_id: modeloId, corpo, ...midia, status: "fila", agendada_para: agora.toISOString(), criado_por: userId })
+    .insert({ owner_id: ownerId, contato_id: contato.id, lead_id: contato.lead_id, direcao: "saida", origem: "manual", modelo_id: modeloId, corpo, variaveis, ...midia, status: "fila", agendada_para: agora.toISOString(), criado_por: userId })
     .select(MENSAGEM_COLUNAS)
     .single();
   if (error) return erro(error.message);
+  // Sai na hora, sem esperar o minuto da fila. Se falhar aqui, a fila tenta de novo sozinha.
+  try {
+    await runFila(db, { apenasId: String((data as { id: string }).id) });
+    const { data: atual } = await db.from("wa_mensagens").select(MENSAGEM_COLUNAS).eq("id", String((data as { id: string }).id)).maybeSingle();
+    if (atual) return NextResponse.json({ mensagem: atual });
+  } catch (e) {
+    console.error("[whatsapp-central/conversas] envio imediato", e instanceof Error ? e.message : e);
+  }
   return NextResponse.json({ mensagem: data });
 }
 

@@ -402,7 +402,7 @@ async function passoRespeitaHorario(db: WaDb, m: MensagemFila): Promise<boolean>
   return normalizarPassos(data?.passos)[m.passo]?.respeitar_horario !== false;
 }
 
-export async function runFila(db: WaDb, opcoes: { agora?: Date; limite?: number; provedor?: Provedor } = {}): Promise<FilaResultado> {
+export async function runFila(db: WaDb, opcoes: { agora?: Date; limite?: number; provedor?: Provedor; /** Processa só esta mensagem (resposta escrita à mão sai na hora). */ apenasId?: string } = {}): Promise<FilaResultado> {
   const agora = opcoes.agora ?? new Date();
   const resultado: FilaResultado = { processadas: 0, enviadas: 0, adiadas: 0, aguardando_aprovacao: 0, puladas: 0, falhas: 0, retomadas: 0 };
 
@@ -424,13 +424,13 @@ export async function runFila(db: WaDb, opcoes: { agora?: Date; limite?: number;
     await db.from("wa_mensagens").update(simulado ? { status: "fila", processando_ate: null } : { status: "falhou", motivo: "Resultado do envio incerto", processando_ate: null }).eq("id", presa.id).eq("status", "processando");
   }
 
-  const { data: vencidas, error } = await db
+  let consulta = db
     .from("wa_mensagens")
     .select("id, owner_id, contato_id, origem, disparo_id, automacao_id, execucao_id, passo, modelo_id, corpo, variaveis, midia_tipo, midia_url, midia_nome, status, tentativas")
     .in("status", ["fila", "aguardando_aprovacao"])
-    .lte("agendada_para", agora.toISOString())
-    .order("agendada_para", { ascending: true })
-    .limit(opcoes.limite ?? 400);
+    .lte("agendada_para", agora.toISOString());
+  if (opcoes.apenasId) consulta = consulta.eq("id", opcoes.apenasId);
+  const { data: vencidas, error } = await consulta.order("agendada_para", { ascending: true }).limit(opcoes.limite ?? 400);
   if (error) throw new Error(error.message);
   const fila = (vencidas ?? []) as MensagemFila[];
 
@@ -553,7 +553,7 @@ export async function runFila(db: WaDb, opcoes: { agora?: Date; limite?: number;
   }
 
   // "Sem resposta há X dias": conferido a cada 15 minutos.
-  if (agora.getUTCMinutes() % 15 === 0) {
+  if (!opcoes.apenasId && agora.getUTCMinutes() % 15 === 0) {
     resultado.retomadas = await iniciarRetomadas(db, agora);
     // Rede de segurança: se o webhook de aprovação não chegar, a situação dos modelos é lida da Meta.
     await sincronizarModelos(db).catch((e) => console.error("[whatsapp-central] modelos", e));
