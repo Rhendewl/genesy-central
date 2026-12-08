@@ -28,6 +28,7 @@ export async function PUT(req: NextRequest, { params }: { params: { id: string }
       categoria: body.categoria === "utilidade" ? "utilidade" : "marketing",
       corpo,
       ...midia,
+      ...(atual.resposta_rapida ? { grupo: String(body.grupo ?? "").trim().slice(0, 40) || null } : {}),
       ...(mudou && !atual.resposta_rapida ? { status: "rascunho", motivo_recusa: null } : {}),
     })
     .eq("id", params.id)

@@ -2,11 +2,12 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { motion } from "framer-motion";
-import { CheckCheck, Eye, MessageCircleReply, Send } from "lucide-react";
+import { ArrowRight, BellRing, CheckCheck, Eye, MessageCircleReply, Send } from "lucide-react";
 import { Botao } from "@/components/lp/admin/ui";
 import { GATILHO_ROTULO, type WaModo } from "@/lib/whatsapp-central/types";
 import type { AbaId } from "./Central";
 import { dataHora, numero, pct, reais, waApi, type VisaoGeralPayload } from "./api";
+import { Funil, GraficoDiario } from "./GraficoVisao";
 import { Cartao, Etiqueta, VERDE } from "./pecas";
 
 const linha = "flex items-center justify-between gap-3 border-t border-[var(--border)] py-2.5 text-[13px]";
@@ -64,6 +65,21 @@ export function VisaoGeral({ abrir, onModo }: { abrir: (aba: AbaId) => void; onM
         </Cartao>
       )}
 
+      {n.aguardam_voce > 0 && (
+        <button type="button" onClick={() => abrir("conversas")} className="group block w-full text-left">
+          <Cartao cor="#fbbf24" brilho={0.2} className="flex items-center justify-between gap-3 px-5 py-4">
+            <span className="flex min-w-0 items-center gap-3">
+              <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl" style={{ background: "color-mix(in srgb, #fbbf24 18%, transparent)", color: "#fbbf24" }}><BellRing size={16} aria-hidden="true" /></span>
+              <span className="min-w-0">
+                <span className="block text-sm font-semibold text-[var(--text-title)]">{numero(n.aguardam_voce)} {n.aguardam_voce === 1 ? "conversa aguarda" : "conversas aguardam"} você</span>
+                <span className="block text-xs text-[var(--muted-foreground)]">Responda dentro da janela de 24h para não precisar de modelo.</span>
+              </span>
+            </span>
+            <span className="flex shrink-0 items-center gap-1.5 text-xs font-semibold text-[var(--text-title)]">Abrir o chat<ArrowRight size={14} aria-hidden="true" className="transition-transform group-hover:translate-x-0.5" /></span>
+          </Cartao>
+        </button>
+      )}
+
       <div className="flex items-center justify-between">
         <p className="text-xs font-medium text-[var(--muted-foreground)]">Últimos 7 dias</p>
       </div>
@@ -82,6 +98,26 @@ export function VisaoGeral({ abrir, onModo }: { abrir: (aba: AbaId) => void; onM
             </Cartao>
           </motion.div>
         ))}
+      </div>
+
+      <div className="grid gap-3 lg:grid-cols-3">
+        <div className="lg:col-span-2">
+          <Cartao brilho={0} className="p-5">
+            <div className="mb-3 flex items-baseline justify-between gap-3">
+              <h2 className="text-sm font-semibold text-[var(--text-title)]">Envios e respostas por dia</h2>
+              <span className="text-[11px] text-[var(--muted-foreground)]">Últimos 14 dias</span>
+            </div>
+            <GraficoDiario serie={dados.serie ?? []} />
+          </Cartao>
+        </div>
+        <Cartao cor={VERDE} brilho={0.14} className="p-5">
+          <div className="mb-4 flex items-baseline justify-between gap-3">
+            <h2 className="text-sm font-semibold text-[var(--text-title)]">Do envio à resposta</h2>
+            <span className="text-[11px] text-[var(--muted-foreground)]">7 dias</span>
+          </div>
+          <Funil enviadas={n.enviadas} entregues={n.entregues} lidas={n.lidas} responderam={n.responderam} semEntrega={simulacao} />
+          {simulacao && <p className="mt-3 text-[11px] leading-4 text-[var(--muted-foreground)]">Entregues e lidas aparecem com o envio real ligado.</p>}
+        </Cartao>
       </div>
 
       <div className="grid gap-3 lg:grid-cols-3">
