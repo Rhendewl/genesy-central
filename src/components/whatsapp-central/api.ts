@@ -38,6 +38,8 @@ export interface VisaoGeralPayload {
   fila: { na_fila: number; aguardando_aprovacao: number; modelos_em_analise: number; proximas: { id: string; origem: string; corpo: string; agendada_para: string; status: string; wa_contatos: { nome: string } | { nome: string }[] | null }[] };
   custo: { marketing: number; utilidade: number; servico: number; total: number; incompleto: boolean };
   automacoes: { id: string; nome: string; status: string; gatilho_tipo: WaGatilhoTipo }[];
+  /** Últimos 14 dias: mensagens que saíram e leads diferentes que escreveram, por dia. */
+  serie?: { dia: string; enviadas: number; responderam: number }[];
 }
 
 export interface Ambiente { webhook_url: string; tem_segredo_do_app: boolean; tem_token_de_verificacao: boolean; tem_chave_de_cifra: boolean; tem_id_do_app: boolean }

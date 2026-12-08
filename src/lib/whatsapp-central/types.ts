@@ -72,6 +72,8 @@ export interface WaModelo extends WaMidia {
   motivo_recusa: string | null;
   origem: "manual" | "disparo" | "automacao";
   resposta_rapida: boolean;
+  /** Categoria da resposta rápida (ex.: "Objeções"). Só vale para respostas rápidas. */
+  grupo?: string | null;
   created_at: string;
   updated_at: string;
 }

@@ -18,7 +18,7 @@ export const WA_BUCKET = "wa-midia";
 export const CONTATO_COLUNAS =
   "id, owner_id, phone, match_key, nome, lead_id, opt_in_at, opt_in_origem, opt_out_at, opt_out_motivo, last_inbound_at, last_outbound_at, assumido_por, assumido_em, nao_lidas, ultima_previa, ultima_em, ia_estado, ia_ficha, ia_resumo, ia_motivo, ia_transferida_em";
 export const MODELO_COLUNAS =
-  "id, nome, categoria, idioma, corpo, midia_tipo, midia_url, midia_nome, status, motivo_recusa, origem, resposta_rapida, provedor_id, provedor_nome, enviado_em, created_at, updated_at";
+  "id, nome, categoria, idioma, corpo, midia_tipo, midia_url, midia_nome, status, motivo_recusa, origem, resposta_rapida, grupo, provedor_id, provedor_nome, enviado_em, created_at, updated_at";
 export const DISPARO_COLUNAS =
   "id, nome, filtros, modelo_id, corpo, midia_tipo, midia_url, midia_nome, status, agendado_para, ritmo_por_minuto, total, iniciado_em, concluido_em, created_at";
 export const AUTOMACAO_COLUNAS = "id, nome, status, gatilho_tipo, gatilho_config, passos, parar_ao_responder, created_at, updated_at";

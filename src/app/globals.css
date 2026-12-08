@@ -2023,3 +2023,8 @@
 .wa-chat .wa-bolha-entrada { background: var(--wa-entrada); box-shadow: inset 0 0 0 1px var(--wa-entrada-borda); color: var(--wa-texto); }
 .wa-chat .wa-bolha-anexo { background: var(--wa-anexo); color: var(--wa-texto); }
 .wa-chat .wa-chat-meta { color: var(--wa-meta); }
+
+/* Central do WhatsApp: cores das duas séries do gráfico da visão geral.
+   Par conferido para daltonismo e contraste em cada tema (fundo escuro e claro). */
+.wa-grafico { --wa-serie-enviadas: #3b82f6; --wa-serie-responderam: #1fb055; }
+.light .wa-grafico { --wa-serie-enviadas: #2563eb; --wa-serie-responderam: #15803d; }

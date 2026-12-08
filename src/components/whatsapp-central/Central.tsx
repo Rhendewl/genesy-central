@@ -12,12 +12,13 @@ import { Modelos } from "./Modelos";
 import { VisaoGeral } from "./VisaoGeral";
 import { Etiqueta, VERDE } from "./pecas";
 
+// "conversas" segue como id (links dos avisos usam ?aba=conversas); na tela o nome é Chat.
 const ABAS = [
   { id: "visao", rotulo: "Visão geral", icone: LayoutDashboard },
-  { id: "disparos", rotulo: "Disparos", icone: Send },
+  { id: "conversas", rotulo: "Chat", icone: MessagesSquare },
   { id: "automacoes", rotulo: "Automações", icone: Bot },
+  { id: "disparos", rotulo: "Disparos", icone: Send },
   { id: "modelos", rotulo: "Modelos", icone: MessageSquareText },
-  { id: "conversas", rotulo: "Conversas", icone: MessagesSquare },
   { id: "ia", rotulo: "Atendimento IA", icone: Sparkles },
   { id: "regras", rotulo: "Contatos e regras", icone: ShieldCheck },
 ] as const;

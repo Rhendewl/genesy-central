@@ -1,14 +1,14 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ArrowLeft, BadgeCheck, BellRing, Bot, ExternalLink, FileText, Hand, MessagesSquare, Search, Send, Undo2, type LucideIcon } from "lucide-react";
+import { ArrowLeft, BadgeCheck, BellRing, Bot, ChevronDown, Paperclip, Zap, ExternalLink, FileText, Hand, MessagesSquare, Search, Send, Undo2, type LucideIcon } from "lucide-react";
 import { toast } from "sonner";
 import { Botao } from "@/components/lp/admin/ui";
 import { inputClass } from "@/components/membros/admin/shared";
 import { crmNotificationUrl } from "@/lib/crm/notification-url";
 import { janelaAberta, janelaRestanteMs } from "@/lib/whatsapp-central/rules";
 import { fichaEmLinhas } from "@/lib/whatsapp-central/ia";
-import { IA_ESTADO_ROTULO, PERFIL_ROTULO, type WaContato, type WaMensagem, type WaMidia } from "@/lib/whatsapp-central/types";
+import { IA_ESTADO_ROTULO, PERFIL_ROTULO, type WaContato, type WaMensagem, type WaMidia, type WaModelo } from "@/lib/whatsapp-central/types";
 import { dataHora, duracao, telefone, waApi, type ConversaPayload } from "./api";
 import { Cartao, Compositor, Etiqueta, VERDE, Vazio } from "./pecas";
 
@@ -32,6 +32,7 @@ const iniciais = (nome: string | null) => {
   const partes = String(nome ?? "").trim().split(/\s+/).filter(Boolean);
   return partes.length ? (partes[0][0] + (partes.length > 1 ? partes[partes.length - 1][0] : "")).toUpperCase() : "#";
 };
+const semAcento = (t: string) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 /** Hora se for de hoje, "Ontem", ou a data: como numa lista de conversas. */
 function quando(iso: string | null): string {
   if (!iso) return "";
@@ -217,6 +218,7 @@ function Conversa({ id, onVoltar, onMudou }: { id: string; onVoltar: () => void;
   const [modeloId, setModeloId] = useState("");
   const [resposta, setResposta] = useState("");
   const [ocupado, setOcupado] = useState(false);
+  const [indice, setIndice] = useState(0);
   const fim = useRef<HTMLDivElement>(null);
   const total = useRef(0);
 
@@ -272,8 +274,28 @@ function Conversa({ id, onVoltar, onMudou }: { id: string; onVoltar: () => void;
     toast.success(ok);
   });
 
+  // Respostas rápidas: pelo cartão ao lado ou digitando "/" e o começo do título.
+  function usarRapida(r: WaModelo) {
+    setCorpo(r.corpo);
+    setMidia({ midia_tipo: r.midia_tipo, midia_url: r.midia_url, midia_nome: r.midia_nome });
+    setIndice(0);
+    requestAnimationFrame(() => (document.querySelector('textarea[aria-label="Mensagem"]') as HTMLTextAreaElement | null)?.focus());
+  }
+  const barra = /^\/[^\n]*$/.test(corpo) ? semAcento(corpo.slice(1).trim()) : null;
+  const sugestoes = barra === null || !aberta ? [] : rapidas.filter((r) => !barra || semAcento(r.nome).includes(barra) || semAcento(r.grupo ?? "").includes(barra)).sort((a, b) => Number(semAcento(b.nome).startsWith(barra)) - Number(semAcento(a.nome).startsWith(barra))).slice(0, 8);
+  const marcada = Math.min(indice, Math.max(0, sugestoes.length - 1));
+  function teclaNoMenu(e: React.KeyboardEvent<HTMLTextAreaElement>): boolean {
+    if (barra === null) return false;
+    if (e.key === "Escape") { e.preventDefault(); setCorpo(""); return true; }
+    if (!sugestoes.length) return e.key === "Enter" && !e.shiftKey ? (e.preventDefault(), true) : false; // não envia "/texto" por engano
+    if (e.key === "ArrowDown") { e.preventDefault(); setIndice((marcada + 1) % sugestoes.length); return true; }
+    if (e.key === "ArrowUp") { e.preventDefault(); setIndice((marcada - 1 + sugestoes.length) % sugestoes.length); return true; }
+    if ((e.key === "Enter" && !e.shiftKey) || e.key === "Tab") { e.preventDefault(); usarRapida(sugestoes[marcada]); return true; }
+    return false;
+  }
+
   return (
-    <div className="grid items-start gap-3 xl:grid-cols-[minmax(0,1fr)_250px]">
+    <div className="grid items-start gap-3 xl:grid-cols-[minmax(0,1fr)_280px]">
       <Cartao brilho={0} className="flex flex-col gap-3 p-4">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border)] pb-3">
           <div className="flex min-w-0 items-center gap-2">
@@ -302,18 +324,30 @@ function Conversa({ id, onVoltar, onMudou }: { id: string; onVoltar: () => void;
           <p className="rounded-xl px-3 py-2.5 text-xs leading-5" style={{ background: "rgba(127,29,29,.35)", color: "#fca5a5" }}>Este contato pediu para parar de receber mensagens. Nada mais sai para ele até ser reativado.</p>
         ) : aberta ? (
           <div className="space-y-2">
-            {rapidas.length > 0 && (
-              <div className="flex flex-wrap gap-1.5">
-                {rapidas.slice(0, 6).map((r) => (
-                  <button key={r.id} type="button" onClick={() => { setCorpo(r.corpo); setMidia({ midia_tipo: r.midia_tipo, midia_url: r.midia_url, midia_nome: r.midia_nome }); }} className="rounded-full px-2.5 py-1 text-[11px] font-semibold text-[var(--text-title)] transition hover:brightness-125" style={{ background: "color-mix(in srgb, var(--text-title) 8%, transparent)" }}>
-                    {r.nome}
-                  </button>
-                ))}
-              </div>
-            )}
-            <Compositor corpo={corpo} midia={midia} onCorpo={setCorpo} onMidia={setMidia} linhas={2} placeholder="Escreva sua resposta" onEnviar={() => { if (!ocupado && (corpo.trim() || midia.midia_url)) void enviar(); }} />
+            <div className="relative">
+              {barra !== null && (
+                <div role="listbox" aria-label="Respostas rápidas" className="lc-glass-popover absolute bottom-full left-0 right-0 z-20 mb-2 max-h-64 overflow-y-auto rounded-2xl p-1.5">
+                  {sugestoes.length === 0 ? (
+                    <p className="px-3 py-3 text-xs leading-5 text-[var(--muted-foreground)]">{rapidas.length ? "Nenhuma resposta rápida com esse título." : "Você ainda não tem respostas rápidas. Crie em Modelos › Respostas rápidas."}</p>
+                  ) : sugestoes.map((r, i) => (
+                    <button key={r.id} type="button" role="option" aria-selected={i === marcada} onMouseEnter={() => setIndice(i)} onClick={() => usarRapida(r)} className="flex w-full items-start gap-2.5 rounded-xl px-2.5 py-2 text-left transition-colors" style={i === marcada ? { background: `color-mix(in srgb, ${VERDE} 16%, transparent)` } : undefined}>
+                      <Zap size={13} aria-hidden="true" className="mt-0.5 shrink-0" style={{ color: VERDE }} />
+                      <span className="min-w-0 flex-1">
+                        <span className="flex items-baseline gap-2">
+                          <span className="truncate text-[13px] font-semibold text-[var(--text-title)]">{r.nome}</span>
+                          {r.grupo && <span className="shrink-0 text-[10.5px] text-[var(--muted-foreground)]">{r.grupo}</span>}
+                        </span>
+                        <span className="block truncate text-xs text-[var(--muted-foreground)]">{r.corpo || r.midia_nome || "Arquivo"}</span>
+                      </span>
+                    </button>
+                  ))}
+                  {sugestoes.length > 0 && <p className="border-t border-[var(--border)] px-2.5 pb-1 pt-2 text-[10.5px] text-[var(--muted-foreground)]">↑ ↓ escolhe · Enter usa · Esc fecha</p>}
+                </div>
+              )}
+              <Compositor corpo={corpo} midia={midia} onCorpo={(v) => { setCorpo(v); setIndice(0); }} onMidia={setMidia} linhas={2} placeholder="Escreva sua resposta, ou / para respostas rápidas" onTecla={teclaNoMenu} onEnviar={() => { if (!ocupado && (corpo.trim() || midia.midia_url)) void enviar(); }} />
+            </div>
             <div className="flex items-center justify-between gap-3">
-              <span className="text-[11px] text-[var(--muted-foreground)]">Enter envia · Shift + Enter pula linha</span>
+              <span className="text-[11px] text-[var(--muted-foreground)]">Enter envia · Shift + Enter pula linha · / respostas rápidas</span>
               <Botao variante="sucesso" tamanho="md" icone={<Send size={14} />} carregando={ocupado} disabled={!corpo.trim() && !midia.midia_url} onClick={() => void enviar()}>Enviar</Botao>
             </div>
           </div>
@@ -386,7 +420,52 @@ function Conversa({ id, onVoltar, onMudou }: { id: string; onVoltar: () => void;
           <Botao variante="perigo" className="mt-1 w-full" disabled={ocupado} onClick={() => void acao("parar", "Contato marcado para não receber")}>Parar de enviar</Botao>
         )}
       </Cartao>
+      <RespostasRapidas rapidas={rapidas} aberta={aberta && !contato.opt_out_at} onUsar={usarRapida} />
       </div>
     </div>
+  );
+}
+
+/** Respostas rápidas por categoria: abre a categoria, clica na resposta e ela vai para a caixa de texto. */
+function RespostasRapidas({ rapidas, aberta, onUsar }: { rapidas: WaModelo[]; aberta: boolean; onUsar: (r: WaModelo) => void }) {
+  const [abertas, setAbertas] = useState<Record<string, boolean>>({});
+  const nomes = Array.from(new Set(rapidas.map((r) => r.grupo || "Sem categoria"))).sort((a, b) => (a === "Sem categoria" ? 1 : b === "Sem categoria" ? -1 : a.localeCompare(b, "pt-BR")));
+  return (
+    <Cartao cor={VERDE} brilho={0.12} className="p-4">
+      <div className="mb-1 flex items-center justify-between gap-2">
+        <h3 className="flex items-center gap-1.5 text-sm font-semibold text-[var(--text-title)]"><Zap size={14} style={{ color: VERDE }} aria-hidden="true" />Respostas rápidas</h3>
+        <a href="/whatsapp?aba=modelos" className="text-[11px] font-semibold text-[var(--muted-foreground)] hover:text-[var(--text-title)]">Gerenciar</a>
+      </div>
+      {rapidas.length === 0 ? (
+        <p className="border-t border-[var(--border)] pt-3 text-xs leading-5 text-[var(--muted-foreground)]">Nenhuma ainda. Crie em Modelos › Respostas rápidas e organize por categoria, como Objeções.</p>
+      ) : (
+        <>
+          {!aberta && <p className="pb-2 text-[11px] leading-4 text-[var(--muted-foreground)]">Disponíveis quando a janela de 24h estiver aberta.</p>}
+          {nomes.map((nome) => {
+            const itens = rapidas.filter((r) => (r.grupo || "Sem categoria") === nome);
+            // Com uma categoria só, ela já vem aberta.
+            const expandida = abertas[nome] ?? nomes.length === 1;
+            return (
+              <div key={nome} className="border-t border-[var(--border)]">
+                <button type="button" aria-expanded={expandida} onClick={() => setAbertas((a) => ({ ...a, [nome]: !expandida }))} className="flex w-full items-center justify-between gap-2 py-2.5 text-left">
+                  <span className="truncate text-xs font-semibold text-[var(--text-title)]">{nome}</span>
+                  <span className="flex shrink-0 items-center gap-1.5 text-[11px] tabular-nums text-[var(--muted-foreground)]">{itens.length}<ChevronDown size={14} aria-hidden="true" className={`transition-transform ${expandida ? "rotate-180" : ""}`} /></span>
+                </button>
+                {expandida && (
+                  <div className="space-y-1 pb-2.5">
+                    {itens.map((r) => (
+                      <button key={r.id} type="button" disabled={!aberta} onClick={() => onUsar(r)} title={aberta ? "Usar esta resposta" : "A janela de 24h está fechada"} className="block w-full rounded-xl px-2.5 py-2 text-left transition-colors hover:bg-[var(--hover)] disabled:cursor-not-allowed disabled:opacity-50" style={{ boxShadow: "inset 0 0 0 1px var(--border)" }}>
+                        <span className="flex items-center gap-1.5 text-xs font-semibold text-[var(--text-title)]"><span className="truncate">{r.nome}</span>{r.midia_url && <Paperclip size={11} aria-label="Com anexo" className="shrink-0 text-[var(--muted-foreground)]" />}</span>
+                        <span className="mt-0.5 line-clamp-2 text-[11px] leading-4 text-[var(--muted-foreground)]">{r.corpo || r.midia_nome || "Arquivo"}</span>
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </>
+      )}
+    </Cartao>
   );
 }

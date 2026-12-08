@@ -57,7 +57,7 @@ export function Vazio({ titulo, texto, acao }: { titulo: string; texto: string; 
 }
 
 /** Texto livre, variáveis e anexo: a mesma caixa em disparos, automações, modelos e conversas. */
-export function Compositor({ corpo, midia, onCorpo, onMidia, linhas = 5, placeholder = "Escreva a mensagem", onEnviar }: { corpo: string; midia: WaMidia; onCorpo: (v: string) => void; onMidia: (m: WaMidia) => void; linhas?: number; placeholder?: string; /** Com isto, Enter envia e Shift+Enter pula linha (conversa). Sem isto, Enter pula linha (disparo, automação, modelo). */ onEnviar?: () => void }) {
+export function Compositor({ corpo, midia, onCorpo, onMidia, linhas = 5, placeholder = "Escreva a mensagem", onEnviar, onTecla }: { corpo: string; midia: WaMidia; onCorpo: (v: string) => void; onMidia: (m: WaMidia) => void; linhas?: number; placeholder?: string; /** Com isto, Enter envia e Shift+Enter pula linha (conversa). Sem isto, Enter pula linha (disparo, automação, modelo). */ onEnviar?: () => void; /** Recebe a tecla antes de tudo; devolver true diz que já foi tratada (menu de respostas rápidas). */ onTecla?: (e: React.KeyboardEvent<HTMLTextAreaElement>) => boolean }) {
   const input = useRef<HTMLInputElement>(null);
   const area = useRef<HTMLTextAreaElement>(null);
   const [enviando, setEnviando] = useState(false);
@@ -89,7 +89,9 @@ export function Compositor({ corpo, midia, onCorpo, onMidia, linhas = 5, placeho
   return (
     <div className="space-y-2">
       <textarea ref={area} value={corpo} onChange={(e) => onCorpo(e.target.value.slice(0, MAX_CORPO))} rows={linhas} placeholder={placeholder} aria-label="Mensagem"
-        onKeyDown={onEnviar ? (e) => {
+        onKeyDown={onEnviar || onTecla ? (e) => {
+          if (onTecla?.(e)) return;
+          if (!onEnviar) return;
           // isComposing: Enter que confirma acento ou sugestão do teclado não envia.
           if (e.key !== "Enter" || e.shiftKey || e.nativeEvent.isComposing) return;
           e.preventDefault();

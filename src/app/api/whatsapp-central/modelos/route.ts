@@ -39,6 +39,7 @@ export async function POST(req: NextRequest) {
       corpo,
       ...midia,
       resposta_rapida: respostaRapida,
+      grupo: respostaRapida ? String(body.grupo ?? "").trim().slice(0, 40) || null : null,
       // Resposta rápida só sai dentro da janela de 24h: não passa pela Meta.
       status: respostaRapida ? "aprovado" : body.enviar === true ? "em_analise" : "rascunho",
       origem: "manual",

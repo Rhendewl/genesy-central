@@ -46,6 +46,28 @@ export async function GET() {
     const precos = { marketing: config.preco_marketing, utilidade: config.preco_utilidade, servico: config.preco_servico };
     const semPreco = (Object.keys(porCategoria) as (keyof typeof porCategoria)[]).some((k) => porCategoria[k] > 0 && precos[k] == null);
     const total = (Object.keys(porCategoria) as (keyof typeof porCategoria)[]).reduce((t, k) => t + porCategoria[k] * (precos[k] ?? 0), 0);
+    // Série dos últimos 14 dias (dia de Fortaleza): mensagens que saíram e leads que escreveram.
+    const DIAS = 14;
+    const inicioSerie = new Date(inicioDoDiaLocal(agora).getTime() - (DIAS - 1) * 86_400_000);
+    const [{ data: saidas }, { data: entradas }] = await Promise.all([
+      db.from("wa_mensagens").select("enviada_em").eq("owner_id", ownerId).eq("direcao", "saida").in("status", ENVIADAS).gte("enviada_em", inicioSerie.toISOString()).limit(50000),
+      db.from("wa_mensagens").select("created_at, contato_id").eq("owner_id", ownerId).eq("direcao", "entrada").gte("created_at", inicioSerie.toISOString()).limit(50000),
+    ]);
+    const indiceDoDia = (iso: string | null) => (iso ? Math.floor((new Date(iso).getTime() - inicioSerie.getTime()) / 86_400_000) : -1);
+    const serie = Array.from({ length: DIAS }, (_, i) => ({ dia: new Date(inicioSerie.getTime() + i * 86_400_000 + 12 * 3600_000).toISOString().slice(0, 10), enviadas: 0, responderam: 0 }));
+    for (const m of saidas ?? []) {
+      const i = indiceDoDia(m.enviada_em as string | null);
+      if (serie[i]) serie[i].enviadas++;
+    }
+    const quemRespondeu = new Set<string>();
+    for (const m of entradas ?? []) {
+      const i = indiceDoDia(m.created_at as string | null);
+      const chave = `${i}:${m.contato_id}`;
+      if (serie[i] && !quemRespondeu.has(chave)) {
+        quemRespondeu.add(chave);
+        serie[i].responderam++;
+      }
+    }
     const primeiroErro = [enviadas, entregues, lidas, falhas, fila, aguardando, hoje].find((r) => r.error)?.error ?? respostas.error ?? automacoes.error;
     if (primeiroErro) return erro(primeiroErro.message);
     return NextResponse.json({
@@ -62,6 +84,7 @@ export async function GET() {
       },
       fila: { na_fila: fila.count ?? 0, aguardando_aprovacao: aguardando.count ?? 0, modelos_em_analise: modelosAnalise.count ?? 0, proximas: proximas.data ?? [] },
       custo: { ...porCategoria, total: Math.round(total * 100) / 100, incompleto: semPreco },
+      serie,
       automacoes: (automacoes.data ?? []).map((a) => ({ id: a.id, nome: a.nome, status: a.status, gatilho_tipo: a.gatilho_tipo })),
     });
   } catch (e) {
