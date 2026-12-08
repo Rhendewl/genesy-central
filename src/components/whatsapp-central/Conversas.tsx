@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowLeft, BadgeCheck, BellRing, Bot, ChevronDown, Paperclip, Zap, ExternalLink, FileText, Hand, MessagesSquare, Search, Send, Undo2, type LucideIcon } from "lucide-react";
+import { motion, useReducedMotion } from "framer-motion";
 import { toast } from "sonner";
 import { Botao } from "@/components/lp/admin/ui";
 import { inputClass } from "@/components/membros/admin/shared";
@@ -68,6 +69,9 @@ function Janela({ contato }: { contato: Pick<WaContato, "last_inbound_at" | "opt
 export function Conversas() {
   const [filtro, setFiltro] = useState<FiltroId>("todas");
   const [contagens, setContagens] = useState<Contagens | null>(null);
+  // Quem pediu menos movimento no sistema vê a seleção trocar de lugar sem deslizar.
+  const semMovimento = useReducedMotion();
+  const deslize = semMovimento ? { duration: 0 } : { type: "spring" as const, stiffness: 420, damping: 36, mass: 0.9 };
   const [busca, setBusca] = useState("");
   const [contatos, setContatos] = useState<WaContato[] | null>(null);
   const [erro, setErro] = useState<string | null>(null);
@@ -128,11 +132,13 @@ export function Conversas() {
                 aria-selected={ativo}
                 title={avisar ? `${f.titulo}: ${total}` : f.titulo}
                 onClick={() => setFiltro(f.id)}
-                className="relative flex min-h-[52px] flex-col items-center justify-center gap-1 rounded-[14px] px-1 transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-emerald-400/60"
-                style={ativo ? { background: `linear-gradient(160deg, color-mix(in srgb, ${VERDE} 24%, transparent), color-mix(in srgb, ${VERDE} 9%, transparent))`, boxShadow: `inset 0 0 0 1px color-mix(in srgb, ${VERDE} 38%, transparent)`, color: "var(--text-title)" } : { color: "var(--muted-foreground)" }}
+                className="relative flex min-h-[52px] flex-col items-center justify-center gap-1 rounded-[14px] px-1 transition-colors duration-200 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-emerald-400/60"
+                style={{ color: ativo ? "var(--text-title)" : "var(--muted-foreground)" }}
               >
-                <Icone size={15} aria-hidden="true" style={ativo ? { color: VERDE } : undefined} />
-                <span className="text-[10px] font-semibold leading-none">{f.rotulo}</span>
+                {/* A seleção é uma peça só, que desliza de uma aba para a outra. */}
+                {ativo && <motion.span layoutId="wa-filtro-ativo" aria-hidden="true" className="wa-selecao absolute inset-0 rounded-[14px]" transition={deslize} />}
+                <Icone size={15} aria-hidden="true" className="relative transition-colors duration-200" style={ativo ? { color: VERDE } : undefined} />
+                <span className="relative text-[10px] font-semibold leading-none">{f.rotulo}</span>
                 {avisar && (
                   <span className="absolute right-1.5 top-1.5 grid h-[15px] min-w-[15px] place-items-center rounded-full px-1 text-[9px] font-bold leading-none" style={{ background: f.aviso, color: "#0b0f0d", boxShadow: `0 0 0 2px var(--background), 0 0 10px ${f.aviso}` }} aria-label={`${total} ${total === 1 ? "conversa" : "conversas"}`}>
                     {total > 99 ? "99+" : total}
@@ -155,11 +161,12 @@ export function Conversas() {
             const estado = c.opt_out_at ? "Pediu para parar" : c.assumido_por ? "Com uma pessoa" : c.ia_estado === "transferida" ? "Qualificado: aguarda você" : c.ia_estado ? `IA: ${IA_ESTADO_ROTULO[c.ia_estado].toLowerCase()}` : null;
             const corEstado = c.opt_out_at ? "#f87171" : c.assumido_por ? "#60a5fa" : c.ia_estado === "transferida" ? "#34d399" : "var(--muted-foreground)";
             return (
-              <button key={c.id} type="button" onClick={() => abrir(c.id)} className="flex w-full items-center gap-3 rounded-xl px-2.5 py-2.5 text-left transition-colors hover:bg-[var(--hover)]" style={abertoId === c.id ? { background: `color-mix(in srgb, ${VERDE} 12%, transparent)` } : undefined}>
-                <span aria-hidden="true" className="grid h-10 w-10 shrink-0 place-items-center rounded-full text-[12px] font-bold" style={{ background: `linear-gradient(145deg, color-mix(in srgb, ${VERDE} 30%, transparent), color-mix(in srgb, var(--text-title) 8%, transparent))`, color: "var(--text-title)", boxShadow: "inset 0 0 0 1px var(--border)" }}>
+              <button key={c.id} type="button" onClick={() => abrir(c.id)} className={`relative flex w-full items-center gap-3 rounded-xl px-2.5 py-2.5 text-left transition-colors ${abertoId === c.id ? "" : "hover:bg-[var(--hover)]"}`}>
+                {abertoId === c.id && <motion.span layoutId="wa-conversa-ativa" aria-hidden="true" className="wa-selecao absolute inset-0 rounded-xl" transition={deslize} />}
+                <span aria-hidden="true" className="relative grid h-10 w-10 shrink-0 place-items-center rounded-full text-[12px] font-bold" style={{ background: `linear-gradient(145deg, color-mix(in srgb, ${VERDE} 30%, transparent), color-mix(in srgb, var(--text-title) 8%, transparent))`, color: "var(--text-title)", boxShadow: "inset 0 0 0 1px var(--border)" }}>
                   {iniciais(c.nome)}
                 </span>
-                <span className="min-w-0 flex-1">
+                <span className="relative min-w-0 flex-1">
                   <span className="flex items-baseline justify-between gap-2">
                     <span className={`truncate text-[13px] text-[var(--text-title)] ${nova ? "font-bold" : "font-semibold"}`}>{c.nome || telefone(c.phone)}</span>
                     <span className="shrink-0 text-[10.5px] tabular-nums" style={{ color: nova ? VERDE : "var(--muted-foreground)" }}>{quando(c.ultima_em)}</span>
