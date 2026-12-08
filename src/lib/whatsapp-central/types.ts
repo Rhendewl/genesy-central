@@ -106,8 +106,10 @@ export interface WaPublicoResumo {
 export interface WaDisparoAcoes {
   mover_para_stage_id: string | null;
   lembrete: { titulo: string; quando: string } | null;
+  /** Nome da etiqueta do CRM que o lead ganha. */
+  etiqueta: string | null;
 }
-export const WA_DISPARO_ACOES_VAZIAS: WaDisparoAcoes = { mover_para_stage_id: null, lembrete: null };
+export const WA_DISPARO_ACOES_VAZIAS: WaDisparoAcoes = { mover_para_stage_id: null, lembrete: null, etiqueta: null };
 
 export interface WaDisparo extends WaMidia {
   id: string;

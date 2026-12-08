@@ -193,6 +193,34 @@ export const META_NAO_ENTREGUE = 131026;
 export const falhaDeEntrega = (codigo: number | null | undefined, motivo: string | null | undefined): boolean =>
   codigo === META_NAO_ENTREGUE || /undeliverable/i.test(motivo ?? "");
 
+export type FalhaTipo = "sem_whatsapp" | "limite_marketing" | "experimento_meta" | "pulada" | "outra";
+export interface FalhaExplicada {
+  tipo: FalhaTipo;
+  titulo: string;
+  explicacao: string;
+  o_que_fazer: string;
+  /** Vale tentar de novo? "amanha": sim, em outro dia. "nao": repetir não muda o resultado. */
+  reenviar: "amanha" | "agora" | "nao";
+}
+
+/** Traduz o erro da Meta (ou o motivo de ter pulado) em causa provável e próximo passo. */
+export function explicarFalha(status: string, codigo: number | null | undefined, motivo: string | null | undefined): FalhaExplicada {
+  const texto = motivo ?? "";
+  if (status === "pulada" || status === "cancelada") {
+    return { tipo: "pulada", titulo: "Não enviada pela plataforma", explicacao: texto || "A mensagem foi pulada pelas regras de envio.", o_que_fazer: "Nada a fazer: a regra protegeu o contato (pediu para parar, atendimento assumido ou limite do dia).", reenviar: "nao" };
+  }
+  if (falhaDeEntrega(codigo, texto)) {
+    return { tipo: "sem_whatsapp", titulo: "Número não recebeu", explicacao: "A Meta não conseguiu entregar. O mais comum é o número não ter WhatsApp ou ter sido digitado errado; às vezes é aparelho desligado há dias.", o_que_fazer: "Tente de novo amanhã. Se falhar em outro dia, o lead vai sozinho para a etapa \"Número errado\".", reenviar: "amanha" };
+  }
+  if (codigo === 131049 || /healthy ecosystem/i.test(texto)) {
+    return { tipo: "limite_marketing", titulo: "Limite de marketing da Meta", explicacao: "Esta pessoa já recebeu mensagens de marketing demais de outras empresas e a Meta segurou a sua. O número é válido.", o_que_fazer: "Tente de novo amanhã ou depois. Não adianta repetir no mesmo dia.", reenviar: "amanha" };
+  }
+  if (codigo === 130472 || /part of an experiment/i.test(texto)) {
+    return { tipo: "experimento_meta", titulo: "Bloqueada por um teste da Meta", explicacao: "A Meta deixa uma pequena parte dos números sem receber marketing de empresas, como teste dela. O número é válido.", o_que_fazer: "Repetir o disparo não resolve. Só dá para falar com este lead se ele escrever primeiro, ou por ligação.", reenviar: "nao" };
+  }
+  return { tipo: "outra", titulo: "Falha no envio", explicacao: texto || "A Meta recusou a mensagem sem dizer o motivo.", o_que_fazer: "Vale tentar de novo. Se repetir, me mande o motivo que aparece aqui.", reenviar: "agora" };
+}
+
 /** Em quantos dias diferentes (horário de Fortaleza) houve falha de entrega. */
 export function diasComFalha(datas: (string | Date)[]): number {
   return new Set(datas.map((d) => new Date(d).toLocaleDateString("en-CA", { timeZone: "America/Fortaleza" }))).size;
@@ -208,10 +236,11 @@ export function normalizarAcoesDoDisparo(v: unknown): WaDisparoAcoes {
   const titulo = String(l?.titulo ?? "").trim().slice(0, 160);
   const quando = new Date(String(l?.quando ?? ""));
   const lembrete = l && titulo && Number.isFinite(quando.getTime()) ? { titulo, quando: quando.toISOString() } : null;
-  return { mover_para_stage_id: etapa, lembrete };
+  const etiqueta = typeof o.etiqueta === "string" && o.etiqueta.trim() ? o.etiqueta.trim().slice(0, 60) : null;
+  return { mover_para_stage_id: etapa, lembrete, etiqueta };
 }
 
-export const disparoTemAcoes = (a: WaDisparoAcoes): boolean => Boolean(a.mover_para_stage_id || a.lembrete);
+export const disparoTemAcoes = (a: WaDisparoAcoes): boolean => Boolean(a.mover_para_stage_id || a.lembrete || a.etiqueta);
 
 export function filtrosVazios(f: WaFiltros): boolean {
   return (Object.keys(f) as (keyof WaFiltros)[]).every((k) => f[k].length === 0);

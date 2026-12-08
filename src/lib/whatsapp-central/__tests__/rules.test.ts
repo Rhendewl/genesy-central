@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  AUTOMACOES_PRONTAS, comNonoDigito, contemPalavra, diasComFalha, falhaDeEntrega, decidirEnvio, dentroDoHorario, janelaAberta, midiaTipoDoNome, normalizarAcoesDoDisparo, normalizarFiltros, normalizarGatilhoConfig,
+  AUTOMACOES_PRONTAS, comNonoDigito, contemPalavra, diasComFalha, explicarFalha, falhaDeEntrega, decidirEnvio, dentroDoHorario, janelaAberta, midiaTipoDoNome, normalizarAcoesDoDisparo, normalizarFiltros, normalizarGatilhoConfig,
   normalizarPassos, pediuParaParar, pendenciasDaAutomacao, proximoHorario, renderizar, type ContextoEnvio,
 } from "../rules";
 import { gatilhoCasa } from "../engine";
@@ -162,12 +162,13 @@ describe("ações do disparo no CRM", () => {
     expect(normalizarAcoesDoDisparo({ mover_para_stage_id: etapa, lembrete: { titulo: "  Fazer follow 02 ", quando: "2026-12-09T10:00:00-03:00" } })).toEqual({
       mover_para_stage_id: etapa,
       lembrete: { titulo: "Fazer follow 02", quando: "2026-12-09T13:00:00.000Z" },
+      etiqueta: null,
     });
   });
   it("descarta o que vier inválido", () => {
-    expect(normalizarAcoesDoDisparo({ mover_para_stage_id: "etapa-2", lembrete: { titulo: "", quando: "amanhã" } })).toEqual({ mover_para_stage_id: null, lembrete: null });
+    expect(normalizarAcoesDoDisparo({ mover_para_stage_id: "etapa-2", lembrete: { titulo: "", quando: "amanhã" } })).toEqual({ mover_para_stage_id: null, lembrete: null, etiqueta: null });
     expect(normalizarAcoesDoDisparo({ lembrete: { titulo: "Ligar", quando: "sem data" } }).lembrete).toBeNull();
-    expect(normalizarAcoesDoDisparo(null)).toEqual({ mover_para_stage_id: null, lembrete: null });
+    expect(normalizarAcoesDoDisparo(null)).toEqual({ mover_para_stage_id: null, lembrete: null, etiqueta: null });
   });
 });
 
@@ -186,5 +187,18 @@ describe("mensagem não entregue", () => {
     // 23h e 23h30 do dia 8 em Fortaleza (já dia 9 em UTC) são o mesmo dia.
     expect(diasComFalha(["2026-12-09T02:00:00Z", "2026-12-09T02:30:00Z"])).toBe(1);
     expect(diasComFalha(["2026-12-08T21:46:00Z", "2026-12-09T13:00:00Z"])).toBe(2);
+  });
+});
+
+describe("explicação da falha", () => {
+  it("separa as causas e diz se vale tentar de novo", () => {
+    expect(explicarFalha("falhou", 131026, "Message Undeliverable.")).toMatchObject({ tipo: "sem_whatsapp", reenviar: "amanha" });
+    expect(explicarFalha("falhou", null, "In order to maintain a healthy ecosystem engagement, the message failed to be delivered.")).toMatchObject({ tipo: "limite_marketing", reenviar: "amanha" });
+    expect(explicarFalha("falhou", 130472, "Failed to send message because this user's phone number is part of an experiment")).toMatchObject({ tipo: "experimento_meta", reenviar: "nao" });
+    expect(explicarFalha("pulada", null, "Pediu para parar")).toMatchObject({ tipo: "pulada", reenviar: "nao" });
+    expect(explicarFalha("falhou", 131000, "Something went wrong")).toMatchObject({ tipo: "outra", reenviar: "agora" });
+  });
+  it("guarda a etiqueta nas ações do disparo", () => {
+    expect(normalizarAcoesDoDisparo({ etiqueta: "  Recebeu follow 01 " }).etiqueta).toBe("Recebeu follow 01");
   });
 });

@@ -45,6 +45,11 @@ export async function aplicarAcoesDoDisparo(db: WaDb, ownerId: string, disparo: 
     }
   }
 
+  if (acoes.etiqueta) {
+    const { data: lead } = await db.from("leads").select("id, pipeline_id, tags").eq("id", leadId).eq("user_id", ownerId).maybeSingle();
+    if (lead?.pipeline_id) await etiquetarLead(db, ownerId, { id: String(lead.id), pipeline_id: String(lead.pipeline_id), tags: (lead.tags as string[] | null) ?? [] }, acoes.etiqueta);
+  }
+
   const lembrete = acoes.lembrete;
   if (!lembrete || !disparo.criadoPor || !disparo.perfilId) return;
   const inicio = new Date(lembrete.quando);
@@ -99,10 +104,10 @@ async function etapaNumeroErrado(db: WaDb, ownerId: string, pipelineId: string):
   return nova ? String(nova.id) : null;
 }
 
-/** Põe a etiqueta "WhatsApp não entregue" no lead, criando-a no pipeline se faltar. */
-async function etiquetarNaoEntregue(db: WaDb, ownerId: string, lead: { id: string; pipeline_id: string; tags: string[] | null }) {
-  let { data: tag } = await db.from("crm_pipeline_tags").select("id").eq("pipeline_id", lead.pipeline_id).eq("name", ETIQUETA_NAO_ENTREGUE).maybeSingle();
-  if (!tag) ({ data: tag } = await db.from("crm_pipeline_tags").insert({ pipeline_id: lead.pipeline_id, user_id: ownerId, name: ETIQUETA_NAO_ENTREGUE, color: "#f59e0b" }).select("id").single());
+/** Põe uma etiqueta do CRM no lead, criando-a no pipeline dele se faltar. */
+export async function etiquetarLead(db: WaDb, ownerId: string, lead: { id: string; pipeline_id: string; tags: string[] | null }, nome: string, cor = "#4a8fd4") {
+  let { data: tag } = await db.from("crm_pipeline_tags").select("id").eq("pipeline_id", lead.pipeline_id).eq("name", nome).maybeSingle();
+  if (!tag) ({ data: tag } = await db.from("crm_pipeline_tags").insert({ pipeline_id: lead.pipeline_id, user_id: ownerId, name: nome, color: cor }).select("id").single());
   if (!tag) return;
   const atuais = lead.tags ?? [];
   if (!atuais.includes(String(tag.id))) await db.from("leads").update({ tags: [...atuais, String(tag.id)] }).eq("id", lead.id);
@@ -137,7 +142,7 @@ export async function tratarNaoEntregue(db: WaDb, mensagemId: string): Promise<b
 
   const { data: lead } = await db.from("leads").select("id, pipeline_id, stage_id, tags").eq("id", contato.lead_id).eq("user_id", ownerId).maybeSingle();
   if (!lead?.pipeline_id) return false;
-  await etiquetarNaoEntregue(db, ownerId, { id: String(lead.id), pipeline_id: String(lead.pipeline_id), tags: (lead.tags as string[] | null) ?? [] });
+  await etiquetarLead(db, ownerId, { id: String(lead.id), pipeline_id: String(lead.pipeline_id), tags: (lead.tags as string[] | null) ?? [] }, ETIQUETA_NAO_ENTREGUE, "#f59e0b");
   if (dias < 2) return false;
 
   const etapaId = await etapaNumeroErrado(db, ownerId, String(lead.pipeline_id));
@@ -147,4 +152,37 @@ export async function tratarNaoEntregue(db: WaDb, mensagemId: string): Promise<b
     await db.from("crm_lead_notes").insert({ lead_id: lead.id, owner_id: ownerId, author_name: "Central do WhatsApp", body: nota });
   }
   return false;
+}
+
+// ── Depois do disparo: mover quem recebeu ────────────────────────────────────
+
+/** Move para uma etapa os leads que receberam o disparo. Quem já saiu da etapa filtrada fica onde está. */
+export async function moverQuemRecebeu(db: WaDb, ownerId: string, disparoId: string, stageId: string): Promise<{ movidos: number; ja_estavam: number; fora_da_etapa: number; sem_lead: number }> {
+  const r = { movidos: 0, ja_estavam: 0, fora_da_etapa: 0, sem_lead: 0 };
+  const { data: disparo } = await db.from("wa_disparos").select("nome, filtros").eq("id", disparoId).eq("owner_id", ownerId).maybeSingle();
+  if (!disparo) return r;
+  const etapasDoFiltro = normalizarFiltros(disparo.filtros).stage_ids;
+  const { data: mensagens } = await db.from("wa_mensagens").select("wa_contatos(lead_id)").eq("disparo_id", disparoId).in("status", ["enviada", "entregue", "lida"]).limit(20000);
+  const leadIds = Array.from(new Set(((mensagens ?? []) as unknown as { wa_contatos: { lead_id: string | null } | { lead_id: string | null }[] | null }[]).map((m) => (Array.isArray(m.wa_contatos) ? m.wa_contatos[0] : m.wa_contatos)?.lead_id ?? null)));
+  r.sem_lead = leadIds.filter((id) => !id).length;
+  const ids = leadIds.filter((id): id is string => Boolean(id));
+  const etapaDe = new Map<string, string | null>();
+  for (let i = 0; i < ids.length; i += 300) {
+    const { data } = await db.from("leads").select("id, stage_id").eq("user_id", ownerId).in("id", ids.slice(i, i + 300));
+    for (const l of data ?? []) etapaDe.set(String(l.id), (l.stage_id as string | null) ?? null);
+  }
+  const mover: string[] = [];
+  for (const id of ids) {
+    const atual = etapaDe.get(id);
+    if (atual === undefined) r.sem_lead++;
+    else if (atual === stageId) r.ja_estavam++;
+    else if (etapasDoFiltro.length && (atual === null || !etapasDoFiltro.includes(atual))) r.fora_da_etapa++;
+    else mover.push(id);
+  }
+  const nota = `Recebeu o disparo "${String(disparo.nome ?? "")}" no WhatsApp`;
+  for (let i = 0; i < mover.length; i += 6) {
+    const feitos = await Promise.all(mover.slice(i, i + 6).map((id) => moverLead(db, ownerId, id, stageId, nota).catch(() => false)));
+    r.movidos += feitos.filter(Boolean).length;
+  }
+  return r;
 }
