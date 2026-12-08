@@ -2,7 +2,7 @@
 // Mover o lead de etapa e deixar um lembrete no cartão dele.
 import { createHash, randomUUID } from "node:crypto";
 import { moverLead } from "./ia-server";
-import { disparoTemAcoes, normalizarAcoesDoDisparo, normalizarFiltros } from "./rules";
+import { comNonoDigito, diasComFalha, disparoTemAcoes, falhaDeEntrega, normalizarAcoesDoDisparo, normalizarFiltros } from "./rules";
 import type { WaDb } from "./server";
 import type { WaDisparoAcoes } from "./types";
 
@@ -49,10 +49,13 @@ export async function aplicarAcoesDoDisparo(db: WaDb, ownerId: string, disparo: 
   if (!lembrete || !disparo.criadoPor || !disparo.perfilId) return;
   const inicio = new Date(lembrete.quando);
   if (inicio.getTime() <= agora.getTime()) return; // a mensagem saiu depois do horário do lembrete
+  const marca = createHash("sha256").update(`wa-disparo:${disparo.id}:${leadId}`).digest("hex");
+  // Mensagem reenviada (número corrigido) não cria o lembrete de novo.
+  const { data: jaExiste } = await db.from("crm_lead_reminders").select("id").eq("google_event_id", `wa-${marca}`).maybeSingle();
+  if (jaExiste) return;
   // Um lembrete por lead, no cartão dele. Só o primeiro avisa no horário, para
   // não chegar um aviso por lead ao mesmo tempo.
   const { data: primeiro } = await db.from("wa_disparos").update({ lembrete_avisado: true }).eq("id", disparo.id).eq("lembrete_avisado", false).select("id").maybeSingle();
-  const marca = createHash("sha256").update(`wa-disparo:${disparo.id}:${leadId}`).digest("hex");
   const { error } = await db.from("crm_lead_reminders").insert({
     id: randomUUID(),
     lead_id: leadId,
@@ -73,4 +76,75 @@ export async function aplicarAcoesDoDisparo(db: WaDb, ownerId: string, disparo: 
     notified_at: primeiro ? null : agora.toISOString(),
   });
   if (error) console.error("[whatsapp-central/acoes] lembrete", error.message);
+}
+
+// ── Mensagem que a Meta não conseguiu entregar ───────────────────────────────
+
+export const ETIQUETA_NAO_ENTREGUE = "WhatsApp não entregue";
+export const ETAPA_NUMERO_ERRADO = "Número errado";
+
+/** Acha a etapa "Número errado" do pipeline ou cria no fim dele. */
+async function etapaNumeroErrado(db: WaDb, ownerId: string, pipelineId: string): Promise<string | null> {
+  const { data: etapas } = await db.from("crm_stages").select("id, name, order_index, is_active").eq("pipeline_id", pipelineId).eq("user_id", ownerId);
+  const lista = (etapas ?? []) as { id: string; name: string; order_index: number; is_active: boolean }[];
+  const igual = (nome: string) => nome.normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().toLowerCase() === "numero errado";
+  const existente = lista.find((e) => e.is_active && igual(e.name));
+  if (existente) return existente.id;
+  const { data: nova, error } = await db
+    .from("crm_stages")
+    .insert({ pipeline_id: pipelineId, user_id: ownerId, name: ETAPA_NUMERO_ERRADO, color: "#94a3b8", order_index: Math.max(-1, ...lista.map((e) => e.order_index)) + 1 })
+    .select("id")
+    .single();
+  if (error) console.error("[whatsapp-central/acoes] etapa número errado", error.message);
+  return nova ? String(nova.id) : null;
+}
+
+/** Põe a etiqueta "WhatsApp não entregue" no lead, criando-a no pipeline se faltar. */
+async function etiquetarNaoEntregue(db: WaDb, ownerId: string, lead: { id: string; pipeline_id: string; tags: string[] | null }) {
+  let { data: tag } = await db.from("crm_pipeline_tags").select("id").eq("pipeline_id", lead.pipeline_id).eq("name", ETIQUETA_NAO_ENTREGUE).maybeSingle();
+  if (!tag) ({ data: tag } = await db.from("crm_pipeline_tags").insert({ pipeline_id: lead.pipeline_id, user_id: ownerId, name: ETIQUETA_NAO_ENTREGUE, color: "#f59e0b" }).select("id").single());
+  if (!tag) return;
+  const atuais = lead.tags ?? [];
+  if (!atuais.includes(String(tag.id))) await db.from("leads").update({ tags: [...atuais, String(tag.id)] }).eq("id", lead.id);
+}
+
+/**
+ * A Meta avisou que não entregou. Em ordem:
+ * 1. número do CRM sem o nono dígito: corrige e reenvia uma vez (devolve true);
+ * 2. primeira falha: etiqueta "WhatsApp não entregue" no lead;
+ * 3. falha em dois dias diferentes: lead vai para "Número errado", com nota.
+ * Quem já recebeu ou já escreveu tem WhatsApp: nada muda.
+ */
+export async function tratarNaoEntregue(db: WaDb, mensagemId: string): Promise<boolean> {
+  const { data: m } = await db.from("wa_mensagens").select("id, owner_id, contato_id").eq("id", mensagemId).maybeSingle();
+  if (!m) return false;
+  const ownerId = String(m.owner_id);
+  const { data: contato } = await db.from("wa_contatos").select("id, phone, lead_id, last_inbound_at").eq("id", m.contato_id).maybeSingle();
+  if (!contato || contato.last_inbound_at) return false;
+
+  const corrigido = comNonoDigito(String(contato.phone));
+  if (corrigido !== contato.phone) {
+    await db.from("wa_contatos").update({ phone: corrigido }).eq("id", contato.id);
+    await db.from("wa_mensagens").update({ status: "fila", agendada_para: new Date().toISOString(), motivo: "Número corrigido com o nono dígito: reenviando", provedor_msg_id: null, erro_codigo: null }).eq("id", mensagemId);
+    return true;
+  }
+  if (!contato.lead_id) return false;
+
+  const { data: historico } = await db.from("wa_mensagens").select("status, motivo, erro_codigo, enviada_em, created_at").eq("contato_id", contato.id).eq("direcao", "saida").limit(500);
+  const linhas = (historico ?? []) as { status: string; motivo: string | null; erro_codigo: number | null; enviada_em: string | null; created_at: string }[];
+  if (linhas.some((l) => l.status === "entregue" || l.status === "lida")) return false;
+  const dias = diasComFalha(linhas.filter((l) => l.status === "falhou" && falhaDeEntrega(l.erro_codigo, l.motivo)).map((l) => l.enviada_em ?? l.created_at));
+
+  const { data: lead } = await db.from("leads").select("id, pipeline_id, stage_id, tags").eq("id", contato.lead_id).eq("user_id", ownerId).maybeSingle();
+  if (!lead?.pipeline_id) return false;
+  await etiquetarNaoEntregue(db, ownerId, { id: String(lead.id), pipeline_id: String(lead.pipeline_id), tags: (lead.tags as string[] | null) ?? [] });
+  if (dias < 2) return false;
+
+  const etapaId = await etapaNumeroErrado(db, ownerId, String(lead.pipeline_id));
+  if (!etapaId || lead.stage_id === etapaId) return false;
+  const nota = `O WhatsApp não entregou mensagens para ${contato.phone} em ${dias} dias diferentes. O número provavelmente não tem WhatsApp ou foi digitado errado.`;
+  if (await moverLead(db, ownerId, String(lead.id), etapaId, "WhatsApp não entregue em dois dias: número errado")) {
+    await db.from("crm_lead_notes").insert({ lead_id: lead.id, owner_id: ownerId, author_name: "Central do WhatsApp", body: nota });
+  }
+  return false;
 }

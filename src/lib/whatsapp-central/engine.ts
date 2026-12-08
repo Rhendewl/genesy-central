@@ -10,13 +10,13 @@ import { leadOriginKey } from "@/lib/crm/lead-filters";
 import { persistOperationalAlert } from "@/lib/notifications/operational-alert";
 import { normalizeBrazilPhone, phoneMatchKey } from "@/lib/whatsapp-nurture/rules";
 import {
-  MAX_TENTATIVAS, atrasoDeNovaTentativaMs, contemPalavra, decidirEnvio, dentroDoHorario, gatilhoAbreJanela, inicioDoDiaLocal,
+  MAX_TENTATIVAS, atrasoDeNovaTentativaMs, comNonoDigito, contemPalavra, decidirEnvio, falhaDeEntrega, dentroDoHorario, gatilhoAbreJanela, inicioDoDiaLocal,
   normalizarGatilhoConfig, normalizarPassos, pediuParaParar, renderizar,
 } from "./rules";
 import { MetaErro, apagarModelo, criarModelo, enviarMensagem, lerModelo, problemasDoModelo, type Conexao, type EntradaDoWebhook, type ModeloDoWebhook, type StatusDoWebhook, type VariaveisDaMensagem } from "./meta";
 import { CONTATO_COLUNAS, conexaoDaLinha, garantirContatos, linhaParaConfig, type ContatoLinha, type Destinatario, type WaDb } from "./server";
 import { marcarParaIa } from "./ia-server";
-import { aplicarAcoesDoDisparo, carregarAcoesDoDisparo, type DisparoComAcoes } from "./acoes-server";
+import { aplicarAcoesDoDisparo, carregarAcoesDoDisparo, tratarNaoEntregue, type DisparoComAcoes } from "./acoes-server";
 import { PERFIL_ROTULO, WA_CONFIG_PADRAO, type WaConfig, type WaGatilhoTipo, type WaMidia, type WaModeloStatus, type WaPasso } from "./types";
 
 export interface EnvioProvedor {
@@ -248,7 +248,8 @@ export async function aoEventoDoLead(db: WaDb, tipo: "lead_novo" | "entrou_etapa
     .eq("gatilho_tipo", tipo);
   const casam = ((automacoes ?? []) as AutomacaoLinha[]).filter((a) => gatilhoCasa(a, lead, evento));
   if (!casam.length) return 0;
-  const phone = normalizeBrazilPhone(lead.contact);
+  const normalizado = normalizeBrazilPhone(lead.contact);
+  const phone = normalizado ? comNonoDigito(normalizado) : null;
   const matchKey = phone ? phoneMatchKey(phone) : null;
   if (!phone || !matchKey) return 0;
   const destinatario: Destinatario = { lead_id: lead.id, nome: lead.name ?? "", phone, match_key: matchKey, perfil: lead.perfil, origem: lead.source, criado_em: lead.created_at };
@@ -696,8 +697,10 @@ export async function aplicarStatus(db: WaDb, evento: StatusDoWebhook): Promise<
   const cobranca = { ...(evento.cobravel != null ? { cobravel: evento.cobravel } : {}), ...(evento.categoria ? { cobranca_categoria: evento.categoria } : {}) };
   if (evento.status === "falhou") {
     if (m.status === "entregue" || m.status === "lida") return false;
-    await db.from("wa_mensagens").update({ status: "falhou", motivo: evento.erro ?? "A Meta não conseguiu entregar", ...cobranca }).eq("id", m.id);
-    if (m.execucao_id) await encerrarExecucao(db, String(m.execucao_id), "falhou");
+    await db.from("wa_mensagens").update({ status: "falhou", motivo: evento.erro ?? "A Meta não conseguiu entregar", erro_codigo: evento.erroCodigo, ...cobranca }).eq("id", m.id);
+    // Número sem WhatsApp: corrige o nono dígito e reenvia, ou marca o lead no CRM.
+    const reenviada = falhaDeEntrega(evento.erroCodigo, evento.erro) ? await tratarNaoEntregue(db, String(m.id)).catch((e) => (console.error("[whatsapp-central] não entregue", e), false)) : false;
+    if (m.execucao_id && !reenviada) await encerrarExecucao(db, String(m.execucao_id), "falhou");
     return true;
   }
   const atual = ORDEM_STATUS[String(m.status)];

@@ -180,6 +180,24 @@ export function normalizarFiltros(v: unknown): WaFiltros {
   return filtros;
 }
 
+/**
+ * Celular brasileiro cadastrado sem o nono dígito (55 + DDD + 8 números começando
+ * de 6 a 9) ganha o 9. Só para número vindo do CRM: o que a Meta informa já vem certo.
+ */
+export function comNonoDigito(phone: string): string {
+  return /^55\d{2}[6-9]\d{7}$/.test(phone) ? `${phone.slice(0, 4)}9${phone.slice(4)}` : phone;
+}
+
+/** Código da Meta para "não foi possível entregar": número sem WhatsApp, aparelho fora do ar há muito tempo ou bloqueio. */
+export const META_NAO_ENTREGUE = 131026;
+export const falhaDeEntrega = (codigo: number | null | undefined, motivo: string | null | undefined): boolean =>
+  codigo === META_NAO_ENTREGUE || /undeliverable/i.test(motivo ?? "");
+
+/** Em quantos dias diferentes (horário de Fortaleza) houve falha de entrega. */
+export function diasComFalha(datas: (string | Date)[]): number {
+  return new Set(datas.map((d) => new Date(d).toLocaleDateString("en-CA", { timeZone: "America/Fortaleza" }))).size;
+}
+
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** Ações do disparo no CRM. O que vier inválido vira "sem ação". */

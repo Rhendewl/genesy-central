@@ -22,7 +22,7 @@ function banco(etapaDoLead: string | null, primeiroLembrete: boolean) {
     from: (tabela: string) => {
       if (tabela === "leads") return cadeia(etapaDoLead === null ? null : { stage_id: etapaDoLead });
       if (tabela === "wa_disparos") return cadeia(primeiroLembrete ? { id: "d1" } : null);
-      return { insert: async (linha: Record<string, unknown>) => (inseridos.push(linha), { error: null }) };
+      return { ...cadeia(null), insert: async (linha: Record<string, unknown>) => (inseridos.push(linha), { error: null }) };
     },
   } as unknown as WaDb;
   return { db, inseridos };
