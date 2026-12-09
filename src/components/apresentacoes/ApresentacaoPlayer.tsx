@@ -3,14 +3,18 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { DADOS_VAZIOS, DIAG_VAZIO } from "@/lib/apresentacoes/calc";
+import { DADOS_VAZIOS, deckDe, DIAG_VAZIO } from "@/lib/apresentacoes/calc";
 import { ApEngine } from "@/lib/apresentacoes/engine";
 import type { ApDados, ApDiag, ApEdicoes, ApModelo, ApPremissas, Apresentacao } from "@/lib/apresentacoes/types";
 import { apApi, enviarImagem } from "./api";
 import { FichaModal, type FichaMidias } from "./FichaModal";
 import "./apresentacoes.css";
+import "./alinhamento.css";
 
 const DADOS_EXEMPLO: ApDados = { ...DADOS_VAZIOS, cliente: "Nome do cliente", decisor: "Decisor", mensal: 3500, desconto: 15 };
+
+/** Respostas de exemplo para ver os slides do alinhamento comercial no modelo. */
+const DIAG_EXEMPLO_ALINHAMENTO: ApDiag = { ...DIAG_VAZIO, alCorretores: 8, alQualidade: 6.2, alR5: 2, alR30: 3, alR2h: 2, alRmais: 1, alMsg: 6, alLig: 2 };
 
 interface Estado {
   dados: ApDados;
@@ -71,7 +75,8 @@ export function ApresentacaoPlayer({ id, tipo = "apresentacao" }: { id: string; 
       try {
         if (modelo) {
           const r = await apApi<{ modelo: ApModelo; premissas: ApPremissas }>(`/modelos/${id}`);
-          estado.current = { dados: { ...DADOS_EXEMPLO, social: r.modelo.social }, diag: { ...DIAG_VAZIO }, edicoes: r.modelo.edicoes, premissas: r.premissas };
+          const diag = deckDe(r.modelo.edicoes) === "alinhamento" ? { ...DIAG_EXEMPLO_ALINHAMENTO } : { ...DIAG_VAZIO };
+          estado.current = { dados: { ...DADOS_EXEMPLO, social: r.modelo.social }, diag, edicoes: r.modelo.edicoes, premissas: r.premissas };
         } else {
           const r = await apApi<{ apresentacao: Apresentacao; premissas: ApPremissas }>(`/${id}`);
           estado.current = { dados: r.apresentacao.dados, diag: r.apresentacao.diag, edicoes: r.apresentacao.edicoes, premissas: r.premissas };
@@ -139,7 +144,9 @@ export function ApresentacaoPlayer({ id, tipo = "apresentacao" }: { id: string; 
               let alvo = s.dados.modeloId;
               let nome = "";
               const lista = await apApi<{ modelos: ApModelo[] }>("/modelo");
-              const m = lista.modelos.find((x) => x.id === alvo) ?? lista.modelos[0];
+              const deck = deckDe(s.edicoes);
+              const doTipo = lista.modelos.filter((x) => x.deck === deck);
+              const m = doTipo.find((x) => x.id === alvo) ?? doTipo[0];
               if (!m) throw new Error("Nenhum modelo encontrado");
               alvo = m.id;
               nome = m.nome;
@@ -207,6 +214,7 @@ export function ApresentacaoPlayer({ id, tipo = "apresentacao" }: { id: string; 
         <FichaModal
           open={ficha}
           modo={modelo ? "premissas" : "editar"}
+          deck={estado.current ? deckDe(estado.current.edicoes) : "proposta"}
           dados={fichaDados}
           premissas={fichaPrem}
           onClose={() => setFicha(false)}

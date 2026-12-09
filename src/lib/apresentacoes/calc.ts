@@ -1,5 +1,6 @@
 import type {
   ApDados,
+  ApDeck,
   ApOferta,
   ApDiag,
   ApEdicoes,
@@ -61,6 +62,14 @@ export const DIAG_VAZIO: ApDiag = {
   visitas: null,
   vendas: null,
   ticket: null,
+  alCorretores: null,
+  alQualidade: null,
+  alR5: null,
+  alR30: null,
+  alR2h: null,
+  alRmais: null,
+  alMsg: null,
+  alLig: null,
 };
 
 export const PREMISSAS_PADRAO: ApPremissas = {
@@ -114,6 +123,25 @@ export const PREMISSAS_ROTULOS: Record<keyof ApPremissas, string> = {
 export const REVELAR_PADRAO = ["virada", "servicos", "problemas", "inclui"];
 
 export const EDICOES_MODELO_PADRAO: ApEdicoes = { textos: {}, fotos: {}, ocultos: ["prova"], revelar: REVELAR_PADRAO, midias: {} };
+
+/**
+ * Alinhamento comercial: o slide de preencher as respostas dos corretores fica
+ * oculto na apresentação (aparece no modo edição) e os cards do combinado e dos
+ * próximos passos entram um a um.
+ */
+export const EDICOES_ALINHAMENTO_PADRAO: ApEdicoes = {
+  textos: {},
+  fotos: {},
+  ocultos: ["al-respostas"],
+  revelar: ["al-pauta", "al-ligar", "al-combinado", "al-medir"],
+  midias: {},
+  deck: "alinhamento",
+};
+
+/** Tipo da apresentação ou do modelo (guardado nas edições). */
+export function deckDe(edicoes: Pick<ApEdicoes, "deck"> | null | undefined): ApDeck {
+  return edicoes?.deck === "alinhamento" ? "alinhamento" : "proposta";
+}
 
 /** Espaços de imagem dos slides e quantas imagens cada um aceita. */
 export const MIDIA_MAX: Record<string, number> = { capa: 7, criativos: 3, landing: 2, social: 9 };
@@ -206,7 +234,23 @@ export function normalizarDiag(raw: unknown): ApDiag {
     visitas: num(r.visitas, 0, 100),
     vendas: num(r.vendas, 0, 100_000),
     ticket: num(r.ticket, 0, 1_000_000_000),
+    alCorretores: inteiro(r.alCorretores, 999),
+    alQualidade: (() => {
+      const v = num(r.alQualidade, 0, 10);
+      return v === null ? null : Math.round(v * 10) / 10;
+    })(),
+    alR5: inteiro(r.alR5, 999),
+    alR30: inteiro(r.alR30, 999),
+    alR2h: inteiro(r.alR2h, 999),
+    alRmais: inteiro(r.alRmais, 999),
+    alMsg: inteiro(r.alMsg, 999),
+    alLig: inteiro(r.alLig, 999),
   };
+}
+
+function inteiro(value: unknown, max: number): number | null {
+  const v = num(value, 0, max);
+  return v === null ? null : Math.round(v);
 }
 
 export function normalizarPremissas(raw: unknown): ApPremissas {
@@ -267,6 +311,7 @@ export function normalizarEdicoes(raw: unknown, padrao: ApEdicoes = EDICOES_MODE
     if (urls.length) midias[slot] = urls;
   }
   const out: ApEdicoes = { textos, fotos, ocultos, revelar, midias };
+  if (r.deck === "alinhamento") out.deck = "alinhamento";
   if (Array.isArray(r.proprias)) {
     out.proprias = r.proprias.filter((v): v is string => typeof v === "string" && /^(midia|foto):[a-z0-9-]{1,30}$/i.test(v)).slice(0, 80);
   }
@@ -705,6 +750,64 @@ export function tokens(dados: ApDados, r: ApResultado, hoje = new Date()): Recor
     parcelas: String(inv.parcelas),
     meses: String(inv.meses),
     comissao: dados.comissao > 0 ? `${fmtNum(dados.comissao, 1)}%` : "",
+  };
+}
+
+// ── Alinhamento comercial ───────────────────────────────────────────────────
+
+export interface ApAlinhamento {
+  corretores: number | null;
+  /** Nota média da qualidade dos leads (0 a 10). */
+  qualidade: number | null;
+  /** Tempo do primeiro contato, em % de quem respondeu (somam 100). Nulo sem respostas. */
+  tempo: { r5: number; r30: number; r2h: number; rmais: number; total: number } | null;
+  /** Primeiro contato em % (somam 100). Nulo sem respostas. */
+  contato: { msg: number; lig: number; total: number } | null;
+}
+
+/** Arredonda partes para % inteiros que somam exatamente 100 (maior resto). */
+export function porcentagens(partes: number[]): number[] {
+  const total = partes.reduce((s, v) => s + v, 0);
+  if (total <= 0) return partes.map(() => 0);
+  const brutos = partes.map((v) => (v / total) * 100);
+  const base = brutos.map(Math.floor);
+  let falta = 100 - base.reduce((s, v) => s + v, 0);
+  const ordem = brutos.map((v, i) => [v - Math.floor(v), i] as const).sort((a, b) => b[0] - a[0]);
+  for (const [, i] of ordem) {
+    if (falta <= 0) break;
+    base[i] += 1;
+    falta -= 1;
+  }
+  return base;
+}
+
+export function alinhamento(d: ApDiag): ApAlinhamento {
+  const n = (v: number | null) => (v === null || !Number.isFinite(v) ? 0 : Math.max(0, v));
+  const t = [n(d.alR5), n(d.alR30), n(d.alR2h), n(d.alRmais)];
+  const totalT = t.reduce((s, v) => s + v, 0);
+  const pt = porcentagens(t);
+  const c = [n(d.alMsg), n(d.alLig)];
+  const totalC = c[0] + c[1];
+  const pc = porcentagens(c);
+  return {
+    corretores: d.alCorretores,
+    qualidade: d.alQualidade,
+    tempo: totalT > 0 ? { r5: pt[0], r30: pt[1], r2h: pt[2], rmais: pt[3], total: totalT } : null,
+    contato: totalC > 0 ? { msg: pc[0], lig: pc[1], total: totalC } : null,
+  };
+}
+
+/** Variáveis dos textos do alinhamento: {corretores}, {qualidade}, {msg_pct}, {lig_pct}, {r5_pct}, {depois5_pct}. */
+export function tokensAlinhamento(d: ApDiag): Record<string, string> {
+  const a = alinhamento(d);
+  const pct = (v: number | undefined) => (v === undefined ? "—" : `${v}%`);
+  return {
+    corretores: a.corretores === null ? "—" : String(a.corretores),
+    qualidade: a.qualidade === null ? "—" : fmtNum(a.qualidade, 1),
+    msg_pct: pct(a.contato?.msg),
+    lig_pct: pct(a.contato?.lig),
+    r5_pct: pct(a.tempo?.r5),
+    depois5_pct: a.tempo ? `${100 - a.tempo.r5}%` : "—",
   };
 }
 

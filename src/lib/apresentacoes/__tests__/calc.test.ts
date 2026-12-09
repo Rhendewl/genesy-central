@@ -238,3 +238,35 @@ describe("operação ajustada: funil e média da Genesy", () => {
     expect(faixaVendas(1.5, 2.5)).toBe("1,5 a 2,5 vendas por mês");
   });
 });
+
+describe("alinhamento comercial", () => {
+  it("porcentagens somam 100", async () => {
+    const { porcentagens } = await import("../calc");
+    expect(porcentagens([2, 3, 2, 1])).toEqual([25, 38, 25, 12]);
+    expect(porcentagens([1, 1, 1]).reduce((a, b) => a + b, 0)).toBe(100);
+    expect(porcentagens([0, 0])).toEqual([0, 0]);
+  });
+
+  it("resume as respostas dos corretores e gera os textos", async () => {
+    const { alinhamento, tokensAlinhamento, DIAG_VAZIO } = await import("../calc");
+    const d = { ...DIAG_VAZIO, alCorretores: 8, alQualidade: 6.2, alR5: 2, alR30: 3, alR2h: 2, alRmais: 1, alMsg: 6, alLig: 2 };
+    const a = alinhamento(d);
+    expect(a.contato).toEqual({ msg: 75, lig: 25, total: 8 });
+    expect(a.tempo?.r5).toBe(25);
+    const t = tokensAlinhamento(d);
+    expect(t.msg_pct).toBe("75%");
+    expect(t.depois5_pct).toBe("75%");
+    expect(t.qualidade).toBe("6,2");
+    expect(alinhamento(DIAG_VAZIO).contato).toBeNull();
+  });
+
+  it("guarda o tipo nas edições e normaliza as respostas", async () => {
+    const { normalizarEdicoes, normalizarDiag, deckDe, EDICOES_ALINHAMENTO_PADRAO } = await import("../calc");
+    expect(deckDe(normalizarEdicoes(EDICOES_ALINHAMENTO_PADRAO))).toBe("alinhamento");
+    expect(deckDe(normalizarEdicoes({ deck: "outro" }))).toBe("proposta");
+    const d = normalizarDiag({ alQualidade: 6.25, alMsg: "5", alLig: -3 });
+    expect(d.alQualidade).toBe(6.3);
+    expect(d.alMsg).toBe(5);
+    expect(d.alLig).toBe(0);
+  });
+});

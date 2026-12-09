@@ -18,18 +18,18 @@ export interface SlideDef {
   social?: boolean;
 }
 
-function attr(value: string): string {
+export function attr(value: string): string {
   return value.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 }
 
 /** Texto editável. */
-function E(key: string, def: string, cls = "", d?: number, tag = "div"): string {
+export function E(key: string, def: string, cls = "", d?: number, tag = "div"): string {
   const anim = d === undefined ? "" : ` data-a style="--d:${d}"`;
   return `<${tag} class="ed ${cls}" data-e="${key}" data-def="${attr(def)}"${anim}></${tag}>`;
 }
 
-const svg = (path: string, cls = "") => `<svg class="${cls}" viewBox="0 0 24 24" aria-hidden="true">${path}</svg>`;
-const I = {
+export const svg = (path: string, cls = "") => `<svg class="${cls}" viewBox="0 0 24 24" aria-hidden="true">${path}</svg>`;
+export const I = {
   alvo: svg('<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/>'),
   moeda: svg('<circle cx="12" cy="12" r="9"/><path d="M15 9.5c-.5-1-1.6-1.5-3-1.5-1.7 0-3 .8-3 2s1.3 1.7 3 2 3 .8 3 2-1.3 2-3 2c-1.4 0-2.5-.5-3-1.5M12 6v2M12 16v2"/>'),
   rota: svg('<circle cx="6" cy="18" r="2"/><circle cx="18" cy="6" r="2"/><path d="M8 18h6a4 4 0 000-8h-4a4 4 0 010-8h6"/>'),
@@ -48,8 +48,8 @@ const I = {
   user: svg('<circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/>'),
 };
 
-const LOGO = '<svg class="logo" viewBox="0 0 950.66 213.26" aria-label="Genesy"><use href="#ap-logo"/></svg>';
-const MONO = '<svg viewBox="0 0 697 734.29" aria-hidden="true"><use href="#ap-mono"/></svg>';
+export const LOGO = '<svg class="logo" viewBox="0 0 950.66 213.26" aria-label="Genesy"><use href="#ap-logo"/></svg>';
+export const MONO = '<svg viewBox="0 0 697 734.29" aria-hidden="true"><use href="#ap-mono"/></svg>';
 
 const city = (hue: string) => `<svg class="city" viewBox="0 0 290 220" preserveAspectRatio="none" aria-hidden="true">
   <g fill="${hue}"><rect x="10" y="90" width="44" height="130"/><rect x="62" y="40" width="56" height="180"/><rect x="126" y="70" width="40" height="150"/><rect x="172" y="20" width="62" height="200"/><rect x="240" y="100" width="44" height="120"/></g>
