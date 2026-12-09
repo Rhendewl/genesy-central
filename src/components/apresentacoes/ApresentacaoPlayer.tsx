@@ -7,6 +7,7 @@ import { DADOS_VAZIOS, deckDe, DIAG_VAZIO } from "@/lib/apresentacoes/calc";
 import { ApEngine } from "@/lib/apresentacoes/engine";
 import type { ApDados, ApDiag, ApEdicoes, ApModelo, ApPremissas, Apresentacao } from "@/lib/apresentacoes/types";
 import { apApi, enviarImagem } from "./api";
+import { AlinhamentoModal, type AlinhamentoSalvar } from "./AlinhamentoModal";
 import { FichaModal, type FichaMidias } from "./FichaModal";
 import "./apresentacoes.css";
 import "./alinhamento.css";
@@ -36,6 +37,8 @@ export function ApresentacaoPlayer({ id, tipo = "apresentacao" }: { id: string; 
   const [carregado, setCarregado] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
   const [ficha, setFicha] = useState(false);
+  const [fichaAl, setFichaAl] = useState(false);
+  const [fichaDiag, setFichaDiag] = useState<ApDiag>(DIAG_VAZIO);
   const [fichaDados, setFichaDados] = useState<ApDados>(DADOS_VAZIOS);
   const [fichaPrem, setFichaPrem] = useState<ApPremissas | null>(null);
 
@@ -113,6 +116,12 @@ export function ApresentacaoPlayer({ id, tipo = "apresentacao" }: { id: string; 
         router.push("/apresentacoes");
       },
       onDados: () => {
+        if (!modelo && deckDe(s.edicoes) === "alinhamento") {
+          setFichaDados(s.dados);
+          setFichaDiag({ ...s.diag });
+          setFichaAl(true);
+          return;
+        }
         setFichaDados(s.dados);
         setFichaPrem(s.premissas);
         setFicha(true);
@@ -193,6 +202,18 @@ export function ApresentacaoPlayer({ id, tipo = "apresentacao" }: { id: string; 
     toast.success("Dados atualizados");
   }
 
+  async function salvarAlinhamento(r: AlinhamentoSalvar) {
+    const s = estado.current;
+    if (!s) return;
+    await apApi(`/${id}`, "PATCH", { dados: r.dados, diag: r.diag });
+    s.dados = r.dados;
+    engine.current?.setDados(r.dados);
+    engine.current?.setDiag(r.diag);
+    if (Object.keys(r.textos).length) engine.current?.setTextos(r.textos);
+    setFichaAl(false);
+    toast.success("Dados atualizados");
+  }
+
   if (erro) {
     return (
       <div className="flex min-h-dvh items-center justify-center p-6">
@@ -210,6 +231,7 @@ export function ApresentacaoPlayer({ id, tipo = "apresentacao" }: { id: string; 
     <>
       <div ref={host} />
       {!carregado && <div className="fixed inset-0 z-[200] grid place-items-center bg-[#050607] text-sm text-[#7c878e]">Abrindo apresentação…</div>}
+      <AlinhamentoModal open={fichaAl} modo="editar" dados={fichaDados} diag={fichaDiag} onClose={() => setFichaAl(false)} onSalvar={salvarAlinhamento} />
       {fichaPrem && (
         <FichaModal
           open={ficha}

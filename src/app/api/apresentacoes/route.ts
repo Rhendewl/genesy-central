@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { DIAG_VAZIO, EDICOES_MODELO_PADRAO, normalizarDados, normalizarEdicoes } from "@/lib/apresentacoes/calc";
+import { DIAG_VAZIO, EDICOES_MODELO_PADRAO, normalizarDados, normalizarDiag, normalizarEdicoes } from "@/lib/apresentacoes/calc";
 import { AP_COLUNAS, carregarModelos, erro, linhaParaApresentacao, requireApresentacoesAdmin } from "@/lib/apresentacoes/server";
 
 export const dynamic = "force-dynamic";
@@ -26,7 +26,16 @@ export async function POST(req: NextRequest) {
   const auth = await requireApresentacoesAdmin();
   if ("response" in auth) return auth.response;
   const { db, ownerId, userId } = auth;
-  const body = (await req.json().catch(() => null)) as { dados?: unknown; duplicar?: string; modeloId?: string; midias?: unknown } | null;
+  const body = (await req.json().catch(() => null)) as {
+    dados?: unknown;
+    duplicar?: string;
+    modeloId?: string;
+    midias?: unknown;
+    /** Alinhamento comercial: respostas já lidas da Análise Comercial. */
+    diag?: unknown;
+    /** Textos iniciais (falas dos corretores), por chave do texto editável. */
+    textos?: unknown;
+  } | null;
   if (!body) return erro("Corpo inválido", 400);
 
   let row: Record<string, unknown>;
@@ -51,8 +60,15 @@ export async function POST(req: NextRequest) {
     const base = modelo?.edicoes ?? EDICOES_MODELO_PADRAO;
     const extras = normalizarEdicoes({ midias: body.midias }, EDICOES_MODELO_PADRAO).midias;
     // As imagens do modelo continuam vindo do modelo (herança); só as do Instagram são da apresentação.
-    const edicoes = { ...base, midias: { ...base.midias, ...extras }, proprias: Object.keys(extras).map((slot) => `midia:${slot}`) };
-    row = { owner_id: ownerId, created_by: userId, cliente: dados.cliente, dados, diag: DIAG_VAZIO, edicoes };
+    const textos = { ...base.textos };
+    if (body.textos && typeof body.textos === "object") {
+      for (const [k, v] of Object.entries(body.textos as Record<string, unknown>)) {
+        if (/^ald\.f[1-3]$/.test(k) && typeof v === "string" && v.trim()) textos[k] = { ...textos[k], t: v.trim().slice(0, 300) };
+      }
+    }
+    const edicoes = { ...base, textos, midias: { ...base.midias, ...extras }, proprias: Object.keys(extras).map((slot) => `midia:${slot}`) };
+    const diag = body.diag ? normalizarDiag(body.diag) : DIAG_VAZIO;
+    row = { owner_id: ownerId, created_by: userId, cliente: dados.cliente, dados, diag, edicoes };
   }
 
   const { data, error } = await db.from("apresentacoes").insert(row).select(AP_COLUNAS).single();
