@@ -149,7 +149,7 @@ export const EDICOES_INSTITUCIONAL_PADRAO: ApEdicoes = {
   textos: {},
   fotos: {},
   ocultos: [],
-  revelar: ["in-sistema", "in-diferenca"],
+  revelar: ["in-diferenca", "in-sistema"],
   midias: {},
   deck: "institucional",
 };
