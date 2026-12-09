@@ -2133,3 +2133,19 @@
 /* Central do Instagram: rosa da marca como cor de tema da seleção. */
 .ig-studio { --selecao-luz: 225, 48, 108; --selecao-topo: 0.5; --selecao-meio: 0.14; }
 .light .ig-studio { --selecao-luz: 190, 24, 93; --selecao-topo: 0.3; --selecao-meio: 0.09; }
+
+
+/* ── Central do WhatsApp no celular ──────────────────────────────────────────
+   Textos pequenos ganham um ponto de leitura, e campos ficam com 16px para o
+   iPhone não dar zoom na tela ao tocar neles. */
+@media (max-width: 639px) {
+  .wa-tema .text-\[10px\] { font-size: 11px; }
+  .wa-tema .text-\[10\.5px\] { font-size: 11.5px; }
+  .wa-tema .text-\[11px\] { font-size: 12.5px; line-height: 1.45; }
+  .wa-tema .text-xs { font-size: 13px; line-height: 1.5; }
+  .wa-tema .text-\[13px\] { font-size: 14px; }
+  .wa-tema input:not([type="checkbox"]):not([type="radio"]),
+  .wa-tema select,
+  .wa-tema textarea { font-size: 16px; }
+  .wa-tema input[type="checkbox"] { width: 1.15rem; height: 1.15rem; }
+}

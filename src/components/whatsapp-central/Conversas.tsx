@@ -17,7 +17,8 @@ import { Cartao, Compositor, Etiqueta, VERDE } from "./pecas";
 const JanelaDoLead = dynamic(() => import("./JanelaDoLead").then((m) => m.JanelaDoLead), { ssr: false });
 
 const ETIQUETA_MENOR = "!px-2 !py-0.5 !text-[10px]";
-const BOTAO_MENOR = "!h-7 !px-2.5 !text-[11px]";
+// No celular os botões do cabeçalho ficam com altura de toque confortável.
+const BOTAO_MENOR = "!h-9 !px-3 !text-xs sm:!h-7 sm:!px-2.5 sm:!text-[11px]";
 
 const SEM_MIDIA: WaMidia = { midia_tipo: null, midia_url: null, midia_nome: null };
 type FiltroId = "todas" | "aguardando" | "qualificados" | "automatico";
@@ -334,8 +335,8 @@ function Conversa({ id, onVoltar, onMudou }: { id: string; onVoltar: () => void;
           <div className="flex shrink-0 items-center gap-1.5">
             <Botao
               tamanho="icone"
-              className="!h-7 !w-7"
-              icone={<IdCard size={14} />}
+              className="!h-9 !w-9 sm:!h-7 sm:!w-7"
+              icone={<IdCard size={15} />}
               disabled={!lead}
               onClick={() => setJanelaDoLead(true)}
               aria-label="Abrir o lead: mover de etapa, lembrete, etiquetas e notas"
@@ -348,6 +349,15 @@ function Conversa({ id, onVoltar, onMudou }: { id: string; onVoltar: () => void;
             )}
           </div>
         </div>
+        {/* No celular os dados do lead ficam lá embaixo, depois da conversa: aqui vai o essencial. */}
+        {lead && (
+          <button type="button" onClick={() => setJanelaDoLead(true)} className="-mt-1 flex items-center gap-2 overflow-x-auto rounded-xl px-3 py-2 text-left text-xs xl:hidden [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" style={{ background: "var(--hover)", boxShadow: "inset 0 0 0 1px var(--border)" }}>
+            <span className="shrink-0 font-semibold text-[var(--text-title)]">{lead.etapa || "Sem etapa"}</span>
+            {lead.pipeline && <span className="shrink-0 text-[var(--muted-foreground)]">· {lead.pipeline}</span>}
+            {lead.perfil && <span className="shrink-0 text-[var(--muted-foreground)]">· {PERFIL_ROTULO[lead.perfil] ?? lead.perfil}</span>}
+            {lead.responsavel && <span className="shrink-0 text-[var(--muted-foreground)]">· {lead.responsavel}</span>}
+          </button>
+        )}
         {janelaDoLead && lead && (
           <JanelaDoLead
             leadId={lead.id}
@@ -359,7 +369,7 @@ function Conversa({ id, onVoltar, onMudou }: { id: string; onVoltar: () => void;
           />
         )}
 
-        <div className="wa-chat flex max-h-[52vh] min-h-[220px] flex-col gap-2.5 overflow-y-auto rounded-2xl p-4 xl:max-h-none xl:flex-1">
+        <div className="wa-chat flex max-h-[56dvh] min-h-[260px] flex-col gap-2.5 overflow-y-auto rounded-2xl p-4 xl:max-h-none xl:flex-1">
           {dados.mensagens.length === 0 && <p className="wa-chat-meta m-auto text-xs">Nenhuma mensagem ainda.</p>}
           {dados.mensagens.map((m) => <Bolha key={m.id} m={m} />)}
           <div ref={fim} />
