@@ -122,8 +122,8 @@ export function Conversas() {
 
   // No desktop as três colunas têm a mesma altura fixa, com ou sem conteúdo; o que não couber rola dentro do cartão.
   return (
-    <div className={`grid items-start gap-3 lg:grid-cols-[320px_minmax(0,1fr)] xl:items-stretch xl:h-[clamp(580px,calc(100vh-300px),860px)]`}>
-      <div className={`min-h-0 xl:h-full ${abertoId ? "hidden lg:block" : ""}`}>
+    <div className={`grid grid-cols-[minmax(0,1fr)] items-start gap-3 lg:grid-cols-[320px_minmax(0,1fr)] xl:items-stretch xl:h-[clamp(580px,calc(100vh-300px),860px)]`}>
+      <div className={`min-h-0 min-w-0 xl:h-full ${abertoId ? "hidden lg:block" : ""}`}>
       <Cartao brilho={0} cheio className="flex flex-col p-3">
         <div role="tablist" aria-label="Filtrar conversas" className="lc-capsula mb-2.5 grid shrink-0 grid-cols-4 gap-1 rounded-[18px] p-1">
           {FILTROS.map((f) => {
@@ -317,7 +317,7 @@ function Conversa({ id, onVoltar, onMudou }: { id: string; onVoltar: () => void;
   }
 
   return (
-    <div className="grid min-h-0 items-start gap-3 xl:h-full xl:grid-cols-[minmax(0,1fr)_280px] xl:items-stretch">
+    <div className="grid min-h-0 min-w-0 grid-cols-[minmax(0,1fr)] items-start gap-3 xl:h-full xl:grid-cols-[minmax(0,1fr)_280px] xl:items-stretch">
       <div className="min-h-0 min-w-0 xl:h-full">
       <Cartao brilho={0} cheio className="flex flex-col gap-3 p-4">
         <div className="flex items-center justify-between gap-3 border-b border-[var(--border)] pb-3">

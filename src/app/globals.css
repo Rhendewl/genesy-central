@@ -2135,6 +2135,10 @@
 .light .ig-studio { --selecao-luz: 190, 24, 93; --selecao-topo: 0.3; --selecao-meio: 0.09; }
 
 
+/* Na Central do WhatsApp, nenhuma coluna de grade cresce além da tela por causa
+   de um texto longo sem quebra (prévia de mensagem, nome, link). */
+.wa-tema .grid > * { min-width: 0; }
+
 /* ── Central do WhatsApp no celular ──────────────────────────────────────────
    Textos pequenos ganham um ponto de leitura, e campos ficam com 16px para o
    iPhone não dar zoom na tela ao tocar neles. */
