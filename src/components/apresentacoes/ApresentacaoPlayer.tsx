@@ -9,8 +9,10 @@ import type { ApDados, ApDiag, ApEdicoes, ApModelo, ApPremissas, Apresentacao } 
 import { apApi, enviarImagem } from "./api";
 import { AlinhamentoModal, type AlinhamentoSalvar } from "./AlinhamentoModal";
 import { FichaModal, type FichaMidias } from "./FichaModal";
+import { InstitucionalModal } from "./InstitucionalModal";
 import "./apresentacoes.css";
 import "./alinhamento.css";
+import "./institucional.css";
 
 const DADOS_EXEMPLO: ApDados = { ...DADOS_VAZIOS, cliente: "Nome do cliente", decisor: "Decisor", mensal: 3500, desconto: 15 };
 
@@ -38,6 +40,7 @@ export function ApresentacaoPlayer({ id, tipo = "apresentacao" }: { id: string; 
   const [erro, setErro] = useState<string | null>(null);
   const [ficha, setFicha] = useState(false);
   const [fichaAl, setFichaAl] = useState(false);
+  const [fichaInst, setFichaInst] = useState(false);
   const [fichaDiag, setFichaDiag] = useState<ApDiag>(DIAG_VAZIO);
   const [fichaDados, setFichaDados] = useState<ApDados>(DADOS_VAZIOS);
   const [fichaPrem, setFichaPrem] = useState<ApPremissas | null>(null);
@@ -116,6 +119,11 @@ export function ApresentacaoPlayer({ id, tipo = "apresentacao" }: { id: string; 
         router.push("/apresentacoes");
       },
       onDados: () => {
+        if (!modelo && deckDe(s.edicoes) === "institucional") {
+          setFichaDados(s.dados);
+          setFichaInst(true);
+          return;
+        }
         if (!modelo && deckDe(s.edicoes) === "alinhamento") {
           setFichaDados(s.dados);
           setFichaDiag({ ...s.diag });
@@ -220,6 +228,16 @@ export function ApresentacaoPlayer({ id, tipo = "apresentacao" }: { id: string; 
     toast.success("Dados atualizados");
   }
 
+  async function salvarInstitucional(nome: string) {
+    const s = estado.current;
+    if (!s) return;
+    const dados = { ...s.dados, cliente: nome, decisor: nome };
+    await apApi(`/${id}`, "PATCH", { dados });
+    s.dados = dados;
+    engine.current?.setDados(dados);
+    setFichaInst(false);
+  }
+
   if (erro) {
     return (
       <div className="flex min-h-dvh items-center justify-center p-6">
@@ -237,6 +255,7 @@ export function ApresentacaoPlayer({ id, tipo = "apresentacao" }: { id: string; 
     <>
       <div ref={host} />
       {!carregado && <div className="fixed inset-0 z-[200] grid place-items-center bg-[#050607] text-sm text-[#7c878e]">Abrindo apresentação…</div>}
+      <InstitucionalModal open={fichaInst} modo="editar" nome={fichaDados?.cliente} onClose={() => setFichaInst(false)} onSalvar={salvarInstitucional} />
       <AlinhamentoModal open={fichaAl} modo="editar" dados={fichaDados} diag={fichaDiag} onClose={() => setFichaAl(false)} onSalvar={salvarAlinhamento} />
       {fichaPrem && (
         <FichaModal

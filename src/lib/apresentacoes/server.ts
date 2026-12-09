@@ -5,6 +5,7 @@ import { isAdministrativeMember } from "@/lib/user-access";
 import {
   deckDe,
   EDICOES_ALINHAMENTO_PADRAO,
+  EDICOES_INSTITUCIONAL_PADRAO,
   EDICOES_MODELO_PADRAO,
   normalizarDados,
   normalizarDiag,
@@ -71,8 +72,10 @@ export function linhaParaModelo(row: Record<string, unknown>): ApModelo {
   };
 }
 
-/** Modelo do alinhamento comercial que toda conta ganha (o tipo fica nas edições). */
+/** Modelos que toda conta ganha além dos de proposta (o tipo fica nas edições). */
 const MODELO_ALINHAMENTO = { nome: "Alinhamento comercial", social: false, edicoes: EDICOES_ALINHAMENTO_PADRAO };
+const MODELO_INSTITUCIONAL = { nome: "Institucional", social: false, edicoes: EDICOES_INSTITUCIONAL_PADRAO };
+const MODELOS_EXTRAS = [MODELO_ALINHAMENTO, MODELO_INSTITUCIONAL];
 
 /**
  * Modelos da conta. Na primeira vez cria "Padrão" e "Com social media" (a partir
@@ -84,14 +87,14 @@ export async function carregarModelos(db: ApDb, ownerId: string): Promise<ApMode
   if (error) throw new Error(error.message);
   if (data && data.length) {
     const lista = data.map(linhaParaModelo);
-    if (lista.some((m) => m.deck === "alinhamento")) return lista;
-    const { data: novo, error: e3 } = await db
+    const faltando = MODELOS_EXTRAS.filter((m) => !lista.some((x) => x.deck === m.edicoes.deck));
+    if (!faltando.length) return lista;
+    const { data: novos, error: e3 } = await db
       .from("apresentacoes_modelos")
-      .insert({ owner_id: ownerId, ...MODELO_ALINHAMENTO })
-      .select(MODELO_COLUNAS)
-      .single();
+      .insert(faltando.map((m) => ({ owner_id: ownerId, ...m })))
+      .select(MODELO_COLUNAS);
     if (e3) throw new Error(e3.message);
-    return [...lista, linhaParaModelo(novo)];
+    return [...lista, ...(novos ?? []).map(linhaParaModelo)];
   }
   const { data: antigo } = await db.from("apresentacoes_modelo").select("edicoes").eq("owner_id", ownerId).maybeSingle();
   const edicoes = normalizarEdicoes(antigo?.edicoes, EDICOES_MODELO_PADRAO);
@@ -101,7 +104,7 @@ export async function carregarModelos(db: ApDb, ownerId: string): Promise<ApMode
     .insert([
       { owner_id: ownerId, nome: "Padrão", social: false, edicoes },
       { owner_id: ownerId, nome: "Com social media", social: true, edicoes },
-      { owner_id: ownerId, ...MODELO_ALINHAMENTO },
+      ...MODELOS_EXTRAS.map((m) => ({ owner_id: ownerId, ...m })),
     ])
     .select(MODELO_COLUNAS);
   if (e2) throw new Error(e2.message);

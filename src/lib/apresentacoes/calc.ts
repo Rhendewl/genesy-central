@@ -140,9 +140,23 @@ export const EDICOES_ALINHAMENTO_PADRAO: ApEdicoes = {
   deck: "alinhamento",
 };
 
+/**
+ * Institucional: apresenta a Genesy (números, clientes, metodologia,
+ * resultados), sem diagnóstico nem proposta. Os pilares do Sistema Genesy e os
+ * diferenciais entram um a um.
+ */
+export const EDICOES_INSTITUCIONAL_PADRAO: ApEdicoes = {
+  textos: {},
+  fotos: {},
+  ocultos: [],
+  revelar: ["in-sistema", "in-diferenca"],
+  midias: {},
+  deck: "institucional",
+};
+
 /** Tipo da apresentação ou do modelo (guardado nas edições). */
 export function deckDe(edicoes: Pick<ApEdicoes, "deck"> | null | undefined): ApDeck {
-  return edicoes?.deck === "alinhamento" ? "alinhamento" : "proposta";
+  return edicoes?.deck === "alinhamento" || edicoes?.deck === "institucional" ? edicoes.deck : "proposta";
 }
 
 /** Espaços de imagem dos slides e quantas imagens cada um aceita. */
@@ -315,7 +329,7 @@ export function normalizarEdicoes(raw: unknown, padrao: ApEdicoes = EDICOES_MODE
     if (urls.length) midias[slot] = urls;
   }
   const out: ApEdicoes = { textos, fotos, ocultos, revelar, midias };
-  if (r.deck === "alinhamento") out.deck = "alinhamento";
+  if (r.deck === "alinhamento" || r.deck === "institucional") out.deck = r.deck;
   if (Array.isArray(r.proprias)) {
     out.proprias = r.proprias.filter((v): v is string => typeof v === "string" && /^(midia|foto):[a-z0-9-]{1,30}$/i.test(v)).slice(0, 80);
   }
