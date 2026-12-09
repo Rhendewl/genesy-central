@@ -2,8 +2,9 @@
 
 import { useEffect, useState } from "react";
 import { motion, useReducedMotion } from "framer-motion";
-import { Bot, LayoutDashboard, Sparkles, MessageSquareText, MessagesSquare, Send, ShieldCheck } from "lucide-react";
+import { Bot, CalendarDays, LayoutDashboard, Sparkles, MessageSquareText, MessagesSquare, Send, ShieldCheck } from "lucide-react";
 import { Header } from "@/components/layout/Header";
+import { Agenda } from "./Agenda";
 import { Automacoes } from "./Automacoes";
 import { ContatosRegras } from "./ContatosRegras";
 import { Conversas } from "./Conversas";
@@ -22,6 +23,7 @@ const ABAS = [
   { id: "disparos", rotulo: "Disparos", curto: "Disparos", icone: Send },
   { id: "modelos", rotulo: "Modelos", curto: "Modelos", icone: MessageSquareText },
   { id: "ia", rotulo: "Atendimento IA", curto: "IA", icone: Sparkles },
+  { id: "agenda", rotulo: "Agenda", curto: "Agenda", icone: CalendarDays },
   { id: "regras", rotulo: "Contatos e regras", curto: "Regras", icone: ShieldCheck },
 ] as const;
 export type AbaId = (typeof ABAS)[number]["id"];
@@ -84,6 +86,7 @@ export function CentralWhatsapp() {
         {aba === "modelos" && <Modelos />}
         {aba === "conversas" && <Conversas />}
         {aba === "ia" && <Ia />}
+        {aba === "agenda" && <Agenda />}
         {aba === "regras" && <ContatosRegras onModo={(modo) => setSimulacao(modo === "simulacao")} />}
       </div>
     </div>
