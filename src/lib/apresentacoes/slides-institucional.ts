@@ -32,7 +32,7 @@ const G_VB = "0 0 697 734.29";
  */
 function gVidro(id: string, cls = "") {
   const camadas = Array.from(
-    { length: 9 },
+    { length: 7 },
     (_, k) => `<svg class="in-gl" style="--z:${k}" viewBox="${G_VB}" aria-hidden="true"><path d="${G_PATH}"/></svg>`,
   ).join("");
   return `<div class="in-gx ${cls}"><div class="in-gx3">${camadas}
