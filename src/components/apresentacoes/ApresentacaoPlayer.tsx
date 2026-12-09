@@ -139,8 +139,14 @@ export function ApresentacaoPlayer({ id, tipo = "apresentacao" }: { id: string; 
         const id = toast.loading("Gerando o PDF…");
         try {
           await salvarAgora();
-          const { baixarPdfApresentacao } = await import("@/lib/apresentacoes/pdf");
-          await baixarPdfApresentacao({ dados: s.dados, diag: s.diag, edicoes: s.edicoes, premissas: s.premissas });
+          const entrada = { dados: s.dados, diag: s.diag, edicoes: s.edicoes, premissas: s.premissas };
+          if (deckDe(s.edicoes) === "alinhamento") {
+            const { baixarPdfAlinhamento } = await import("@/lib/apresentacoes/pdf-alinhamento");
+            await baixarPdfAlinhamento(entrada);
+          } else {
+            const { baixarPdfApresentacao } = await import("@/lib/apresentacoes/pdf");
+            await baixarPdfApresentacao(entrada);
+          }
           toast.success("PDF baixado", { id });
         } catch (e) {
           toast.error(e instanceof Error ? e.message : "Não foi possível gerar o PDF", { id });

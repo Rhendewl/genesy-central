@@ -118,8 +118,14 @@ export function ApresentacoesLista() {
   async function pdf(ap: Apresentacao) {
     const id = toast.loading("Gerando o PDF…");
     try {
-      const { baixarPdfApresentacao } = await import("@/lib/apresentacoes/pdf");
-      await baixarPdfApresentacao({ dados: ap.dados, diag: ap.diag, edicoes: ap.edicoes, premissas });
+      const entrada = { dados: ap.dados, diag: ap.diag, edicoes: ap.edicoes, premissas };
+      if (deckDe(ap.edicoes) === "alinhamento") {
+        const { baixarPdfAlinhamento } = await import("@/lib/apresentacoes/pdf-alinhamento");
+        await baixarPdfAlinhamento(entrada);
+      } else {
+        const { baixarPdfApresentacao } = await import("@/lib/apresentacoes/pdf");
+        await baixarPdfApresentacao(entrada);
+      }
       toast.success("PDF baixado", { id });
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Não foi possível gerar o PDF", { id });
@@ -253,11 +259,15 @@ export function ApresentacoesLista() {
                       </p>
                     </div>
                     <div className="flex shrink-0 items-center gap-1.5 opacity-80 transition group-hover:opacity-100">
-                      {!al && (
-                        <button type="button" className={iconBtn} title="Baixar PDF do diagnóstico e proposta" aria-label="Baixar PDF" onClick={() => void pdf(ap)}>
-                          <FileDown size={14} />
-                        </button>
-                      )}
+                      <button
+                        type="button"
+                        className={iconBtn}
+                        title={al ? "Baixar o guia de atendimento em PDF" : "Baixar PDF do diagnóstico e proposta"}
+                        aria-label="Baixar PDF"
+                        onClick={() => void pdf(ap)}
+                      >
+                        <FileDown size={14} />
+                      </button>
                       <button type="button" className={iconBtn} title="Duplicar" aria-label="Duplicar" disabled={ocupado === ap.id} onClick={() => void duplicar(ap)}>
                         <Copy size={14} />
                       </button>
