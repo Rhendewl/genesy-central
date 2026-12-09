@@ -4,16 +4,17 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
-import { Copy, FileDown, MessagesSquare, Pencil, Play, Plus, Presentation, SlidersHorizontal, Trash2, X } from "lucide-react";
+import { Building2, Copy, FileDown, MessagesSquare, Pencil, Play, Plus, Presentation, SlidersHorizontal, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
 import { Header } from "@/components/layout/Header";
 import { Button } from "@/components/ui/button";
 import { ConfirmActionModal } from "@/components/ui/ConfirmActionModal";
-import { alinhamento, brl, calcularInvestimento, deckDe, diagnosticar, PREMISSAS_PADRAO, STATUS_ROTULO, statusDaNota } from "@/lib/apresentacoes/calc";
+import { alinhamento, brl, calcularInvestimento, DADOS_VAZIOS, deckDe, diagnosticar, PREMISSAS_PADRAO, STATUS_ROTULO, statusDaNota } from "@/lib/apresentacoes/calc";
 import type { ApDados, ApModelo, ApPremissas, Apresentacao } from "@/lib/apresentacoes/types";
 import { apApi } from "./api";
 import { AlinhamentoModal, type AlinhamentoSalvar } from "./AlinhamentoModal";
 import { FichaModal, type FichaMidias, type FichaModo } from "./FichaModal";
+import { InstitucionalModal } from "./InstitucionalModal";
 import "./apresentacoes.css";
 
 const COR = { crit: "#ff4d4f", warn: "#ffb020", ok: "#22d07d", none: "#5d666c" } as const;
@@ -61,6 +62,7 @@ export function ApresentacoesLista() {
   const [ficha, setFicha] = useState<FichaModo | null>(null);
   const [escolherTipo, setEscolherTipo] = useState(false);
   const [novoAlinhamento, setNovoAlinhamento] = useState(false);
+  const [novoInstitucional, setNovoInstitucional] = useState(false);
   const [excluir, setExcluir] = useState<Apresentacao | null>(null);
   const [ocupado, setOcupado] = useState<string | null>(null);
   const [modelos, setModelos] = useState<ApModelo[]>([]);
@@ -99,6 +101,16 @@ export function ApresentacoesLista() {
   async function criarAlinhamento(r: AlinhamentoSalvar) {
     const resp = await apApi<{ apresentacao: Apresentacao }>("", "POST", { dados: r.dados, modeloId: r.dados.modeloId, diag: r.diag, textos: r.textos });
     setNovoAlinhamento(false);
+    router.push(`/apresentacoes/${resp.apresentacao.id}`);
+  }
+
+  async function criarInstitucional(nome: string) {
+    const modelo = modelos.find((m) => m.deck === "institucional");
+    const resp = await apApi<{ apresentacao: Apresentacao }>("", "POST", {
+      dados: { ...DADOS_VAZIOS, cliente: nome, decisor: nome, modeloId: modelo?.id ?? null },
+      modeloId: modelo?.id,
+    });
+    setNovoInstitucional(false);
     router.push(`/apresentacoes/${resp.apresentacao.id}`);
   }
 
@@ -212,7 +224,9 @@ export function ApresentacoesLista() {
         ) : (
           <div className="grid gap-x-5 gap-y-7 sm:grid-cols-2 lg:grid-cols-3">
             {lista.map((ap, i) => {
-              const al = deckDe(ap.edicoes) === "alinhamento";
+              const deck = deckDe(ap.edicoes);
+              const al = deck === "alinhamento";
+              const inst = deck === "institucional";
               const r = diagnosticar(ap.diag, premissas);
               const st = statusDaNota(r.nota);
               const inv = calcularInvestimento(ap.dados);
@@ -234,13 +248,13 @@ export function ApresentacoesLista() {
                     <img src="/genesy-logo.svg" alt="" className="absolute left-5 top-5 h-3.5 w-auto opacity-80" />
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img src="/g-cinza.svg" alt="" className="ap-thumb-g absolute -right-6 top-1/2 h-[78%] w-auto -translate-y-1/2 opacity-[.13] transition duration-700 group-hover:opacity-25" />
-                    {!al && (
+                    {deck === "proposta" && (
                       <div className="absolute right-4 top-3.5">
                         <MiniAnel nota={r.nota} cor={COR[st]} />
                       </div>
                     )}
                     <div className="absolute bottom-5 left-5 right-16">
-                      <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-[#7c878e]">{al ? "Alinhamento comercial" : "Plano de vendas"}</p>
+                      <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-[#7c878e]">{al ? "Alinhamento comercial" : inst ? "Institucional" : "Plano de vendas"}</p>
                       <p className="ap-disp mt-1 truncate text-[26px] leading-tight text-white">{ap.cliente}</p>
                     </div>
                     <span className="absolute inset-0 grid place-items-center opacity-0 transition duration-300 group-hover:opacity-100">
@@ -254,20 +268,22 @@ export function ApresentacoesLista() {
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-sm font-semibold text-[var(--text-title)]">{ap.cliente}</p>
                       <p className="mt-0.5 truncate text-xs text-[var(--muted-foreground)]">
-                        {al ? "Alinhamento comercial" : ap.dados.tipo} · {quando(ap.updated_at)}
-                        {!al && inv.mensal > 0 ? ` · ${brl(inv.mensal)}/mês` : ""}
+                        {al ? "Alinhamento comercial" : inst ? "Apresentação institucional" : ap.dados.tipo} · {quando(ap.updated_at)}
+                        {deck === "proposta" && inv.mensal > 0 ? ` · ${brl(inv.mensal)}/mês` : ""}
                       </p>
                     </div>
                     <div className="flex shrink-0 items-center gap-1.5 opacity-80 transition group-hover:opacity-100">
-                      <button
-                        type="button"
-                        className={iconBtn}
-                        title={al ? "Baixar o guia de atendimento em PDF" : "Baixar PDF do diagnóstico e proposta"}
-                        aria-label="Baixar PDF"
-                        onClick={() => void pdf(ap)}
-                      >
-                        <FileDown size={14} />
-                      </button>
+                      {!inst && (
+                        <button
+                          type="button"
+                          className={iconBtn}
+                          title={al ? "Baixar o guia de atendimento em PDF" : "Baixar PDF do diagnóstico e proposta"}
+                          aria-label="Baixar PDF"
+                          onClick={() => void pdf(ap)}
+                        >
+                          <FileDown size={14} />
+                        </button>
+                      )}
                       <button type="button" className={iconBtn} title="Duplicar" aria-label="Duplicar" disabled={ocupado === ap.id} onClick={() => void duplicar(ap)}>
                         <Copy size={14} />
                       </button>
@@ -276,7 +292,11 @@ export function ApresentacoesLista() {
                       </button>
                     </div>
                   </div>
-                  {al ? (
+                  {inst ? (
+                    <div className="mt-2 flex flex-wrap gap-1.5 px-1">
+                      <span className="rounded-full border border-[var(--glass-border)] px-2.5 py-0.5 text-[11px] text-[var(--muted-foreground)]">Quem somos, metodologia e resultados</span>
+                    </div>
+                  ) : al ? (
                     <div className="mt-2 flex flex-wrap gap-1.5 px-1">
                       <span className="rounded-full border border-[var(--glass-border)] px-2.5 py-0.5 text-[11px] text-[var(--muted-foreground)]">
                         {ap.diag.alCorretores ? `${ap.diag.alCorretores} corretores responderam` : "Respostas dos corretores não preenchidas"}
@@ -335,7 +355,7 @@ export function ApresentacoesLista() {
                   <img src="/g-cinza.svg" alt="" className="pointer-events-none absolute -right-3 -top-3 h-20 w-auto opacity-[.08] transition duration-500 group-hover:opacity-20" />
                   <p className="ap-disp relative pr-10 text-lg leading-tight text-[var(--text-title)]">{m.nome}</p>
                   <p className="relative mt-1 text-[11px] text-[var(--muted-foreground)]">
-                    {m.deck === "alinhamento" ? "Alinhamento comercial" : m.social ? "Proposta com social media" : "Proposta sem social media"} · editado em {quando(m.updated_at)}
+                    {m.deck === "alinhamento" ? "Alinhamento comercial" : m.deck === "institucional" ? "Institucional" : m.social ? "Proposta com social media" : "Proposta sem social media"} · editado em {quando(m.updated_at)}
                   </p>
                   <div className="relative mt-3 flex gap-1.5">
                     <button type="button" className={iconBtn} title="Renomear e configurar" aria-label="Renomear e configurar" onClick={() => setModeloModal({ modelo: m })}>
@@ -379,12 +399,14 @@ export function ApresentacoesLista() {
         onClose={() => setNovoAlinhamento(false)}
         onSalvar={criarAlinhamento}
       />
+      <InstitucionalModal open={novoInstitucional} modo="novo" onClose={() => setNovoInstitucional(false)} onSalvar={criarInstitucional} />
       {escolherTipo && (
         <TipoModal
           onClose={() => setEscolherTipo(false)}
           onEscolher={(tipo) => {
             setEscolherTipo(false);
             if (tipo === "alinhamento") setNovoAlinhamento(true);
+            else if (tipo === "institucional") setNovoInstitucional(true);
             else setFicha("novo");
           }}
         />
@@ -409,8 +431,8 @@ export function ApresentacoesLista() {
   );
 }
 
-/** Primeiro passo de "Nova apresentação": proposta de venda ou alinhamento comercial. */
-function TipoModal({ onClose, onEscolher }: { onClose: () => void; onEscolher: (tipo: "proposta" | "alinhamento") => void }) {
+/** Primeiro passo de "Nova apresentação": proposta de venda, alinhamento comercial ou institucional. */
+function TipoModal({ onClose, onEscolher }: { onClose: () => void; onEscolher: (tipo: "proposta" | "alinhamento" | "institucional") => void }) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
     window.addEventListener("keydown", onKey);
@@ -429,17 +451,23 @@ function TipoModal({ onClose, onEscolher }: { onClose: () => void; onEscolher: (
       titulo: "Alinhamento comercial",
       texto: "Para o time comercial de um cliente: usa as respostas da Análise Comercial (tempo de resposta, mensagem × ligação, qualidade dos leads).",
     },
+    {
+      tipo: "institucional" as const,
+      icone: <Building2 size={20} />,
+      titulo: "Institucional",
+      texto: "Apresenta a Genesy: quem somos, números, clientes, metodologia e resultados. Sem proposta. Só pede o nome.",
+    },
   ];
   return (
     <div data-ap-modal className="lc-modal-backdrop fixed inset-0 z-[300] flex items-end justify-center sm:items-center sm:p-4" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="lc-modal-panel w-full max-w-2xl rounded-t-2xl text-[var(--text-title)] sm:rounded-2xl">
+      <div className="lc-modal-panel w-full max-w-3xl rounded-t-2xl text-[var(--text-title)] sm:rounded-2xl">
         <div className="flex items-center justify-between border-b border-[var(--border)] px-5 py-4">
           <h2 className="text-base font-semibold">Que apresentação você vai fazer?</h2>
           <button type="button" onClick={onClose} aria-label="Fechar" className="rounded-lg p-1.5 text-[var(--muted-foreground)] hover:bg-[var(--hover)]">
             <X size={16} />
           </button>
         </div>
-        <div className="grid gap-3 p-5 sm:grid-cols-2">
+        <div className="grid gap-3 p-5 sm:grid-cols-3">
           {opcoes.map((o) => (
             <button
               key={o.tipo}
@@ -473,7 +501,7 @@ function ModeloModal({
   const [nome, setNome] = useState(modelo?.nome ?? "");
   const [social, setSocial] = useState(modelo?.social ?? false);
   const [copiarDe, setCopiarDe] = useState<string | null>(modelos[0]?.id ?? null);
-  const alinhamentoModelo = (modelo ?? modelos.find((m) => m.id === copiarDe))?.deck === "alinhamento";
+  const alinhamentoModelo = (modelo ?? modelos.find((m) => m.id === copiarDe))?.deck !== "proposta";
   const [salvando, setSalvando] = useState(false);
   const input = "lc-form-control h-10 w-full rounded-xl px-3 text-sm";
 
@@ -511,7 +539,7 @@ function ModeloModal({
                 {modelos.map((m) => (
                   <option key={m.id} value={m.id}>
                     {m.nome}
-                    {m.deck === "alinhamento" ? " (alinhamento comercial)" : ""}
+                    {m.deck === "alinhamento" ? " (alinhamento comercial)" : m.deck === "institucional" ? " (institucional)" : ""}
                   </option>
                 ))}
               </select>

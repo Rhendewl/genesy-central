@@ -29,6 +29,8 @@ import { aplicarPosicoes, Espiral, fotosEspiral, posicoesEspiral } from "./espir
 import { LOGO_DEFS } from "./logo";
 import { SLIDES, type SlideDef } from "./slides";
 import { SLIDES_ALINHAMENTO } from "./slides-alinhamento";
+import { SLIDES_INSTITUCIONAL } from "./slides-institucional";
+import type { ApDeck } from "./types";
 import type { ApDados, ApDiag, ApEdicoes, ApFoto, ApPremissas, ApResultado, Pilar } from "./types";
 
 export interface EngineOpts {
@@ -110,15 +112,17 @@ export class ApEngine {
   private previas: Record<string, string[]> = {};
   private fotoTemp: Record<string, ApFoto> = {};
   private off: (() => void)[] = [];
-  /** Slides do tipo desta apresentação (proposta ou alinhamento comercial). */
+  /** Slides do tipo desta apresentação (proposta, alinhamento comercial ou institucional). */
   private slides: SlideDef[];
   private alinhamento: boolean;
+  private deck: ApDeck;
 
   constructor(root: HTMLElement, opts: EngineOpts) {
     this.root = root;
     this.o = opts;
-    this.alinhamento = deckDe(opts.edicoes) === "alinhamento";
-    this.slides = this.alinhamento ? SLIDES_ALINHAMENTO : SLIDES;
+    this.deck = deckDe(opts.edicoes);
+    this.alinhamento = this.deck === "alinhamento";
+    this.slides = this.deck === "alinhamento" ? SLIDES_ALINHAMENTO : this.deck === "institucional" ? SLIDES_INSTITUCIONAL : SLIDES;
     this.res = diagnosticar(opts.diag, opts.premissas);
     this.build();
     this.recalc();
@@ -201,9 +205,11 @@ export class ApEngine {
   private build() {
     const modelo = this.o.modo === "modelo";
     // Alinhamento comercial não tem proposta: sem simulador (o PDF é o guia de atendimento).
-    const proposta = !modelo && !this.alinhamento;
+    const proposta = !modelo && this.deck === "proposta";
+    // Institucional: sem simulador e sem PDF; "Dados" troca só o nome.
+    const temPdf = !modelo && this.deck !== "institucional";
     this.root.innerHTML = `${LOGO_DEFS}
-    <div class="ap-root${this.alinhamento ? " deck-al" : ""}" tabindex="-1">
+    <div class="ap-root${this.alinhamento ? " deck-al" : ""}${this.deck === "institucional" ? " deck-in" : ""}" tabindex="-1">
       <div class="ap-bg" aria-hidden="true"></div>
       <div class="stage"><div class="canvas"></div></div>
       <header class="dbar">
@@ -211,9 +217,9 @@ export class ApEngine {
         <div class="ttl"></div>
         <div class="grp">
           <span class="save-st"></span>
-          ${modelo && this.alinhamento ? "" : `<button class="btn-g" data-act="dados">${modelo ? "Premissas" : "Dados"}</button>`}
+          ${modelo && this.deck !== "proposta" ? "" : `<button class="btn-g" data-act="dados">${modelo ? "Premissas" : "Dados"}</button>`}
           ${!proposta ? "" : `<button class="btn-g" data-act="sim" title="Simular uma condição com o cliente">${ICON.calc}<span class="lbl">Simular</span></button>`}
-          ${modelo ? "" : `<button class="btn-g" data-act="pdf" title="${this.alinhamento ? "Baixar o guia de atendimento em PDF" : "Baixar o diagnóstico e a proposta em PDF"}">${ICON.pdf}<span class="lbl">PDF</span></button>`}
+          ${!temPdf ? "" : `<button class="btn-g" data-act="pdf" title="${this.alinhamento ? "Baixar o guia de atendimento em PDF" : "Baixar o diagnóstico e a proposta em PDF"}">${ICON.pdf}<span class="lbl">PDF</span></button>`}
           ${modelo ? "" : '<button class="btn-g lbl" data-act="as-model" hidden>Salvar como modelo</button>'}
           <button class="btn-g" data-act="edit">${ICON.edit}<span class="lbl">Editar</span></button>
           <button class="btn-g" data-act="fs" aria-label="Tela cheia">${ICON.full}</button>
@@ -1444,7 +1450,7 @@ export class ApEngine {
 
     // Números que sobem
     const alvos: HTMLElement[] = [
-      ...Array.from(sl.querySelectorAll<HTMLElement>(".stat .v, .huge, .al-num, [data-v=\"al-qual\"], [data-v=\"al-msg\"], [data-v=\"al-lig\"]")),
+      ...Array.from(sl.querySelectorAll<HTMLElement>(".stat .v, .huge, .al-num, .in-num, [data-v=\"al-qual\"], [data-v=\"al-msg\"], [data-v=\"al-lig\"]")),
       ...Array.from(sl.querySelectorAll<HTMLElement>('[data-v^="nota-"], [data-v="mensal"], [data-v="integral"], [data-v="vgv-atual"], [data-v="vgv-pot"], [data-v="perda-ano"]')),
     ];
     alvos.forEach((n, i) => {
