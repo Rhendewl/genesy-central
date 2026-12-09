@@ -60,6 +60,19 @@ export interface ApDiag {
   visitas: number | null;
   vendas: number | null;
   ticket: number | null;
+  // ── Alinhamento comercial: respostas dos corretores (contagens) ──
+  /** Corretores que responderam. */
+  alCorretores: number | null;
+  /** Nota média que o time dá à qualidade dos leads (0 a 10). */
+  alQualidade: number | null;
+  /** Tempo do primeiro contato: quantos responderam até 5 min, até 30 min, até 2 h, mais de 2 h. */
+  alR5: number | null;
+  alR30: number | null;
+  alR2h: number | null;
+  alRmais: number | null;
+  /** Primeiro contato: quantos começam por mensagem e quantos por ligação. */
+  alMsg: number | null;
+  alLig: number | null;
 }
 
 /** Premissas internas do cálculo de vendas na mesa (em %). Só o dono vê. */
@@ -129,7 +142,12 @@ export interface ApEdicoes {
    * As outras seguem o modelo de origem. Ausente = apresentação antiga.
    */
   proprias?: string[];
+  /** Tipo de apresentação. Ausente = proposta de venda. Fica nas edições para o modelo levar o tipo junto. */
+  deck?: "alinhamento";
 }
+
+/** Tipo de apresentação: proposta de venda (padrão) ou alinhamento comercial com o time do cliente. */
+export type ApDeck = "proposta" | "alinhamento";
 
 export interface Apresentacao {
   id: string;
@@ -145,6 +163,7 @@ export interface ApModelo {
   id: string;
   nome: string;
   social: boolean;
+  deck: ApDeck;
   edicoes: ApEdicoes;
   updated_at: string;
 }

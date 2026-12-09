@@ -55,8 +55,14 @@ export async function DELETE(_req: NextRequest, { params }: Ctx) {
   const auth = await requireApresentacoesAdmin();
   if ("response" in auth) return auth.response;
   if (!UUID.test(params.id)) return erro("Modelo não encontrado", 404);
-  const { count } = await auth.db.from("apresentacoes_modelos").select("id", { count: "exact", head: true }).eq("owner_id", auth.ownerId);
-  if ((count ?? 0) <= 1) return erro("A conta precisa de pelo menos um modelo", 400);
+  const { data: todos, error: e1 } = await auth.db.from("apresentacoes_modelos").select(MODELO_COLUNAS).eq("owner_id", auth.ownerId);
+  if (e1) return erro(e1.message);
+  const lista = (todos ?? []).map(linhaParaModelo);
+  const alvo = lista.find((m) => m.id === params.id);
+  if (!alvo) return erro("Modelo não encontrado", 404);
+  if (lista.filter((m) => m.deck === alvo.deck).length <= 1) {
+    return erro(alvo.deck === "alinhamento" ? "A conta precisa de pelo menos um modelo de alinhamento comercial" : "A conta precisa de pelo menos um modelo de proposta", 400);
+  }
   const { error } = await auth.db.from("apresentacoes_modelos").delete().eq("owner_id", auth.ownerId).eq("id", params.id);
   if (error) return erro(error.message);
   return NextResponse.json({ ok: true });

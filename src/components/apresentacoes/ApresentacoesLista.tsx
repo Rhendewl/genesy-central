@@ -9,7 +9,7 @@ import { toast } from "sonner";
 import { Header } from "@/components/layout/Header";
 import { Button } from "@/components/ui/button";
 import { ConfirmActionModal } from "@/components/ui/ConfirmActionModal";
-import { brl, calcularInvestimento, diagnosticar, PREMISSAS_PADRAO, STATUS_ROTULO, statusDaNota } from "@/lib/apresentacoes/calc";
+import { alinhamento, brl, calcularInvestimento, deckDe, diagnosticar, PREMISSAS_PADRAO, STATUS_ROTULO, statusDaNota } from "@/lib/apresentacoes/calc";
 import type { ApDados, ApModelo, ApPremissas, Apresentacao } from "@/lib/apresentacoes/types";
 import { apApi } from "./api";
 import { FichaModal, type FichaMidias, type FichaModo } from "./FichaModal";
@@ -169,7 +169,7 @@ export function ApresentacoesLista() {
         <div className="-mx-4 sm:-mx-6">
           <Header
             title="Apresentações"
-            subtitle="Apresentação da Genesy com diagnóstico ao vivo e proposta para cada cliente"
+            subtitle="Propostas com diagnóstico ao vivo e alinhamentos comerciais com o time de cada cliente"
             actions={
               <>
                 <Button variant="outline" size="medium" signature icon={<SlidersHorizontal />} onClick={() => setFicha("premissas")}>
@@ -197,9 +197,11 @@ export function ApresentacoesLista() {
         ) : (
           <div className="grid gap-x-5 gap-y-7 sm:grid-cols-2 lg:grid-cols-3">
             {lista.map((ap, i) => {
+              const al = deckDe(ap.edicoes) === "alinhamento";
               const r = diagnosticar(ap.diag, premissas);
               const st = statusDaNota(r.nota);
               const inv = calcularInvestimento(ap.dados);
+              const ala = alinhamento(ap.diag);
               return (
                 <motion.article
                   key={ap.id}
@@ -217,11 +219,13 @@ export function ApresentacoesLista() {
                     <img src="/genesy-logo.svg" alt="" className="absolute left-5 top-5 h-3.5 w-auto opacity-80" />
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img src="/g-cinza.svg" alt="" className="ap-thumb-g absolute -right-6 top-1/2 h-[78%] w-auto -translate-y-1/2 opacity-[.13] transition duration-700 group-hover:opacity-25" />
-                    <div className="absolute right-4 top-3.5">
-                      <MiniAnel nota={r.nota} cor={COR[st]} />
-                    </div>
+                    {!al && (
+                      <div className="absolute right-4 top-3.5">
+                        <MiniAnel nota={r.nota} cor={COR[st]} />
+                      </div>
+                    )}
                     <div className="absolute bottom-5 left-5 right-16">
-                      <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-[#7c878e]">Plano de vendas</p>
+                      <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-[#7c878e]">{al ? "Alinhamento comercial" : "Plano de vendas"}</p>
                       <p className="ap-disp mt-1 truncate text-[26px] leading-tight text-white">{ap.cliente}</p>
                     </div>
                     <span className="absolute inset-0 grid place-items-center opacity-0 transition duration-300 group-hover:opacity-100">
@@ -235,14 +239,16 @@ export function ApresentacoesLista() {
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-sm font-semibold text-[var(--text-title)]">{ap.cliente}</p>
                       <p className="mt-0.5 truncate text-xs text-[var(--muted-foreground)]">
-                        {ap.dados.tipo} · {quando(ap.updated_at)}
-                        {inv.mensal > 0 ? ` · ${brl(inv.mensal)}/mês` : ""}
+                        {al ? "Alinhamento comercial" : ap.dados.tipo} · {quando(ap.updated_at)}
+                        {!al && inv.mensal > 0 ? ` · ${brl(inv.mensal)}/mês` : ""}
                       </p>
                     </div>
                     <div className="flex shrink-0 items-center gap-1.5 opacity-80 transition group-hover:opacity-100">
-                      <button type="button" className={iconBtn} title="Baixar PDF do diagnóstico e proposta" aria-label="Baixar PDF" onClick={() => void pdf(ap)}>
-                        <FileDown size={14} />
-                      </button>
+                      {!al && (
+                        <button type="button" className={iconBtn} title="Baixar PDF do diagnóstico e proposta" aria-label="Baixar PDF" onClick={() => void pdf(ap)}>
+                          <FileDown size={14} />
+                        </button>
+                      )}
                       <button type="button" className={iconBtn} title="Duplicar" aria-label="Duplicar" disabled={ocupado === ap.id} onClick={() => void duplicar(ap)}>
                         <Copy size={14} />
                       </button>
@@ -251,6 +257,16 @@ export function ApresentacoesLista() {
                       </button>
                     </div>
                   </div>
+                  {al ? (
+                    <div className="mt-2 flex flex-wrap gap-1.5 px-1">
+                      <span className="rounded-full border border-[var(--glass-border)] px-2.5 py-0.5 text-[11px] text-[var(--muted-foreground)]">
+                        {ap.diag.alCorretores ? `${ap.diag.alCorretores} corretores responderam` : "Respostas dos corretores não preenchidas"}
+                      </span>
+                      {ala.contato && (
+                        <span className="rounded-full border border-[var(--glass-border)] px-2.5 py-0.5 text-[11px] text-[var(--muted-foreground)]">{ala.contato.msg}% começa por mensagem</span>
+                      )}
+                    </div>
+                  ) : (
                   <div className="mt-2 flex flex-wrap gap-1.5 px-1">
                     <span className="rounded-full border px-2.5 py-0.5 text-[11px] font-semibold" style={{ color: COR[st], borderColor: `${COR[st]}55`, background: `${COR[st]}14` }}>
                       {r.nota === null ? "Diagnóstico não feito" : `Nota ${r.nota} · ${STATUS_ROTULO[st]}`}
@@ -259,6 +275,7 @@ export function ApresentacoesLista() {
                       <span className="rounded-full border border-[var(--glass-border)] px-2.5 py-0.5 text-[11px] text-[var(--muted-foreground)]">{brl(r.perdaMes)}/mês na mesa</span>
                     )}
                   </div>
+                  )}
                 </motion.article>
               );
             })}
@@ -298,7 +315,9 @@ export function ApresentacoesLista() {
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img src="/g-cinza.svg" alt="" className="pointer-events-none absolute -right-3 -top-3 h-20 w-auto opacity-[.08] transition duration-500 group-hover:opacity-20" />
                   <p className="ap-disp relative pr-10 text-lg leading-tight text-[var(--text-title)]">{m.nome}</p>
-                  <p className="relative mt-1 text-[11px] text-[var(--muted-foreground)]">{m.social ? "Com social media" : "Sem social media"} · editado em {quando(m.updated_at)}</p>
+                  <p className="relative mt-1 text-[11px] text-[var(--muted-foreground)]">
+                    {m.deck === "alinhamento" ? "Alinhamento comercial" : m.social ? "Proposta com social media" : "Proposta sem social media"} · editado em {quando(m.updated_at)}
+                  </p>
                   <div className="relative mt-3 flex gap-1.5">
                     <button type="button" className={iconBtn} title="Renomear e configurar" aria-label="Renomear e configurar" onClick={() => setModeloModal({ modelo: m })}>
                       <Pencil size={13} />
@@ -306,7 +325,7 @@ export function ApresentacoesLista() {
                     <button type="button" className={iconBtn} title="Duplicar modelo" aria-label="Duplicar modelo" onClick={() => void duplicarModelo(m)}>
                       <Copy size={13} />
                     </button>
-                    {modelos.length > 1 && (
+                    {modelos.filter((x) => x.deck === m.deck).length > 1 && (
                       <button type="button" className={`${iconBtn} hover:text-rose-400`} title="Excluir modelo" aria-label={`Excluir o modelo ${m.nome}`} onClick={() => setExcluirModelo(m)}>
                         <Trash2 size={13} />
                       </button>
@@ -361,6 +380,7 @@ function ModeloModal({
   const [nome, setNome] = useState(modelo?.nome ?? "");
   const [social, setSocial] = useState(modelo?.social ?? false);
   const [copiarDe, setCopiarDe] = useState<string | null>(modelos[0]?.id ?? null);
+  const alinhamentoModelo = (modelo ?? modelos.find((m) => m.id === copiarDe))?.deck === "alinhamento";
   const [salvando, setSalvando] = useState(false);
   const input = "lc-form-control h-10 w-full rounded-xl px-3 text-sm";
 
@@ -398,11 +418,13 @@ function ModeloModal({
                 {modelos.map((m) => (
                   <option key={m.id} value={m.id}>
                     {m.nome}
+                    {m.deck === "alinhamento" ? " (alinhamento comercial)" : ""}
                   </option>
                 ))}
               </select>
             </label>
           )}
+          {!alinhamentoModelo && (
           <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-[var(--border)] px-3 py-2.5">
             <input type="checkbox" className="mt-0.5 h-4 w-4 accent-[#22d07d]" checked={social} onChange={(e) => setSocial(e.target.checked)} />
             <span>
@@ -410,6 +432,7 @@ function ModeloModal({
               <span className="block text-[11px] leading-4 text-[var(--muted-foreground)]">Apresentações deste modelo já começam com o slide de social media e o serviço na proposta.</span>
             </span>
           </label>
+          )}
         </div>
         <div className="flex justify-end gap-2 border-t border-[var(--border)] px-5 py-3.5">
           <Button type="button" variant="outline" onClick={onClose}>

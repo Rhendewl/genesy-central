@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { EDICOES_MODELO_PADRAO, herdarImagens, normalizarDados, normalizarDiag, normalizarEdicoes } from "@/lib/apresentacoes/calc";
+import { deckDe, EDICOES_MODELO_PADRAO, herdarImagens, normalizarDados, normalizarDiag, normalizarEdicoes } from "@/lib/apresentacoes/calc";
 import {
   AP_COLUNAS,
   carregarPremissas,
@@ -27,7 +27,8 @@ export async function GET(_req: NextRequest, { params }: Ctx) {
   // Imagens que a apresentação não trocou seguem o modelo de origem. Apresentações
   // de antes dos modelos (sem modeloId) seguem o modelo com o mesmo social media.
   const { data: modelos } = await auth.db.from("apresentacoes_modelos").select(MODELO_COLUNAS).eq("owner_id", auth.ownerId).order("created_at");
-  const lista = (modelos ?? []).map(linhaParaModelo);
+  const deck = deckDe(apresentacao.edicoes);
+  const lista = (modelos ?? []).map(linhaParaModelo).filter((m) => m.deck === deck);
   const origem =
     lista.find((m) => m.id === apresentacao.dados.modeloId) ??
     (apresentacao.dados.modeloId ? undefined : lista.find((m) => m.social === apresentacao.dados.social) ?? lista[0]);

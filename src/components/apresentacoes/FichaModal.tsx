@@ -14,7 +14,7 @@ import {
   PREMISSAS_ROTULOS,
 } from "@/lib/apresentacoes/calc";
 import { lerPerfilInstagram } from "@/lib/apresentacoes/instagram";
-import type { ApDados, ApModelo, ApPremissas } from "@/lib/apresentacoes/types";
+import type { ApDados, ApDeck, ApModelo, ApPremissas } from "@/lib/apresentacoes/types";
 import { enviarImagem } from "./api";
 
 const input = "lc-form-control h-10 w-full rounded-xl px-3 text-sm";
@@ -89,11 +89,14 @@ export function FichaModal({
   dados,
   premissas,
   modelos,
+  deck: deckFixo,
   onClose,
   onSalvar,
 }: {
   open: boolean;
   modo: FichaModo;
+  /** Tipo da apresentação em edição (na criação vem do modelo escolhido). */
+  deck?: ApDeck;
   dados?: ApDados;
   premissas: ApPremissas;
   /** Modelos para escolher ao criar uma apresentação. */
@@ -137,6 +140,11 @@ export function FichaModal({
 
   const inv = useMemo(() => calcularInvestimento(d), [d]);
   if (!open) return null;
+
+  // Alinhamento comercial: sem proposta (investimento, social media, Instagram e premissas ficam de fora).
+  const alinhamento = (modo === "novo" ? modelos?.find((m) => m.id === d.modeloId)?.deck : deckFixo) === "alinhamento";
+  const modelosProposta = (modelos ?? []).filter((m) => m.deck !== "alinhamento");
+  const modelosAlinhamento = (modelos ?? []).filter((m) => m.deck === "alinhamento");
 
   const set = <K extends keyof ApDados>(k: K, v: ApDados[K]) => setD((atual) => ({ ...atual, [k]: v }));
 
@@ -224,7 +232,9 @@ export function FichaModal({
             <p className="mt-0.5 text-xs text-[var(--muted-foreground)]">
               {modo === "premissas"
                 ? "Usadas no cálculo de vendas na mesa. Valem para todas as apresentações e não aparecem para o cliente."
-                : "Esses dados preenchem a capa, o plano e o slide de investimento."}
+                : alinhamento
+                  ? "Alinhamento comercial com o time do cliente. As respostas dos corretores entram no slide “Respostas dos corretores”, no modo edição."
+                  : "Esses dados preenchem a capa, o plano e o slide de investimento."}
             </p>
           </div>
           <button type="button" onClick={onClose} aria-label="Fechar" className="rounded-lg p-1.5 text-[var(--muted-foreground)] hover:bg-[var(--hover)]">
@@ -252,14 +262,24 @@ export function FichaModal({
                         setD((atual) => ({ ...atual, modeloId: m?.id ?? null, social: m?.social ?? atual.social }));
                       }}
                     >
-                      {modelos.map((m) => (
-                        <option key={m.id} value={m.id}>
-                          {m.nome}
-                        </option>
-                      ))}
+                      {[
+                        ["Proposta de venda", modelosProposta],
+                        ["Alinhamento comercial", modelosAlinhamento],
+                      ].map(([rotulo, lista]) =>
+                        (lista as ApModelo[]).length ? (
+                          <optgroup key={rotulo as string} label={rotulo as string}>
+                            {(lista as ApModelo[]).map((m) => (
+                              <option key={m.id} value={m.id}>
+                                {m.nome}
+                              </option>
+                            ))}
+                          </optgroup>
+                        ) : null,
+                      )}
                     </select>
                   </Campo>
                 )}
+                {!alinhamento && (
                 <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-[var(--border)] px-3 py-2.5 sm:col-span-1">
                   <input type="checkbox" className="mt-0.5 h-4 w-4 accent-[#22d07d]" checked={d.social} onChange={(e) => set("social", e.target.checked)} />
                   <span>
@@ -267,6 +287,8 @@ export function FichaModal({
                     <span className="block text-[11px] leading-4 text-[var(--muted-foreground)]">Mostra o slide de social media e inclui o serviço na proposta e no PDF.</span>
                   </span>
                 </label>
+                )}
+                {!alinhamento && (
                 <Campo label="Tipo">
                   <select className={input} value={d.tipo} onChange={(e) => set("tipo", e.target.value)}>
                     {["Imobiliária", "Incorporadora", "Construtora", "Corretor"].map((t) => (
@@ -274,6 +296,7 @@ export function FichaModal({
                     ))}
                   </select>
                 </Campo>
+                )}
                 <div className="sm:col-span-2">
                   <span className="mb-1.5 block text-xs font-semibold">Logo do cliente (opcional)</span>
                   <div className="flex items-center gap-3">
@@ -289,6 +312,7 @@ export function FichaModal({
                     <input ref={fileRef} type="file" accept="image/*" hidden onChange={(e) => void enviarLogo(e.target.files?.[0])} />
                   </div>
                 </div>
+                {!alinhamento && (
                 <div className="sm:col-span-2">
                   <span className="mb-1.5 block text-xs font-semibold">Instagram do cliente (opcional)</span>
                   <div className="flex gap-2">
@@ -340,8 +364,10 @@ export function FichaModal({
                     </div>
                   )}
                 </div>
+                )}
               </div>
 
+              {!alinhamento && (
               <div>
                 <h3 className="mb-3 text-xs font-semibold uppercase tracking-[0.14em] text-[var(--muted-foreground)]">Investimento</h3>
                 <div className="grid gap-4 sm:grid-cols-2">
@@ -382,9 +408,11 @@ export function FichaModal({
                   ))}
                 </div>
               </div>
+              )}
             </>
           )}
 
+          {!alinhamento && (
           <details open={modo === "premissas"} className="rounded-2xl border border-[var(--border)] p-4">
             <summary className="cursor-pointer text-sm font-semibold">Premissas do cálculo de vendas na mesa</summary>
             <p className="mt-2 text-xs leading-5 text-[var(--muted-foreground)]">
@@ -416,6 +444,7 @@ export function FichaModal({
               Voltar aos valores padrão
             </button>
           </details>
+          )}
         </div>
 
         <div className="flex flex-wrap items-center justify-end gap-2 border-t border-[var(--border)] px-5 py-3.5">

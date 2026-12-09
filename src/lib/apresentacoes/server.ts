@@ -3,6 +3,8 @@ import { createServerSupabaseClient } from "@/lib/supabase-server";
 import { createAdminSupabaseClient } from "@/lib/supabase-admin";
 import { isAdministrativeMember } from "@/lib/user-access";
 import {
+  deckDe,
+  EDICOES_ALINHAMENTO_PADRAO,
   EDICOES_MODELO_PADRAO,
   normalizarDados,
   normalizarDiag,
@@ -58,27 +60,48 @@ export async function carregarPremissas(db: ApDb, ownerId: string): Promise<ApPr
 export const MODELO_COLUNAS = "id, nome, social, edicoes, updated_at";
 
 export function linhaParaModelo(row: Record<string, unknown>): ApModelo {
+  const edicoes = normalizarEdicoes(row.edicoes, EDICOES_MODELO_PADRAO);
   return {
     id: String(row.id),
     nome: String(row.nome ?? "Modelo"),
     social: row.social === true,
-    edicoes: normalizarEdicoes(row.edicoes, EDICOES_MODELO_PADRAO),
+    deck: deckDe(edicoes),
+    edicoes,
     updated_at: String(row.updated_at ?? ""),
   };
 }
 
-/** Modelos da conta. Na primeira vez cria "Padrão" e "Com social media" (a partir do modelo antigo, se houver). */
+/** Modelo do alinhamento comercial que toda conta ganha (o tipo fica nas edições). */
+const MODELO_ALINHAMENTO = { nome: "Alinhamento comercial", social: false, edicoes: EDICOES_ALINHAMENTO_PADRAO };
+
+/**
+ * Modelos da conta. Na primeira vez cria "Padrão" e "Com social media" (a partir
+ * do modelo antigo, se houver). Toda conta tem também um modelo de alinhamento
+ * comercial: se não houver nenhum, ele é criado.
+ */
 export async function carregarModelos(db: ApDb, ownerId: string): Promise<ApModelo[]> {
   const { data, error } = await db.from("apresentacoes_modelos").select(MODELO_COLUNAS).eq("owner_id", ownerId).order("created_at");
   if (error) throw new Error(error.message);
-  if (data && data.length) return data.map(linhaParaModelo);
+  if (data && data.length) {
+    const lista = data.map(linhaParaModelo);
+    if (lista.some((m) => m.deck === "alinhamento")) return lista;
+    const { data: novo, error: e3 } = await db
+      .from("apresentacoes_modelos")
+      .insert({ owner_id: ownerId, ...MODELO_ALINHAMENTO })
+      .select(MODELO_COLUNAS)
+      .single();
+    if (e3) throw new Error(e3.message);
+    return [...lista, linhaParaModelo(novo)];
+  }
   const { data: antigo } = await db.from("apresentacoes_modelo").select("edicoes").eq("owner_id", ownerId).maybeSingle();
   const edicoes = normalizarEdicoes(antigo?.edicoes, EDICOES_MODELO_PADRAO);
+  delete edicoes.deck;
   const { data: criados, error: e2 } = await db
     .from("apresentacoes_modelos")
     .insert([
       { owner_id: ownerId, nome: "Padrão", social: false, edicoes },
       { owner_id: ownerId, nome: "Com social media", social: true, edicoes },
+      { owner_id: ownerId, ...MODELO_ALINHAMENTO },
     ])
     .select(MODELO_COLUNAS);
   if (e2) throw new Error(e2.message);

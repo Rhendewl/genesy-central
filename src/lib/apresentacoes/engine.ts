@@ -4,6 +4,8 @@
  * diagnóstico ao vivo e valores calculados.
  */
 import {
+  alinhamento,
+  deckDe,
   MIDIA_MAX,
   brl,
   calcularInvestimento,
@@ -20,11 +22,13 @@ import {
   STATUS_ROTULO,
   statusDaNota,
   tokens,
+  tokensAlinhamento,
   urlSegura,
 } from "./calc";
 import { aplicarPosicoes, Espiral, fotosEspiral, posicoesEspiral } from "./espiral";
 import { LOGO_DEFS } from "./logo";
-import { SLIDES } from "./slides";
+import { SLIDES, type SlideDef } from "./slides";
+import { SLIDES_ALINHAMENTO } from "./slides-alinhamento";
 import type { ApDados, ApDiag, ApEdicoes, ApFoto, ApPremissas, ApResultado, Pilar } from "./types";
 
 export interface EngineOpts {
@@ -106,10 +110,15 @@ export class ApEngine {
   private previas: Record<string, string[]> = {};
   private fotoTemp: Record<string, ApFoto> = {};
   private off: (() => void)[] = [];
+  /** Slides do tipo desta apresentação (proposta ou alinhamento comercial). */
+  private slides: SlideDef[];
+  private alinhamento: boolean;
 
   constructor(root: HTMLElement, opts: EngineOpts) {
     this.root = root;
     this.o = opts;
+    this.alinhamento = deckDe(opts.edicoes) === "alinhamento";
+    this.slides = this.alinhamento ? SLIDES_ALINHAMENTO : SLIDES;
     this.res = diagnosticar(opts.diag, opts.premissas);
     this.build();
     this.recalc();
@@ -173,8 +182,10 @@ export class ApEngine {
   // ── Montagem ─────────────────────────────────────────────────────────────
   private build() {
     const modelo = this.o.modo === "modelo";
+    // Alinhamento comercial não tem proposta: sem simulador e sem PDF.
+    const proposta = !modelo && !this.alinhamento;
     this.root.innerHTML = `${LOGO_DEFS}
-    <div class="ap-root" tabindex="-1">
+    <div class="ap-root${this.alinhamento ? " deck-al" : ""}" tabindex="-1">
       <div class="ap-bg" aria-hidden="true"></div>
       <div class="stage"><div class="canvas"></div></div>
       <header class="dbar">
@@ -182,9 +193,9 @@ export class ApEngine {
         <div class="ttl"></div>
         <div class="grp">
           <span class="save-st"></span>
-          <button class="btn-g" data-act="dados">${modelo ? "Premissas" : "Dados"}</button>
-          ${modelo ? "" : `<button class="btn-g" data-act="sim" title="Simular uma condição com o cliente">${ICON.calc}<span class="lbl">Simular</span></button>`}
-          ${modelo ? "" : `<button class="btn-g" data-act="pdf" title="Baixar o diagnóstico e a proposta em PDF">${ICON.pdf}<span class="lbl">PDF</span></button>`}
+          ${modelo && this.alinhamento ? "" : `<button class="btn-g" data-act="dados">${modelo ? "Premissas" : "Dados"}</button>`}
+          ${!proposta ? "" : `<button class="btn-g" data-act="sim" title="Simular uma condição com o cliente">${ICON.calc}<span class="lbl">Simular</span></button>`}
+          ${!proposta ? "" : `<button class="btn-g" data-act="pdf" title="Baixar o diagnóstico e a proposta em PDF">${ICON.pdf}<span class="lbl">PDF</span></button>`}
           ${modelo ? "" : '<button class="btn-g lbl" data-act="as-model" hidden>Salvar como modelo</button>'}
           <button class="btn-g" data-act="edit">${ICON.edit}<span class="lbl">Editar</span></button>
           <button class="btn-g" data-act="fs" aria-label="Tela cheia">${ICON.full}</button>
@@ -285,12 +296,12 @@ export class ApEngine {
       phPos: q('[data-ph="pos"]'),
     };
 
-    this.el.canvas.innerHTML = SLIDES.map(
+    this.el.canvas.innerHTML = this.slides.map(
       (s) => `<section class="sl" data-id="${s.id}" aria-label="${esc(s.nome)}"><div class="ph" hidden></div>${s.html}</section>`,
     ).join("");
 
     this.el.canvas.querySelectorAll<HTMLElement>(".ed").forEach((ed) => this.applyEd(ed));
-    SLIDES.forEach((s) => this.applyFoto(s.id));
+    this.slides.forEach((s) => this.applyFoto(s.id));
     this.el.canvas.querySelectorAll<HTMLElement>("[data-midia]").forEach((box) => this.midiaPadrao.set(box, box.innerHTML));
     this.el.wrap.classList.toggle("social", this.o.dados.social);
     this.applyMidias();
@@ -330,6 +341,20 @@ export class ApEngine {
     // Capa com 2 fotos: de tempos em tempos a de trás vem para a frente.
     const ciclo = window.setInterval(() => this.girarCapa(), 3600);
     this.off.push(() => window.clearInterval(ciclo));
+
+    // Cronômetros ([data-relogio]): contam desde que o slide entrou, a partir dos
+    // segundos indicados no atributo, e recomeçam a cada 5 minutos.
+    const relogio = window.setInterval(() => {
+      if (document.hidden) return;
+      const sl = this.slideEl(this.current().id);
+      if (!sl) return;
+      const ini = Number(sl.dataset.ini) || Date.now();
+      sl.querySelectorAll<HTMLElement>("[data-relogio]").forEach((el) => {
+        const t = (Math.floor((Date.now() - ini) / 1000) + (Number(el.dataset.relogio) || 0)) % 300;
+        el.textContent = `${String(Math.floor(t / 60)).padStart(2, "0")}:${String(t % 60).padStart(2, "0")}`;
+      });
+    }, 500);
+    this.off.push(() => window.clearInterval(relogio));
 
     // Capa com 3 ou mais fotos: espiral infinita, girando com o mouse.
     const espiral = new Espiral();
@@ -696,7 +721,7 @@ export class ApEngine {
         this.el.file.click();
         break;
       case "md-up": {
-        const slot = SLIDES.find((x) => x.id === id)?.midia;
+        const slot = this.slides.find((x) => x.id === id)?.midia;
         if (!slot) break;
         const indice = b.dataset.i === undefined ? undefined : Number(b.dataset.i);
         this.uploadTarget = { tipo: "midia", slot, indice };
@@ -705,7 +730,7 @@ export class ApEngine {
         break;
       }
       case "md-del": {
-        const slot = SLIDES.find((x) => x.id === id)?.midia;
+        const slot = this.slides.find((x) => x.id === id)?.midia;
         if (!slot) break;
         delete this.o.edicoes.midias[slot];
         this.propria(`midia:${slot}`);
@@ -716,7 +741,7 @@ export class ApEngine {
       }
       case "md-rm": {
         // Remove só uma imagem (criativos, um a um).
-        const slot = SLIDES.find((x) => x.id === id)?.midia;
+        const slot = this.slides.find((x) => x.id === id)?.midia;
         const i = Number(b.dataset.i);
         const lista = slot ? [...(this.o.edicoes.midias[slot] ?? [])] : [];
         if (!slot || !Number.isInteger(i) || i < 0 || i >= lista.length) break;
@@ -754,12 +779,12 @@ export class ApEngine {
 
   // ── Navegação ────────────────────────────────────────────────────────────
   private order() {
-    return SLIDES.filter((s) => this.editing || (!this.o.edicoes.ocultos.includes(s.id) && (!s.social || this.o.dados.social)));
+    return this.slides.filter((s) => this.editing || (!this.o.edicoes.ocultos.includes(s.id) && (!s.social || this.o.dados.social)));
   }
 
   private current() {
     const ord = this.order();
-    return ord[Math.min(this.idx, ord.length - 1)] ?? SLIDES[0];
+    return ord[Math.min(this.idx, ord.length - 1)] ?? this.slides[0];
   }
 
   private slideEl(id: string) {
@@ -925,7 +950,7 @@ export class ApEngine {
   private markHidden() {
     this.el.canvas.querySelectorAll<HTMLElement>(".sl").forEach((sl) => {
       const id = sl.dataset.id as string;
-      const soSocial = !!SLIDES.find((x) => x.id === id)?.social && !this.o.dados.social;
+      const soSocial = !!this.slides.find((x) => x.id === id)?.social && !this.o.dados.social;
       sl.classList.toggle("hid-mark", this.editing && this.o.edicoes.ocultos.includes(id));
       sl.classList.toggle("soc-mark", this.editing && soSocial && !this.o.edicoes.ocultos.includes(id));
     });
@@ -1123,7 +1148,7 @@ export class ApEngine {
       this.el.phPos.value = String(f.pos);
       this.el.phCtl.querySelectorAll<HTMLElement>('[data-act="ph-side"]').forEach((b) => b.classList.toggle("on", b.dataset.v === f.lado));
     }
-    const slot = SLIDES.find((x) => x.id === id)?.midia;
+    const slot = this.slides.find((x) => x.id === id)?.midia;
     this.el.mdCtl.hidden = !slot;
     if (slot) {
       const n = this.o.edicoes.midias[slot]?.length ?? 0;
@@ -1177,7 +1202,7 @@ export class ApEngine {
   private recalc() {
     this.applyCond();
     this.res = diagnosticar(this.o.diag, this.o.premissas);
-    this.vals = tokens(this.o.dados, this.res);
+    this.vals = { ...tokens(this.o.dados, this.res), ...tokensAlinhamento(this.o.diag) };
     this.el.canvas.querySelectorAll<HTMLElement>(".ed").forEach((ed) => {
       if (document.activeElement === ed) return;
       if (this.raw(ed).includes("{")) ed.textContent = preencher(this.raw(ed), this.vals);
@@ -1208,6 +1233,8 @@ export class ApEngine {
       box.innerHTML = av ? `<img src="${esc(av)}" alt="" draggable="false">` : box.dataset.padrao;
       box.classList.toggle("com-foto", !!av);
     });
+
+    if (this.alinhamento) this.renderAlinhamento();
 
     // Diagnóstico de tráfego
     this.setV("qual", this.o.diag.qualificados === null ? "—" : String(this.o.diag.qualificados));
@@ -1336,9 +1363,32 @@ export class ApEngine {
     if (animar) this.enterEffects(this.current());
   }
 
+  /** Alinhamento comercial: respostas dos corretores em barras, divisão e anel. */
+  private renderAlinhamento() {
+    const a = alinhamento(this.o.diag);
+    const pct = (v: number | undefined) => (v === undefined ? "—" : `${v}%`);
+    this.setV("al-qual", a.qualidade === null ? "—" : fmtNum(a.qualidade, 1));
+    (["r5", "r30", "r2h", "rmais"] as const).forEach((k) => {
+      this.setV(`al-${k}`, pct(a.tempo?.[k]));
+      this.el.canvas.querySelectorAll<HTMLElement>(`[data-alb="${k}"]`).forEach((n) => n.style.setProperty("--p", `${a.tempo?.[k] ?? 0}%`));
+    });
+    this.setV("al-msg", pct(a.contato?.msg));
+    this.setV("al-lig", pct(a.contato?.lig));
+    const de = (n: number | null) => (a.contato && n !== null ? `${n} de ${a.contato.total} corretores` : "");
+    this.setV("al-msg-n", de(this.o.diag.alMsg));
+    this.setV("al-lig-n", de(this.o.diag.alLig));
+    this.el.canvas.querySelectorAll<HTMLElement>(".al-sb").forEach((n) => {
+      n.style.setProperty("--m", `${a.contato?.msg ?? 50}%`);
+      n.style.setProperty("--l", `${a.contato?.lig ?? 50}%`);
+      n.classList.toggle("vazio", !a.contato);
+    });
+    const st = a.qualidade === null ? "none" : a.qualidade >= 7.5 ? "ok" : a.qualidade >= 5 ? "warn" : "crit";
+    this.el.canvas.querySelectorAll<HTMLElement>("[data-alring]").forEach((n) => (n.className = `al-ring c-${st}`));
+  }
+
   // ── Efeitos de entrada ───────────────────────────────────────────────────
   private leaveEffects(sl: HTMLElement) {
-    sl.querySelectorAll<SVGCircleElement>(".apring .ar").forEach((c) => c.setAttribute("stroke-dashoffset", c.dataset.c as string));
+    sl.querySelectorAll<SVGCircleElement>(".apring .ar, .al-ring .ar").forEach((c) => c.setAttribute("stroke-dashoffset", c.dataset.c as string));
   }
 
   private enterEffects(s: { id: string }) {
@@ -1347,6 +1397,11 @@ export class ApEngine {
     this.timers.forEach((t) => window.clearTimeout(t));
     this.timers = [];
     this.prepararRevelacao(sl);
+    sl.dataset.ini = String(Date.now());
+    sl.querySelectorAll<HTMLElement>("[data-relogio]").forEach((el) => {
+      const t = Number(el.dataset.relogio) || 0;
+      el.textContent = `${String(Math.floor(t / 60)).padStart(2, "0")}:${String(t % 60).padStart(2, "0")}`;
+    });
 
     // Anéis de nota
     this.timers.push(
@@ -1359,6 +1414,11 @@ export class ApEngine {
           const c = Number(arc.dataset.c);
           arc.setAttribute("stroke-dashoffset", String(c * (1 - (nota ?? 0) / 100)));
         });
+        const q = this.o.diag.alQualidade;
+        sl.querySelectorAll<SVGCircleElement>(".al-ring .ar").forEach((arc) => {
+          const c = Number(arc.dataset.c);
+          arc.setAttribute("stroke-dashoffset", String(c * (1 - Math.min(10, Math.max(0, q ?? 0)) / 10)));
+        });
       }, 80),
     );
 
@@ -1366,7 +1426,7 @@ export class ApEngine {
 
     // Números que sobem
     const alvos: HTMLElement[] = [
-      ...Array.from(sl.querySelectorAll<HTMLElement>(".stat .v, .huge")),
+      ...Array.from(sl.querySelectorAll<HTMLElement>(".stat .v, .huge, .al-num, [data-v=\"al-qual\"], [data-v=\"al-msg\"], [data-v=\"al-lig\"]")),
       ...Array.from(sl.querySelectorAll<HTMLElement>('[data-v^="nota-"], [data-v="mensal"], [data-v="integral"], [data-v="vgv-atual"], [data-v="vgv-pot"], [data-v="perda-ano"]')),
     ];
     alvos.forEach((n, i) => {
