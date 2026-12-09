@@ -162,6 +162,24 @@ export class ApEngine {
     this.o.onChange("edicoes");
   }
 
+  /** Troca as respostas do diagnóstico (ex.: relidas da Análise Comercial). */
+  setDiag(diag: ApDiag) {
+    Object.assign(this.o.diag, diag);
+    this.syncDiagInputs();
+    this.recalc();
+    this.enterEffects(this.current());
+    this.o.onChange("diag");
+  }
+
+  /** Troca textos editáveis (chave → texto) e salva as edições. */
+  setTextos(textos: Record<string, string>) {
+    for (const [k, t] of Object.entries(textos)) this.patchTexto(k, { t: t || undefined }, false);
+    this.el.canvas.querySelectorAll<HTMLElement>(".ed").forEach((ed) => {
+      if ((ed.dataset.e as string) in textos) this.applyEd(ed);
+    });
+    this.o.onChange("edicoes");
+  }
+
   setPremissas(p: ApPremissas) {
     this.o.premissas = p;
     this.recalc();

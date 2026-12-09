@@ -43,6 +43,8 @@ export const DADOS_VAZIOS: ApDados = {
   modeloId: null,
   ofertaAjustada: false,
   ofertaOriginal: null,
+  clienteId: null,
+  coletaId: null,
 };
 
 export const DIAG_VAZIO: ApDiag = {
@@ -195,6 +197,8 @@ export function normalizarDados(raw: unknown): ApDados {
     modeloId: typeof r.modeloId === "string" && /^[0-9a-f-]{36}$/i.test(r.modeloId) ? r.modeloId : null,
     ofertaAjustada: r.ofertaAjustada === true,
     ofertaOriginal: normalizarOferta(r.ofertaOriginal),
+    clienteId: typeof r.clienteId === "string" && /^[0-9a-f-]{36}$/i.test(r.clienteId) ? r.clienteId : null,
+    coletaId: typeof r.coletaId === "string" && /^[0-9a-f-]{36}$/i.test(r.coletaId) ? r.coletaId : null,
   };
 }
 

@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
-import { Copy, FileDown, Pencil, Play, Plus, SlidersHorizontal, Trash2, X } from "lucide-react";
+import { Copy, FileDown, MessagesSquare, Pencil, Play, Plus, Presentation, SlidersHorizontal, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
 import { Header } from "@/components/layout/Header";
 import { Button } from "@/components/ui/button";
@@ -12,6 +12,7 @@ import { ConfirmActionModal } from "@/components/ui/ConfirmActionModal";
 import { alinhamento, brl, calcularInvestimento, deckDe, diagnosticar, PREMISSAS_PADRAO, STATUS_ROTULO, statusDaNota } from "@/lib/apresentacoes/calc";
 import type { ApDados, ApModelo, ApPremissas, Apresentacao } from "@/lib/apresentacoes/types";
 import { apApi } from "./api";
+import { AlinhamentoModal, type AlinhamentoSalvar } from "./AlinhamentoModal";
 import { FichaModal, type FichaMidias, type FichaModo } from "./FichaModal";
 import "./apresentacoes.css";
 
@@ -58,6 +59,8 @@ export function ApresentacoesLista() {
   const [premissas, setPremissas] = useState<ApPremissas>(PREMISSAS_PADRAO);
   const [erro, setErro] = useState<string | null>(null);
   const [ficha, setFicha] = useState<FichaModo | null>(null);
+  const [escolherTipo, setEscolherTipo] = useState(false);
+  const [novoAlinhamento, setNovoAlinhamento] = useState(false);
   const [excluir, setExcluir] = useState<Apresentacao | null>(null);
   const [ocupado, setOcupado] = useState<string | null>(null);
   const [modelos, setModelos] = useState<ApModelo[]>([]);
@@ -91,6 +94,12 @@ export function ApresentacoesLista() {
     const r = await apApi<{ apresentacao: Apresentacao }>("", "POST", { dados, modeloId: dados.modeloId, midias: midias ?? undefined });
     setFicha(null);
     router.push(`/apresentacoes/${r.apresentacao.id}`);
+  }
+
+  async function criarAlinhamento(r: AlinhamentoSalvar) {
+    const resp = await apApi<{ apresentacao: Apresentacao }>("", "POST", { dados: r.dados, modeloId: r.dados.modeloId, diag: r.diag, textos: r.textos });
+    setNovoAlinhamento(false);
+    router.push(`/apresentacoes/${resp.apresentacao.id}`);
   }
 
   async function duplicar(ap: Apresentacao) {
@@ -175,7 +184,7 @@ export function ApresentacoesLista() {
                 <Button variant="outline" size="medium" signature icon={<SlidersHorizontal />} onClick={() => setFicha("premissas")}>
                   Premissas
                 </Button>
-                <Button size="medium" signature icon={<Plus />} onClick={() => setFicha("novo")}>
+                <Button size="medium" signature icon={<Plus />} onClick={() => setEscolherTipo(true)}>
                   Nova apresentação
                 </Button>
               </>
@@ -282,7 +291,7 @@ export function ApresentacoesLista() {
 
             <motion.button
               type="button"
-              onClick={() => setFicha("novo")}
+              onClick={() => setEscolherTipo(true)}
               initial={{ opacity: 0, y: 18 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.55, delay: lista.length * 0.06, ease: [0.2, 0.8, 0.2, 1] }}
@@ -345,7 +354,31 @@ export function ApresentacoesLista() {
         )}
       </div>
 
-      <FichaModal open={!!ficha} modo={ficha ?? "novo"} premissas={premissas} modelos={modelos} onClose={() => setFicha(null)} onSalvar={criar} />
+      <FichaModal
+        open={!!ficha}
+        modo={ficha ?? "novo"}
+        premissas={premissas}
+        modelos={modelos.filter((m) => m.deck !== "alinhamento")}
+        onClose={() => setFicha(null)}
+        onSalvar={criar}
+      />
+      <AlinhamentoModal
+        open={novoAlinhamento}
+        modo="novo"
+        modelos={modelos.filter((m) => m.deck === "alinhamento")}
+        onClose={() => setNovoAlinhamento(false)}
+        onSalvar={criarAlinhamento}
+      />
+      {escolherTipo && (
+        <TipoModal
+          onClose={() => setEscolherTipo(false)}
+          onEscolher={(tipo) => {
+            setEscolherTipo(false);
+            if (tipo === "alinhamento") setNovoAlinhamento(true);
+            else setFicha("novo");
+          }}
+        />
+      )}
       {modeloModal && <ModeloModal modelo={modeloModal.modelo} modelos={modelos} onClose={() => setModeloModal(null)} onSalvar={salvarModelo} />}
       <ConfirmActionModal
         open={!!excluirModelo}
@@ -362,6 +395,56 @@ export function ApresentacoesLista() {
         onCancel={() => setExcluir(null)}
         onConfirm={confirmarExclusao}
       />
+    </div>
+  );
+}
+
+/** Primeiro passo de "Nova apresentação": proposta de venda ou alinhamento comercial. */
+function TipoModal({ onClose, onEscolher }: { onClose: () => void; onEscolher: (tipo: "proposta" | "alinhamento") => void }) {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+  const opcoes = [
+    {
+      tipo: "proposta" as const,
+      icone: <Presentation size={20} />,
+      titulo: "Proposta de venda",
+      texto: "Diagnóstico ao vivo, vendas na mesa, plano de 90 dias e investimento para fechar com um cliente novo.",
+    },
+    {
+      tipo: "alinhamento" as const,
+      icone: <MessagesSquare size={20} />,
+      titulo: "Alinhamento comercial",
+      texto: "Para o time comercial de um cliente: usa as respostas da Análise Comercial (tempo de resposta, mensagem × ligação, qualidade dos leads).",
+    },
+  ];
+  return (
+    <div data-ap-modal className="lc-modal-backdrop fixed inset-0 z-[300] flex items-end justify-center sm:items-center sm:p-4" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+      <div className="lc-modal-panel w-full max-w-2xl rounded-t-2xl text-[var(--text-title)] sm:rounded-2xl">
+        <div className="flex items-center justify-between border-b border-[var(--border)] px-5 py-4">
+          <h2 className="text-base font-semibold">Que apresentação você vai fazer?</h2>
+          <button type="button" onClick={onClose} aria-label="Fechar" className="rounded-lg p-1.5 text-[var(--muted-foreground)] hover:bg-[var(--hover)]">
+            <X size={16} />
+          </button>
+        </div>
+        <div className="grid gap-3 p-5 sm:grid-cols-2">
+          {opcoes.map((o) => (
+            <button
+              key={o.tipo}
+              type="button"
+              autoFocus={o.tipo === "proposta"}
+              onClick={() => onEscolher(o.tipo)}
+              className="group flex flex-col items-start gap-3 rounded-2xl border border-[var(--glass-border)] bg-[var(--glass-bg-soft)] p-5 text-left transition duration-300 hover:-translate-y-0.5 hover:border-white/35"
+            >
+              <span className="grid h-11 w-11 place-items-center rounded-xl border border-[var(--glass-border)] bg-white/5 text-[var(--text-title)]">{o.icone}</span>
+              <span className="ap-disp text-lg leading-tight">{o.titulo}</span>
+              <span className="text-xs leading-5 text-[var(--muted-foreground)]">{o.texto}</span>
+            </button>
+          ))}
+        </div>
+      </div>
     </div>
   );
 }

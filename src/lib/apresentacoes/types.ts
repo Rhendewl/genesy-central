@@ -31,6 +31,9 @@ export interface ApDados {
   ofertaAjustada: boolean;
   /** Condição como estava antes do primeiro ajuste no simulador. */
   ofertaOriginal: ApOferta | null;
+  /** Alinhamento comercial: cliente da agência e coleta da Análise Comercial usados. */
+  clienteId: string | null;
+  coletaId: string | null;
 }
 
 /** Campos da oferta (os mesmos da ficha). */
