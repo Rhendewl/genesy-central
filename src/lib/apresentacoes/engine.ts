@@ -200,7 +200,7 @@ export class ApEngine {
   // ── Montagem ─────────────────────────────────────────────────────────────
   private build() {
     const modelo = this.o.modo === "modelo";
-    // Alinhamento comercial não tem proposta: sem simulador e sem PDF.
+    // Alinhamento comercial não tem proposta: sem simulador (o PDF é o guia de atendimento).
     const proposta = !modelo && !this.alinhamento;
     this.root.innerHTML = `${LOGO_DEFS}
     <div class="ap-root${this.alinhamento ? " deck-al" : ""}" tabindex="-1">
@@ -213,7 +213,7 @@ export class ApEngine {
           <span class="save-st"></span>
           ${modelo && this.alinhamento ? "" : `<button class="btn-g" data-act="dados">${modelo ? "Premissas" : "Dados"}</button>`}
           ${!proposta ? "" : `<button class="btn-g" data-act="sim" title="Simular uma condição com o cliente">${ICON.calc}<span class="lbl">Simular</span></button>`}
-          ${!proposta ? "" : `<button class="btn-g" data-act="pdf" title="Baixar o diagnóstico e a proposta em PDF">${ICON.pdf}<span class="lbl">PDF</span></button>`}
+          ${modelo ? "" : `<button class="btn-g" data-act="pdf" title="${this.alinhamento ? "Baixar o guia de atendimento em PDF" : "Baixar o diagnóstico e a proposta em PDF"}">${ICON.pdf}<span class="lbl">PDF</span></button>`}
           ${modelo ? "" : '<button class="btn-g lbl" data-act="as-model" hidden>Salvar como modelo</button>'}
           <button class="btn-g" data-act="edit">${ICON.edit}<span class="lbl">Editar</span></button>
           <button class="btn-g" data-act="fs" aria-label="Tela cheia">${ICON.full}</button>
