@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { motion, useReducedMotion } from "framer-motion";
 import { Bot, LayoutDashboard, Sparkles, MessageSquareText, MessagesSquare, Send, ShieldCheck } from "lucide-react";
 import { Header } from "@/components/layout/Header";
@@ -36,6 +36,16 @@ export function CentralWhatsapp() {
     if (ABAS.some((a) => a.id === inicial)) setAba(inicial as AbaId);
   }, []);
 
+  // No celular a faixa rola para o lado: a seção aberta vem para o meio, sem mexer na rolagem da página.
+  const faixa = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const nav = faixa.current;
+    const botao = nav?.querySelector<HTMLElement>("[data-ativa]");
+    if (!nav || !botao) return;
+    const alvo = botao.offsetLeft - (nav.clientWidth - botao.offsetWidth) / 2;
+    nav.scrollTo({ left: Math.max(0, alvo), behavior: "smooth" });
+  }, [aba]);
+
   function abrir(id: AbaId) {
     setAba(id);
     const url = new URL(window.location.href);
@@ -55,9 +65,9 @@ export function CentralWhatsapp() {
             actions={simulacao ? <Etiqueta tom="ambar">Modo simulação · nada é enviado de verdade</Etiqueta> : undefined}
           />
         </div>
-        {/* No celular, uma grade com todas as seções à vista; do tablet para cima, a cápsula em linha. */}
-        <nav aria-label="Seções da Central do WhatsApp" className="sm:-mx-1 sm:overflow-x-auto sm:px-1 sm:pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-          <div className="lc-capsula grid grid-cols-4 gap-1 rounded-[22px] p-1 sm:inline-flex sm:rounded-full">
+        {/* Uma linha só. No celular ela rola para o lado, vai até a borda da tela e usa os nomes curtos. */}
+        <nav ref={faixa} aria-label="Seções da Central do WhatsApp" className="relative -mx-4 overflow-x-auto px-4 pb-1 sm:-mx-1 sm:px-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          <div className="lc-capsula inline-flex gap-1 rounded-full p-1">
           {ABAS.map((a) => {
             const ativa = a.id === aba;
             return (
@@ -66,12 +76,13 @@ export function CentralWhatsapp() {
                 type="button"
                 onClick={() => abrir(a.id)}
                 aria-current={ativa ? "page" : undefined}
-                className={`relative flex min-h-[54px] flex-col items-center justify-center gap-1 rounded-[18px] px-1 text-[11px] font-semibold transition-colors duration-200 sm:inline-flex sm:h-10 sm:min-h-0 sm:shrink-0 sm:flex-row sm:gap-2 sm:rounded-full sm:px-4 sm:text-[13px] ${ativa ? "" : "hover:text-[var(--text-title)]"}`}
+                data-ativa={ativa || undefined}
+                className={`relative inline-flex h-10 shrink-0 items-center gap-2 rounded-full px-3.5 text-[13px] font-semibold transition-colors duration-200 sm:px-4 ${ativa ? "" : "hover:text-[var(--text-title)]"}`}
                 style={{ color: ativa ? "var(--text-title)" : "var(--muted-foreground)" }}
               >
-                {ativa && <motion.span layoutId="wa-aba-ativa" aria-hidden="true" className="lc-selecao absolute inset-0 rounded-[18px] sm:rounded-full" transition={semMovimento ? { duration: 0 } : { type: "spring", stiffness: 420, damping: 36, mass: 0.9 }} />}
+                {ativa && <motion.span layoutId="wa-aba-ativa" aria-hidden="true" className="lc-selecao absolute inset-0 rounded-full" transition={semMovimento ? { duration: 0 } : { type: "spring", stiffness: 420, damping: 36, mass: 0.9 }} />}
                 <a.icone size={16} className="relative" style={ativa ? { color: VERDE } : undefined} />
-                <span className="relative leading-none sm:hidden">{a.curto}</span>
+                <span className="relative sm:hidden">{a.curto}</span>
                 <span className="relative hidden sm:inline">{a.rotulo}</span>
               </button>
             );
