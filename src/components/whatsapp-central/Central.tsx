@@ -15,13 +15,14 @@ import { Etiqueta, VERDE } from "./pecas";
 
 // "conversas" segue como id (links dos avisos usam ?aba=conversas); na tela o nome é Chat.
 const ABAS = [
-  { id: "visao", rotulo: "Visão geral", icone: LayoutDashboard },
-  { id: "conversas", rotulo: "Chat", icone: MessagesSquare },
-  { id: "automacoes", rotulo: "Automações", icone: Bot },
-  { id: "disparos", rotulo: "Disparos", icone: Send },
-  { id: "modelos", rotulo: "Modelos", icone: MessageSquareText },
-  { id: "ia", rotulo: "Atendimento IA", icone: Sparkles },
-  { id: "regras", rotulo: "Contatos e regras", icone: ShieldCheck },
+  // `curto`: o nome que cabe na grade do celular, onde todas as seções aparecem de uma vez.
+  { id: "visao", rotulo: "Visão geral", curto: "Visão", icone: LayoutDashboard },
+  { id: "conversas", rotulo: "Chat", curto: "Chat", icone: MessagesSquare },
+  { id: "automacoes", rotulo: "Automações", curto: "Automações", icone: Bot },
+  { id: "disparos", rotulo: "Disparos", curto: "Disparos", icone: Send },
+  { id: "modelos", rotulo: "Modelos", curto: "Modelos", icone: MessageSquareText },
+  { id: "ia", rotulo: "Atendimento IA", curto: "IA", icone: Sparkles },
+  { id: "regras", rotulo: "Contatos e regras", curto: "Regras", icone: ShieldCheck },
 ] as const;
 export type AbaId = (typeof ABAS)[number]["id"];
 
@@ -54,8 +55,9 @@ export function CentralWhatsapp() {
             actions={simulacao ? <Etiqueta tom="ambar">Modo simulação · nada é enviado de verdade</Etiqueta> : undefined}
           />
         </div>
-        <nav aria-label="Seções da Central do WhatsApp" className="-mx-1 overflow-x-auto px-1 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-          <div className="lc-capsula inline-flex gap-1 rounded-full p-1">
+        {/* No celular, uma grade com todas as seções à vista; do tablet para cima, a cápsula em linha. */}
+        <nav aria-label="Seções da Central do WhatsApp" className="sm:-mx-1 sm:overflow-x-auto sm:px-1 sm:pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          <div className="lc-capsula grid grid-cols-4 gap-1 rounded-[22px] p-1 sm:inline-flex sm:rounded-full">
           {ABAS.map((a) => {
             const ativa = a.id === aba;
             return (
@@ -64,12 +66,13 @@ export function CentralWhatsapp() {
                 type="button"
                 onClick={() => abrir(a.id)}
                 aria-current={ativa ? "page" : undefined}
-                className={`relative inline-flex h-10 shrink-0 items-center gap-2 rounded-full px-4 text-[13px] font-semibold transition-colors duration-200 ${ativa ? "" : "hover:text-[var(--text-title)]"}`}
+                className={`relative flex min-h-[54px] flex-col items-center justify-center gap-1 rounded-[18px] px-1 text-[11px] font-semibold transition-colors duration-200 sm:inline-flex sm:h-10 sm:min-h-0 sm:shrink-0 sm:flex-row sm:gap-2 sm:rounded-full sm:px-4 sm:text-[13px] ${ativa ? "" : "hover:text-[var(--text-title)]"}`}
                 style={{ color: ativa ? "var(--text-title)" : "var(--muted-foreground)" }}
               >
-                {ativa && <motion.span layoutId="wa-aba-ativa" aria-hidden="true" className="lc-selecao absolute inset-0 rounded-full" transition={semMovimento ? { duration: 0 } : { type: "spring", stiffness: 420, damping: 36, mass: 0.9 }} />}
-                <a.icone size={15} className="relative" style={ativa ? { color: VERDE } : undefined} />
-                <span className="relative">{a.rotulo}</span>
+                {ativa && <motion.span layoutId="wa-aba-ativa" aria-hidden="true" className="lc-selecao absolute inset-0 rounded-[18px] sm:rounded-full" transition={semMovimento ? { duration: 0 } : { type: "spring", stiffness: 420, damping: 36, mass: 0.9 }} />}
+                <a.icone size={16} className="relative" style={ativa ? { color: VERDE } : undefined} />
+                <span className="relative leading-none sm:hidden">{a.curto}</span>
+                <span className="relative hidden sm:inline">{a.rotulo}</span>
               </button>
             );
           })}

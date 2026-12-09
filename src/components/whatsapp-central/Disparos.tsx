@@ -103,8 +103,8 @@ export function Disparos() {
                       </div>
                     )}
                   </div>
-                  <div className="flex gap-2">
-                    <Botao icone={<ChevronDown size={13} className={`transition-transform ${aberto === d.id ? "rotate-180" : ""}`} />} onClick={() => setAberto(aberto === d.id ? null : d.id)}>{aberto === d.id ? "Fechar" : f.falhas > 0 ? `Ver detalhes · ${numero(f.falhas)} ${f.falhas === 1 ? "falha" : "falhas"}` : "Ver detalhes"}</Botao>
+                  <div className="flex w-full gap-2 sm:w-auto">
+                    <Botao className="flex-1 sm:flex-none" icone={<ChevronDown size={13} className={`transition-transform ${aberto === d.id ? "rotate-180" : ""}`} />} onClick={() => setAberto(aberto === d.id ? null : d.id)}>{aberto === d.id ? "Fechar" : f.falhas > 0 ? `Ver detalhes · ${numero(f.falhas)} ${f.falhas === 1 ? "falha" : "falhas"}` : "Ver detalhes"}</Botao>
                     {emAndamento ? (
                       <Botao variante="perigo" icone={<Ban size={13} />} onClick={() => setCancelar(d)}>Cancelar</Botao>
                     ) : (
