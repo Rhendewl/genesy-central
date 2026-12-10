@@ -54,11 +54,14 @@ export interface LeituraCriativo {
   imagem_lida: boolean;
   /** "ia" quando um modelo leu; "local" quando foi o OCR com regras, sem IA. */
   metodo: MetodoLeitura;
+  /** Leitura local feita por uma versão anterior das regras: é refeita sozinha. */
+  desatualizada?: boolean;
 }
 
 export type MetodoLeitura = "ia" | "local";
-/** Valor gravado em creative_readings.modelo pela leitura local. */
-export const MODELO_LOCAL = "local-ocr";
+/** Valor gravado em creative_readings.modelo pela leitura local. Mude a versão ao mudar as regras: as leituras antigas são refeitas. */
+export const MODELO_LOCAL = "local-ocr-2";
+export const ehModeloLocal = (modelo: string | null | undefined) => Boolean(modelo?.startsWith("local-ocr"));
 
 const texto = (v: unknown, max = 600) => {
   if (typeof v !== "string") return null;
@@ -224,8 +227,9 @@ export function montarCriativos(input: {
 export function escolherParaLer(criativos: CriativoResumo[], limite: number, melhorar = false): CriativoResumo[] {
   const ordem = (a: CriativoResumo, b: CriativoResumo) => b.resultados - a.resultados || b.gasto - a.gasto;
   const naoLidos = criativos.filter((c) => !c.leitura).sort(ordem);
-  const locais = melhorar ? criativos.filter((c) => c.leitura?.metodo === "local").sort(ordem) : [];
-  return [...naoLidos, ...locais].slice(0, limite);
+  const desatualizadas = criativos.filter((c) => c.leitura?.desatualizada).sort(ordem);
+  const locais = melhorar ? criativos.filter((c) => c.leitura?.metodo === "local" && !c.leitura.desatualizada).sort(ordem) : [];
+  return [...naoLidos, ...desatualizadas, ...locais].slice(0, limite);
 }
 
 function resumirObjetivo(lista: CriativoResumo[], objetivo: ObjetivoCriativo): ResumoObjetivo {
@@ -285,7 +289,7 @@ export function resumirCriativos(criativos: CriativoResumo[], opts: { dias: numb
     iaDisponivel: opts.iaDisponivel,
     total: criativos.length,
     lidos,
-    pendentes: criativos.length - lidos,
+    pendentes: criativos.length - lidos + criativos.filter((c) => c.leitura?.desatualizada).length,
     lidosLocal: criativos.filter((c) => c.leitura?.metodo === "local").length,
     formulario: resumirObjetivo(criativos, "formulario"),
     conversa: resumirObjetivo(criativos, "conversa"),

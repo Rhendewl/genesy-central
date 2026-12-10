@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { todasAsLinhas } from "@/lib/gideon/leitura/tipos";
 import {
-  MODELO_LOCAL, montarCriativos, normalizarLeitura,
+  MODELO_LOCAL, ehModeloLocal, montarCriativos, normalizarLeitura,
   type AnuncioCriativo, type CampanhaCriativo, type CriativoResumo, type LeituraCriativo, type MetricaCriativo,
 } from "./criativos";
 
@@ -28,6 +28,9 @@ export async function carregarCriativos(supabase: SupabaseClient, owner: string,
         return [];
       }),
   ]);
-  const mapa = new Map<string, LeituraCriativo>(leituras.map((l) => [l.ad_id, normalizarLeitura(l, Boolean(l.imagem_lida), l.modelo === MODELO_LOCAL ? "local" : "ia")]));
+  const mapa = new Map<string, LeituraCriativo>(leituras.map((l) => {
+    const local = ehModeloLocal(l.modelo);
+    return [l.ad_id, { ...normalizarLeitura(l, Boolean(l.imagem_lida), local ? "local" : "ia"), desatualizada: local && l.modelo !== MODELO_LOCAL }];
+  }));
   return { criativos: montarCriativos({ anuncios, metricas, campanhas, contas, leituras: mapa }), migracaoPendente };
 }

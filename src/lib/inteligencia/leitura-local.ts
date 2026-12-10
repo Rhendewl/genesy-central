@@ -21,7 +21,7 @@ const BAIRROS = "cabo branco|manaira|tambau|bessa|altiplano|intermares|cabedelo|
 /** Regras de cada gancho: [expressão, peso]. Casam no texto sem acento. */
 const REGRAS: Record<Exclude<GanchoId, "outro">, Array<[RegExp, number]>> = {
   preco_condicao: [[/\bentrada\b/, 3], [/parcela/, 3], [/r\$\s?\d/, 2], [/a partir de/, 2], [/minha casa,? minha vida|\bmcmv\b/, 3], [/financ/, 2], [/fgts/, 2], [/direto com a construtora|sem juros|facilitad/, 2], [/desconto|condic(ao|oes) especia/, 2], [/cabe no (seu )?bolso/, 2]],
-  localizacao: [[/praia|beira[- ]?mar|\borla\b|pe na areia/, 3], [/vista (para o |pro )?mar|vista definitiva/, 3], [/\d+\s?m (da|do|de)\b|metros (da|do|de)\b|\bquadras? d/, 3], [new RegExp(`\\b(${BAIRROS})\\b`), 2], [/localiza|endereco|ao lado d|perto d|melhor regiao/, 2]],
+  localizacao: [[/praia|beira[- ]?mar|\borla\b|pe na areia|(perto|pertinho|frente|lado) (do|ao) mar|\blitoral\b/, 3], [/vista (para o |pro )?mar|vista definitiva/, 3], [/\d+\s?m (da|do|de)\b|metros (da|do|de)\b|\bquadras? d/, 3], [new RegExp(`\\b(${BAIRROS})\\b`), 2], [/localiza|endereco|ao lado d|perto d|melhor regiao/, 2]],
   investimento: [[/investi/, 3], [/\brenda\b|rentab|retorno|lucr/, 3], [/valoriz/, 3], [/temporada|airbnb|aluguel/, 2], [/patrimonio|\broi\b|dolar|euro|dolarizad/, 2]],
   escassez: [[/ultim[ao]s?\b/, 3], [/pre[- ]?lancamento/, 3], [/\blancamento\b/, 1], [/tabela (nova|sobe|de lancamento)|reajuste/, 3], [/restam|esgot|apenas \d+|so \d+ unidades|poucas unidades/, 3], [/so ate|ate o dia|tempo limitado|nao perca|garanta (ja|a sua|o seu)|corra/, 2]],
   estilo_vida: [[/qualidade de vida|estilo de vida/, 3], [/viver|morar|acordar|rotina|sua familia|seus filhos/, 2], [/lazer completo|tranquilidade|natureza|por do sol|exclusivid/, 2], [/sonho/, 1]],
@@ -59,18 +59,40 @@ function linhasBoas(linhas: LinhaLida[]) {
     .filter((l) => l.confianca >= 55 && l.texto.length >= 3 && (l.texto.match(/[a-zà-ú]/gi)?.length ?? 0) >= 2);
 }
 
-/** A frase maior da arte (junta linhas seguidas do mesmo tamanho, como um título em duas linhas). */
+/**
+ * Agrupa as linhas da arte em blocos: linhas seguidas, de tamanho parecido e
+ * próximas formam um bloco (um título em várias linhas, um parágrafo).
+ */
+export function blocosDaArte(linhas: LinhaLida[]): Array<{ texto: string; altura: number; linhas: number }> {
+  const ordem = [...linhasBoas(linhas)].sort((a, b) => a.y - b.y);
+  const grupos: LinhaLida[][] = [];
+  for (const l of ordem) {
+    const g = grupos[grupos.length - 1];
+    if (g) {
+      const ultima = g[g.length - 1];
+      const media = g.reduce((s, x) => s + x.altura, 0) / g.length;
+      const razao = l.altura / media;
+      // bbox de linha sem descendentes (ex.: "Nordeste") é menor que a de linha com "g", "p", "$"
+      if (razao >= 0.65 && razao <= 1.55 && l.y - ultima.y <= Math.max(ultima.altura, media) * 2) {
+        g.push(l);
+        continue;
+      }
+    }
+    grupos.push([l]);
+  }
+  return grupos.map((g) => ({
+    texto: g.map((l) => l.texto).join(" ").replace(/\s+/g, " ").trim(),
+    altura: [...g.map((l) => l.altura)].sort((a, b) => a - b)[Math.floor(g.length / 2)],
+    linhas: g.length,
+  }));
+}
+
+/** A frase de destaque da arte: o bloco de letra maior com pelo menos duas palavras (sem a chamada). */
 export function headlineDaArte(linhas: LinhaLida[]): string | null {
-  const boas = linhasBoas(linhas).filter((l) => l.texto.split(" ").length >= 2 && !CTA_ARTE.test(l.texto));
-  if (!boas.length) return null;
-  const ordem = [...boas].sort((a, b) => a.y - b.y);
-  const maior = [...boas].sort((a, b) => b.altura - a.altura)[0];
-  const i = ordem.indexOf(maior);
-  const parecida = (l: LinhaLida) => Math.abs(l.altura - maior.altura) <= maior.altura * 0.2;
-  const partes = [maior];
-  for (let j = i + 1; j < ordem.length && parecida(ordem[j]) && ordem[j].y - partes[partes.length - 1].y < maior.altura * 2.2; j += 1) partes.push(ordem[j]);
-  for (let j = i - 1; j >= 0 && parecida(ordem[j]) && partes[0].y - ordem[j].y < maior.altura * 2.2; j -= 1) partes.unshift(ordem[j]);
-  return partes.map((l) => l.texto).join(" ").slice(0, 200);
+  const blocos = blocosDaArte(linhas).filter((b) => b.texto.split(" ").length >= 2 && !(CTA_ARTE.test(b.texto) && b.texto.split(" ").length <= 6));
+  if (!blocos.length) return null;
+  const maior = [...blocos].sort((a, b) => b.altura - a.altura || b.texto.length - a.texto.length)[0];
+  return maior.texto.slice(0, 200);
 }
 
 function primeiraFrase(texto: string | null) {

@@ -54,4 +54,18 @@ describe("leitura local (sem IA)", () => {
   it("extrai parcelas no formato 120x", () => {
     expect(extrairOferta("Pague em 120x de R$ 1.500").parcelas).toBe("120x de R$ 1.500");
   });
+
+  it("pega o título inteiro quando as linhas têm alturas diferentes (com e sem descendentes)", () => {
+    const l = lerLocal({ linhas: [linha("João Pessoa Brasil", 30, 60), linha("Por R$ 900 você garante o", 70, 200), linha("seu studio no litoral do", 66, 290), linha("Nordeste", 50, 380)], copy: semCopy });
+    expect(l.frase_gancho).toBe("Por R$ 900 você garante o seu studio no litoral do Nordeste");
+  });
+
+  it("o título sobre o mar vence as letras miúdas da condição", () => {
+    const l = lerLocal({ linhas: [
+      linha("JOÃO PESSOA PB", 28, 60), linha("SE A IDEIA É MORAR", 62, 200), linha("PERTO DO MAR, COMECE", 62, 280), linha("POR JOÃO PESSOA!", 62, 360),
+      linha("Apartamentos de 66 a 92 m², com 2 e 3 quartos", 32, 700), linha("Entrada a partir de: Parcelas de:", 32, 760),
+    ], copy: semCopy });
+    expect(l.frase_gancho).toBe("SE A IDEIA É MORAR PERTO DO MAR, COMECE POR JOÃO PESSOA!");
+    expect(l.gancho).toBe("localizacao");
+  });
 });

@@ -52,21 +52,22 @@ export async function POST(req: NextRequest) {
     const falhas: Array<{ nome: string; motivo: string }> = [];
 
     const gravar = async (c: CriativoResumo, r: Awaited<ReturnType<typeof lerSemIa>>) => {
-      const { metodo: _metodo, ...leitura } = r.leitura;
+      const { metodo: _metodo, desatualizada: _desatualizada, ...leitura } = r.leitura;
       const { error } = await supabase.from("creative_readings").upsert({ ad_id: c.id, user_id: owner, ...leitura, modelo: r.modelo, erro: null, lido_em: new Date().toISOString() }, { onConflict: "ad_id" });
       if (error) throw new Error(error.message);
     };
 
     for (let i = 0; i < fila.length; i += PARALELO) {
       await Promise.all(fila.slice(i, i + PARALELO).map(async (c) => {
-        const melhoria = Boolean(c.leitura);
+        // melhoria: já tem leitura local atual e só a IA pode melhorar; desatualizada é refeita de qualquer jeito
+        const melhoria = Boolean(c.leitura && !c.leitura.desatualizada);
         try {
           const arte = await baixarArte(c.thumbnail);
           if (usarIa) {
             try {
               await gravar(c, await lerComIa(c, arte));
               lidos += 1; lidosIa += 1;
-              if (!melhoria) lidosNovos += 1;
+              if (!c.leitura || c.leitura.desatualizada) lidosNovos += 1;
               return;
             } catch (e) {
               console.error("[inteligencia/criativos] IA", c.id, e);
@@ -87,7 +88,7 @@ export async function POST(req: NextRequest) {
         }
       }));
     }
-    const pendentes = criativos.filter((c) => !c.leitura).length - lidosNovos;
+    const pendentes = criativos.filter((c) => !c.leitura || c.leitura.desatualizada).length - lidosNovos;
     return NextResponse.json({
       lidos, lidosIa, lidosLocal, falhas,
       pendentes: Math.max(0, pendentes),
