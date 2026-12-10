@@ -1,0 +1,8 @@
+@keyframes inteligencia-pulso {
+  0% { r: 6; opacity: .7; }
+  100% { r: 22; opacity: 0; }
+}
+.inteligencia-pulso { animation: inteligencia-pulso 1.8s ease-out infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .inteligencia-pulso { animation: none; }
+}

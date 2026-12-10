@@ -34,6 +34,7 @@ import {
   Wallet,
   Binoculars,
   BadgeDollarSign,
+  MapPinned,
 } from "lucide-react";
 import { hasPermissionKey } from "@/lib/module-permissions";
 import { InstagramIcon } from "@/lib/navigation/icons";
@@ -128,6 +129,7 @@ export const NAV_AREAS: NavArea[] = [
       { id: "landing-pages", label: "Landing pages", description: "Páginas de captação por cliente, com pixel e webhook", href: "/landing-pages", icon: LayoutTemplate, adminOnly: true, section: "Lançamentos", keywords: ["lp", "página de captura", "landing page", "leads", "webhook", "pixel", "cadastro"] },
       { id: "whatsapp", label: "WhatsApp", description: "Disparos, automações, modelos e conversas", href: "/whatsapp", icon: WhatsappIcon, adminOnly: true, section: "Conversas", keywords: ["central do whatsapp", "disparo", "automação", "mensagem", "zap", "modelos", "conversas"] },
       { id: "trafego", label: "Tráfego pago", description: "Contas de anúncio e campanhas", href: "/marketing/trafego", icon: TrendingUp, permKey: "marketing.trafego", section: "Mídia e mercado", paths: ["/marketing/trafego", "/trafego"], keywords: ["meta ads", "anúncios", "campanhas"] },
+      { id: "inteligencia", label: "Inteligência Imobiliária", description: "Onde vende, o que vende, quem compra e como vender", href: "/marketing/inteligencia", icon: MapPinned, permKey: "marketing.inteligencia", section: "Mídia e mercado", keywords: ["mercado", "mapa", "bairros", "valorização", "tipologia", "comprador", "ganchos", "joão pessoa", "cabedelo", "m2"] },
       { id: "concorrentes", label: "Concorrentes", description: "O que os concorrentes publicam", href: "/marketing/concorrentes", icon: Binoculars, permKey: "marketing.concorrentes", section: "Mídia e mercado" },
       { id: "site", label: "Site Genesy", description: "Acessos, leads e landing pages", href: "/site-analytics", icon: MousePointerClick, adminOnly: true, section: "Mídia e mercado", keywords: ["landing page", "pixel", "analytics"] },
     ],

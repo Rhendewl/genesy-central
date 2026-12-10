@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { createAdminSupabaseClient } from "@/lib/supabase-admin";
 import { normalizeVgvCustomFields } from "@/lib/marketing/vgv-intelligence";
 import { notifyVgvSale } from "@/lib/notifications/marketing-alerts";
+import { faltandoNoPublico, lerCamposInteligencia } from "@/lib/inteligencia/campos-venda";
 
 export const dynamic = "force-dynamic";
 
@@ -36,6 +37,12 @@ export async function POST(req: NextRequest, { params }: { params: { slug: strin
     const saleDate = String(body.sale_date ?? "");
     if (!brokerName || !buyerName || !campaignName || !developmentName || !Number.isFinite(saleValue) || saleValue <= 0 || !/^\d{4}-\d{2}-\d{2}$/.test(saleDate)) return NextResponse.json({ error: "Preencha todas as informações obrigatórias" }, { status: 400 });
 
+    let campos;
+    try { campos = lerCamposInteligencia(body); }
+    catch (reason) { return NextResponse.json({ error: reason instanceof Error ? reason.message : "Dados inválidos" }, { status: 400 }); }
+    const faltando = faltandoNoPublico(campos);
+    if (faltando) return NextResponse.json({ error: `Informe ${faltando}` }, { status: 400 });
+
     const fields = normalizeVgvCustomFields(form.custom_fields);
     const submitted = body.custom_answers && typeof body.custom_answers === "object" ? body.custom_answers as Record<string, unknown> : {};
     const customAnswers: Record<string, string | number> = {};
@@ -66,6 +73,7 @@ export async function POST(req: NextRequest, { params }: { params: { slug: strin
       source: "form",
       form_id: form.id,
       custom_answers: customAnswers,
+      ...campos,
       created_by: form.created_by,
     }).select("id").single();
     if (error) throw error;
