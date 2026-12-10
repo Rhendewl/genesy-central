@@ -38,7 +38,7 @@ export function PainelCriativos({ resumo, onAtualizar }: { resumo: ResumoCriativ
         if (!resposta.ok) throw new Error(json.error || "Não foi possível ler os criativos");
         if (json.lidos > 0) await atualizar.current();
         if (!json.lidos || !json.pendentes) {
-          if (json.falhas?.length && !json.lidos) throw new Error(`A IA não conseguiu ler ${json.falhas.length} criativo(s). Tente de novo em alguns minutos.`);
+          if (json.falhas?.length && !json.lidos) throw new Error(`A IA não conseguiu ler ${json.falhas.length} criativo(s)${json.falhas[0]?.motivo ? `: ${json.falhas[0].motivo}` : ""}. Tente de novo em alguns minutos.`);
           break;
         }
       }
@@ -313,6 +313,11 @@ function PromptIa({ r, dias, unidade }: { r: ResumoObjetivo; dias: number; unida
         <span className="self-center text-[11px] tabular-nums" style={{ color: "var(--muted-foreground)" }}>{prompt.length.toLocaleString("pt-BR")} caracteres</span>
       </div>
       {!r.vencedores.length && <Fonte>O prompt fica disponível quando houver pelo menos um criativo vencedor no período.</Fonte>}
+      {r.vencedores.length > 0 && lidosVencedores < r.vencedores.length && (
+        <p className="rounded-xl border px-3 py-2 text-xs leading-relaxed" style={{ borderColor: "color-mix(in srgb, #f59e0b 45%, transparent)", background: "color-mix(in srgb, #f59e0b 8%, transparent)", color: "var(--text-subtitle)" }}>
+          {lidosVencedores === 0 ? "Nenhum vencedor foi lido ainda" : `${r.vencedores.length - lidosVencedores} dos ${r.vencedores.length} vencedores ainda sem leitura`}: o prompt sai sem o gancho e o texto da arte desses criativos. Rode a leitura antes de copiar.
+        </p>
+      )}
       <AnimatePresence>
         {ver && (
           <motion.pre initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: "auto" }} exit={{ opacity: 0, height: 0 }}
