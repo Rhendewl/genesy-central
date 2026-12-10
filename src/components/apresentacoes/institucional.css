@@ -77,22 +77,6 @@
 .ap-root .sl.on .in-arrow .ln{stroke-dashoffset:0;transition:stroke-dashoffset 1.8s cubic-bezier(.4,0,.2,1) 1.3s}
 .ap-root .sl.on .in-arrow .hd{stroke-dashoffset:0;transition:stroke-dashoffset .5s ease 3s}
 
-/* Fechamentos: fila de vendas subindo */
-.ap-root .in-big{font-size:120px;margin-top:20px}
-.ap-root .in-lr{max-width:26ch;margin-top:18px}
-.ap-root .in-fila{position:relative;width:520px;height:640px;overflow:hidden;transform:rotateY(calc(-12deg + var(--mx) * 8deg)) rotateX(calc(4deg - var(--my) * 5deg));transition:transform .8s;
-  -webkit-mask:linear-gradient(180deg,transparent,#000 18%,#000 82%,transparent);mask:linear-gradient(180deg,transparent,#000 18%,#000 82%,transparent)}
-.ap-root .in-filat{display:flex;flex-direction:column;gap:14px}
-.ap-root .sl.on .in-filat{animation:in-fila 34s linear infinite}
-@keyframes in-fila{to{transform:translateY(calc(-50% - 7px))}}
-.ap-root .in-fe{display:flex;align-items:center;gap:16px;padding:18px 22px;border-radius:22px;background:linear-gradient(160deg,rgba(255,255,255,.07),rgba(255,255,255,.015));border:1px solid var(--line2);box-shadow:inset 0 1px 0 rgba(255,255,255,.12),0 20px 50px rgba(0,0,0,.35)}
-.ap-root .in-feg{width:44px;height:44px;flex:none;display:grid;place-items:center;border-radius:13px;background:rgba(34,208,125,.12);border:1px solid rgba(34,208,125,.35)}
-.ap-root .in-feg svg{width:20px;height:20px}
-.ap-root .in-feg path{fill:#9ff0c5}
-.ap-root .in-fe small{display:block;font-size:12.5px;color:var(--steel);margin-bottom:4px}
-.ap-root .in-fe b{font:300 34px/1 var(--disp);letter-spacing:-.03em;color:var(--ink)}
-.ap-root .in-fe em{margin-left:auto;font-style:normal;font-size:12px;font-weight:700;letter-spacing:.2em;color:var(--steel)}
-
 /* Clientes: letreiro de nomes */
 .ap-root .in-marq{display:flex;flex-direction:column;gap:26px;margin:70px -200px 0;
   -webkit-mask:linear-gradient(90deg,transparent,#000 14%,#000 86%,transparent);mask:linear-gradient(90deg,transparent,#000 14%,#000 86%,transparent)}
@@ -100,10 +84,20 @@
 .ap-root .sl.on .in-trk{animation:in-marq 48s linear infinite}
 .ap-root .sl.on .in-trk.rev{animation-direction:reverse;animation-duration:58s}
 @keyframes in-marq{to{transform:translateX(calc(-50% - 22px))}}
-.ap-root .in-nm{font:300 78px/1.1 var(--disp);letter-spacing:-.035em;white-space:nowrap;color:transparent;-webkit-text-stroke:1px rgba(207,224,234,.45)}
-.ap-root .in-trk:not(.rev) .in-nm:nth-of-type(odd){color:var(--ink);-webkit-text-stroke:0}
-.ap-root .in-trk.rev .in-nm:nth-of-type(even){color:var(--ink);-webkit-text-stroke:0}
-.ap-root .in-sep{width:14px;height:14px;flex:none;border-radius:4px;rotate:45deg;background:linear-gradient(135deg,rgba(255,255,255,.6),rgba(207,224,234,.1));border:1px solid rgba(255,255,255,.35)}
+.ap-root .in-logo{display:grid;place-items:center;flex:none;width:280px;height:118px;border-radius:22px;background:linear-gradient(160deg,rgba(255,255,255,.07),rgba(255,255,255,.015));border:1px solid var(--line2);box-shadow:inset 0 1px 0 rgba(255,255,255,.1)}
+.ap-root .in-logo img{max-width:200px;max-height:54px;object-fit:contain;opacity:.85}
+
+/* Depoimentos: carrossel 3D com os prints */
+.ap-root .in-two-d{grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr)}
+.ap-root .in-two-d .h2{max-width:13ch}
+.ap-root .in-car{position:absolute;right:40px;top:80px;width:860px;height:740px;perspective:2000px;z-index:1;
+  -webkit-mask:linear-gradient(90deg,transparent 0,#000 20%,#000 82%,transparent 100%);mask:linear-gradient(90deg,transparent 0,#000 20%,#000 82%,transparent 100%)}
+.ap-root .in-car-spin{position:absolute;left:50%;top:50%;transform-style:preserve-3d;transform:rotateX(-5deg) rotateY(0)}
+.ap-root .sl.on .in-car-spin{animation:in-car 60s linear infinite}
+@keyframes in-car{to{transform:rotateX(-5deg) rotateY(-360deg)}}
+.ap-root .in-card{position:absolute;left:-130px;top:-163px;width:260px;height:326px;border-radius:22px;overflow:hidden;backface-visibility:hidden;-webkit-backface-visibility:hidden;
+  transform:rotateY(calc(var(--c) * 36deg)) translateZ(420px);border:1px solid rgba(255,255,255,.16);box-shadow:0 30px 70px rgba(0,0,0,.55);background:#000}
+.ap-root .in-card img{width:100%;height:100%;object-fit:cover;display:block}
 
 /* Como trabalhamos: caminho do anúncio à venda */
 .ap-root .in-flow{position:relative;display:flex;justify-content:space-between;margin-top:56px;padding:0 4px}
@@ -174,13 +168,64 @@
 .ap-root .in-assn{font:400 22px/1.2 var(--disp);color:var(--ink)}
 .ap-root .in-assc{margin-top:6px;font-size:14px;color:var(--steel)}
 
+/* Dados com fonte */
+.ap-root .in-dado{display:flex;flex-direction:column;align-items:flex-start;gap:8px;text-align:left}
+.ap-root .in-dado .in-num{font-size:64px}
+.ap-root .in-dado>.ed:not(.in-num):not(.in-fonte){font-size:16px;line-height:1.45;color:var(--soft)}
+.ap-root .in-fonte{font-size:12px;line-height:1.4;color:var(--muted)}
+
+/* Marketing e comercial juntos: duas linhas que viram uma */
+.ap-root .in-h2w{max-width:24ch}
+.ap-root .in-ig{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:56px;margin-top:44px;align-items:center}
+.ap-root .in-merge{position:relative;height:380px;padding:20px;translate:none}
+.ap-root .in-merge svg{width:100%;height:100%;overflow:visible}
+.ap-root .in-mgrid line{stroke:rgba(255,255,255,.06);stroke-dasharray:4 7}
+.ap-root .in-merge path{fill:none;stroke-width:4;stroke-linecap:round;stroke-dasharray:520;stroke-dashoffset:520}
+.ap-root .in-merge .a{stroke:#b0c4d1}
+.ap-root .in-merge .b{stroke:#5f7d90}
+.ap-root .in-merge .c{stroke:url(#in-mg);stroke-width:6;filter:drop-shadow(0 0 8px rgba(159,240,197,.6))}
+.ap-root .sl.on .in-merge .a,.ap-root .sl.on .in-merge .b{stroke-dashoffset:0;transition:stroke-dashoffset 1.6s cubic-bezier(.4,0,.2,1) .7s}
+.ap-root .sl.on .in-merge .c{stroke-dashoffset:0;transition:stroke-dashoffset 1.6s cubic-bezier(.4,0,.2,1) 2.2s}
+.ap-root .in-merge .p{fill:#fff;opacity:0}
+.ap-root .sl.on .in-merge .p{opacity:1;transition:opacity .3s 2.2s;animation:ap-pulse 2s infinite 2.4s}
+.ap-root .in-ml{position:absolute;font-size:13px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;padding:6px 12px;border-radius:999px;background:rgba(10,13,15,.85);border:1px solid var(--line2)}
+.ap-root .in-ml.m{left:28px;top:44px;color:#cfe0ea}
+.ap-root .in-ml.v{left:28px;bottom:24px;color:#9fb6c6}
+.ap-root .in-ml.r{right:20px;top:18px;color:#08090a;background:var(--ok);border-color:var(--ok);opacity:0}
+.ap-root .sl.on .in-ml.r{opacity:1;transition:opacity .5s 3.6s}
+.ap-root .in-dados{display:flex;flex-direction:column;gap:26px}
+.ap-root .in-dados .in-dado{padding-left:22px;border-left:1px solid rgba(255,255,255,.14)}
+.ap-root .in-dados .in-num{font-size:56px}
+
+/* A inteligência: ciclo de dados */
+.ap-root .in-two-i{grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:center}
+.ap-root .in-two-i .in-dado{margin-top:34px;padding-top:24px;border-top:1px solid rgba(255,255,255,.14)}
+.ap-root .in-loop{position:relative;width:560px;height:560px;transform:rotateY(calc(-10deg + var(--mx) * 10deg)) rotateX(calc(4deg - var(--my) * 6deg));transition:transform .8s}
+.ap-root .in-loopsvg{position:absolute;inset:20px;width:520px;height:520px;overflow:visible;transform:rotate(-90deg)}
+.ap-root .in-loopsvg circle{fill:none}
+.ap-root .in-loopsvg .trk{stroke:rgba(255,255,255,.1);stroke-width:2}
+.ap-root .in-loopsvg .run{stroke:#9ff0c5;stroke-width:4;stroke-linecap:round;stroke-dasharray:90 1167;filter:drop-shadow(0 0 8px rgba(159,240,197,.8))}
+.ap-root .sl.on .in-loopsvg .run{animation:in-loop 6s linear infinite}
+@keyframes in-loop{to{stroke-dashoffset:-1257}}
+.ap-root .in-lp{position:absolute;width:210px;padding:14px 16px;display:flex;flex-direction:column;gap:3px;text-align:center}
+.ap-root .in-lp b{font:400 18px/1.2 var(--disp);color:var(--ink)}
+.ap-root .in-lp small{font-size:12.5px;line-height:1.35;color:var(--soft)}
+.ap-root .in-lp[style*="--i:0"]{left:175px;top:-6px}
+.ap-root .in-lp[style*="--i:1"]{right:-40px;top:240px}
+.ap-root .in-lp[style*="--i:2"]{left:175px;bottom:-6px}
+.ap-root .in-lp[style*="--i:3"]{left:-40px;top:240px}
+.ap-root .in-lp:last-of-type{box-shadow:inset 0 0 0 1px rgba(159,240,197,.35),0 20px 50px rgba(0,0,0,.35)}
+.ap-root .in-lp:last-of-type b{color:#c4f5dc}
+.ap-root .in-loopg{left:50%;top:50%;width:170px;height:180px;margin:-90px 0 0 -85px}
+
 /* Celular e tablet: menos camadas para não estourar a memória do navegador. */
 @media (hover: none), (max-width: 900px){
   .ap-root .in-aura{display:none}
   .ap-root .in-gl:nth-of-type(even){display:none}
-  .ap-root .in-fila,.ap-root .in-marq{-webkit-mask:none;mask:none}
+  .ap-root .in-marq,.ap-root .in-car{-webkit-mask:none;mask:none}
+  .ap-root .in-card:nth-child(even){display:none}
 }
 
 @media (prefers-reduced-motion: reduce){
-  .ap-root .in-trk,.ap-root .in-filat,.ap-root .in-orb-spin,.ap-root .in-node span,.ap-root .in-orb-light,.ap-root .in-ring,.ap-root .in-aura i,.ap-root .in-shine,.ap-root .in-gx3,.ap-root .in-gs{animation:none}
+  .ap-root .in-trk,.ap-root .in-car-spin,.ap-root .in-orb-spin,.ap-root .in-node span,.ap-root .in-orb-light,.ap-root .in-ring,.ap-root .in-aura i,.ap-root .in-shine,.ap-root .in-gx3,.ap-root .in-gs{animation:none}
 }
