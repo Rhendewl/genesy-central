@@ -3,10 +3,11 @@
  * clientes, clientes, como trabalhamos, Sistema Genesy, plataforma e próximo
  * passo. Sem diagnóstico, preço ou compromisso. 9 slides.
  *
- * Nenhuma imagem: todos os elementos visuais são desenhados em código (SVG e
- * CSS), no estilo de vidro da plataforma — G de vidro em camadas (símbolo de
- * public/g-cinza.svg), gráfico de colunas de vidro, linha do tempo, fila de
- * fechamentos, letreiro de nomes, órbita dos pilares e painel do CRM.
+ * Ilustrações desenhadas em código (SVG e CSS), no estilo de vidro da
+ * plataforma — G de vidro em camadas (símbolo de public/g-cinza.svg), colunas
+ * de vidro, linha do tempo, linhas que se unem, ciclo de dados, órbita dos
+ * pilares e painel do CRM. As únicas imagens são as logos dos clientes e os
+ * prints dos depoimentos (public/brand/institucional/), a pedido do usuário.
  *
  * Fatos (informados pelo usuário em 09/12/2026 e do site): marketing desde
  * 2017, só mercado imobiliário desde 2024, +R$ 150 milhões em VGV, +R$ 1 milhão
@@ -14,6 +15,8 @@
  * Todos os textos são editáveis no modo edição.
  */
 import { E, LOGO, svg, type SlideDef } from "./slides";
+
+const IMG = "/brand/institucional";
 
 const A = {
   painel: svg('<rect x="3" y="4" width="18" height="14" rx="2.5"/><path d="M7 14v-3M11 14V9M15 14v-5M8 21h8"/>'),
@@ -48,8 +51,6 @@ function gVidro(id: string, cls = "") {
     </svg></div></div>`;
 }
 
-const FECHAMENTOS = ["2.700.000", "1.500.000", "1.080.000", "1.000.000", "879.000", "700.000", "640.000", "580.418", "550.000", "313.000"];
-const CLIENTES = ["RE/MAX", "MyBroker", "Grupo Zee", "Eleven", "Space Inc", "Gabriel Luna", "Alex Vieira", "Luso Brasil"];
 
 const PILARES: [string, string][] = [
   ["Captação qualificada", "Anúncios, páginas e formulários pensados para quem compra imóvel."],
@@ -58,8 +59,9 @@ const PILARES: [string, string][] = [
   ["Inteligência de dados", "O que vende vira a referência da próxima campanha."],
 ];
 
-const fechamento = (v: string) =>
-  `<div class="in-fe"><span class="in-feg"><svg viewBox="${G_VB}" aria-hidden="true"><path d="${G_PATH}"/></svg></span><div><small>Imóvel vendido</small><b>+ R$ ${v}</b></div><em>VGV</em></div>`;
+/** Dado com fonte: número que conta ao entrar, texto curto e a origem. */
+const dado = (k: string, v: string, t: string, f: string, d: number) =>
+  `<div class="in-dado" data-a data-r style="--d:${d}">${E(`${k}.v`, v, "in-num sv")}${E(`${k}.t`, t)}${E(`${k}.f`, f, "in-fonte")}</div>`;
 
 export const SLIDES_INSTITUCIONAL: SlideDef[] = [
   {
@@ -110,18 +112,17 @@ export const SLIDES_INSTITUCIONAL: SlideDef[] = [
     </div></div>`,
   },
   {
-    id: "in-resultados",
-    nome: "Fechamentos",
-    html: `<div class="in"><div class="two">
+    id: "in-depoimentos",
+    nome: "Depoimentos",
+    html: `<div class="in"><div class="two in-two-d">
       <div>
-        ${E("inr.eb", "Fechamentos", "eb", 0)}
-        ${E("inr.v", "R$ 9,9 mi", "in-num in-big sv", 1)}
-        ${E("inr.t", "em dez vendas que os nossos clientes fizeram questão de mostrar para a gente.", "lead in-lr", 2)}
-        ${E("inr.f", "Valores de VGV dos prints enviados pelos clientes.", "note", 3)}
+        ${E("inr.eb", "Depoimentos", "eb", 0)}
+        ${E("inr.t", "O que chega no nosso WhatsApp depois de uma venda.", "h2", 1)}
+        ${E("inr.s", "Prints enviados pelos próprios clientes.", "lead", 2)}
       </div>
-      <div class="p3 deco" data-a style="--d:2"><div class="in-fila">
-        <div class="in-filat">${[...FECHAMENTOS, ...FECHAMENTOS].map(fechamento).join("")}</div>
-      </div></div>
+    </div></div>
+    <div class="in-car deco" data-a style="--d:2"><div class="in-car-spin">
+      ${Array.from({ length: 10 }, (_, i) => `<div class="in-card" style="--c:${i}"><img src="${IMG}/depoimentos/${i + 1}.webp" alt="" decoding="async" draggable="false"></div>`).join("")}
     </div></div>`,
   },
   {
@@ -133,8 +134,8 @@ export const SLIDES_INSTITUCIONAL: SlideDef[] = [
     <div class="in-marq" data-a style="--d:2">
       ${[0, 1]
         .map((linha) => {
-          const nomes = linha ? [...CLIENTES.slice(4), ...CLIENTES.slice(0, 4)] : CLIENTES;
-          const itens = nomes.map((n) => `<span class="in-nm">${n}</span><i class="in-sep"></i>`).join("");
+          const ordem = linha ? [5, 6, 7, 8, 1, 2, 3, 4] : [1, 2, 3, 4, 5, 6, 7, 8];
+          const itens = ordem.map((n) => `<span class="in-logo"><img src="${IMG}/clientes/${n}.webp" alt="" decoding="async" draggable="false"></span>`).join("");
           return `<div class="in-trk${linha ? " rev" : ""}">${itens}${itens}</div>`;
         })
         .join("")}
@@ -160,6 +161,32 @@ export const SLIDES_INSTITUCIONAL: SlideDef[] = [
     </div>`,
   },
   {
+    id: "in-integracao",
+    nome: "Marketing e comercial juntos",
+    html: `<div class="in">
+      ${E("ing.eb", "Por que funciona", "eb", 0)}
+      ${E("ing.t", "Marketing e comercial juntos vendem mais. As pesquisas dizem quanto.", "h2 in-h2w", 1)}
+      <div class="in-ig">
+        <div class="g in-merge" data-a style="--d:2">
+          <svg viewBox="0 0 620 340" preserveAspectRatio="none" aria-hidden="true">
+            <defs><linearGradient id="in-mg" x1="0" x2="1"><stop offset="0" stop-color="#cfe0ea" stop-opacity=".2"/><stop offset=".55" stop-color="#cfe0ea"/><stop offset="1" stop-color="#9ff0c5"/></linearGradient></defs>
+            <g class="in-mgrid"><line x1="0" y1="85" x2="620" y2="85"/><line x1="0" y1="170" x2="620" y2="170"/><line x1="0" y1="255" x2="620" y2="255"/></g>
+            <path class="a" d="M10 80 C 120 80, 200 210, 300 230"/>
+            <path class="b" d="M10 310 C 120 310, 200 250, 300 230"/>
+            <path class="c" d="M300 230 C 400 220, 470 140, 610 30"/>
+            <circle class="p" cx="300" cy="230" r="7"/>
+          </svg>
+          <span class="in-ml m">Marketing</span><span class="in-ml v">Comercial</span><span class="in-ml r">Receita</span>
+        </div>
+        <div class="in-dados">
+          ${dado("ing.d1", "19%", "de crescimento de receita mais rápido quando marketing e vendas trabalham alinhados.", "SiriusDecisions / Forrester", 3)}
+          ${dado("ing.d2", "3x", "mais chance de bater a meta de novos clientes com marketing e vendas alinhados.", "Gartner, citado pelo LinkedIn B2B Institute", 4)}
+          ${dado("ing.d3", "21x", "mais chance de qualificar o lead quando o contato acontece em até 5 minutos.", "Lead Response Management Study, MIT e InsideSales", 5)}
+        </div>
+      </div>
+    </div>`,
+  },
+  {
     id: "in-sistema",
     nome: "Sistema Genesy",
     html: `<div class="in"><div class="two in-two-s">
@@ -179,6 +206,33 @@ export const SLIDES_INSTITUCIONAL: SlideDef[] = [
           ${["Captação", "Alinhamento", "Conversão", "Inteligência"].map((n, i) => `<div class="in-node" style="--i:${i}"><em><span class="g">${n}</span></em></div>`).join("")}
         </div>
         ${gVidro("gorb", "in-core")}
+      </div></div>
+    </div></div>`,
+  },
+  {
+    id: "in-inteligencia",
+    nome: "A inteligência por trás",
+    html: `<div class="in"><div class="two in-two-i">
+      <div>
+        ${E("ini.eb", "A inteligência por trás", "eb", 0)}
+        ${E("ini.t", "Cada venda ensina a campanha a achar o próximo comprador.", "h2", 1)}
+        ${E("ini.s", "Quando o corretor move o lead para visita ou venda no CRM, a plataforma avisa a Meta e o Google na hora. O anúncio passa a procurar gente parecida com quem comprou, não com quem só preencheu o formulário.", "lead", 2)}
+        ${dado("ini.d1", "21%", "menos custo por lead qualificado quando o CRM devolve para a Meta quem avançou no funil.", "Meta, teste A/B com 1.031 anunciantes (2025)", 3)}
+      </div>
+      <div class="p3 deco" data-a style="--d:2"><div class="in-loop">
+        <svg class="in-loopsvg" viewBox="0 0 520 520" aria-hidden="true">
+          <circle class="trk" cx="260" cy="260" r="200"/>
+          <circle class="run" cx="260" cy="260" r="200"/>
+        </svg>
+        ${[
+          ["Anúncio", "Meta e Google"],
+          ["Lead", "chega no CRM"],
+          ["Visita e venda", "o corretor registra"],
+          ["Sinal de volta", "quem comprou vira referência"],
+        ]
+          .map(([t, s], i) => `<div class="g in-lp" style="--i:${i}"><b>${t}</b><small>${s}</small></div>`)
+          .join("")}
+        ${gVidro("gloop", "in-loopg")}
       </div></div>
     </div></div>`,
   },
