@@ -58,6 +58,8 @@ import { calculateCampaignRows, calculateSaleCommissions, calculateVgvCustomMetr
 import { privateFinancialValue, useFinancialPrivacyStore } from "@/store/financial-privacy";
 import { useAgencyClients } from "@/hooks/useAgencyClients";
 import { cn } from "@/lib/utils";
+import { CamposVendaPainel } from "@/components/inteligencia/CamposVendaPainel";
+import { CAMPOS_INTELIGENCIA_VAZIOS, type CamposInteligenciaVenda } from "@/lib/inteligencia/campos-venda";
 import type { MarketingVgvCampaignPerformance, MarketingVgvCustomField, MarketingVgvForm, MarketingVgvSale, MarketingVgvSaleInput } from "@/types/marketing";
 
 const currency = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
@@ -435,7 +437,7 @@ export function MarketingVgvModule({ embedded = false }: { embedded?: boolean })
   );
 }
 
-const emptySale = (defaultDate: string): MarketingVgvSaleInput => ({ sale_value: 0, broker_name: "", client_name: "", commission_percentage: 0, sale_date: defaultDate, agency_client_id: null, buyer_name: "", campaign_name: "", development_name: "", include_agency_commission: true, agency_share_percentage: 100 });
+const emptySale = (defaultDate: string): MarketingVgvSaleInput => ({ sale_value: 0, broker_name: "", client_name: "", commission_percentage: 0, sale_date: defaultDate, agency_client_id: null, buyer_name: "", campaign_name: "", development_name: "", include_agency_commission: true, agency_share_percentage: 100, ...CAMPOS_INTELIGENCIA_VAZIOS });
 const controlClass = "lc-form-control min-h-11 rounded-xl px-3 text-sm";
 
 function SaleDialog({ open, onOpenChange, defaultDate, onCreated, onUpdated, clients, campaigns, sale, brokerSuggestions }: {
@@ -477,6 +479,7 @@ function SaleDialog({ open, onOpenChange, defaultDate, onCreated, onUpdated, cli
       include_agency_commission: sale.include_agency_commission,
       agency_share_percentage: sale.agency_share_percentage,
       custom_answers: sale.custom_answers,
+      ...(Object.fromEntries((Object.keys(CAMPOS_INTELIGENCIA_VAZIOS) as Array<keyof CamposInteligenciaVenda>).map((key) => [key, sale[key] ?? null])) as Partial<CamposInteligenciaVenda>),
     } : emptySale(defaultDate));
   }, [defaultDate, open, sale]);
 
@@ -506,7 +509,7 @@ function SaleDialog({ open, onOpenChange, defaultDate, onCreated, onUpdated, cli
         <form onSubmit={submit}>
           <DialogHeader>
             <DialogTitle>{sale ? "Editar venda" : "Registrar venda"}</DialogTitle>
-            <DialogDescription>{sale ? "Atualize os dados comerciais, a campanha e os percentuais desta venda." : "Três passos: de onde veio a venda, os dados dela e a comissão."}</DialogDescription>
+            <DialogDescription>{sale ? "Atualize os dados comerciais, a campanha e os percentuais desta venda." : "De onde veio a venda, os dados dela, o imóvel, o comprador e a comissão."}</DialogDescription>
           </DialogHeader>
           <div className="mt-5 space-y-3">
             <FormSection step={1} title="Origem" description="Cliente e campanha que trouxeram o comprador.">
@@ -545,7 +548,9 @@ function SaleDialog({ open, onOpenChange, defaultDate, onCreated, onUpdated, cli
               </div>
             </FormSection>
 
-            <FormSection step={3} title="Comissão" description="Percentual do cliente sobre a venda e a parte da Genesy.">
+            <CamposVendaPainel firstStep={3} value={form} onChange={(next) => setForm((current) => ({ ...current, ...next }))} />
+
+            <FormSection step={5} title="Comissão" description="Percentual do cliente sobre a venda e a parte da Genesy.">
               <div className="space-y-3">
                 <FormField label="Comissão comercial sobre o VGV" htmlFor="vgv-commission">
                   <PercentInput id="vgv-commission" required value={form.commission_percentage} onChange={(commission_percentage) => setForm((current) => ({ ...current, commission_percentage }))} presets={[3, 4, 5, 6]} placeholder="3,5" />

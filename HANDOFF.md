@@ -17,6 +17,31 @@ SaaS multiusuário para gestão de operações de marketing/vendas de uma agênc
 
 ---
 
+## Checkpoint ativo — Inteligência Imobiliária (2026-12-10)
+
+**Branch:** `feat/inteligencia-imobiliaria` (PR aberto, ainda sem merge na `main`).
+
+### O que foi entregue
+
+- Módulo **Inteligência Imobiliária** em `/marketing/inteligencia` (área Marketing → Mídia e mercado), com 4 abas: Onde vende (mapa real dos 64 bairros de João Pessoa + Cabedelo), O que vende, Quem compra, Como vender.
+- Permissão nova `marketing.inteligencia` (submódulo do Marketing).
+- API `GET /api/marketing/inteligencia`: junta `market_indicators` + vendas do VGV (12 meses) + tráfego (30 dias, por formato, público e objetivo). Agregações puras em `src/lib/inteligencia/agregacao.ts` (testes em `__tests__/agregacao.test.ts`).
+- VGV com campos novos (tipologia, área, cidade/bairro, estágio, origem e idade do comprador, finalidade, pagamento, entrada, canal, motivo): cadastro interno (`CamposVendaPainel`) e formulário público `/venda/[slug]` (6 obrigatórios).
+- Mapa: `src/lib/inteligencia/mapa-jp.ts`, gerado da malha oficial de bairros (Prefeitura de JP) e do limite de Cabedelo (IBGE).
+
+### Ordem de publicação
+
+1. Aplicar `supabase/migrations/20261210120000_inteligencia_imobiliaria.sql` no Supabase (aditiva: colunas opcionais + tabela nova com carga inicial).
+2. Só depois fazer merge na `main` (o Coolify publica sozinho). Sem a migration, a tela mostra o aviso de banco pendente e o formulário público de venda falha ao gravar.
+
+### Próximas etapas
+
+- Leitura automática dos criativos (texto da imagem e fala dos vídeos) para o ranking de ganchos.
+- Carga mensal automática do `market_indicators` (FipeZAP, Creci 360°, notícias) e tela de admin para revisar.
+- Contornos dos bairros de Cabedelo (malha de bairros do IBGE 2022).
+
+---
+
 ## Checkpoint ativo — Conversas / WhatsApp QR (2026-07-09)
 
 **Status:** implementação commitada e enviada para `main`.

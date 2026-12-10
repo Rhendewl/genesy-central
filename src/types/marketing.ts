@@ -1,3 +1,5 @@
+import type { CamposInteligenciaVenda } from "@/lib/inteligencia/campos-venda";
+
 export const MARKETING_PLATFORMS = ["instagram", "linkedin", "tiktok", "youtube", "blog", "email", "other"] as const;
 export const MARKETING_FORMATS = ["reel", "carousel", "static_post", "story", "video", "article", "email", "other"] as const;
 export const MARKETING_CONTENT_STATUSES = ["planned", "in_production", "in_review", "approved", "scheduled", "published", "cancelled"] as const;
@@ -55,7 +57,7 @@ export interface MarketingInstagramAccountTotals {
 export interface MarketingInstagramDailyInsight extends MarketingInstagramAccountTotals {
   insight_date: string;
 }
-export interface MarketingVgvSale {
+export interface MarketingVgvSale extends Partial<CamposInteligenciaVenda> {
   id: string;
   organization_id: string;
   sale_value: number;
@@ -82,7 +84,7 @@ export interface MarketingVgvSale {
 export type MarketingVgvSaleInput = Pick<
   MarketingVgvSale,
   "sale_value" | "broker_name" | "client_name" | "commission_percentage" | "sale_date"
-> & Partial<Pick<MarketingVgvSale, "agency_client_id" | "buyer_name" | "campaign_name" | "development_name" | "include_agency_commission" | "agency_share_percentage" | "custom_answers">>;
+> & Partial<Pick<MarketingVgvSale, "agency_client_id" | "buyer_name" | "campaign_name" | "development_name" | "include_agency_commission" | "agency_share_percentage" | "custom_answers">> & Partial<CamposInteligenciaVenda>;
 
 export interface MarketingVgvCustomField {
   id: string;

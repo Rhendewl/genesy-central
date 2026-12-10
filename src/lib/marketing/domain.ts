@@ -1,4 +1,5 @@
 import { MARKETING_CONTENT_STATUSES, MARKETING_FORMATS, MARKETING_IDEA_STATUSES, MARKETING_PLATFORMS, MARKETING_PRIORITIES, type MarketingContent, type MarketingContentInput, type MarketingIdeaInput, type MarketingVgvSaleInput } from "@/types/marketing";
+import { lerCamposPresentes } from "@/lib/inteligencia/campos-venda";
 
 const isOneOf = <T extends readonly string[]>(values: T, value: unknown): value is T[number] => typeof value === "string" && values.includes(value);
 const cleanText = (value: unknown, max: number) => typeof value === "string" ? value.trim().slice(0, max) : "";
@@ -108,6 +109,7 @@ export function parseMarketingVgvSaleInput(value: unknown): MarketingVgvSaleInpu
     include_agency_commission: body.include_agency_commission !== false,
     agency_share_percentage: Math.round(agencyShare * 100) / 100,
     custom_answers: customAnswers,
+    ...lerCamposPresentes(body),
   };
 }
 

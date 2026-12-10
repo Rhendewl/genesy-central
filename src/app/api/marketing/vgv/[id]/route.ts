@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { createServerSupabaseClient } from "@/lib/supabase-server";
 import { parseMarketingVgvSaleInput } from "@/lib/marketing/domain";
 import { apiError, getMarketingServerContext } from "@/lib/marketing/server";
+import { numerosDaVenda } from "@/lib/inteligencia/campos-venda";
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -33,7 +34,7 @@ export async function PATCH(req: NextRequest, { params }: Params) {
       .single();
     if (error) throw new Error(error.message);
     return NextResponse.json({ sale: {
-      ...data,
+      ...numerosDaVenda(data),
       sale_value: Number(data.sale_value),
       commission_percentage: Number(data.commission_percentage),
       agency_share_percentage: Number(data.agency_share_percentage ?? 100),
