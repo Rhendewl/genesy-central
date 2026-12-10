@@ -1,6 +1,6 @@
 /* Apresentação institucional: visual premium só com elementos desenhados em código (vidro, luz, órbita). Escopado em .ap-root. */
 .ap-root .in-shine{background:linear-gradient(100deg,#8d969e 0%,#c9ced4 22%,#fff 42%,#dfe4e8 52%,#9aa3ab 78%,#7c858c 100%);background-size:240% 100%;-webkit-background-clip:text;background-clip:text;color:transparent}
-.ap-root .sl.on .in-shine{animation:in-shine 8s ease-in-out infinite}
+.ap-root .sl.on .in-shine{animation:ap-rise .95s cubic-bezier(.2,.8,.2,1) both,in-shine 8s ease-in-out infinite;animation-delay:var(--rd,calc(var(--d,0) * 110ms + 320ms)),1.6s}
 @keyframes in-shine{0%,100%{background-position:100% 0}50%{background-position:0 0}}
 @keyframes in-rot{to{rotate:360deg}}
 
@@ -90,14 +90,13 @@
 /* Depoimentos: carrossel 3D com os prints */
 .ap-root .in-two-d{grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr)}
 .ap-root .in-two-d .h2{max-width:13ch}
-.ap-root .in-car{position:absolute;right:40px;top:80px;width:860px;height:740px;perspective:2000px;z-index:1;
-  -webkit-mask:linear-gradient(90deg,transparent 0,#000 20%,#000 82%,transparent 100%);mask:linear-gradient(90deg,transparent 0,#000 20%,#000 82%,transparent 100%)}
-.ap-root .in-car-spin{position:absolute;left:50%;top:50%;transform-style:preserve-3d;transform:rotateX(-5deg) rotateY(0)}
-.ap-root .sl.on .in-car-spin{animation:in-car 60s linear infinite}
-@keyframes in-car{to{transform:rotateX(-5deg) rotateY(-360deg)}}
-.ap-root .in-card{position:absolute;left:-130px;top:-163px;width:260px;height:326px;border-radius:22px;overflow:hidden;backface-visibility:hidden;-webkit-backface-visibility:hidden;
-  transform:rotateY(calc(var(--c) * 36deg)) translateZ(420px);border:1px solid rgba(255,255,255,.16);box-shadow:0 30px 70px rgba(0,0,0,.55);background:#000}
-.ap-root .in-card img{width:100%;height:100%;object-fit:cover;display:block}
+.ap-root .in-car{position:absolute;right:60px;top:90px;width:800px;height:720px;perspective:1800px;z-index:1;cursor:grab;touch-action:none;user-select:none}
+.ap-root .in-car:active{cursor:grabbing}
+.ap-root .in-car-spin{position:absolute;left:50%;top:50%;transform-style:preserve-3d;transform:rotateX(-10deg)}
+.ap-root .in-card{position:absolute;left:-105px;top:-131px;width:210px;height:262px;border-radius:20px;overflow:hidden;background:#000;
+  transform:rotateY(calc(var(--c) * 36deg)) translateZ(360px);border:1px solid rgba(255,255,255,.16);box-shadow:0 24px 60px rgba(0,0,0,.5);transition:scale .4s cubic-bezier(.2,.8,.2,1),border-color .4s,box-shadow .4s}
+.ap-root .in-card:hover{scale:1.07;border-color:rgba(207,224,234,.55);box-shadow:0 0 0 1px rgba(207,224,234,.25),0 30px 80px rgba(0,0,0,.6),0 0 40px rgba(207,224,234,.18)}
+.ap-root .in-card img{width:100%;height:100%;object-fit:cover;display:block;pointer-events:none}
 
 /* Como trabalhamos: caminho do anúncio à venda */
 .ap-root .in-flow{position:relative;display:flex;justify-content:space-between;margin-top:56px;padding:0 4px}
@@ -222,10 +221,9 @@
 @media (hover: none), (max-width: 900px){
   .ap-root .in-aura{display:none}
   .ap-root .in-gl:nth-of-type(even){display:none}
-  .ap-root .in-marq,.ap-root .in-car{-webkit-mask:none;mask:none}
-  .ap-root .in-card:nth-child(even){display:none}
+  .ap-root .in-marq{-webkit-mask:none;mask:none}
 }
 
 @media (prefers-reduced-motion: reduce){
-  .ap-root .in-trk,.ap-root .in-car-spin,.ap-root .in-orb-spin,.ap-root .in-node span,.ap-root .in-orb-light,.ap-root .in-ring,.ap-root .in-aura i,.ap-root .in-shine,.ap-root .in-gx3,.ap-root .in-gs{animation:none}
+  .ap-root .in-trk,.ap-root .in-orb-spin,.ap-root .in-node span,.ap-root .in-orb-light,.ap-root .in-ring,.ap-root .in-aura i,.ap-root .in-shine,.ap-root .in-gx3,.ap-root .in-gs{animation:none}
 }
