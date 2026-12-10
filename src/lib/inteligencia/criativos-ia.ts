@@ -1,24 +1,25 @@
 import Anthropic from "@anthropic-ai/sdk";
 import sharp from "sharp";
-import { GANCHOS, GATILHOS, normalizarLeitura, type CriativoResumo, type LeituraCriativo } from "./criativos";
+import { GANCHOS, GATILHOS, MODELO_LOCAL, normalizarLeitura, type CriativoResumo, type LeituraCriativo } from "./criativos";
+import { lerLocal } from "./leitura-local";
+import { lerTexto } from "./ocr";
 
 export const iaCriativosDisponivel = () => Boolean(process.env.ANTHROPIC_API_KEY);
 export const MODELO_CRIATIVOS = () => process.env.INTELIGENCIA_IA_MODEL || "claude-sonnet-5-5";
 
 const MAX_BYTES = 8 * 1024 * 1024;
 
-/** Baixa a arte do anúncio e reduz para no máximo 1280 px (JPEG). Devolve null se não der. */
-async function baixarImagem(url: string | null): Promise<string | null> {
+/** Baixa a arte do anúncio. Devolve null se não der (link expirado, arquivo grande, não é imagem). */
+export async function baixarArte(url: string | null): Promise<Buffer | null> {
   if (!url || !/^https:\/\//i.test(url)) return null;
   try {
     const resposta = await fetch(url, { signal: AbortSignal.timeout(15_000), redirect: "follow" });
     if (!resposta.ok) return null;
-    const tamanho = Number(resposta.headers.get("content-length") ?? 0);
-    if (tamanho > MAX_BYTES) return null;
+    if (Number(resposta.headers.get("content-length") ?? 0) > MAX_BYTES) return null;
     const bytes = Buffer.from(await resposta.arrayBuffer());
     if (bytes.length > MAX_BYTES || bytes.length < 200) return null;
-    const jpeg = await sharp(bytes, { failOn: "none" }).rotate().resize({ width: 1280, height: 1280, fit: "inside", withoutEnlargement: true }).jpeg({ quality: 82 }).toBuffer();
-    return jpeg.toString("base64");
+    await sharp(bytes, { failOn: "none" }).metadata();
+    return bytes;
   } catch {
     return null;
   }
@@ -46,8 +47,8 @@ Ids de gatilho: ${Object.keys(GATILHOS).join(", ")}.
 Copie os textos da arte exatamente como estão (mantenha números e acentos). Não invente nada que não esteja na arte ou na copy.`;
 
 /** Lê um criativo com o modelo. Lança erro se a chamada falhar. */
-export async function lerCriativo(c: CriativoResumo): Promise<{ leitura: LeituraCriativo; modelo: string }> {
-  const imagem = c.formato === "video" || c.formato === "imagem" || c.formato === "carrossel" || !c.formato ? await baixarImagem(c.thumbnail) : null;
+export async function lerComIa(c: CriativoResumo, arte: Buffer | null): Promise<{ leitura: LeituraCriativo; modelo: string }> {
+  const imagem = arte ? (await sharp(arte, { failOn: "none" }).rotate().resize({ width: 1280, height: 1280, fit: "inside", withoutEnlargement: true }).jpeg({ quality: 82 }).toBuffer()).toString("base64") : null;
   const copy = [
     `Nome do anúncio: ${c.nome}`,
     c.campanha && `Campanha: ${c.campanha}`,
@@ -65,9 +66,18 @@ export async function lerCriativo(c: CriativoResumo): Promise<{ leitura: Leitura
 
   const modelo = MODELO_CRIATIVOS();
   const ai = new Anthropic({ timeout: 45_000, maxRetries: 1 });
-  const res = await ai.messages.create({ model: modelo, max_tokens: 1200, messages: [{ role: "user", content }] });
+  const res = await ai.messages.create({ model: modelo, max_tokens: 1500, messages: [{ role: "user", content }] });
   const texto = res.content.filter((b): b is Anthropic.TextBlock => b.type === "text").map((b) => b.text).join("");
   const inicio = texto.indexOf("{"), fim = texto.lastIndexOf("}");
   if (inicio < 0 || fim <= inicio) throw new Error("A IA não devolveu a leitura no formato esperado");
-  return { leitura: normalizarLeitura(JSON.parse(texto.slice(inicio, fim + 1)), Boolean(imagem)), modelo };
+  return { leitura: normalizarLeitura(JSON.parse(texto.slice(inicio, fim + 1)), Boolean(imagem), "ia"), modelo };
 }
+
+/** Lê sem IA: OCR da arte + regras sobre o texto e a copy. */
+export async function lerSemIa(c: CriativoResumo, arte: Buffer | null): Promise<{ leitura: LeituraCriativo; modelo: string }> {
+  const linhas = arte ? await lerTexto(arte).catch((e) => { console.error("[inteligencia/ocr]", c.id, e); return null; }) : null;
+  return { leitura: { ...lerLocal({ linhas, copy: c.copy }), metodo: "local" }, modelo: MODELO_LOCAL };
+}
+
+/** Erros da IA que não passam sozinhos em minutos: sem crédito, chave inválida, sem permissão. */
+export const erroDeConta = (e: unknown) => /credit balance|billing|invalid x-api-key|authentication|permission|401|403/i.test(e instanceof Error ? e.message : String(e));

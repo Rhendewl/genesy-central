@@ -19,6 +19,7 @@ export function PainelCriativos({ resumo, onAtualizar }: { resumo: ResumoCriativ
   const [objetivo, setObjetivo] = useState<ObjetivoCriativo>(resumo.formulario.vencedores.length || !resumo.conversa.vencedores.length ? "formulario" : "conversa");
   const [lendo, setLendo] = useState(leituraRodando);
   const [erroLeitura, setErroLeitura] = useState("");
+  const [avisoIa, setAvisoIa] = useState("");
   const [aberto, setAberto] = useState<CriativoResumo | null>(null);
   const atualizar = useRef(onAtualizar);
   atualizar.current = onAtualizar;
@@ -36,6 +37,7 @@ export function PainelCriativos({ resumo, onAtualizar }: { resumo: ResumoCriativ
         const resposta = await fetch("/api/marketing/inteligencia/criativos", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ dias: resumo.dias, limite: 6 }) });
         const json = await resposta.json().catch(() => ({}));
         if (!resposta.ok) throw new Error(json.error || "Não foi possível ler os criativos");
+        setAvisoIa(json.ia?.estado === "pausada" ? (/credit balance|billing/i.test(json.ia.motivo ?? "") ? "A conta da IA está sem créditos: os criativos estão sendo lidos sem IA (OCR e regras). Com crédito de volta, a IA refaz essas leituras sozinha." : "A IA está indisponível no momento: os criativos estão sendo lidos sem IA (OCR e regras).") : "");
         if (json.lidos > 0) await atualizar.current();
         if (!json.lidos || !json.pendentes) {
           if (json.falhas?.length && !json.lidos) throw new Error(`A IA não conseguiu ler ${json.falhas.length} criativo(s)${json.falhas[0]?.motivo ? `: ${json.falhas[0].motivo}` : ""}. Tente de novo em alguns minutos.`);
@@ -53,7 +55,7 @@ export function PainelCriativos({ resumo, onAtualizar }: { resumo: ResumoCriativ
 
   // Módulo vivo: ao abrir, lê sozinho os criativos novos que ainda não foram lidos.
   useEffect(() => {
-    if (resumo.iaDisponivel && resumo.pendentes > 0 && !leituraRodando && !leituraFeita) void ler();
+    if (resumo.pendentes > 0 && !leituraRodando && !leituraFeita) void ler();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -67,7 +69,7 @@ export function PainelCriativos({ resumo, onAtualizar }: { resumo: ResumoCriativ
         <Titulo
           icone={<Icone cor={COR_PILAR.como}><ScanText size={15} /></Icone>}
           titulo="Leitura dos criativos"
-          sub={`A IA lê o texto da arte e a copy de cada anúncio com gasto nos últimos ${resumo.dias} dias, encontra a frase que prende e classifica o gancho. Depois cruza com o custo por resultado.`}
+          sub={`A plataforma lê o texto da arte e a copy de cada anúncio com gasto nos últimos ${resumo.dias} dias, encontra a frase que prende e classifica o gancho. Depois cruza com o custo por resultado. Usa a IA quando ela está disponível e, sem ela, o OCR com regras.`}
           direita={<Segmented size="sm" aria-label="Objetivo das campanhas" value={objetivo} onChange={setObjetivo} options={[{ value: "formulario", label: "Leads de formulário" }, { value: "conversa", label: "Conversas no direct" }]} />}
         />
         <div className="flex flex-wrap items-center gap-4">
@@ -80,13 +82,18 @@ export function PainelCriativos({ resumo, onAtualizar }: { resumo: ResumoCriativ
               <motion.div className="h-full rounded-full" style={{ background: gradiente(COR_PILAR.como) }} animate={{ width: `${progresso}%` }} transition={{ duration: 0.6 }} />
             </div>
           </div>
-          {resumo.iaDisponivel ? (
-            <button type="button" onClick={() => void ler()} disabled={lendo || !resumo.pendentes} className="lc-btn inline-flex h-9 items-center gap-2 px-4 text-xs">
-              {lendo ? <Loader2 size={14} className="animate-spin" /> : <Sparkles size={14} />}
-              {lendo ? "Lendo" : resumo.pendentes ? "Ler pendentes" : "Tudo lido"}
-            </button>
-          ) : <Selo cor="#f59e0b">IA sem chave no servidor</Selo>}
+          <button type="button" onClick={() => void ler()} disabled={lendo || !resumo.pendentes} className="lc-btn inline-flex h-9 items-center gap-2 px-4 text-xs">
+            {lendo ? <Loader2 size={14} className="animate-spin" /> : <Sparkles size={14} />}
+            {lendo ? "Lendo" : resumo.pendentes ? "Ler pendentes" : "Tudo lido"}
+          </button>
         </div>
+        {resumo.lidos > 0 && (
+          <div className="flex flex-wrap gap-1.5 text-[11px]">
+            {resumo.lidos - resumo.lidosLocal > 0 && <Selo cor="#a78bfa">{resumo.lidos - resumo.lidosLocal} lido{resumo.lidos - resumo.lidosLocal === 1 ? "" : "s"} pela IA</Selo>}
+            {resumo.lidosLocal > 0 && <Selo>{resumo.lidosLocal} lido{resumo.lidosLocal === 1 ? "" : "s"} sem IA (OCR e regras)</Selo>}
+          </div>
+        )}
+        {avisoIa && <p className="text-xs leading-relaxed" style={{ color: "var(--text-subtitle)" }}>{avisoIa}</p>}
         {erroLeitura && <p className="text-xs text-amber-400">{erroLeitura}</p>}
       </Card>
 
@@ -189,7 +196,12 @@ function CartaoCriativo({ c, posicao, unidade, onAbrir }: { c: CriativoResumo; p
         </div>
       </div>
       <div className="flex flex-1 flex-col gap-1.5 p-3">
-        {g ? <span className="self-start rounded-full px-2 py-0.5 text-[10px] font-semibold" style={{ color: g.cor, background: `color-mix(in srgb, ${g.cor} 14%, transparent)` }}>{g.rotulo}</span> : <span className="text-[10px]" style={{ color: "var(--muted-foreground)" }}>Ainda sem leitura</span>}
+        {g ? (
+          <span className="flex items-center gap-1.5">
+            <span className="rounded-full px-2 py-0.5 text-[10px] font-semibold" style={{ color: g.cor, background: `color-mix(in srgb, ${g.cor} 14%, transparent)` }}>{g.rotulo}</span>
+            {c.leitura?.metodo === "local" && <span className="text-[10px]" style={{ color: "var(--muted-foreground)" }} title="Lido sem IA: OCR da arte e regras">OCR</span>}
+          </span>
+        ) : <span className="text-[10px]" style={{ color: "var(--muted-foreground)" }}>Ainda sem leitura</span>}
         <span className="line-clamp-3 text-[13px] font-medium leading-snug" style={{ color: "var(--text-title)" }}>{c.leitura?.frase_gancho ?? c.copy.titulo ?? c.nome}</span>
         <span className="mt-auto truncate text-[11px]" style={{ color: "var(--muted-foreground)" }}>{c.conta ?? c.campanha ?? ""}</span>
       </div>
@@ -238,6 +250,7 @@ function DetalheCriativo({ c, unidade, onFechar }: { c: CriativoResumo | null; u
                     <Linha r="Texto na arte" v={l.texto_imagem} />
                     <Linha r="Visual" v={l.visual} />
                     {!l.imagem_lida && <Fonte>A arte não estava disponível na leitura: só a copy foi analisada.</Fonte>}
+                    <Fonte>{l.metodo === "local" ? "Lido sem IA: texto da arte por OCR e gancho por regras. A tese é a padrão do gancho; com a IA disponível, esta leitura é refeita sozinha." : "Lido pela IA."}</Fonte>
                   </>
                 ) : <Fonte>Este criativo ainda não foi lido pela IA.</Fonte>}
                 <Linha r="Título do anúncio" v={c.copy.titulo} />
