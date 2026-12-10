@@ -38,7 +38,7 @@ export function PainelCriativos({ resumo, onAtualizar }: { resumo: ResumoCriativ
         if (!resposta.ok) throw new Error(json.error || "Não foi possível ler os criativos");
         if (json.lidos > 0) await atualizar.current();
         if (!json.lidos || !json.pendentes) {
-          if (json.falhas?.length && !json.lidos) throw new Error(`A IA não conseguiu ler ${json.falhas.length} criativo(s). Tente de novo em alguns minutos.`);
+          if (json.falhas?.length && !json.lidos) throw new Error(`A IA não conseguiu ler ${json.falhas.length} criativo(s)${json.falhas[0]?.motivo ? `: ${json.falhas[0].motivo}` : ""}. Tente de novo em alguns minutos.`);
           break;
         }
       }

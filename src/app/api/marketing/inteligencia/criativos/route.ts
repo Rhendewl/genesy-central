@@ -42,7 +42,7 @@ export async function POST(req: NextRequest) {
 
     const fila = escolherParaLer(criativos, limite);
     let lidos = 0;
-    const falhas: string[] = [];
+    const falhas: Array<{ nome: string; motivo: string }> = [];
     for (let i = 0; i < fila.length; i += PARALELO) {
       await Promise.all(fila.slice(i, i + PARALELO).map(async (c) => {
         try {
@@ -52,7 +52,8 @@ export async function POST(req: NextRequest) {
           lidos += 1;
         } catch (e) {
           console.error("[inteligencia/criativos] leitura", c.id, e);
-          falhas.push(c.nome);
+          const motivo = e instanceof Error ? e.message : String(e);
+          falhas.push({ nome: c.nome, motivo: motivo.replace(/sk-[A-Za-z0-9_-]+/g, "***").slice(0, 240) });
         }
       }));
     }
