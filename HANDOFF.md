@@ -36,6 +36,7 @@ SaaS multiusuário para gestão de operações de marketing/vendas de uma agênc
 - **Leitura de criativos**: o sync da Meta passa a gravar a copy do anúncio (`meta_ads.copy_*`, `cta_tipo`); `POST /api/marketing/inteligencia/criativos` lê com Claude (`ANTHROPIC_API_KEY`, modelo em `INTELIGENCIA_IA_MODEL`, padrão `claude-sonnet-5-5`) a arte + copy dos anúncios com gasto e grava em `creative_readings`. A aba Como vender dispara a leitura sozinha ao abrir (lotes de 6, os que mais trazem resultado primeiro).
 - Ranking de ganchos, criativos vencedores/piores e o **prompt para IA** (`montarPromptGanchos` em `criativos.ts`, testes em `__tests__/criativos.test.ts`).
 - **Resumo em PDF** (jsPDF, A4, 4 páginas): `src/lib/inteligencia/resumo-pdf.ts`.
+- **Leitura sem IA** (padrão quando a IA falha ou está sem crédito): OCR com Tesseract (`src/lib/inteligencia/ocr.ts`, português do pacote `@tesseract.js-data/por`, layout automático, worker único que desliga após 2 min ocioso) + regras (`leitura-local.ts`, testes em `__tests__/leitura-local.test.ts`). Grava `modelo = 'local-ocr'`; com a IA de volta, a rota refaz essas leituras com IA. Erro de conta da IA pausa a IA por 15 min.
 - Publicação: aplicar `supabase/migrations/20261211120000_inteligencia_criativos.sql` antes do merge. Se o merge vier antes, o sync de anúncios segue sem gravar a copy e a tela avisa o banco pendente.
 
 ### Próximas etapas

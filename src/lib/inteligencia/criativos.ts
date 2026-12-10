@@ -52,7 +52,13 @@ export interface LeituraCriativo {
   visual: string | null;
   tese: string | null;
   imagem_lida: boolean;
+  /** "ia" quando um modelo leu; "local" quando foi o OCR com regras, sem IA. */
+  metodo: MetodoLeitura;
 }
+
+export type MetodoLeitura = "ia" | "local";
+/** Valor gravado em creative_readings.modelo pela leitura local. */
+export const MODELO_LOCAL = "local-ocr";
 
 const texto = (v: unknown, max = 600) => {
   if (typeof v !== "string") return null;
@@ -62,7 +68,7 @@ const texto = (v: unknown, max = 600) => {
 const gancho = (v: unknown): GanchoId | null => (typeof v === "string" && IDS_GANCHO.has(v) ? (v as GanchoId) : null);
 
 /** Confere e limpa o JSON devolvido pelo modelo. */
-export function normalizarLeitura(bruto: unknown, imagemLida: boolean): LeituraCriativo {
+export function normalizarLeitura(bruto: unknown, imagemLida: boolean, metodo: MetodoLeitura = "ia"): LeituraCriativo {
   const o = (bruto && typeof bruto === "object" ? bruto : {}) as Record<string, unknown>;
   const of = (o.oferta && typeof o.oferta === "object" ? o.oferta : {}) as Record<string, unknown>;
   const principal = gancho(o.gancho) ?? "outro";
@@ -82,6 +88,7 @@ export function normalizarLeitura(bruto: unknown, imagemLida: boolean): LeituraC
     visual: texto(o.visual, 300),
     tese: texto(o.tese, 500),
     imagem_lida: imagemLida,
+    metodo,
   };
 }
 
@@ -144,6 +151,8 @@ export interface ResumoCriativos {
   total: number;
   lidos: number;
   pendentes: number;
+  /** Quantos foram lidos sem IA (OCR + regras). */
+  lidosLocal: number;
   formulario: ResumoObjetivo;
   conversa: ResumoObjetivo;
 }
@@ -207,11 +216,16 @@ export function montarCriativos(input: {
   return out;
 }
 
-/** Quais anúncios ler primeiro: os que mais trazem resultado e depois os que mais gastam. */
-export function escolherParaLer(criativos: CriativoResumo[], limite: number): CriativoResumo[] {
-  return criativos.filter((c) => !c.leitura)
-    .sort((a, b) => b.resultados - a.resultados || b.gasto - a.gasto)
-    .slice(0, limite);
+/**
+ * Quais anúncios ler primeiro: os que mais trazem resultado e depois os que mais
+ * gastam. Com `melhorar`, os já lidos sem IA entram depois dos não lidos, para a
+ * IA refazer a leitura quando estiver disponível.
+ */
+export function escolherParaLer(criativos: CriativoResumo[], limite: number, melhorar = false): CriativoResumo[] {
+  const ordem = (a: CriativoResumo, b: CriativoResumo) => b.resultados - a.resultados || b.gasto - a.gasto;
+  const naoLidos = criativos.filter((c) => !c.leitura).sort(ordem);
+  const locais = melhorar ? criativos.filter((c) => c.leitura?.metodo === "local").sort(ordem) : [];
+  return [...naoLidos, ...locais].slice(0, limite);
 }
 
 function resumirObjetivo(lista: CriativoResumo[], objetivo: ObjetivoCriativo): ResumoObjetivo {
@@ -272,6 +286,7 @@ export function resumirCriativos(criativos: CriativoResumo[], opts: { dias: numb
     total: criativos.length,
     lidos,
     pendentes: criativos.length - lidos,
+    lidosLocal: criativos.filter((c) => c.leitura?.metodo === "local").length,
     formulario: resumirObjetivo(criativos, "formulario"),
     conversa: resumirObjetivo(criativos, "conversa"),
   };
@@ -292,7 +307,7 @@ function fichaCriativo(c: CriativoResumo, i: number, unidade: string) {
   ];
   if (l?.frase_gancho) linhas.push(`- Frase que prende: "${l.frase_gancho}"`);
   if (l?.headline && l.headline !== l.frase_gancho) linhas.push(`- Headline: "${l.headline}"`);
-  if (l?.texto_imagem) linhas.push(`- Texto na arte, na ordem de leitura: "${l.texto_imagem}"`);
+  if (l?.texto_imagem) linhas.push(`- Texto na arte, na ordem de leitura${l.metodo === "local" ? " (lido por OCR, pode ter pequenos erros de letra)" : ""}: "${l.texto_imagem}"`);
   if (c.copy.titulo) linhas.push(`- Título do anúncio: "${c.copy.titulo}"`);
   if (c.copy.texto) linhas.push(`- Texto principal do anúncio: "${c.copy.texto.replace(/\s+/g, " ").slice(0, 700)}"`);
   const of = l?.oferta;
@@ -303,7 +318,7 @@ function fichaCriativo(c: CriativoResumo, i: number, unidade: string) {
   if (l?.gatilhos.length) linhas.push(`- Gatilhos: ${l.gatilhos.map((g) => GATILHOS[g] ?? g).join(", ")}`);
   if (l?.cta || c.copy.cta) linhas.push(`- Chamada para ação: ${l?.cta ?? c.copy.cta}`);
   if (l?.visual) linhas.push(`- Visual: ${l.visual}`);
-  if (l?.tese) linhas.push(`- Leitura da plataforma sobre por que funcionou: ${l.tese}`);
+  if (l?.tese && l.metodo !== "local") linhas.push(`- Leitura da plataforma sobre por que funcionou: ${l.tese}`);
   if (!l) linhas.push(`- Nome do anúncio: ${c.nome}${c.campanha ? ` · Campanha: ${c.campanha}` : ""}`);
   if (!l && !c.copy.texto && !c.copy.titulo) linhas.push("- Texto e arte ainda não disponíveis: use só como referência de resultado.");
   return linhas.join("\n");
