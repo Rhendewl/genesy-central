@@ -8,6 +8,9 @@ import {
   montarMercado, resumirTrafego, resumirVgv,
   type AnuncioTrafego, type CampanhaTrafego, type LinhaIndicador, type MetricaAnuncio, type MetricaCampanha, type VendaInteligencia,
 } from "@/lib/inteligencia/agregacao";
+import { resumirCriativos } from "@/lib/inteligencia/criativos";
+import { carregarCriativos } from "@/lib/inteligencia/criativos-dados";
+import { iaCriativosDisponivel } from "@/lib/inteligencia/criativos-ia";
 
 export const dynamic = "force-dynamic";
 
@@ -36,7 +39,7 @@ export async function GET(req: NextRequest) {
     const owner = context.organizationId;
     const avisos: string[] = [];
 
-    const [indicadores, vendas, campanhas, metricasCampanha, anuncios, metricasAnuncio, crm] = await Promise.all([
+    const [indicadores, vendas, campanhas, metricasCampanha, anuncios, metricasAnuncio, crm, criativos] = await Promise.all([
       supabase.from("market_indicators").select("city,neighborhood,metric,dimension,value,unit,reference_month,period_label,source,source_label,source_url,notes").order("reference_month", { ascending: false }).limit(3000)
         .then(({ data, error }) => {
           if (error) { if (faltaMigracao(error.message)) { avisos.push("migracao_pendente"); return []; } throw new Error(error.message); }
@@ -55,7 +58,12 @@ export async function GET(req: NextRequest) {
       todasAsLinhas<MetricaAnuncio>((db) => db.from("meta_ad_metrics").select("ad_id,spend,leads,conversas,resultados").eq("user_id", owner).gte("date", inicioTrafego).lte("date", hoje), supabase).catch(() => []),
       supabase.from("gideon_lead_origem").select("lead_id", { count: "exact", head: true }).eq("owner_id", owner).not("campaign_id", "is", null).gte("created_at", `${inicioTrafego}T00:00:00-03:00`)
         .then(({ count, error }) => (error ? null : count ?? 0)),
+      carregarCriativos(supabase, owner, inicioTrafego, hoje).catch((e: Error) => {
+        console.error("[inteligencia] criativos", e);
+        return { criativos: [], migracaoPendente: false };
+      }),
     ]);
+    if (criativos.migracaoPendente) avisos.push("migracao_criativos_pendente");
 
     return NextResponse.json({
       atualizadoEm: new Date().toISOString(),
@@ -64,6 +72,7 @@ export async function GET(req: NextRequest) {
       mercado: montarMercado(indicadores),
       vgv: resumirVgv(vendas),
       trafego: { ...resumirTrafego({ campanhas, anuncios, metricasAnuncio, metricasCampanha }), leadsNoCrm: crm },
+      criativos: resumirCriativos(criativos.criativos, { dias, iaDisponivel: iaCriativosDisponivel() }),
     }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     const parsed = apiError(error);

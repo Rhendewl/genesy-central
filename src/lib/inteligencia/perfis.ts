@@ -122,12 +122,3 @@ export const ROTULO_PARTICIPACAO: Record<string, string> = {
   "participacao_programa:mcmv": "Minha Casa, Minha Vida",
   "participacao_dormitorios:dois_quartos": "2 quartos",
 };
-
-export const GANCHOS = [
-  { nome: "Preço ou condição", exemplo: "Entrada facilitada, parcelas, \"a partir de\"" },
-  { nome: "Localização", exemplo: "Vista mar, perto da praia, nome do bairro" },
-  { nome: "Investimento", exemplo: "Valorização, renda de temporada" },
-  { nome: "Escassez", exemplo: "Últimas unidades, tabela nova, lançamento" },
-  { nome: "Estilo de vida", exemplo: "Lazer, rotina, mudar para João Pessoa" },
-  { nome: "Prova", exemplo: "Construtora, entrega no prazo, unidades vendidas" },
-];
