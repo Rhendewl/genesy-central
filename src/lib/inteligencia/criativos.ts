@@ -286,7 +286,7 @@ const PUBLICO: Record<Publico, string> = { exterior: "exterior (Portugal, EUA, R
 function fichaCriativo(c: CriativoResumo, i: number, unidade: string) {
   const l = c.leitura;
   const linhas = [
-    `### Criativo ${i + 1} — ${l ? GANCHO_POR_ID.get(l.gancho)?.rotulo : "gancho não lido"}${l?.gancho_secundario ? ` + ${GANCHO_POR_ID.get(l.gancho_secundario)?.rotulo}` : ""}`,
+    `### Criativo ${i + 1}${l ? ` — ${GANCHO_POR_ID.get(l.gancho)?.rotulo}${l.gancho_secundario ? ` + ${GANCHO_POR_ID.get(l.gancho_secundario)?.rotulo}` : ""}` : ""}`,
     `- Resultado: ${c.resultados} ${unidade} a ${brl(c.custo)} cada (${brl(c.gasto)} investidos${c.ctr != null ? `, CTR ${c.ctr.toLocaleString("pt-BR")}%` : ""})`,
     `- Formato: ${FORMATO[c.formato ?? ""] ?? c.formato ?? "—"} · Público: ${PUBLICO[c.publico]}${c.conta ? ` · Conta: ${c.conta}` : ""}`,
   ];
@@ -304,6 +304,8 @@ function fichaCriativo(c: CriativoResumo, i: number, unidade: string) {
   if (l?.cta || c.copy.cta) linhas.push(`- Chamada para ação: ${l?.cta ?? c.copy.cta}`);
   if (l?.visual) linhas.push(`- Visual: ${l.visual}`);
   if (l?.tese) linhas.push(`- Leitura da plataforma sobre por que funcionou: ${l.tese}`);
+  if (!l) linhas.push(`- Nome do anúncio: ${c.nome}${c.campanha ? ` · Campanha: ${c.campanha}` : ""}`);
+  if (!l && !c.copy.texto && !c.copy.titulo) linhas.push("- Texto e arte ainda não disponíveis: use só como referência de resultado.");
   return linhas.join("\n");
 }
 
@@ -332,6 +334,11 @@ Período: últimos ${ctx.dias} dias, contas de anúncio da Genesy. Métrica de s
   if (ranking.length) {
     partes.push(`## Desempenho por tipo de gancho
 ${ranking.map((g) => `- ${g.rotulo}: ${g.anuncios} anúncio(s), ${g.resultados} ${unidade}, ${brl(g.custo)} cada${g.poucosDados ? " (poucos dados, trate como pista)" : ""}`).join("\n")}`);
+  }
+
+  const semLeitura = [...resumo.vencedores, ...resumo.piores].filter((c) => !c.leitura).length;
+  if (semLeitura) {
+    partes.push(`> Observação: ${semLeitura} criativo(s) abaixo ainda não têm o texto da arte lido pela plataforma. Quando houver a copy do anúncio, deduza você mesmo o gancho dela; quando não houver nenhum texto, não invente o conteúdo: baseie a tese nos criativos completos.`);
   }
 
   partes.push(`## Criativos vencedores (do mais barato para o mais caro)

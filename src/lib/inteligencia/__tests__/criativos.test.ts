@@ -67,6 +67,7 @@ describe("criativos", () => {
     const prompt = montarPromptGanchos(r.formulario, { dias: 30, quantidade: 6 });
     expect(prompt).toContain("Frase que prende: \"Frase preco_condicao\"");
     expect(prompt).toContain("gastaram e não entregaram");
+    expect(prompt).not.toContain("não lido");
     expect(prompt).toContain("Escreva 6 copies novas");
     expect(prompt).toContain("Nunca invente preço");
     expect(prompt).toMatch(/R\$\s10,00 cada/);
