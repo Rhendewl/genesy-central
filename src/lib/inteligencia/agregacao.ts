@@ -9,6 +9,7 @@ import {
   CANAIS, ESTAGIOS, FINALIDADES, MOTIVOS, PAGAMENTOS, TIPOLOGIAS, chaveLugar, rotuloDe,
   type CamposInteligenciaVenda, type OpcaoCampo,
 } from "./campos-venda";
+import type { ResumoCriativos } from "./criativos";
 
 const r1 = (v: number) => Math.round(v * 10) / 10;
 const r2 = (v: number) => Math.round(v * 100) / 100;
@@ -341,6 +342,7 @@ export interface PacoteInteligencia {
   mercado: Mercado;
   vgv: ResumoVgv;
   trafego: ResumoTrafego & { leadsNoCrm: number | null };
+  criativos: ResumoCriativos;
 }
 
 export interface Alerta { tom: "oportunidade" | "lideranca" | "trafego" | "comprador" | "atencao"; titulo: string; texto: string }

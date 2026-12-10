@@ -393,13 +393,19 @@ export interface MetaAdInsightRow {
   actions?: MetaInsightAction[];
 }
 
+type CallToAction = { type?: string };
+
 export type AdStorySpec = {
   link_data?: {
     picture?: string;
     image_url?: string;
-    child_attachments?: Array<{ picture?: string; image_url?: string; video_id?: string }>;
+    message?: string;
+    name?: string;
+    description?: string;
+    call_to_action?: CallToAction;
+    child_attachments?: Array<{ picture?: string; image_url?: string; video_id?: string; name?: string; description?: string }>;
   };
-  video_data?: { image_url?: string; thumbnail_url?: string; video_id?: string };
+  video_data?: { image_url?: string; thumbnail_url?: string; video_id?: string; message?: string; title?: string; link_description?: string; call_to_action?: CallToAction };
   photo_data?: { images?: Array<{ url?: string }> };
   template_data?: { link_data?: { picture?: string; image_url?: string } };
 };
@@ -407,6 +413,10 @@ export type AdStorySpec = {
 export type AssetFeedSpec = {
   images?: Array<{ hash?: string; url?: string }>;
   videos?: Array<{ thumbnail_url?: string; video_id?: string }>;
+  bodies?: Array<{ text?: string }>;
+  titles?: Array<{ text?: string }>;
+  descriptions?: Array<{ text?: string }>;
+  call_to_action_types?: string[];
 };
 
 // Shared creative shape — used for nested creative in /ads AND standalone /{creative_id}
@@ -415,6 +425,9 @@ export interface MetaCreativeExtended {
   thumbnail_url?: string;
   image_url?: string;
   image_hash?: string;
+  /** Texto principal e título do criativo, quando a Meta os devolve fora do object_story_spec. */
+  body?: string;
+  title?: string;
   object_type?: string;
   object_story_spec?: AdStorySpec;
   asset_feed_spec?: AssetFeedSpec;
@@ -472,7 +485,7 @@ export async function getAdsWithCreatives(
   const cleanId = adAccountId.replace(/^act_/, "");
   // effective_object_story_spec cannot be fetched as a nested field in /ads — causes #100.
   // effective_object_story_id, degrees_of_freedom_spec, instagram_permalink_url added for diagnostic coverage.
-  const fields = "id,name,status,effective_status,campaign_id,adset_id,creative{id,thumbnail_url,image_url,image_hash,object_story_spec,asset_feed_spec{images,videos},object_type,effective_object_story_id,degrees_of_freedom_spec,instagram_permalink_url}";
+  const fields = "id,name,status,effective_status,campaign_id,adset_id,creative{id,thumbnail_url,image_url,image_hash,body,title,object_story_spec,asset_feed_spec{images,videos,bodies,titles,descriptions,call_to_action_types},object_type,effective_object_story_id,degrees_of_freedom_spec,instagram_permalink_url}";
   // Include all effective statuses so archived/deleted ads from the insight period are captured
   const filtering = encodeURIComponent(JSON.stringify([
     { field: "effective_status", operator: "IN", value: ["ACTIVE", "PAUSED", "DELETED", "ARCHIVED", "IN_PROCESS", "WITH_ISSUES"] },

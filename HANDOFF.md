@@ -19,7 +19,8 @@ SaaS multiusuário para gestão de operações de marketing/vendas de uma agênc
 
 ## Checkpoint ativo — Inteligência Imobiliária (2026-12-10)
 
-**Branch:** `feat/inteligencia-imobiliaria` (PR aberto, ainda sem merge na `main`).
+**Fase 1** (PR #188) publicada na `main` em 10/12; migration `20261210120000` aplicada no Supabase de produção.
+**Fase 2** na branch `feat/inteligencia-v2`: redesign, leitura de criativos, prompt de ganchos e resumo em PDF.
 
 ### O que foi entregue
 
@@ -29,14 +30,18 @@ SaaS multiusuário para gestão de operações de marketing/vendas de uma agênc
 - VGV com campos novos (tipologia, área, cidade/bairro, estágio, origem e idade do comprador, finalidade, pagamento, entrada, canal, motivo): cadastro interno (`CamposVendaPainel`) e formulário público `/venda/[slug]` (6 obrigatórios).
 - Mapa: `src/lib/inteligencia/mapa-jp.ts`, gerado da malha oficial de bairros (Prefeitura de JP) e do limite de Cabedelo (IBGE).
 
-### Ordem de publicação
+### Fase 2
 
-1. Aplicar `supabase/migrations/20261210120000_inteligencia_imobiliaria.sql` no Supabase (aditiva: colunas opcionais + tabela nova com carga inicial).
-2. Só depois fazer merge na `main` (o Coolify publica sozinho). Sem a migration, a tela mostra o aviso de banco pendente e o formulário público de venda falha ao gravar.
+- Cada aba abre com a **resposta do pilar** em linguagem direta (`src/lib/inteligencia/respostas.ts`), usada também na faixa de abas e no PDF.
+- **Leitura de criativos**: o sync da Meta passa a gravar a copy do anúncio (`meta_ads.copy_*`, `cta_tipo`); `POST /api/marketing/inteligencia/criativos` lê com Claude (`ANTHROPIC_API_KEY`, modelo em `INTELIGENCIA_IA_MODEL`, padrão `claude-sonnet-5-5`) a arte + copy dos anúncios com gasto e grava em `creative_readings`. A aba Como vender dispara a leitura sozinha ao abrir (lotes de 6, os que mais trazem resultado primeiro).
+- Ranking de ganchos, criativos vencedores/piores e o **prompt para IA** (`montarPromptGanchos` em `criativos.ts`, testes em `__tests__/criativos.test.ts`).
+- **Resumo em PDF** (jsPDF, A4, 4 páginas): `src/lib/inteligencia/resumo-pdf.ts`.
+- Publicação: aplicar `supabase/migrations/20261211120000_inteligencia_criativos.sql` antes do merge. Se o merge vier antes, o sync de anúncios segue sem gravar a copy e a tela avisa o banco pendente.
 
 ### Próximas etapas
 
-- Leitura automática dos criativos (texto da imagem e fala dos vídeos) para o ranking de ganchos.
+- Fala dos primeiros segundos dos vídeos na leitura de criativos (hoje lê a capa + copy).
+- Vendas atribuídas por criativo quando o CRM tiver a origem do lead por anúncio.
 - Carga mensal automática do `market_indicators` (FipeZAP, Creci 360°, notícias) e tela de admin para revisar.
 - Contornos dos bairros de Cabedelo (malha de bairros do IBGE 2022).
 

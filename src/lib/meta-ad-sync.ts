@@ -61,6 +61,26 @@ export function formatoDoCriativo(c: MetaCreativeExtended | undefined): "video" 
   return "imagem";
 }
 
+const limpo = (v?: string | null) => {
+  const t = (v ?? "").replace(/\s+\n/g, "\n").trim();
+  return t ? t.slice(0, 4000) : null;
+};
+
+/** Copy do anúncio: texto principal, título, descrição e tipo de botão. */
+export function copyDoCriativo(c: MetaCreativeExtended | undefined) {
+  const link = c?.object_story_spec?.link_data;
+  const video = c?.object_story_spec?.video_data;
+  const feed = c?.asset_feed_spec;
+  return {
+    copy_texto: limpo(link?.message ?? video?.message ?? feed?.bodies?.[0]?.text ?? c?.body),
+    copy_titulo: limpo(link?.name ?? video?.title ?? feed?.titles?.[0]?.text ?? c?.title ?? link?.child_attachments?.[0]?.name),
+    copy_descricao: limpo(link?.description ?? video?.link_description ?? feed?.descriptions?.[0]?.text ?? link?.child_attachments?.[0]?.description),
+    cta_tipo: link?.call_to_action?.type ?? video?.call_to_action?.type ?? feed?.call_to_action_types?.[0] ?? null,
+  };
+}
+
+const COLUNAS_COPY = ["copy_texto", "copy_titulo", "copy_descricao", "cta_tipo"] as const;
+
 const centavos = (v?: string) => (v ? Math.round(parseFloat(v)) / 100 : null);
 
 export async function syncAdLevel(p: AdSyncParams): Promise<AdSyncResult> {
@@ -108,13 +128,23 @@ export async function syncAdLevel(p: AdSyncParams): Promise<AdSyncResult> {
     formato: formatoDoCriativo(ad.creative),
     thumbnail_url: p.thumbnailOf(ad.creative),
     permalink: ad.creative?.instagram_permalink_url ?? null,
+    ...copyDoCriativo(ad.creative),
     updated_at: now,
   }));
   const adIds = new Map<string, string>();
+  // Banco sem as colunas de copy (migration da leitura de criativos pendente): segue sem elas.
+  let semCopy = false;
   for (let i = 0; i < adRows.length; i += BATCH) {
-    const { data, error } = await supabase.from("meta_ads")
-      .upsert(adRows.slice(i, i + BATCH), { onConflict: "platform_account_id,external_id" })
+    const lote = adRows.slice(i, i + BATCH).map(r => (semCopy ? Object.fromEntries(Object.entries(r).filter(([k]) => !(COLUNAS_COPY as readonly string[]).includes(k))) : r));
+    let { data, error } = await supabase.from("meta_ads")
+      .upsert(lote, { onConflict: "platform_account_id,external_id" })
       .select("id,external_id");
+    if (error && !semCopy && /copy_|cta_tipo/.test(error.message)) {
+      semCopy = true;
+      ({ data, error } = await supabase.from("meta_ads")
+        .upsert(lote.map(r => Object.fromEntries(Object.entries(r).filter(([k]) => !(COLUNAS_COPY as readonly string[]).includes(k)))), { onConflict: "platform_account_id,external_id" })
+        .select("id,external_id"));
+    }
     if (error) throw new Error(`anúncios: ${error.message}`);
     for (const r of data ?? []) adIds.set(r.external_id as string, r.id as string);
   }

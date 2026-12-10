@@ -25,8 +25,9 @@ function caixaDa(chave: string): [number, number, number, number] {
 }
 
 export const MapaMercado = memo(function MapaMercado({
-  valores, selecionado, hover, zoom, cidade, rotulos, onSelect, onHover,
+  valores, selecionado, hover, zoom, cidade, rotulos, onSelect, onHover, className = "block h-auto w-full",
 }: {
+  className?: string;
   valores: Map<string, ValorMapa>;
   selecionado: string;
   hover: string | null;
@@ -48,7 +49,12 @@ export const MapaMercado = memo(function MapaMercado({
   const mostrar = new Set([...rotulos, selecionado, hover ?? ""]);
 
   return (
-    <svg viewBox={`0 0 ${MAPA_W} ${MAPA_H}`} role="img" aria-label="Mapa dos bairros de João Pessoa e Cabedelo colorido pela camada escolhida" className="block h-auto w-full select-none">
+    <svg viewBox={`0 0 ${MAPA_W} ${MAPA_H}`} role="img" aria-label="Mapa dos bairros de João Pessoa e Cabedelo colorido pela camada escolhida" className={`${className} select-none`}>
+      <defs>
+        <filter id="mapa-brilho" x="-30%" y="-30%" width="160%" height="160%">
+          <feDropShadow dx="0" dy="0" stdDeviation="5" floodColor="#ffffff" floodOpacity="0.35" />
+        </filter>
+      </defs>
       <text x={505} y={210} textAnchor="middle" fontSize={10} letterSpacing={3} fill="rgba(39,163,255,.55)" transform="rotate(90 505 210)">OCEANO ATLÂNTICO</text>
       <g style={{ transform, transformOrigin: "0 0", transition: "transform .8s cubic-bezier(.2,.8,.2,1)" }} onMouseLeave={() => onHover(null)}>
         <path
@@ -64,9 +70,10 @@ export const MapaMercado = memo(function MapaMercado({
           return (
             <path
               key={b.id} d={b.d}
-              fill={corCalor(v?.t, 0.78) ?? "color-mix(in srgb, var(--text-title) 5%, transparent)"}
-              stroke={sel ? "var(--text-title)" : hov ? "color-mix(in srgb, var(--text-title) 75%, transparent)" : "var(--background)"}
-              strokeWidth={sel ? 2.4 : hov ? 1.6 : 0.7} vectorEffect="non-scaling-stroke"
+              fill={corCalor(v?.t, 0.95) ?? "color-mix(in srgb, var(--text-title) 7%, transparent)"}
+              stroke={sel ? "var(--text-title)" : hov ? "color-mix(in srgb, var(--text-title) 80%, transparent)" : v?.t != null ? "color-mix(in srgb, var(--background) 70%, transparent)" : "color-mix(in srgb, var(--text-title) 14%, transparent)"}
+              strokeWidth={sel ? 2.6 : hov ? 1.8 : 0.8} vectorEffect="non-scaling-stroke"
+              filter={sel && v?.t != null ? "url(#mapa-brilho)" : undefined}
               opacity={apagaJp ? 0.25 : 1}
               style={{ cursor: "pointer", transition: "fill .5s ease, stroke .2s ease, opacity .4s ease" }}
               onClick={() => onSelect(b.id)} onMouseEnter={() => onHover(b.id)}

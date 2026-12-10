@@ -6,10 +6,15 @@ import type { PacoteInteligencia } from "@/lib/inteligencia/agregacao";
 import { chaveLugar } from "@/lib/inteligencia/campos-venda";
 import { PERFIS, type PerfilId } from "@/lib/inteligencia/perfis";
 import { ListaContagem } from "./AbaOQueVende";
-import { Barra, Card, Fonte, Kpi, Porque, Titulo, brl, pct } from "./ui";
+import type { RespostaPilar } from "@/lib/inteligencia/respostas";
+import { Briefcase, Crown, Home, KeyRound, type LucideIcon } from "lucide-react";
+import { Barra, COR_PILAR, Card, ComoLer, Fonte, Porque, Resposta, Titulo, brl, pct } from "./ui";
 
-export function AbaQuemCompra({ dados, perfil, onPerfil, onVerBairro, onAbordar }: {
+const ICONE_PERFIL: Record<PerfilId, LucideIcon> = { investidor: Briefcase, alto_padrao: Crown, familia: Home, primeiro_imovel: KeyRound };
+
+export function AbaQuemCompra({ dados, resposta, perfil, onPerfil, onVerBairro, onAbordar }: {
   dados: PacoteInteligencia;
+  resposta: RespostaPilar;
   perfil: PerfilId;
   onPerfil: (id: PerfilId) => void;
   onVerBairro: (chave: string) => void;
@@ -24,29 +29,29 @@ export function AbaQuemCompra({ dados, perfil, onPerfil, onVerBairro, onAbordar 
   const sel = PERFIS.find((p) => p.id === perfil) ?? PERFIS[0];
   // Peso do perfil nas vendas do VGV, quando há dados
   const vendasPerfil = vgv.comDados ? vgv.porFinalidade.filter((f) => sel.finalidades.includes(f.chave)).reduce((s, f) => s + f.pct, 0) : null;
-  const maxCusto = Math.max(exterior?.custo ?? 0, brasil?.custo ?? 0, 1);
+  const minCusto = Math.min(exterior?.custo ?? Infinity, brasil?.custo ?? Infinity);
+  const larguraCusto = (c: number | null | undefined) => (c ? (minCusto / c) * 100 : 4);
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <Kpi rotulo="Compras acima de R$ 3 mi" valor={fora ? pct(fora.valor) : "—"} nota={fora ? `por quem não mora na Paraíba (${fora.periodo})` : undefined} />
-        <Kpi rotulo="Unidades do Minha Casa, Minha Vida" valor={mcmv ? pct(mcmv.valor) : "—"} nota={mcmv ? `das vendas na Paraíba, ${mcmv.periodo}` : undefined} />
-        <Kpi rotulo="Compradores de fora da PB (VGV)" valor={vgv.origem.length ? pct(origemFora) : "—"} nota={vgv.origem.length ? "vendas dos clientes, 12 meses" : "aparece com os campos novos do VGV"} />
-        <Kpi rotulo="Leads do público exterior" valor={exterior ? String(exterior.resultados) : "—"} nota={exterior ? `últimos ${dados.dias} dias, formulário` : "nenhuma campanha para o exterior no período"} />
-      </div>
+      <Resposta cor={COR_PILAR.quem} pergunta={resposta.pergunta} resposta={resposta.frase} numeros={resposta.numeros} acao={resposta.acao}
+        rodape={fora || mcmv ? `${fora ? `Alto padrão: ${fora.fonte}, ${fora.periodo}.` : ""} ${mcmv ? `MCMV: ${mcmv.fonte}, ${mcmv.periodo}.` : ""}${exterior ? ` Público exterior: ${exterior.resultados} leads em ${dados.dias} dias.` : ""}` : undefined} />
 
       <div>
         <h2 className="text-base font-semibold" style={{ color: "var(--text-title)" }}>Os 4 compradores de João Pessoa</h2>
-        <p className="text-xs" style={{ color: "var(--muted-foreground)" }}>Escolha um perfil. O VGV dos clientes mostra o peso real de cada um.</p>
+        <p className="text-xs" style={{ color: "var(--muted-foreground)" }}>Cada perfil compra um produto diferente, por um motivo diferente. Escolha um para ver o que ele compra, por quê e onde procurar.</p>
       </div>
       <div role="group" aria-label="Perfis de comprador" className="grid gap-2.5 sm:grid-cols-2 xl:grid-cols-4">
         {PERFIS.map((p) => {
           const on = p.id === perfil;
           return (
             <motion.button key={p.id} type="button" aria-pressed={on} onClick={() => onPerfil(p.id)} animate={{ y: on ? -3 : 0 }} whileHover={{ y: -2 }}
-              className="flex min-h-24 flex-col items-start gap-1 rounded-2xl border p-4 text-left transition-colors"
-              style={{ borderColor: on ? p.cor : "var(--glass-border)", background: on ? "color-mix(in srgb, var(--text-title) 7%, transparent)" : "var(--glass-bg-soft)" }}>
-              <span className="text-[11px] font-semibold" style={{ color: p.cor }}>{p.etiqueta}</span>
+              className="relative flex min-h-24 flex-col items-start gap-1 overflow-hidden rounded-2xl border p-4 text-left transition-colors"
+              style={{ borderColor: on ? p.cor : "var(--glass-border)", background: on ? `radial-gradient(120% 90% at 0% 0%, color-mix(in srgb, ${p.cor} 22%, transparent), transparent 65%), var(--glass-bg-soft)` : "var(--glass-bg-soft)", boxShadow: on ? `0 14px 30px -20px ${p.cor}` : undefined }}>
+              <span className="mb-1 flex items-center gap-2 text-[11px] font-semibold" style={{ color: p.cor }}>
+                {(() => { const I = ICONE_PERFIL[p.id]; return <span className="grid h-7 w-7 place-items-center rounded-lg" style={{ background: on ? p.cor : `color-mix(in srgb, ${p.cor} 15%, transparent)`, color: on ? "#000" : p.cor }}><I size={14} /></span>; })()}
+                {p.etiqueta}
+              </span>
               <span className="text-[15px] font-bold" style={{ color: "var(--text-title)" }}>{p.nome}</span>
               <span className="text-xs" style={{ color: "var(--text-body)" }}>{p.quem}</span>
             </motion.button>
@@ -56,7 +61,7 @@ export function AbaQuemCompra({ dados, perfil, onPerfil, onVerBairro, onAbordar 
 
       <AnimatePresence mode="wait">
         <motion.div key={sel.id} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }} transition={{ duration: 0.25 }}>
-          <Card style={{ borderTop: `3px solid ${sel.cor}` }} aria-label={`Perfil ${sel.nome}`}>
+          <Card destaque={sel.cor} aria-label={`Perfil ${sel.nome}`}>
             <div className="flex flex-wrap gap-4">
               <div className="grid min-w-0 flex-[2_1_420px] gap-3 sm:grid-cols-2">
                 {sel.itens.map((i) => (
@@ -67,7 +72,7 @@ export function AbaQuemCompra({ dados, perfil, onPerfil, onVerBairro, onAbordar 
                 ))}
               </div>
               <div className="flex min-w-0 flex-[1_1_280px] flex-col gap-3">
-                <Porque titulo="Por que compra">{sel.porque}</Porque>
+                <Porque titulo="Por que compra" cor={sel.cor}>{sel.porque}</Porque>
                 {vendasPerfil !== null && <Fonte>Nas vendas do VGV, {pct(vendasPerfil)} compraram para {sel.finalidades.includes("morar") ? "morar" : "investir"}.</Fonte>}
                 <div className="flex flex-col gap-2">
                   <span className="text-xs" style={{ color: "var(--muted-foreground)" }}>Bairros para olhar no mapa</span>
@@ -86,21 +91,21 @@ export function AbaQuemCompra({ dados, perfil, onPerfil, onVerBairro, onAbordar 
 
       <div className="grid gap-3 lg:grid-cols-2">
         <Card>
-          <Titulo titulo="Quem responde aos anúncios" sub={`Custo por lead de formulário, últimos ${dados.dias} dias, contas conectadas`} />
+          <Titulo titulo="Quem responde aos anúncios" sub={`Quanto custa cada lead de formulário por público, últimos ${dados.dias} dias. Barra maior = lead mais barato.`} />
           {exterior || brasil ? (
             <>
-              {exterior && <Barra rotulo="Público exterior" valor={`${brl(exterior.custo)} · ${exterior.resultados} leads`} largura={((exterior.custo ?? 0) / maxCusto) * 100} />}
-              {brasil && <Barra rotulo="Público Brasil" valor={`${brl(brasil.custo)} · ${brasil.resultados} leads`} largura={((brasil.custo ?? 0) / maxCusto) * 100} cor="color-mix(in srgb, var(--text-title) 25%, transparent)" delay={0.05} />}
-              <Fonte>Público lido pelo nome da campanha; remarketing e público misto ficam de fora. Lead não é comprador: o campo de origem do VGV mostra se o interesse vira venda.</Fonte>
+              {exterior && <Barra rotulo="Público exterior" valor={`${brl(exterior.custo)} · ${exterior.resultados} leads`} largura={larguraCusto(exterior.custo)} cor="#a3e635" />}
+              {brasil && <Barra rotulo="Público Brasil" valor={`${brl(brasil.custo)} · ${brasil.resultados} leads`} largura={larguraCusto(brasil.custo)} cor="#27a3ff" delay={0.05} />}
+              <ComoLer>Público lido pelo nome da campanha; remarketing e público misto ficam de fora. Lead não é comprador: a origem preenchida no VGV mostra se o interesse vira venda.</ComoLer>
             </>
           ) : <Fonte>Sem campanhas de formulário no período.</Fonte>}
         </Card>
         {vgv.comDados ? (
           <div className="grid gap-3 sm:grid-cols-2">
-            <ListaContagem titulo="Origem do comprador" itens={vgv.origem} />
-            <ListaContagem titulo="Estados de origem" itens={vgv.porUf} />
-            <ListaContagem titulo="Para que comprou" itens={vgv.porFinalidade} />
-            <ListaContagem titulo="Forma de pagamento" itens={vgv.porPagamento} />
+            <ListaContagem titulo="Origem do comprador" itens={vgv.origem} cor={COR_PILAR.quem} />
+            <ListaContagem titulo="Estados de origem" itens={vgv.porUf} cor={COR_PILAR.quem} />
+            <ListaContagem titulo="Para que comprou" itens={vgv.porFinalidade} cor={COR_PILAR.quem} />
+            <ListaContagem titulo="Forma de pagamento" itens={vgv.porPagamento} cor={COR_PILAR.quem} />
           </div>
         ) : (
           <Card style={{ borderStyle: "dashed" }}>
