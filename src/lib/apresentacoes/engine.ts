@@ -30,6 +30,7 @@ import { LOGO_DEFS } from "./logo";
 import { SLIDES, type SlideDef } from "./slides";
 import { SLIDES_ALINHAMENTO } from "./slides-alinhamento";
 import { SLIDES_INSTITUCIONAL } from "./slides-institucional";
+import { Carrossel } from "./carrossel";
 import type { ApDeck } from "./types";
 import type { ApDados, ApDiag, ApEdicoes, ApFoto, ApPremissas, ApResultado, Pilar } from "./types";
 
@@ -394,6 +395,65 @@ export class ApEngine {
     };
     rafEsp = requestAnimationFrame(loopEsp);
     this.off.push(() => cancelAnimationFrame(rafEsp));
+
+    // Depoimentos da institucional: carrossel em anel. Gira sozinho, para com o
+    // mouse sobre um cartão, arrasta para frente ou para trás, clique traz para a frente.
+    const carrosseis = new WeakMap<HTMLElement, Carrossel>();
+    const carrosselDe = (box: HTMLElement) => {
+      let c = carrosseis.get(box);
+      if (!c) {
+        c = new Carrossel(box.querySelector<HTMLElement>(".in-car-spin") as HTMLElement, Array.from(box.querySelectorAll<HTMLElement>(".in-card")));
+        carrosseis.set(box, c);
+      }
+      return c;
+    };
+    let rafCar = 0;
+    let boxAtual: HTMLElement | null = null;
+    const loopCar = (t: number) => {
+      rafCar = requestAnimationFrame(loopCar);
+      const box = document.hidden ? null : (this.slideEl(this.current().id)?.querySelector<HTMLElement>(".in-car") ?? null);
+      if (box !== boxAtual) {
+        boxAtual = box;
+        if (box) carrosselDe(box).retomar();
+      }
+      if (box) carrosselDe(box).quadro(t, !this.editing && !semMovimento?.matches);
+    };
+    rafCar = requestAnimationFrame(loopCar);
+    this.off.push(() => cancelAnimationFrame(rafCar));
+    let arrasteCar: { box: HTMLElement; id: number } | null = null;
+    on(canvas, "pointerover", (e: PointerEvent) => {
+      const card = (e.target as HTMLElement).closest?.(".in-card");
+      const box = card?.closest<HTMLElement>(".in-car");
+      if (box) carrosselDe(box).setSobre(true);
+    });
+    on(canvas, "pointerout", (e: PointerEvent) => {
+      const box = (e.target as HTMLElement).closest?.<HTMLElement>(".in-car");
+      if (!box || arrasteCar) return;
+      if (!(e.relatedTarget as HTMLElement | null)?.closest?.(".in-card")) carrosselDe(box).setSobre(false);
+    });
+    on(canvas, "pointerdown", (e: PointerEvent) => {
+      const box = (e.target as HTMLElement).closest<HTMLElement>(".in-car");
+      if (!box || this.editing) return;
+      e.preventDefault();
+      box.setPointerCapture?.(e.pointerId);
+      arrasteCar = { box, id: e.pointerId };
+      carrosselDe(box).inicio(e.clientX / this.scale, e.timeStamp);
+    });
+    on(canvas, "pointermove", (e: PointerEvent) => {
+      if (arrasteCar && e.pointerId === arrasteCar.id) carrosselDe(arrasteCar.box).mover(e.clientX / this.scale, e.timeStamp);
+    });
+    const soltarCar = (e: PointerEvent) => {
+      if (!arrasteCar || e.pointerId !== arrasteCar.id) return;
+      const c = carrosselDe(arrasteCar.box);
+      if (c.fim()) {
+        const card = document.elementFromPoint(e.clientX, e.clientY)?.closest<HTMLElement>(".in-card");
+        if (card) c.irPara(Number(card.style.getPropertyValue("--c")) || 0);
+      }
+      if (e.pointerType !== "mouse") c.setSobre(false);
+      arrasteCar = null;
+    };
+    on(canvas, "pointerup", soltarCar);
+    on(canvas, "pointercancel", soltarCar);
     // Cursor de vidro
     const cur = this.el.cur;
     let cx = -100;
