@@ -73,3 +73,18 @@ describe("criativos", () => {
     expect(prompt).toMatch(/R\$\s10,00 cada/);
   });
 });
+
+describe("leituras locais desatualizadas", () => {
+  it("entram na fila depois das não lidas e contam como pendentes", () => {
+    const base = normalizarLeitura({ gancho: "prova" }, true, "local");
+    const lista = montarCriativos({
+      anuncios: [ad("n"), ad("v"), ad("ok")],
+      metricas: [{ ad_id: "n", spend: 10, impressions: 1, link_clicks: 0, leads: 1, conversas: 0 }, { ad_id: "v", spend: 10, impressions: 1, link_clicks: 0, leads: 9, conversas: 0 }, { ad_id: "ok", spend: 10, impressions: 1, link_clicks: 0, leads: 5, conversas: 0 }],
+      campanhas: [{ id: "c1", name: "x", objective: "leads" }],
+      leituras: new Map([["v", { ...base, desatualizada: true }], ["ok", base]]),
+    });
+    expect(escolherParaLer(lista, 5).map((c) => c.id)).toEqual(["n", "v"]);
+    expect(escolherParaLer(lista, 5, true).map((c) => c.id)).toEqual(["n", "v", "ok"]);
+    expect(resumirCriativos(lista, { dias: 30, iaDisponivel: false }).pendentes).toBe(2);
+  });
+});

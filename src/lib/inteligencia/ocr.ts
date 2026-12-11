@@ -5,7 +5,7 @@ import path from "node:path";
 import sharp from "sharp";
 import { createWorker, PSM, type Worker } from "tesseract.js";
 
-export interface LinhaOcr { texto: string; altura: number; confianca: number; y: number }
+export interface LinhaOcr { texto: string; altura: number; confianca: number; y: number; x: number }
 
 let worker: Promise<Worker> | null = null;
 let fila: Promise<unknown> = Promise.resolve();
@@ -58,7 +58,7 @@ export function lerTexto(imagem: Buffer): Promise<LinhaOcr[]> {
         for (const linha of paragrafo.lines) {
           const texto = linha.text.replace(/\s+/g, " ").trim();
           if (!texto) continue;
-          linhas.push({ texto, altura: linha.bbox.y1 - linha.bbox.y0, confianca: linha.confidence, y: linha.bbox.y0 });
+          linhas.push({ texto, altura: linha.bbox.y1 - linha.bbox.y0, confianca: linha.confidence, y: linha.bbox.y0, x: linha.bbox.x0 });
         }
       }
     }
