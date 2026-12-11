@@ -10,7 +10,7 @@
  */
 import type { FormStep } from "@/types";
 import type { CommercialCollection, CommercialDiagnosis, CommercialResponse } from "@/types/commercial-intelligence";
-import { lerPerguntas, resumirColeta, sugerirMapa } from "@/lib/apresentacoes/analise-comercial";
+import { canalContato, faixaTempo, lerPerguntas, resumirColeta, sugerirMapa } from "@/lib/apresentacoes/analise-comercial";
 import { buildCommercialDiagnosis } from "./commercial-intelligence";
 
 export type Tom = "ok" | "warn" | "crit" | "none";
@@ -25,6 +25,49 @@ export interface ReportInput extends ReportGroup {
   clientName: string;
   /** Coleta anterior do mesmo cliente, para comparar. */
   previous?: ReportGroup | null;
+  /** Coletas do cliente com respostas (qualquer ordem), para a evolução. */
+  history?: ReportGroup[];
+}
+
+/** Valor que um combinado acompanha na coleta seguinte. */
+export type CheckKey = "adesao" | "r5" | "lig" | "rmais" | "retorno" | "objecao";
+export interface ReportCheck {
+  key: CheckKey;
+  from: number;
+  target: number;
+  better: "up" | "down";
+  /** Objeção acompanhada (key "objecao"). */
+  label?: string;
+}
+
+export interface ReportAction {
+  title: string;
+  detail: string;
+  owner?: string;
+  goal?: string;
+  check?: ReportCheck;
+}
+
+/** Combinado da coleta anterior e o que aconteceu nesta. */
+export interface ReportFollowUp {
+  title: string;
+  goal: string;
+  result: string;
+  status: "hit" | "progress" | "miss" | "nodata";
+}
+
+export interface ReportVerdict {
+  score: number;
+  tone: Tom;
+  label: string;
+  headline: string;
+  delta: number | null;
+  parts: { label: string; value: number; weight: number }[];
+}
+
+export interface ReportTrend {
+  labels: string[];
+  lines: { label: string; values: (number | null)[] }[];
 }
 
 export interface ReportKpi {
@@ -48,6 +91,9 @@ export interface ReportQuestion {
 
 export interface ReportBroker {
   name: string;
+  /** referencia: rápido e pela ligação; acompanhar: lento, por mensagem ou com resposta pendente. */
+  status: "referencia" | "acompanhar" | null;
+  statusReason: string | null;
   responses: number;
   expected: number | null;
   averageScore: number | null;
@@ -75,14 +121,19 @@ export interface CommercialReport {
   comparedTo: string | null;
   summary: string;
   summaryLabel: string;
-  actions: string[];
+  /** Tamanho da amostra e o quanto confiar na leitura. */
+  confidence: string;
+  verdict: ReportVerdict | null;
+  actions: ReportAction[];
+  followUps: ReportFollowUp[];
+  trend: ReportTrend | null;
   firstContact: {
     time: { r5: number; r30: number; r2h: number; rmais: number; total: number } | null;
     channel: { msg: number; lig: number; total: number } | null;
   };
   developments: { name: string; responses: number; averageScore: number | null; leads: number; spend: number; cpl: number | null; tone: Tom }[] | null;
   questions: ReportQuestion[];
-  objections: { label: string; count: number }[];
+  objections: { label: string; count: number; script: string | null }[];
   quotes: { question: string; text: string; broker: string }[];
   brokers: ReportBroker[] | null;
   highlights: string[];
@@ -112,6 +163,84 @@ export function toneForScore(score: number | null): Tom {
   return score >= 7 ? "ok" : score >= 5 ? "warn" : "crit";
 }
 const toneForPct = (pct: number | null, good: number, ok: number): Tom => (pct === null ? "none" : pct >= good ? "ok" : pct >= ok ? "warn" : "crit");
+
+/** Resposta sugerida para as objeções mais comuns do mercado imobiliário. */
+const SCRIPTS: { re: RegExp; text: string }[] = [
+  { re: /entrada|sinal|ato\b/, text: "Mostrar a entrada parcelada e simular com FGTS e subsídio. Perguntar: \"Quanto você consegue dar de entrada hoje?\" e montar o fluxo a partir desse número." },
+  { re: /financ|credito|banco|renda|aprova|parcela/, text: "Oferecer a simulação de crédito na hora, com o correspondente. Pedir os dados básicos (renda, FGTS, idade) e voltar com o valor da parcela no mesmo dia." },
+  { re: /preco|caro|valor|custo|orcamento|dinheiro/, text: "Não discutir o preço total: voltar ao que pesa para o cliente (local, planta, lazer) e mostrar a condição de pagamento. Perguntar: \"Se a parcela coubesse no seu orçamento, esse imóvel faria sentido para você?\"" },
+  { re: /local|bairro|regiao|distan|longe|transito|acesso/, text: "Perguntar o que preocupa no local (trajeto, segurança, serviços) e mostrar o que fica perto, em minutos. Convidar para a visita no horário em que ele faria o trajeto." },
+  { re: /prazo|entrega|obra|pronto|lancamento|planta\b/, text: "Mostrar o cronograma da obra e o histórico da construtora. Lembrar que, comprando na obra, a entrada é diluída até a entrega e o imóvel valoriza nesse período." },
+  { re: /tamanho|metrag|pequen|quarto|vaga|planta/, text: "Perguntar quem vai morar e como usam a casa. Mostrar a planta com os móveis e, se não servir, oferecer outra tipologia do mesmo empreendimento." },
+  { re: /pesquis|olhando|pressa|pensar|depois|momento/, text: "Perguntar o prazo e o que ele já viu. Combinar o próximo contato com dia e hora e mandar um material que ajude na comparação." },
+  { re: /espos|marido|mulher|conjuge|familia|socio|decid/, text: "Convidar quem decide junto para a visita ou para uma ligação a três. Mandar um resumo curto do imóvel para ele mostrar em casa." },
+  { re: /concorr|outro empreend|outra construt|outra imob/, text: "Perguntar o que ele gostou no outro e comparar ponto a ponto, sem falar mal do concorrente. Destacar o diferencial que pesa para o perfil dele." },
+  { re: /respond|retorno|sumiu|visualiz|contato|atende/, text: "Ligar em horários diferentes e alternar ligação e mensagem: dia 1, 2, 4 e 7. Mensagem curta, com uma pergunta fácil de responder." },
+];
+
+export function scriptForObjection(label: string): string | null {
+  const t = label.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  return SCRIPTS.find((x) => x.re.test(t))?.text ?? null;
+}
+
+/** Valores que os combinados acompanham. */
+function checkValues(group: ReportGroup) {
+  const b = basics(group);
+  const fc = firstContactOf(group);
+  const questions = questionsOf(group.collection);
+  const retornoQ = questions.find((q) => (q.type === "rating" || q.type === "nps_scale") && /retorno/i.test(q.title));
+  let retorno: number | null = null;
+  if (retornoQ) {
+    const nums = group.responses.map((r) => Number(r.answers?.[retornoQ.id])).filter((n) => Number.isFinite(n));
+    const max = typeof retornoQ.maxRating === "number" && retornoQ.maxRating > 0 ? retornoQ.maxRating : retornoQ.type === "nps_scale" ? 10 : 5;
+    const a = avg(nums);
+    if (a !== null) retorno = round1((a / max) * 10);
+  }
+  const objections = new Map<string, number>();
+  group.responses.forEach((r) => {
+    const o = (r.objection ?? "").trim();
+    if (o) objections.set(norm(o), (objections.get(norm(o)) ?? 0) + 1);
+  });
+  return {
+    adesao: b.responseRate !== null ? Math.round(b.responseRate) : null,
+    r5: fc.time?.r5 ?? null,
+    lig: fc.channel?.lig ?? null,
+    rmais: fc.time?.rmais ?? null,
+    retorno,
+    objections,
+    responses: b.responses,
+  };
+}
+
+function evaluate(check: ReportCheck, values: ReturnType<typeof checkValues>): { value: number | null; text: string } {
+  if (check.key === "objecao") {
+    const v = values.responses ? values.objections.get(norm(check.label ?? "")) ?? 0 : null;
+    return { value: v, text: v === null ? "sem respostas" : plural(v, "citação", "citações") };
+  }
+  const v = values[check.key];
+  return { value: v, text: v === null ? "sem dado" : check.key === "retorno" ? `${fmt1(v)}/10` : `${v}%` };
+}
+
+function followUpsOf(previous: CommercialReport, values: ReturnType<typeof checkValues>): ReportFollowUp[] {
+  return previous.actions
+    .filter((a): a is ReportAction & { check: ReportCheck } => !!a.check)
+    .map((a) => {
+      const { value, text } = evaluate(a.check, values);
+      const { from, target, better } = a.check;
+      const status: ReportFollowUp["status"] =
+        value === null ? "nodata"
+        : better === "up" ? (value >= target ? "hit" : value > from ? "progress" : "miss")
+        : value <= target ? "hit" : value < from ? "progress" : "miss";
+      const before = a.check.key === "objecao" ? String(from) : a.check.key === "retorno" ? fmt1(from) : `${from}%`;
+      return { title: a.title, goal: (a.goal ?? "").replace(/\s*\(hoje [^)]*\)$/, ""), result: value === null ? text : `${before} → ${text}`, status };
+    });
+}
+
+const roundUp10 = (v: number) => Math.min(100, Math.ceil(v / 10) * 10);
+const shortDate = (iso: string) => {
+  const [, m, d] = iso.slice(0, 10).split("-");
+  return d && m ? `${d}/${m}` : iso;
+};
 
 function questionsOf(collection: CommercialCollection): FormStep[] {
   return ((collection.meta_snapshot as { questions?: FormStep[] } | null)?.questions ?? []).filter((q) => q && q.id);
@@ -188,6 +317,12 @@ function enxugar(s: string) {
   return t.charAt(0).toUpperCase() + t.slice(1);
 }
 
+/** "Objeção: transforme..." → título "Objeção" e o resto como detalhe. */
+function toAction(text: string): ReportAction {
+  const m = /^([^:.]{3,40}):\s*(.+)$/.exec(text);
+  return m ? { title: m[1].trim(), detail: m[2].charAt(0).toUpperCase() + m[2].slice(1) } : { title: text, detail: "" };
+}
+
 export function buildCommercialReport(input: ReportInput, kind: ReportKind = "comercial"): CommercialReport {
   const { collection, responses, previous } = input;
   const metrics = basics(input);
@@ -234,7 +369,10 @@ export function buildCommercialReport(input: ReportInput, kind: ReportKind = "co
     if (cur) cur.count += 1;
     else objMap.set(k, { label: o, count: 1 });
   });
-  const objections = Array.from(objMap.values()).sort((a, b) => b.count - a.count).slice(0, 5);
+  const objections = Array.from(objMap.values())
+    .sort((a, b) => b.count - a.count)
+    .slice(0, 5)
+    .map((o) => ({ ...o, script: kind === "comercial" ? scriptForObjection(o.label) : null }));
   const topObjection = objections[0] ?? null;
 
   // Falas do recorte, alternando perguntas, sem repetir objeções
@@ -259,8 +397,13 @@ export function buildCommercialReport(input: ReportInput, kind: ReportKind = "co
   const visitsQ = questions.find((x) => x.type === "number" && VISITAS.test(x.title));
   const shown = kind === "comercial" && visitsQ ? report.filter((q) => q.title !== visitsQ.title) : report;
 
+  const confidence = metrics.responses
+    ? `Leitura com ${plural(metrics.responses, "resposta", "respostas")} de ${plural(metrics.brokers, "corretor", "corretores")}${metrics.responses < 5 || (metrics.responseRate !== null && metrics.responseRate < 50) ? ". Amostra pequena: use como sinal, não como conclusão." : "."}`
+    : "Sem respostas nesta coleta.";
+
   const base = {
     kind,
+    confidence,
     title: REPORT_TITLES[kind],
     metrics,
     comparedTo: previous?.collection.name ?? null,
@@ -285,7 +428,20 @@ export function buildCommercialReport(input: ReportInput, kind: ReportKind = "co
       .map((id) => {
         const rows = responses.filter((r) => r.broker_id === id);
         const sc = avg(rows.map((r) => r.score).filter((s): s is number => typeof s === "number"));
-        return { name: rows[0]?.broker_name ?? "Corretor", responses: rows.length, expected: expectedBy[id] ?? null, averageScore: sc === null ? null : round1(sc), time: latest(rows, qTime), channel: latest(rows, qChannel) };
+        const time = latest(rows, qTime);
+        const channel = latest(rows, qChannel);
+        const expected = expectedBy[id] ?? null;
+        const faixa = time ? faixaTempo(time) : null;
+        const canal = channel ? canalContato(channel) : null;
+        const pendente = expected !== null && rows.length < expected;
+        const motivos = [
+          faixa === "rmais" ? "mais de 2 h" : faixa === "r2h" ? "até 2 h" : null,
+          canal === "msg" ? "mensagem primeiro" : null,
+          pendente ? "análise pendente" : null,
+        ].filter((x): x is string => !!x);
+        const status: ReportBroker["status"] = faixa === "r5" && canal !== "msg" && !pendente ? "referencia" : motivos.length ? "acompanhar" : null;
+        const statusReason = status === "referencia" ? (canal === "lig" ? "até 5 min, pela ligação" : "até 5 min") : motivos.length ? motivos.join(" · ") : null;
+        return { name: rows[0]?.broker_name ?? "Corretor", status, statusReason, responses: rows.length, expected, averageScore: sc === null ? null : round1(sc), time, channel };
       })
       .filter((b) => b.responses > 0 || b.expected)
       .sort((a, b) => b.responses - a.responses || a.name.localeCompare(b.name));
@@ -316,14 +472,107 @@ export function buildCommercialReport(input: ReportInput, kind: ReportKind = "co
       kpis.push({ label: "Visitas ou reuniões", value: visits.toLocaleString("pt-BR"), note: "informadas pelo time", tone: "neutral", delta: delta(diff(visits, prevVisits), "", true) });
     if (kpis.length < 4) kpis.push({ label: "Corretores", value: String(metrics.brokers), note: "responderam nesta coleta", tone: "neutral" });
 
-    const actions: string[] = [];
-    if (time && time.r5 < 70) actions.push(`Primeiro contato em até 5 minutos. Hoje ${time.r5}% do time diz atender nesse tempo. Notificação de lead ligada no celular e ligação assim que o cadastro chegar.`);
-    if (channel && channel.msg > channel.lig) actions.push(`Ligar antes de mandar mensagem. ${channel.msg}% do time começa pela mensagem. Na ligação dá para qualificar e marcar a visita na mesma conversa.`);
-    if (time && time.rmais >= 20) actions.push(`Definir quem atende fora do horário e nos picos. ${time.rmais}% do time leva mais de 2 horas para o primeiro contato.`);
-    if (topObjection) actions.push(`Combinar com o time uma resposta para "${topObjection.label}", a objeção mais citada (${plural(topObjection.count, "vez", "vezes")}), e usar a mesma em todos os atendimentos.`);
-    if (retorno && (retorno.value ?? 10) < 6) actions.push(`Cadência para quem não responde: ligação no dia 1, mensagem no dia 2, nova ligação no dia 4 e no dia 7. O retorno dos leads ficou em ${fmt1(retorno.value ?? 0)}/10.`);
-    if (pending.length) actions.push(`Todos os corretores respondem a análise da semana. ${pending.length === 1 ? "Falta" : "Faltam"} ${listNames(pending.slice(0, 4).map((b) => b.name))}${pending.length > 4 ? ` e mais ${pending.length - 4}` : ""}.`);
-    if (!actions.length) actions.push("Manter o primeiro contato em até 5 minutos, pela ligação, e a resposta semanal da análise.");
+    const actions: ReportAction[] = [];
+    if (time && time.r5 < 70)
+      actions.push({
+        title: "Primeiro contato em até 5 minutos",
+        detail: `Hoje ${time.r5}% do time diz atender nesse tempo. Notificação de lead ligada no celular e ligação assim que o cadastro chegar.`,
+        owner: "Todo o time",
+        goal: `${roundUp10(time.r5 + 30)}% do time em até 5 min (hoje ${time.r5}%)`,
+        check: { key: "r5", from: time.r5, target: roundUp10(time.r5 + 30), better: "up" },
+      });
+    if (channel && channel.msg > channel.lig)
+      actions.push({
+        title: "Ligar antes de mandar mensagem",
+        detail: `${channel.msg}% do time começa pela mensagem. Na ligação dá para qualificar e marcar a visita na mesma conversa; a mensagem fica para quem não atende.`,
+        owner: "Todo o time",
+        goal: `${roundUp10(channel.lig + 30)}% começando pela ligação (hoje ${channel.lig}%)`,
+        check: { key: "lig", from: channel.lig, target: roundUp10(channel.lig + 30), better: "up" },
+      });
+    if (time && time.rmais >= 20)
+      actions.push({
+        title: "Cobrir fora do horário e os picos",
+        detail: `${time.rmais}% do time leva mais de 2 horas para o primeiro contato. Definir um plantão para noite, fim de semana e horários de pico.`,
+        owner: "Gestor comercial",
+        goal: `Ninguém acima de 2 h (hoje ${time.rmais}%)`,
+        check: { key: "rmais", from: time.rmais, target: 0, better: "down" },
+      });
+    if (topObjection)
+      actions.push({
+        title: `Resposta combinada para "${topObjection.label}"`,
+        detail: `Objeção mais citada (${plural(topObjection.count, "vez", "vezes")}). Treinar a resposta sugerida abaixo com o time e usar a mesma em todos os atendimentos.`,
+        owner: "Gestor comercial com o time",
+        goal: topObjection.count > 1 ? `Menos citações (hoje ${topObjection.count})` : "Resposta treinada com o time",
+        check: topObjection.count > 1 ? { key: "objecao", from: topObjection.count, target: Math.floor(topObjection.count / 2), better: "down", label: topObjection.label } : undefined,
+      });
+    if (retorno && (retorno.value ?? 10) < 6)
+      actions.push({
+        title: "Cadência para quem não responde",
+        detail: "Ligação no dia 1, mensagem no dia 2, nova ligação no dia 4 e no dia 7, em horários diferentes.",
+        owner: "Todo o time",
+        goal: `Retorno dos leads em ${fmt1(Math.min(10, (retorno.value ?? 0) + 1.5))}/10 (hoje ${fmt1(retorno.value ?? 0)})`,
+        check: { key: "retorno", from: retorno.value ?? 0, target: Math.min(10, round1((retorno.value ?? 0) + 1.5)), better: "up" },
+      });
+    if (pending.length || (rate !== null && rate < 80))
+      actions.push({
+        title: "Todo o time responde a análise",
+        detail: pending.length
+          ? `${pending.length === 1 ? "Falta" : "Faltam"} ${listNames(pending.slice(0, 4).map((b) => b.name))}${pending.length > 4 ? ` e mais ${pending.length - 4}` : ""}. Sem a visão de todos, os combinados valem só para parte do time.`
+          : "Sem a visão de todos, os combinados valem só para parte do time.",
+        owner: "Gestor comercial",
+        goal: `100% das respostas${rate !== null ? ` (hoje ${rate}%)` : ""}`,
+        check: rate !== null ? { key: "adesao", from: rate, target: 100, better: "up" } : undefined,
+      });
+    if (!actions.length)
+      actions.push({ title: "Manter o ritmo", detail: "Primeiro contato em até 5 minutos, pela ligação, e a resposta semanal da análise.", owner: "Todo o time" });
+
+    // Nota do atendimento: média ponderada do que a coleta mede
+    const parts = [
+      time ? { label: "Velocidade", value: Math.round(time.r5 + time.r30 * 0.6 + time.r2h * 0.25), weight: 40 } : null,
+      channel ? { label: "Ligação primeiro", value: channel.lig, weight: 25 } : null,
+      rate !== null ? { label: "Adesão", value: rate, weight: 20 } : null,
+      retorno ? { label: "Retorno dos leads", value: Math.round((retorno.value ?? 0) * 10), weight: 15 } : null,
+    ].filter((x): x is { label: string; value: number; weight: number } => !!x);
+    const scoreOf = (ps: typeof parts) => (ps.length ? Math.round(ps.reduce((sum, x) => sum + x.value * x.weight, 0) / ps.reduce((sum, x) => sum + x.weight, 0)) : null);
+    const score = metrics.responses ? scoreOf(parts) : null;
+    let verdict: ReportVerdict | null = null;
+    if (score !== null) {
+      const weakest = [...parts].sort((a, b) => a.value - b.value)[0];
+      const HEAD: Record<string, string> = {
+        Velocidade: "O maior ganho está na velocidade do primeiro contato.",
+        "Ligação primeiro": "O maior ganho está em começar a conversa pela ligação.",
+        Adesão: "O maior ganho está em todo o time responder a análise.",
+        "Retorno dos leads": "O maior ganho está no retorno dos leads que não respondem.",
+      };
+      const prevReport = previous ? buildCommercialReport({ clientName: input.clientName, ...previous }, "comercial") : null;
+      verdict = {
+        score,
+        tone: score >= 75 ? "ok" : score >= 50 ? "warn" : "crit",
+        label: score >= 75 ? "Atendimento no caminho certo" : score >= 50 ? "Atendimento com ajustes a fazer" : "Atendimento precisa de prioridade",
+        headline: weakest.value >= 80 ? "Todos os pontos estão perto da meta. O foco é manter o ritmo." : HEAD[weakest.label],
+        delta: prevReport?.verdict ? score - prevReport.verdict.score : null,
+        parts,
+      };
+    }
+
+    const followUps = previous ? followUpsOf(buildCommercialReport({ clientName: input.clientName, ...previous }, "comercial"), checkValues(input)) : [];
+
+    // Evolução: até 6 coletas, da mais antiga para a atual
+    const serie = [...(input.history ?? []).filter((g) => g.collection.id !== collection.id && g.collection.period_end <= collection.period_end), { collection, responses }]
+      .sort((a, b) => a.collection.period_end.localeCompare(b.collection.period_end))
+      .slice(-6);
+    let trend: ReportTrend | null = null;
+    if (serie.length >= 2) {
+      const vals = serie.map(checkValues);
+      trend = {
+        labels: serie.map((g) => shortDate(g.collection.period_end)),
+        lines: [
+          { label: "Adesão", values: vals.map((v) => v.adesao) },
+          { label: "Até 5 min", values: vals.map((v) => v.r5) },
+          { label: "Ligação primeiro", values: vals.map((v) => v.lig) },
+        ].filter((l) => l.values.some((v) => v !== null)),
+      };
+    }
 
     const highlights = [
       rate !== null && rate >= 80 ? `${metrics.responses} de ${metrics.expected} respostas esperadas chegaram.` : null,
@@ -353,7 +602,10 @@ export function buildCommercialReport(input: ReportInput, kind: ReportKind = "co
       kpis: kpis.slice(0, 4),
       summary: partes.join(" "),
       summaryLabel: "Resumo da semana",
+      verdict,
       actions: actions.slice(0, 5),
+      followUps,
+      trend,
       developments: null,
       brokers,
       highlights: highlights.slice(0, 4),
@@ -395,7 +647,10 @@ export function buildCommercialReport(input: ReportInput, kind: ReportKind = "co
     kpis,
     summary: diag.executiveSummary,
     summaryLabel: collection.ai_diagnosis ? "Leitura do período · diagnóstico IA" : "Leitura do período",
-    actions: Array.from(new Set(diag.recommendations.map(enxugar))).slice(0, 5),
+    verdict: null,
+    actions: Array.from(new Set(diag.recommendations.map(enxugar))).slice(0, 5).map(toAction),
+    followUps: [],
+    trend: null,
     developments,
     brokers: null,
     highlights: diag.highlights.slice(0, 3),
