@@ -21,6 +21,7 @@ import { CommercialTemplateEditor, questionTypeIcon, questionTypeLabel } from "@
 import { ClientPicker, SearchPicker } from "@/components/ui/SearchPicker";
 import { NumberStepper, SwitchButton } from "@/components/ui/FormControls";
 import { saveCommercialIntelligenceSummaryPdf } from "@/lib/commercial-intelligence-summary-pdf";
+import { previousGroup } from "@/lib/clientes/commercial-report";
 import { buildPublicUrl, PUBLIC_SITE_ORIGIN } from "@/lib/public-url";
 import type { FormStep, MetaAdAccount } from "@/types";
 import type { CommercialBroker, CommercialCollection, CommercialDashboard, CommercialEmailDelivery, CommercialIntelligenceSettings, CommercialResponse, CommercialTemplate } from "@/types/commercial-intelligence";
@@ -134,8 +135,9 @@ function Responses({ clientId, clientName, responses, collections, onSaved }: { 
     if (!group) return;
     setExporting(true);
     try {
-      await saveCommercialIntelligenceSummaryPdf({ clientName, collection: group.collection, responses: group.responses });
-      toast.success("Resumo comercial exportado em PDF");
+      const previous = previousGroup(groups, group.collection);
+      await saveCommercialIntelligenceSummaryPdf({ clientName, collection: group.collection, responses: group.responses, previous });
+      toast.success("Análise comercial exportada em PDF");
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Não foi possível gerar o PDF");
     } finally {
@@ -168,7 +170,7 @@ function Responses({ clientId, clientName, responses, collections, onSaved }: { 
 
   if (!responses.length) return <Empty title="Nenhuma resposta" text="As respostas enviadas pelos corretores aparecerão aqui." />;
   return <div className="space-y-4">
-    <div className="flex flex-col gap-4 rounded-2xl border p-4 lg:flex-row lg:items-center lg:justify-between" style={{ background: "var(--glass-bg-soft)" }}><div><p className="text-sm font-semibold text-[var(--text-title)]">Respostas organizadas por coleta</p><p className="mt-1 text-xs text-[var(--muted-foreground)]">Abra uma semana, escolha o empreendimento e veja o formulário completo de cada corretor.</p><div className="mt-2 flex items-center gap-2 text-[11px] text-[var(--muted-foreground)]"><MessageSquareText size={14} className="text-[var(--text-title)]" />{responses.length} resposta{responses.length === 1 ? "" : "s"} em {groups.length} coleta{groups.length === 1 ? "" : "s"}</div></div><div className="flex flex-col gap-2 sm:flex-row"><SearchPicker className="sm:w-72" aria-label="Período do resumo em PDF" items={groups.map((group) => ({ id: group.collection.id, label: group.collection.name, description: `${group.responses.length} resposta${group.responses.length === 1 ? "" : "s"}`, icon: <CalendarDays size={15} /> }))} value={exportCollectionId} onChange={setExportCollectionId} searchPlaceholder="Buscar coleta…" /><Button onClick={() => void exportSummary()} loading={exporting} loadingLabel="Gerando PDF…" icon={<Download />} signature>Exportar resumo</Button></div></div>
+    <div className="flex flex-col gap-4 rounded-2xl border p-4 lg:flex-row lg:items-center lg:justify-between" style={{ background: "var(--glass-bg-soft)" }}><div><p className="text-sm font-semibold text-[var(--text-title)]">Respostas organizadas por coleta</p><p className="mt-1 text-xs text-[var(--muted-foreground)]">Abra uma semana, escolha o empreendimento e veja o formulário completo de cada corretor.</p><div className="mt-2 flex items-center gap-2 text-[11px] text-[var(--muted-foreground)]"><MessageSquareText size={14} className="text-[var(--text-title)]" />{responses.length} resposta{responses.length === 1 ? "" : "s"} em {groups.length} coleta{groups.length === 1 ? "" : "s"}</div></div><div className="flex flex-col gap-2 sm:flex-row"><SearchPicker className="sm:w-72" aria-label="Coleta do PDF" items={groups.map((group) => ({ id: group.collection.id, label: group.collection.name, description: `${group.responses.length} resposta${group.responses.length === 1 ? "" : "s"}`, icon: <CalendarDays size={15} /> }))} value={exportCollectionId} onChange={setExportCollectionId} searchPlaceholder="Buscar coleta…" /><Button onClick={() => void exportSummary()} loading={exporting} loadingLabel="Gerando PDF…" icon={<Download />} signature>Exportar PDF</Button></div></div>
     {groups.map(({ collection, responses: collectionResponses }) => {
       const isOpen = openCollections.has(collection.id);
       const developments = Array.from(new Set(collectionResponses.map((response) => response.development_name)));
