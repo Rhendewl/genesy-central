@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { calculateCommercialSummaryMetrics, commercialSummaryFilename } from "@/lib/commercial-intelligence-summary-pdf";
+import { calculateCommercialSummaryMetrics, commercialReportFilename } from "@/lib/commercial-intelligence-summary-pdf";
 import type { CommercialCollection, CommercialResponse } from "@/types/commercial-intelligence";
 
 const collection = {
@@ -27,7 +27,9 @@ describe("commercial intelligence summary PDF", () => {
   });
 
   it("gera um nome de arquivo estável e seguro", () => {
-    expect(commercialSummaryFilename("Imobiliária Áurea", "2026-09-10"))
-      .toBe("resumo-analise-comercial-imobiliaria-aurea-2026-09-10.pdf");
+    expect(commercialReportFilename("comercial", "Imobiliária Áurea", "2026-09-10"))
+      .toBe("analise-comercial-imobiliaria-aurea-2026-09-10.pdf");
+    expect(commercialReportFilename("marketing", "Imobiliária Áurea", "2026-09-10"))
+      .toBe("analise-marketing-imobiliaria-aurea-2026-09-10.pdf");
   });
 });
