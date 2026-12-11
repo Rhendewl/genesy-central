@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildCommercialReport, previousGroup } from "@/lib/clientes/commercial-report";
+import { buildCommercialReport, previousGroup, scriptForObjection } from "@/lib/clientes/commercial-report";
 import type { CommercialCollection, CommercialResponse } from "@/types/commercial-intelligence";
 
 const ch = (l: string[]) => l.map((label, i) => ({ id: `c${i}`, label, value: label }));
@@ -48,8 +48,43 @@ describe("análise comercial (para o cliente)", () => {
       ["ana", "Até 5 minutos", "Ligação"],
       ["bia", "Mais de 2 horas", "Mensagem no WhatsApp"],
     ]);
-    expect(r.actions[0]).toMatch(/5 minutos/);
-    expect(r.objections).toEqual([{ label: "Preço", count: 2 }]);
+    expect(r.actions[0]).toMatchObject({ title: "Primeiro contato em até 5 minutos", owner: "Todo o time", check: { key: "r5", from: 50, target: 80 } });
+    expect(r.objections[0]).toMatchObject({ label: "Preço", count: 2 });
+    expect(r.objections[0].script).toMatch(/parcela/);
+    expect(r.brokers?.map((b) => b.status)).toEqual(["referencia", "acompanhar"]);
+  });
+});
+
+describe("nota, combinados e evolução", () => {
+  const prev = { ...collection, id: "c0", name: "Semana 1", period_end: "2026-11-30" } as CommercialCollection;
+  const prevResponses = [
+    resp("ana", "Áurea", 6, "Até 30 minutos", "Mensagem no WhatsApp", "Preço"),
+    resp("bia", "Reserva", 4, "Mais de 2 horas", "Mensagem no WhatsApp", "Preço"),
+  ];
+  const r = buildCommercialReport({ clientName: "X", collection, responses, previous: { collection: prev, responses: prevResponses }, history: [{ collection: prev, responses: prevResponses }, { collection, responses }] }, "comercial");
+
+  it("dá uma nota de 0 a 100 com o ponto mais fraco", () => {
+    // velocidade 50, ligação 50, adesão 50 → 50
+    expect(r.verdict).toMatchObject({ score: 50, tone: "warn" });
+    expect(r.verdict?.delta).toBeGreaterThan(0);
+  });
+
+  it("confere os combinados da coleta anterior", () => {
+    const byTitle = Object.fromEntries(r.followUps.map((f) => [f.title, f.status]));
+    expect(byTitle["Primeiro contato em até 5 minutos"]).toBe("hit"); // meta 30%, chegou a 50%
+    expect(byTitle["Ligar antes de mandar mensagem"]).toBe("hit"); // meta 30%, chegou a 50%
+    expect(byTitle["Todo o time responde a análise"]).toBe("miss"); // 50% → 50%
+  });
+
+  it("monta a evolução das coletas", () => {
+    expect(r.trend?.labels).toEqual(["30/11", "07/12"]);
+    expect(r.trend?.lines.find((l) => l.label === "Até 5 min")?.values).toEqual([0, 50]);
+  });
+
+  it("sugere resposta para objeções comuns", () => {
+    expect(scriptForObjection("Entrada alta")).toMatch(/entrada parcelada/);
+    expect(scriptForObjection("Localização")).toMatch(/perto/);
+    expect(scriptForObjection("xyz")).toBeNull();
   });
 });
 
