@@ -1594,7 +1594,7 @@ export class ApEngine {
 
     // Números que sobem
     const alvos: HTMLElement[] = [
-      ...Array.from(sl.querySelectorAll<HTMLElement>(".stat .v, .huge, .al-num, .in-num, .mv-num, [data-v=\"al-qual\"], [data-v=\"al-msg\"], [data-v=\"al-lig\"]")),
+      ...Array.from(sl.querySelectorAll<HTMLElement>(".stat .v, .huge, .al-num, .in-num, .mv-n, [data-v=\"al-qual\"], [data-v=\"al-msg\"], [data-v=\"al-lig\"]")),
       ...Array.from(sl.querySelectorAll<HTMLElement>('[data-v^="nota-"], [data-v="mensal"], [data-v="integral"], [data-v="vgv-atual"], [data-v="vgv-pot"], [data-v="perda-ano"]')),
     ];
     alvos.forEach((n, i) => {

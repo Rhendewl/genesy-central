@@ -162,7 +162,7 @@ export const EDICOES_MOVA_PADRAO: ApEdicoes = {
   textos: {},
   fotos: {},
   ocultos: [],
-  revelar: ["mv-perfis", "mv-fim"],
+  revelar: [],
   midias: {},
   deck: "mova",
 };
