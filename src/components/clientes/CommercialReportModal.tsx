@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { createPortal } from "react-dom";
+import { motion } from "framer-motion";
 import { Download, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -93,6 +95,14 @@ export function CommercialReportModal({ kind, clientName, group, previous, onClo
     return () => window.removeEventListener("keydown", onKey);
   }, [exporting, onClose]);
 
+  // A página atrás não rola enquanto a janela está aberta; a rolagem é interna.
+  useEffect(() => {
+    const html = document.documentElement;
+    const previous = html.style.overflow;
+    html.style.overflow = "hidden";
+    return () => { html.style.overflow = previous; };
+  }, []);
+
   async function exportPdf() {
     setExporting(true);
     try {
@@ -105,29 +115,47 @@ export function CommercialReportModal({ kind, clientName, group, previous, onClo
     }
   }
 
-  return (
-    <div className="lc-modal-backdrop fixed inset-0 z-[70] flex items-center justify-center p-3 sm:p-6" onClick={(event) => { if (event.target === event.currentTarget && !exporting) onClose(); }}>
-      <div role="dialog" aria-modal="true" aria-label={r.title} className="lc-modal-panel flex max-h-full w-full max-w-4xl flex-col overflow-hidden rounded-2xl text-[var(--text-title)]">
-        <header className="flex items-start justify-between gap-4 border-b border-[var(--border)] px-5 py-4">
+  // Portal no body: o módulo fica dentro de contêineres com transform, e um
+  // "fixed" lá dentro seguiria a página em vez da tela.
+  return createPortal(
+    <motion.div
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      transition={{ duration: 0.16 }}
+      className="lc-modal-backdrop fixed inset-0 z-[90] flex items-center justify-center p-3 sm:p-6"
+      onClick={(event) => { if (event.target === event.currentTarget && !exporting) onClose(); }}
+    >
+      <motion.div
+        initial={{ opacity: 0, y: 12, scale: 0.985 }}
+        animate={{ opacity: 1, y: 0, scale: 1 }}
+        transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+        role="dialog"
+        aria-modal="true"
+        aria-label={r.title}
+        className="lc-modal-panel flex h-[min(880px,calc(100dvh-1.5rem))] w-full max-w-4xl flex-col overflow-hidden rounded-2xl text-[var(--text-title)] sm:h-[min(880px,calc(100dvh-3rem))]"
+      >
+        <header className="flex shrink-0 items-start justify-between gap-4 border-b border-[var(--border)] px-5 py-4 sm:px-6">
           <div className="min-w-0">
             <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--muted-foreground)]">{r.title}{kind === "comercial" ? " · para o cliente" : " · uso interno"}</p>
             <h2 className="mt-1 text-lg font-semibold leading-tight">{clientName}</h2>
             <p className="mt-0.5 text-xs text-[var(--muted-foreground)]">{group.collection.name} · {date(group.collection.period_start)} a {date(group.collection.period_end)}</p>
           </div>
           <div className="flex shrink-0 items-center gap-2">
-            <Button className="hidden sm:inline-flex" onClick={() => void exportPdf()} loading={exporting} loadingLabel="Gerando PDF…" icon={<Download />} signature>Exportar PDF</Button>
-            <button type="button" onClick={onClose} disabled={exporting} aria-label="Fechar" className="rounded-lg p-2 text-[var(--muted-foreground)] transition-colors hover:bg-[var(--hover)] hover:text-[var(--text-title)] disabled:opacity-40"><X size={16} /></button>
+            <div className="hidden sm:block"><Button onClick={() => void exportPdf()} loading={exporting} loadingLabel="Gerando PDF…" icon={<Download />} signature>Exportar PDF</Button></div>
+            <button type="button" onClick={onClose} disabled={exporting} aria-label="Fechar" className="grid h-[38px] w-[38px] place-items-center rounded-full border border-[var(--border)] text-[var(--muted-foreground)] transition-colors hover:bg-[var(--hover)] hover:text-[var(--text-title)] disabled:opacity-40"><X size={16} /></button>
           </div>
         </header>
-        <div className="border-b border-[var(--border)] px-5 py-3 sm:hidden">
+        <div className="shrink-0 border-b border-[var(--border)] px-5 py-3 sm:hidden">
           <Button fullWidth onClick={() => void exportPdf()} loading={exporting} loadingLabel="Gerando PDF…" icon={<Download />} signature>Exportar PDF</Button>
         </div>
 
-        <div className="space-y-7 overflow-y-auto px-5 py-5">
-          <div className={cn("grid gap-3", r.kpis.length >= 4 ? "grid-cols-2 lg:grid-cols-4" : r.kpis.length === 3 ? "grid-cols-1 sm:grid-cols-3" : "grid-cols-2")}>
-            {r.kpis.map((k) => <Kpi key={k.label} k={k} />)}
+        <div className="min-h-0 flex-1 space-y-8 overflow-y-auto overscroll-contain px-5 py-6 sm:px-6">
+          <div className="space-y-2">
+            <div className={cn("grid gap-3", r.kpis.length >= 4 ? "grid-cols-2 lg:grid-cols-4" : r.kpis.length === 3 ? "grid-cols-1 sm:grid-cols-3" : "grid-cols-2")}>
+              {r.kpis.map((k) => <Kpi key={k.label} k={k} />)}
+            </div>
+            {r.comparedTo && <p className="text-[11px] text-[var(--muted-foreground)]">Comparação com a coleta anterior: {r.comparedTo}.</p>}
           </div>
-          {r.comparedTo && <p className="-mt-4 text-[11px] text-[var(--muted-foreground)]">Comparação com a coleta anterior: {r.comparedTo}.</p>}
 
           <div className="rounded-xl border-l-2 border-sky-500 bg-sky-500/5 px-4 py-3">
             <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-sky-500">{r.summaryLabel}</p>
@@ -274,7 +302,8 @@ export function CommercialReportModal({ kind, clientName, group, previous, onClo
             </Section>
           )}
         </div>
-      </div>
-    </div>
+      </motion.div>
+    </motion.div>,
+    document.body,
   );
 }
