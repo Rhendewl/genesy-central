@@ -8,6 +8,7 @@ const questions = [
   { id: "t", type: "single_choice", title: "Tempo", choices: ch(["Até 5 minutos", "Até 30 minutos", "Até 2 horas", "Mais de 2 horas"]) },
   { id: "c", type: "single_choice", title: "Primeiro contato", choices: ch(["Ligação", "Mensagem no WhatsApp"]) },
   { id: "p", type: "single_choice", title: "Perfil", choices: ch(["Quente", "Frio"]) },
+  { id: "v", type: "number", title: "Quantos avançaram para visita?" },
 ];
 const collection = {
   id: "c1", name: "Semana 2", period_start: "2026-12-01", period_end: "2026-12-07", expected_responses: 4, ai_diagnosis: null,
@@ -19,27 +20,48 @@ const collection = {
 } as unknown as CommercialCollection;
 const resp = (broker: string, dev: string, score: number, t: string, c: string, objection: string | null) => ({
   id: `${broker}${dev}`, collection_id: "c1", broker_id: broker, broker_name: broker, development_name: dev, score, objection,
-  completed_at: "2026-12-05T10:00:00Z", answers: { q: score, t, c, p: score >= 7 ? "Quente" : "Frio" },
+  completed_at: "2026-12-05T10:00:00Z", answers: { q: score, t, c, p: score >= 7 ? "Quente" : "Frio", v: score >= 7 ? 3 : 1 },
 }) as CommercialResponse;
 const responses = [
   resp("ana", "Áurea", 8, "Até 5 minutos", "Ligação", "Preço"),
   resp("bia", "Reserva", 4, "Mais de 2 horas", "Mensagem no WhatsApp", "preço"),
 ];
 
-describe("relatório da análise comercial", () => {
-  const r = buildCommercialReport({ clientName: "X", collection, responses });
+describe("análise comercial (para o cliente)", () => {
+  const r = buildCommercialReport({ clientName: "X", collection, responses }, "comercial");
 
-  it("resume números, primeiro contato e empreendimentos", () => {
-    expect(r.metrics).toMatchObject({ responses: 2, brokers: 2, averageScore: 6, leads: 70, responseRate: 50 });
+  it("mostra o time, sem verba nem CPL", () => {
+    expect(r.kpis.map((k) => [k.label, k.value])).toEqual([
+      ["Adesão do time", "50%"],
+      ["Contato em até 5 min", "50%"],
+      ["Começam pela ligação", "50%"],
+      ["Visitas ou reuniões", "4"],
+    ]);
+    expect(r.developments).toBeNull();
+    expect(JSON.stringify(r)).not.toMatch(/CPL|R\$/);
     expect(r.firstContact.time).toEqual({ r5: 50, r30: 0, r2h: 0, rmais: 50, total: 2 });
-    expect(r.firstContact.channel).toEqual({ msg: 50, lig: 50, total: 2 });
-    expect(r.developments.map((d) => [d.name, d.averageScore, d.tone])).toEqual([["Áurea", 8, "ok"], ["Reserva", 4, "crit"]]);
   });
 
-  it("junta objeções repetidas e prioriza ações de atendimento", () => {
-    expect(r.objections).toEqual([{ label: "Preço", count: 2 }]);
+  it("separa perguntas do time e lista o primeiro contato de cada corretor", () => {
+    expect(r.questions).toEqual([]); // visitas já estão nos números
+    expect(r.brokers?.map((b) => [b.name, b.time, b.channel])).toEqual([
+      ["ana", "Até 5 minutos", "Ligação"],
+      ["bia", "Mais de 2 horas", "Mensagem no WhatsApp"],
+    ]);
     expect(r.actions[0]).toMatch(/5 minutos/);
+    expect(r.objections).toEqual([{ label: "Preço", count: 2 }]);
+  });
+});
+
+describe("análise de marketing", () => {
+  const r = buildCommercialReport({ clientName: "X", collection, responses }, "marketing");
+
+  it("traz leads, verba, CPL e empreendimentos", () => {
+    expect(r.kpis.map((k) => k.label)).toEqual(["Percepção dos leads", "Leads", "Investimento", "Custo por lead"]);
+    expect(r.developments?.map((d) => [d.name, d.averageScore, d.tone])).toEqual([["Áurea", 8, "ok"], ["Reserva", 4, "crit"]]);
     expect(r.questions.map((q) => q.title)).toEqual(["Qualidade", "Perfil"]);
+    expect(r.firstContact.time).toBeNull();
+    expect(r.brokers).toBeNull();
   });
 
   it("compara com a coleta anterior", () => {
@@ -47,7 +69,7 @@ describe("relatório da análise comercial", () => {
     const groups = [{ collection, responses }, { collection: prev, responses: [responses[1]] }];
     const previous = previousGroup(groups, collection);
     expect(previous?.collection.id).toBe("c0");
-    const withPrev = buildCommercialReport({ clientName: "X", collection, responses, previous });
-    expect(withPrev.deltas.averageScore).toBe(2);
+    const withPrev = buildCommercialReport({ clientName: "X", collection, responses, previous }, "marketing");
+    expect(withPrev.kpis[0].delta).toEqual({ text: "+2 vs anterior", good: true });
   });
 });

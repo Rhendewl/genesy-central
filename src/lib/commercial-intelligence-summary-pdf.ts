@@ -1,12 +1,12 @@
 /**
- * PDF da Análise Comercial (A4, fundo claro). Ordem pensada para quem lê
- * com pressa: números do período, leitura, o que fazer agora, primeiro
- * contato; depois o detalhe por empreendimento, as respostas do time,
- * objeções, falas e corretores. A análise vem de `buildCommercialReport`.
+ * PDFs da Análise Comercial (A4, fundo claro), um para cada recorte de
+ * `buildCommercialReport`: "comercial" (para o cliente, sobre o time) e
+ * "marketing" (uso interno, sobre leads, verba e CPL). Ordem pensada para
+ * quem lê com pressa: números, leitura, o que fazer agora; depois o detalhe.
  */
 import { jsPDF } from "jspdf";
 import type { CommercialCollection, CommercialResponse } from "@/types/commercial-intelligence";
-import { buildCommercialReport, toneForScore, type CommercialReport, type Tom } from "@/lib/clientes/commercial-report";
+import { buildCommercialReport, toneForScore, type CommercialReport, type ReportKind, type ReportKpi, type Tom } from "@/lib/clientes/commercial-report";
 
 type RGB = [number, number, number];
 type SummaryGroup = { collection: CommercialCollection; responses: CommercialResponse[] };
@@ -20,7 +20,6 @@ type SummaryInput = {
 type SummaryAssets = { logo: string; lightFont: string; mediumFont: string };
 
 const W = 210;
-const H = 297;
 const M = 16;
 const CW = W - M * 2;
 const BOTTOM = 279;
@@ -111,19 +110,21 @@ export function calculateCommercialSummaryMetrics(collection: CommercialCollecti
   };
 }
 
-export function commercialSummaryFilename(clientName: string, periodEnd: string) {
+/** Nome do arquivo: analise-comercial-<cliente>-<data>.pdf ou analise-marketing-... */
+export function commercialReportFilename(kind: ReportKind, clientName: string, periodEnd: string) {
   const safeName = clientName.normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-zA-Z0-9]+/g, "-").replace(/(^-|-$)/g, "").toLowerCase() || "cliente";
-  return `resumo-analise-comercial-${safeName}-${periodEnd}.pdf`;
+  return `analise-${kind}-${safeName}-${periodEnd}.pdf`;
 }
 
-export function createCommercialIntelligenceSummaryPdf(input: SummaryInput, assets: SummaryAssets) {
+export function createCommercialReportPdf(input: SummaryInput, assets: SummaryAssets, kind: ReportKind = "comercial") {
   const { clientName, collection } = input;
-  const r: CommercialReport = buildCommercialReport(input);
+  const r: CommercialReport = buildCommercialReport(input, kind);
   const pdf = new jsPDF({ unit: "mm", format: "a4", orientation: "portrait" });
   pdf.addFileToVFS("tt-firs-light.ttf", assets.lightFont);
   pdf.addFont("tt-firs-light.ttf", "TTFirsNeue", "normal");
   pdf.addFileToVFS("tt-firs-medium.ttf", assets.mediumFont);
   pdf.addFont("tt-firs-medium.ttf", "TTFirsNeue", "bold");
+  const label = r.title.toUpperCase();
 
   let y = M;
   const set = (color: RGB, size: number, style: "normal" | "bold" = "normal") => {
@@ -136,22 +137,22 @@ export function createCommercialIntelligenceSummaryPdf(input: SummaryInput, asse
   const wrap = (text: unknown, width: number) => pdf.splitTextToSize(cleanText(text), width) as string[];
   const fill = (c: RGB) => pdf.setFillColor(...c);
   const stroke = (c: RGB) => pdf.setDrawColor(...c);
+  const kpiColor = (k: ReportKpi): RGB => (k.tone === "neutral" ? INK : TONE[k.tone]);
 
   const pageHeader = () => {
     pdf.addImage(assets.logo, "PNG", M, 12, 25, 5.45);
     set(SOFT, 7, "bold");
-    pdf.text(`ANÁLISE COMERCIAL  ·  ${cleanText(clientName).toUpperCase()}`, W - M, 15.8, { align: "right" });
+    pdf.text(`${label}  ·  ${cleanText(clientName).toUpperCase()}`, W - M, 15.8, { align: "right" });
     stroke(LINE);
     pdf.setLineWidth(0.25);
     pdf.line(M, 21, W - M, 21);
     y = 30;
   };
-  const newPage = () => {
-    pdf.addPage("a4", "portrait");
-    pageHeader();
-  };
   const ensure = (h: number) => {
-    if (y + h > BOTTOM) newPage();
+    if (y + h > BOTTOM) {
+      pdf.addPage("a4", "portrait");
+      pageHeader();
+    }
   };
   const section = (title: string, hint?: string, need = 30) => {
     ensure(need);
@@ -173,10 +174,10 @@ export function createCommercialIntelligenceSummaryPdf(input: SummaryInput, asse
     }
   };
 
-  // ---------- Capa / página 1 ----------
+  // ---------- Topo ----------
   pdf.addImage(assets.logo, "PNG", M, 14, 32, 6.98);
   set(SOFT, 7.4, "bold");
-  pdf.text("ANÁLISE COMERCIAL", W - M, 17, { align: "right" });
+  pdf.text(label, W - M, 17, { align: "right" });
   set(MUTED, 7.4);
   pdf.text(`Período ${date(collection.period_start)} a ${date(collection.period_end)}`, W - M, 21.2, { align: "right" });
   y = 38;
@@ -186,70 +187,39 @@ export function createCommercialIntelligenceSummaryPdf(input: SummaryInput, asse
   y += titleLines.length * lh(24) + 0.5;
   set(MUTED, 9.5);
   const m = r.metrics;
-  const sub = [
-    cleanText(collection.name),
-    `${m.responses} resposta${m.responses === 1 ? "" : "s"} de ${m.brokers} corretor${m.brokers === 1 ? "" : "es"}`,
-    `${m.developments} empreendimento${m.developments === 1 ? "" : "s"}`,
-  ].filter(Boolean).join("  ·  ");
+  const sub = (kind === "comercial"
+    ? [cleanText(collection.name), `${m.responses} resposta${m.responses === 1 ? "" : "s"} de ${m.brokers} corretor${m.brokers === 1 ? "" : "es"}`]
+    : [cleanText(collection.name), `${m.developments} empreendimento${m.developments === 1 ? "" : "s"}`, `${m.responses} resposta${m.responses === 1 ? "" : "s"} do time`]
+  ).filter(Boolean).join("  ·  ");
   pdf.text(wrap(sub, CW), M, y);
   y += 9;
 
-  // KPIs
-  const deltaText = (v: number | null, unit: string, betterUp: boolean): { text: string; color: RGB } | null => {
-    if (v === null || v === 0) return v === 0 ? { text: `igual à anterior`, color: SOFT } : null;
-    const up = v > 0;
-    const good = up === betterUp;
-    return { text: `${up ? "+" : "-"}${num(Math.abs(v))}${unit} vs anterior`, color: good ? GREEN : RED };
-  };
-  const kpis: { label: string; value: string; note: string; color: RGB; ratio?: number; delta?: { text: string; color: RGB } | null }[] = [
-    {
-      label: "Percepção dos leads",
-      value: m.averageScore !== null ? `${num(m.averageScore)}/10` : "-",
-      note: m.averageScore !== null ? (m.averageScore >= 7 ? "boa" : m.averageScore >= 5 ? "mediana" : "baixa") : "sem nota",
-      color: TONE[toneForScore(m.averageScore)],
-      ratio: m.averageScore !== null ? m.averageScore / 10 : undefined,
-      delta: deltaText(r.deltas.averageScore, "", true),
-    },
-    {
-      label: "Adesão do time",
-      value: m.responseRate !== null ? `${Math.round(m.responseRate)}%` : String(m.responses),
-      note: m.expected ? `${m.responses} de ${m.expected} respostas` : "respostas",
-      color: m.responseRate === null ? INK : m.responseRate >= 80 ? GREEN : m.responseRate >= 50 ? AMBER : RED,
-      ratio: m.responseRate !== null ? m.responseRate / 100 : undefined,
-      delta: deltaText(r.deltas.responseRate, " p.p.", true),
-    },
-    { label: "Leads no período", value: m.leads.toLocaleString("pt-BR"), note: `${money(m.spend)} investidos`, color: INK },
-    {
-      label: "Custo por lead",
-      value: m.cpl !== null ? money(m.cpl) : "-",
-      note: "anúncios Meta",
-      color: INK,
-      delta: deltaText(r.deltas.cpl, "%", false),
-    },
-  ];
+  // Números
   const gap = 4;
-  const kw = (CW - gap * 3) / 4;
+  const n = Math.max(1, r.kpis.length);
+  const kw = (CW - gap * (n - 1)) / n;
   const kh = 30;
-  kpis.forEach((k, i) => {
+  r.kpis.forEach((k, i) => {
     const x = M + i * (kw + gap);
+    const color = kpiColor(k);
     fill(SURFACE);
     pdf.roundedRect(x, y, kw, kh, 2.5, 2.5, "F");
     set(MUTED, 7.4);
     pdf.text(k.label, x + 4, y + 6.5);
-    set(k.color, k.value.length > 9 ? 14 : 17, "bold");
+    set(color, k.value.length > 9 ? 14 : 17, "bold");
     pdf.text(k.value, x + 4, y + 15.5);
     set(SOFT, 7);
     pdf.text(wrap(k.note, kw - 8)[0] ?? "", x + 4, y + 20.6);
-    if (k.ratio !== undefined) bar(x + 4, y + 23.2, kw - 8, 1.4, k.ratio, k.color, [232, 235, 238]);
+    if (k.ratio !== undefined) bar(x + 4, y + 23.2, kw - 8, 1.4, k.ratio, color, [232, 235, 238]);
     if (k.delta) {
-      set(k.delta.color, 6.6, "bold");
+      set(k.delta.good === null ? SOFT : k.delta.good ? GREEN : RED, 6.6, "bold");
       pdf.text(k.delta.text, x + 4, y + (k.ratio !== undefined ? 27.6 : 25.6));
     }
   });
   y += kh + 4;
-  if (r.deltas.previousName) {
+  if (r.comparedTo) {
     set(SOFT, 6.8);
-    pdf.text(`Comparação com a coleta anterior: ${cleanText(r.deltas.previousName)}.`, M, y);
+    pdf.text(`Comparação com a coleta anterior: ${cleanText(r.comparedTo)}.`, M, y);
     y += 6;
   } else y += 2;
 
@@ -263,7 +233,7 @@ export function createCommercialIntelligenceSummaryPdf(input: SummaryInput, asse
     fill(BLUE);
     pdf.rect(M, y + 3, 1.2, h - 6, "F");
     set(BLUE, 7, "bold");
-    pdf.text(r.aiDiagnosis ? "LEITURA DO PERÍODO · DIAGNÓSTICO" : "LEITURA DO PERÍODO", M + 6, y + 6);
+    pdf.text(r.summaryLabel.toUpperCase(), M + 6, y + 6);
     set(INK, 9.6);
     pdf.text(t, M + 6, y + 6 + lh(9.6) + 0.8);
     y += h + 9;
@@ -292,10 +262,10 @@ export function createCommercialIntelligenceSummaryPdf(input: SummaryInput, asse
   const { time, channel } = r.firstContact;
   if (time || channel) {
     section("Primeiro contato", `${(time ?? channel)?.total ?? 0} corretores`, 34);
-    const stacked = (label: string, parts: { label: string; pct: number; color: RGB }[], note: string) => {
+    const stacked = (title: string, parts: { label: string; pct: number; color: RGB }[], note: string) => {
       ensure(20);
       set(MUTED, 8);
-      pdf.text(label, M, y);
+      pdf.text(title, M, y);
       set(SOFT, 7.2);
       pdf.text(note, W - M, y, { align: "right" });
       y += 2.8;
@@ -348,15 +318,15 @@ export function createCommercialIntelligenceSummaryPdf(input: SummaryInput, asse
       );
   }
 
-  // Empreendimentos
-  if (r.developments.length) {
+  // Empreendimentos (marketing)
+  if (r.developments?.length) {
     section("Empreendimentos", "nota média dada pelos corretores", 30);
     const cols = [
-      { t: "Empreendimento", x: M, w: 58, a: "left" as const },
-      { t: "Nota", x: M + 60, w: 44, a: "left" as const },
-      { t: "Respostas", x: M + 124, w: 0, a: "right" as const },
-      { t: "Leads", x: M + 142, w: 0, a: "right" as const },
-      { t: "CPL", x: W - M, w: 0, a: "right" as const },
+      { t: "Empreendimento", x: M, a: "left" as const },
+      { t: "Nota", x: M + 60, a: "left" as const },
+      { t: "Respostas", x: M + 124, a: "right" as const },
+      { t: "Leads", x: M + 142, a: "right" as const },
+      { t: "CPL", x: W - M, a: "right" as const },
     ];
     set(SOFT, 7, "bold");
     cols.forEach((c) => pdf.text(c.t.toUpperCase(), c.x, y, { align: c.a }));
@@ -400,34 +370,34 @@ export function createCommercialIntelligenceSummaryPdf(input: SummaryInput, asse
     };
     for (let i = 0; i < r.questions.length; i += 2) {
       const pair = r.questions.slice(i, i + 2);
+      const cardW = pair.length === 1 ? CW : colW;
       const h = Math.max(...pair.map(heightOf));
       ensure(h + 4);
       pair.forEach((q, j) => {
         const x = M + j * (colW + 8);
         stroke(LINE);
         pdf.setLineWidth(0.3);
-        pdf.roundedRect(x, y, colW, h, 2.5, 2.5, "S");
+        pdf.roundedRect(x, y, cardW, h, 2.5, 2.5, "S");
         set(INK, 8.6, "bold");
-        const tl = wrap(q.title, colW - 8);
+        const tl = wrap(q.title, cardW - 8);
         pdf.text(tl, x + 4, y + 6);
         let yy = y + 6 + tl.length * lh(8.6) + 1.5;
         if (q.kind === "choice") {
           q.options?.forEach((o, k) => {
             set(k === 0 ? INK : MUTED, 7.8, k === 0 ? "bold" : "normal");
-            pdf.text(wrap(o.label, colW - 26)[0] ?? "", x + 4, yy);
-            pdf.text(`${o.pct}%`, x + colW - 4, yy, { align: "right" });
-            bar(x + 4, yy + 1.3, colW - 8, 1.6, o.pct / 100, k === 0 ? BLUE : [168, 205, 238]);
+            pdf.text(wrap(o.label, cardW - 26)[0] ?? "", x + 4, yy);
+            pdf.text(`${o.pct}%`, x + cardW - 4, yy, { align: "right" });
+            bar(x + 4, yy + 1.3, cardW - 8, 1.6, o.pct / 100, k === 0 ? BLUE : [168, 205, 238]);
             yy += 6.4;
           });
         } else {
           const v = q.value ?? 0;
           const tone = q.kind === "rating" ? TONE[toneForScore(v)] : INK;
           set(tone, 17, "bold");
-          const big = q.kind === "rating" ? `${num(v)}/10` : v.toLocaleString("pt-BR");
-          pdf.text(big, x + 4, yy + 6.5);
+          pdf.text(q.kind === "rating" ? `${num(v)}/10` : v.toLocaleString("pt-BR"), x + 4, yy + 6.5);
           set(SOFT, 7.2);
           pdf.text(q.kind === "rating" ? `média de ${q.answers} resposta${q.answers === 1 ? "" : "s"}` : `total em ${q.answers} resposta${q.answers === 1 ? "" : "s"}`, x + 4, yy + 11);
-          if (q.kind === "rating") bar(x + colW / 2, yy + 4.6, colW / 2 - 4, 1.8, v / 10, tone);
+          if (q.kind === "rating") bar(x + cardW / 2, yy + 4.6, cardW / 2 - 4, 1.8, v / 10, tone);
         }
       });
       y += h + 4;
@@ -461,7 +431,7 @@ export function createCommercialIntelligenceSummaryPdf(input: SummaryInput, asse
       set(INK, 8.4);
       return items.reduce((s, it) => s + wrap(it, colW - 8).length * lh(8.4) + 2.6, 0);
     };
-    const h = Math.max(blockH(r.highlights), blockH(r.risks)) + 12;
+    const h = Math.max(blockH(r.highlights), blockH(r.risks), 6) + 12;
     ensure(h + 8);
     const column = (x: number, title: string, items: string[], color: RGB) => {
       fill(SURFACE);
@@ -479,10 +449,10 @@ export function createCommercialIntelligenceSummaryPdf(input: SummaryInput, asse
       });
       if (!items.length) {
         set(SOFT, 8.4);
-        pdf.text("Nada a destacar.", x + 4, yy);
+        pdf.text("Nada a apontar nesta coleta.", x + 4, yy);
       }
     };
-    column(M, "Destaques", r.highlights, GREEN);
+    column(M, kind === "comercial" ? "O que está funcionando" : "Destaques", r.highlights, GREEN);
     column(M + colW + 8, "Pontos de atenção", r.risks, AMBER);
     y += h + 9;
   }
@@ -506,28 +476,44 @@ export function createCommercialIntelligenceSummaryPdf(input: SummaryInput, asse
     y += 4;
   }
 
-  // Corretores
-  if (r.brokers.length) {
-    section("Corretores", "respostas e nota média", 24);
-    const colW = (CW - 8) / 2;
-    const rows = Math.ceil(r.brokers.length / 2);
-    for (let i = 0; i < rows; i += 1) {
+  // Corretores (comercial)
+  if (r.brokers?.length) {
+    // A tabela inteira vai para a próxima página quando não cabe e lá cabe toda.
+    const tableH = 16 + r.brokers.length * 8.2;
+    section("Corretores", undefined, y + tableH > BOTTOM && tableH < BOTTOM - 30 ? tableH : 24);
+    const cTime = M + 78;
+    const cChan = M + 128;
+    set(SOFT, 7, "bold");
+    pdf.text("CORRETOR", M, y);
+    pdf.text("RESPOSTAS", M + 70, y, { align: "right" });
+    pdf.text("PRIMEIRO CONTATO", cTime, y);
+    pdf.text("COMEÇA POR", cChan, y);
+    y += 2.5;
+    stroke(LINE);
+    pdf.line(M, y, W - M, y);
+    y += 5.2;
+    const timeTone = (t: string | null): RGB => {
+      if (!t) return SOFT;
+      const s = t.toLowerCase();
+      return /5 ?min/.test(s) ? GREEN : /30/.test(s) ? INK : /mais/.test(s) ? RED : AMBER;
+    };
+    r.brokers.forEach((b) => {
       ensure(8);
-      [r.brokers[i], r.brokers[i + rows]].forEach((b, j) => {
-        if (!b) return;
-        const x = M + j * (colW + 8);
-        set(INK, 8.6);
-        pdf.text(wrap(b.name, colW - 40)[0] ?? "", x, y);
-        const pend = b.expected !== null && b.responses < b.expected;
-        set(pend ? RED : MUTED, 8.2, pend ? "bold" : "normal");
-        pdf.text(b.expected ? `${b.responses}/${b.expected}` : String(b.responses), x + colW - 14, y, { align: "right" });
-        set(TONE[toneForScore(b.averageScore)], 8.6, "bold");
-        pdf.text(b.averageScore !== null ? num(b.averageScore) : "-", x + colW, y, { align: "right" });
-        stroke(LINE);
-        pdf.line(x, y + 2.4, x + colW, y + 2.4);
-      });
-      y += 7.2;
-    }
+      set(INK, 8.8);
+      pdf.text(wrap(b.name, 50)[0] ?? "", M, y);
+      const pend = b.expected !== null && b.responses < b.expected;
+      set(pend ? RED : MUTED, 8.6, pend ? "bold" : "normal");
+      pdf.text(b.expected ? `${b.responses}/${b.expected}` : String(b.responses), M + 70, y, { align: "right" });
+      set(timeTone(b.time), 8.6, b.time ? "bold" : "normal");
+      pdf.text(wrap(b.time ?? "-", 46)[0] ?? "-", cTime, y);
+      const lig = b.channel ? /liga/i.test(b.channel) : null;
+      set(lig === null ? SOFT : lig ? GREEN : AMBER, 8.6, b.channel ? "bold" : "normal");
+      pdf.text(wrap(b.channel ?? "-", W - M - cChan)[0] ?? "-", cChan, y);
+      y += 3;
+      stroke(LINE);
+      pdf.line(M, y, W - M, y);
+      y += 5.2;
+    });
   }
 
   // Rodapé
@@ -538,13 +524,13 @@ export function createCommercialIntelligenceSummaryPdf(input: SummaryInput, asse
     pdf.setLineWidth(0.25);
     pdf.line(M, 285, W - M, 285);
     set(SOFT, 6.8);
-    pdf.text(`GENESY · Análise comercial · ${cleanText(collection.name)}`, M, 289.5);
+    pdf.text(`GENESY · ${r.title} · ${cleanText(collection.name)}`, M, 289.5);
     pdf.text(`${page}/${pages}`, W - M, 289.5, { align: "right" });
   }
   return pdf;
 }
 
-export async function saveCommercialIntelligenceSummaryPdf(input: SummaryInput) {
+export async function saveCommercialReportPdf(input: SummaryInput, kind: ReportKind) {
   const assets = await loadDefaultAssets();
-  createCommercialIntelligenceSummaryPdf(input, assets).save(commercialSummaryFilename(input.clientName, input.collection.period_end));
+  createCommercialReportPdf(input, assets, kind).save(commercialReportFilename(kind, input.clientName, input.collection.period_end));
 }
