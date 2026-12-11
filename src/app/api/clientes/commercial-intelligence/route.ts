@@ -5,6 +5,7 @@ import { createServerSupabaseClient } from "@/lib/supabase-server";
 import {
   buildCommercialDiagnosis,
   DEFAULT_CAMPAIGN_PARSER,
+  COMMERCIAL_TEMPLATE_ID,
   DEFAULT_COMMERCIAL_TEMPLATES,
   extractDevelopmentName,
   filterLeadGenerationDevelopments,
@@ -118,14 +119,11 @@ export async function GET(request: NextRequest) {
     settings: settingsResult.data ?? null,
     brokers,
     accounts: accountsResult.data ?? [],
-    templates: [
-      ...DEFAULT_COMMERCIAL_TEMPLATES.flatMap((template) => {
-        const override = (templatesResult.data ?? []).find((item) => item.is_system && item.week_number === template.week);
-        if (override?.is_active === false) return [];
-        return [{ id: `default-${template.week}`, name: override?.name ?? template.name, description: override?.description ?? template.description, week_number: template.week, questions: override?.questions ?? template.questions, logic_rules: override?.logic_rules ?? [], is_system: true }];
-      }),
-      ...(templatesResult.data ?? []).filter((template) => !template.is_system && template.is_active).map((template) => ({ ...template, logic_rules: template.logic_rules ?? [] })),
-    ],
+    // Modelo único: o padrão do código, ou a versão editada dele (ativa).
+    templates: DEFAULT_COMMERCIAL_TEMPLATES.map((template) => {
+      const override = (templatesResult.data ?? []).find((item) => item.is_system && item.week_number === template.week && item.is_active !== false);
+      return { id: `default-${template.week}`, name: override?.name ?? template.name, description: override?.description ?? template.description, week_number: template.week, questions: override?.questions ?? template.questions, logic_rules: override?.logic_rules ?? [], is_system: true };
+    }),
     collections: enrichedCollections,
     dashboard: buildDashboard(enrichedCollections, brokers, responseRows),
     responses: responseRows,
@@ -350,31 +348,7 @@ export async function POST(request: NextRequest) {
   }
 
   if (action === "delete_template") {
-    const templateId = String(body?.template_id ?? "");
-    if (!templateId) return NextResponse.json({ error: "Template inválido" }, { status: 400 });
-    const defaultWeek = templateId.startsWith("default-") ? Number(templateId.split("-")[1]) : null;
-    if (defaultWeek !== null && Number.isInteger(defaultWeek) && defaultWeek > 0) {
-      const defaultTemplate = DEFAULT_COMMERCIAL_TEMPLATES.find((template) => template.week === defaultWeek);
-      if (!defaultTemplate) return NextResponse.json({ error: "Template padrão não encontrado" }, { status: 404 });
-      const { data: existing } = await supabase.from("commercial_templates").select("id").eq("user_id", user.id).eq("is_system", true).eq("week_number", defaultWeek).maybeSingle();
-      const { error } = existing
-        ? await supabase.from("commercial_templates").update({ is_active: false }).eq("id", existing.id).eq("user_id", user.id)
-        : await supabase.from("commercial_templates").insert({ user_id: user.id, name: defaultTemplate.name, description: defaultTemplate.description, questions: defaultTemplate.questions, logic_rules: [], is_system: true, week_number: defaultWeek, is_active: false });
-      if (error) return NextResponse.json({ error: error.message }, { status: 400 });
-      return NextResponse.json({ ok: true });
-    }
-    const { data, error } = await supabase
-      .from("commercial_templates")
-      .update({ is_active: false })
-      .eq("id", templateId)
-      .eq("user_id", user.id)
-      .eq("is_system", false)
-      .eq("is_active", true)
-      .select("id")
-      .maybeSingle();
-    if (error) return NextResponse.json({ error: error.message }, { status: 400 });
-    if (!data) return NextResponse.json({ error: "Template personalizado não encontrado" }, { status: 404 });
-    return NextResponse.json({ ok: true });
+    return NextResponse.json({ error: "A Análise Comercial usa um modelo único; ele pode ser editado, mas não excluído." }, { status: 400 });
   }
 
   if (action === "create_template" || action === "save_template") {
@@ -384,19 +358,14 @@ export async function POST(request: NextRequest) {
     if (!name || !questions.length) return NextResponse.json({ error: "Nome e perguntas são obrigatórios" }, { status: 400 });
     const logicErrors = validateCommercialLogicRules(questions, logicRules);
     if (logicErrors.length) return NextResponse.json({ error: logicErrors[0] }, { status: 400 });
+    // Modelo único: só a edição dele é aceita; não há modelos personalizados.
     const templateId = String(body?.template_id ?? "");
-    const defaultWeek = templateId.startsWith("default-") ? Number(templateId.split("-")[1]) : null;
-    let query;
-    if (defaultWeek) {
-      const { data: existing } = await supabase.from("commercial_templates").select("id").eq("user_id", user.id).eq("is_system", true).eq("week_number", defaultWeek).maybeSingle();
-      query = existing
-        ? supabase.from("commercial_templates").update({ name, description: String(body?.description ?? "").trim() || null, questions, logic_rules: logicRules }).eq("id", existing.id).select().single()
-        : supabase.from("commercial_templates").insert({ user_id: user.id, name, description: String(body?.description ?? "").trim() || null, questions, logic_rules: logicRules, is_system: true, week_number: defaultWeek }).select().single();
-    } else if (templateId) {
-      query = supabase.from("commercial_templates").update({ name, description: String(body?.description ?? "").trim() || null, questions, logic_rules: logicRules }).eq("id", templateId).eq("is_system", false).select().single();
-    } else {
-      query = supabase.from("commercial_templates").insert({ user_id: user.id, name, description: String(body?.description ?? "").trim() || null, questions, logic_rules: logicRules, is_system: false }).select().single();
-    }
+    if (templateId !== COMMERCIAL_TEMPLATE_ID) return NextResponse.json({ error: "A Análise Comercial usa um modelo único; edite o modelo existente." }, { status: 400 });
+    const defaultWeek = 1;
+    const { data: existing } = await supabase.from("commercial_templates").select("id").eq("user_id", user.id).eq("is_system", true).eq("week_number", defaultWeek).maybeSingle();
+    const query = existing
+      ? supabase.from("commercial_templates").update({ name, description: String(body?.description ?? "").trim() || null, questions, logic_rules: logicRules, is_active: true }).eq("id", existing.id).select().single()
+      : supabase.from("commercial_templates").insert({ user_id: user.id, name, description: String(body?.description ?? "").trim() || null, questions, logic_rules: logicRules, is_system: true, week_number: defaultWeek }).select().single();
     const { data, error } = await query;
     if (error) return NextResponse.json({ error: error.message }, { status: 400 });
     return NextResponse.json({ template: data }, { status: 201 });
@@ -502,7 +471,6 @@ export async function POST(request: NextRequest) {
     const clientId = String(body?.client_id ?? "");
     const start = String(body?.period_start ?? "");
     const end = String(body?.period_end ?? "");
-    const templateId = String(body?.template_id ?? "default-1");
     if (!clientId || !/^\d{4}-\d{2}-\d{2}$/.test(start) || !/^\d{4}-\d{2}-\d{2}$/.test(end)) return NextResponse.json({ error: "Cliente e período são obrigatórios" }, { status: 400 });
 
     const [{ data: settings }, { data: collectionBrokers }] = await Promise.all([
@@ -543,20 +511,12 @@ export async function POST(request: NextRequest) {
     const developments = Array.from(groups.values()).sort((a, b) => b.leads - a.leads || a.name.localeCompare(b.name));
     if (!developments.length) return NextResponse.json({ error: "Nenhuma campanha de captação gerou leads no período selecionado" }, { status: 400 });
 
-    let templateDbId: string | null = null;
-    let template;
-    if (templateId.startsWith("default-")) {
-      const week = Number(templateId.split("-")[1]);
-      const base = DEFAULT_COMMERCIAL_TEMPLATES.find((item) => item.week === week);
-      const { data: override } = await supabase.from("commercial_templates").select("id,name,description,questions,logic_rules,is_active").eq("user_id", user.id).eq("is_system", true).eq("week_number", week).maybeSingle();
-      if (override?.is_active === false) return NextResponse.json({ error: "Este template foi excluído" }, { status: 404 });
-      template = override ? { ...override, week } : base ? { ...base, logic_rules: [] } : undefined;
-      templateDbId = override?.id ?? null;
-    }
-    else {
-      const { data } = await supabase.from("commercial_templates").select("id,name,description,questions,logic_rules").eq("id", templateId).eq("is_active", true).maybeSingle();
-      template = data ? { ...data, week: null } : undefined; templateDbId = data?.id ?? null;
-    }
+    // Modelo único: toda coleta usa o padrão (ou a versão editada dele).
+    const base = DEFAULT_COMMERCIAL_TEMPLATES[0];
+    const { data: rawOverride } = await supabase.from("commercial_templates").select("id,name,description,questions,logic_rules,is_active").eq("user_id", user.id).eq("is_system", true).eq("week_number", base.week).maybeSingle();
+    const override = rawOverride?.is_active === false ? null : rawOverride;
+    const template = override ? { ...override, week: base.week } : { ...base, logic_rules: [] };
+    const templateDbId: string | null = override?.id ?? null;
     if (!template) return NextResponse.json({ error: "Template não encontrado" }, { status: 404 });
 
     const slug = `analise-${end.replaceAll("-", "")}-${crypto.randomUUID().slice(0, 8)}`;

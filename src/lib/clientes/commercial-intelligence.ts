@@ -31,6 +31,15 @@ export function findCommercialBrokerByName<T extends { name: string }>(brokers: 
   return key ? brokers.find((broker) => commercialBrokerNameKey(broker.name) === key) : undefined;
 }
 
+/**
+ * Modelo único de formulário da Análise Comercial (dez/2026). Cada pergunta
+ * alimenta um número das análises; os títulos têm as palavras que os
+ * relatórios usam para reconhecê-las ("contato", "retorno", "visita",
+ * "objeção"), e as opções de tempo e de canal são lidas pelo texto.
+ * Só a qualidade dos leads entra na nota do empreendimento.
+ */
+export const COMMERCIAL_TEMPLATE_ID = "default-1";
+
 export const DEFAULT_COMMERCIAL_TEMPLATES: Array<{
   name: string;
   description: string;
@@ -38,47 +47,16 @@ export const DEFAULT_COMMERCIAL_TEMPLATES: Array<{
   questions: FormStep[];
 }> = [
   {
-    name: "Semana 1 · Qualidade dos leads",
-    description: "Percepção de qualidade, intenção e principais objeções.",
+    name: "Análise semanal",
+    description: "Primeiro contato, retorno, visitas, qualidade dos leads e objeção.",
     week: 1,
     questions: [
-      { id: "quality_score", type: "rating", title: "Como você avalia a qualidade dos leads?", required: true, maxRating: 10 },
-      { id: "lead_profile", type: "single_choice", title: "Como você classificaria a maioria dos leads?", required: true, choices: choice(["Quente", "Morno", "Frio", "Fora do perfil"]) },
-      { id: "main_objection", type: "long_text", title: "Qual foi a principal objeção?", required: true },
-      { id: "more_leads", type: "single_choice", title: "Você gostaria de receber mais leads deste empreendimento?", required: true, choices: choice(["Sim", "Não", "Talvez"]) },
-    ],
-  },
-  {
-    name: "Semana 2 · Atendimento",
-    description: "Velocidade de contato, retorno e avanço no atendimento.",
-    week: 2,
-    questions: [
-      { id: "response_time", type: "single_choice", title: "Em quanto tempo os leads foram atendidos?", required: true, choices: choice(["Até 5 minutos", "Até 30 minutos", "Até 2 horas", "Mais de 2 horas"]) },
-      { id: "answer_rate", type: "rating", title: "Como você avalia a taxa de retorno dos leads?", required: true, maxRating: 10 },
-      { id: "appointments", type: "number", title: "Quantos avançaram para visita ou reunião?", required: true },
-      { id: "service_difficulty", type: "long_text", title: "Qual foi a principal dificuldade no atendimento?", required: false },
-    ],
-  },
-  {
-    name: "Semana 3 · Produto",
-    description: "Aderência do produto, diferenciais e barreiras percebidas.",
-    week: 3,
-    questions: [
-      { id: "product_interest", type: "rating", title: "Qual foi o nível de interesse pelo produto?", required: true, maxRating: 10 },
-      { id: "best_feature", type: "long_text", title: "Qual diferencial mais despertou interesse?", required: true },
-      { id: "product_barrier", type: "long_text", title: "Qual característica mais dificultou a venda?", required: true },
-      { id: "price_perception", type: "single_choice", title: "Como o cliente percebeu o preço?", required: true, choices: choice(["Muito competitivo", "Adequado", "Alto", "Muito alto"]) },
-    ],
-  },
-  {
-    name: "Semana 4 · Mercado",
-    description: "Concorrência, momento de compra e sinais do mercado.",
-    week: 4,
-    questions: [
-      { id: "market_temperature", type: "rating", title: "Como você avalia o interesse do mercado nesta semana?", required: true, maxRating: 10 },
-      { id: "competitor", type: "long_text", title: "Qual concorrente foi mais citado?", required: false },
-      { id: "purchase_timing", type: "single_choice", title: "Qual o momento de compra predominante?", required: true, choices: choice(["Imediato", "Até 3 meses", "De 3 a 6 meses", "Acima de 6 meses"]) },
-      { id: "market_signal", type: "long_text", title: "Que sinal do mercado merece atenção?", required: false },
+      { id: "response_time", type: "single_choice", title: "Em quanto tempo você fez o primeiro contato com os leads?", required: true, weight: "ignore", choices: choice(["Até 5 minutos", "Até 30 minutos", "Até 2 horas", "Mais de 2 horas"]) },
+      { id: "first_contact", type: "single_choice", title: "Como você fez o primeiro contato na maioria das vezes?", required: true, weight: "ignore", choices: choice(["Ligação", "Mensagem no WhatsApp"]) },
+      { id: "answer_rate", type: "rating", title: "Como você avalia o retorno dos leads (se atendem e respondem)?", required: true, weight: "ignore", maxRating: 10 },
+      { id: "appointments", type: "number", title: "Quantos leads avançaram para visita ou reunião?", required: true, weight: "ignore" },
+      { id: "quality_score", type: "rating", title: "Como você avalia a qualidade dos leads deste empreendimento?", required: true, weight: "high", maxRating: 10 },
+      { id: "main_objection", type: "short_text", title: "Qual foi a principal objeção dos leads?", required: true, weight: "ignore", placeholder: "Em poucas palavras: preço, entrada, localização..." },
     ],
   },
 ];
