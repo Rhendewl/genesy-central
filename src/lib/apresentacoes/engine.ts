@@ -30,6 +30,7 @@ import { LOGO_DEFS } from "./logo";
 import { SLIDES, type SlideDef } from "./slides";
 import { SLIDES_ALINHAMENTO } from "./slides-alinhamento";
 import { SLIDES_INSTITUCIONAL } from "./slides-institucional";
+import { SLIDES_MOVA } from "./slides-mova";
 import { Carrossel } from "./carrossel";
 import type { ApDeck } from "./types";
 import type { ApDados, ApDiag, ApEdicoes, ApFoto, ApPremissas, ApResultado, Pilar } from "./types";
@@ -123,7 +124,8 @@ export class ApEngine {
     this.o = opts;
     this.deck = deckDe(opts.edicoes);
     this.alinhamento = this.deck === "alinhamento";
-    this.slides = this.deck === "alinhamento" ? SLIDES_ALINHAMENTO : this.deck === "institucional" ? SLIDES_INSTITUCIONAL : SLIDES;
+    this.slides =
+      this.deck === "alinhamento" ? SLIDES_ALINHAMENTO : this.deck === "institucional" ? SLIDES_INSTITUCIONAL : this.deck === "mova" ? SLIDES_MOVA : SLIDES;
     this.res = diagnosticar(opts.diag, opts.premissas);
     this.build();
     this.recalc();
@@ -207,10 +209,10 @@ export class ApEngine {
     const modelo = this.o.modo === "modelo";
     // Alinhamento comercial não tem proposta: sem simulador (o PDF é o guia de atendimento).
     const proposta = !modelo && this.deck === "proposta";
-    // Institucional: sem simulador e sem PDF; "Dados" troca só o nome.
-    const temPdf = !modelo && this.deck !== "institucional";
+    // Institucional e Mova: sem simulador e sem PDF; "Dados" troca só o nome.
+    const temPdf = !modelo && this.deck !== "institucional" && this.deck !== "mova";
     this.root.innerHTML = `${LOGO_DEFS}
-    <div class="ap-root${this.alinhamento ? " deck-al" : ""}${this.deck === "institucional" ? " deck-in" : ""}" tabindex="-1">
+    <div class="ap-root${this.alinhamento ? " deck-al" : ""}${this.deck === "institucional" ? " deck-in" : ""}${this.deck === "mova" ? " deck-mv" : ""}" tabindex="-1">
       <div class="ap-bg" aria-hidden="true"></div>
       <div class="stage"><div class="canvas"></div></div>
       <header class="dbar">
@@ -1472,6 +1474,8 @@ export class ApEngine {
 
   // ── Efeitos de entrada ───────────────────────────────────────────────────
   private leaveEffects(sl: HTMLElement) {
+    // Vídeos só tocam no slide atual (memória no celular).
+    sl.querySelectorAll<HTMLVideoElement>("video").forEach((v) => v.pause());
     sl.querySelectorAll<SVGCircleElement>(".apring .ar, .al-ring .ar").forEach((c) => c.setAttribute("stroke-dashoffset", c.dataset.c as string));
   }
 
@@ -1482,6 +1486,10 @@ export class ApEngine {
     this.timers = [];
     this.prepararRevelacao(sl);
     sl.dataset.ini = String(Date.now());
+    sl.querySelectorAll<HTMLVideoElement>("video").forEach((v) => {
+      v.muted = true;
+      void v.play().catch(() => undefined);
+    });
     sl.querySelectorAll<HTMLElement>("[data-relogio]").forEach((el) => {
       const t = Number(el.dataset.relogio) || 0;
       el.textContent = `${String(Math.floor(t / 60)).padStart(2, "0")}:${String(t % 60).padStart(2, "0")}`;
@@ -1510,7 +1518,7 @@ export class ApEngine {
 
     // Números que sobem
     const alvos: HTMLElement[] = [
-      ...Array.from(sl.querySelectorAll<HTMLElement>(".stat .v, .huge, .al-num, .in-num, [data-v=\"al-qual\"], [data-v=\"al-msg\"], [data-v=\"al-lig\"]")),
+      ...Array.from(sl.querySelectorAll<HTMLElement>(".stat .v, .huge, .al-num, .in-num, .mv-num, [data-v=\"al-qual\"], [data-v=\"al-msg\"], [data-v=\"al-lig\"]")),
       ...Array.from(sl.querySelectorAll<HTMLElement>('[data-v^="nota-"], [data-v="mensal"], [data-v="integral"], [data-v="vgv-atual"], [data-v="vgv-pot"], [data-v="perda-ano"]')),
     ];
     alvos.forEach((n, i) => {

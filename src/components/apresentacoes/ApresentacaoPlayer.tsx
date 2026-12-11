@@ -13,6 +13,8 @@ import { InstitucionalModal } from "./InstitucionalModal";
 import "./apresentacoes.css";
 import "./alinhamento.css";
 import "./institucional.css";
+import "./mova.css";
+import { movaFontes } from "@/lib/apresentacoes/fontes-mova";
 
 const DADOS_EXEMPLO: ApDados = { ...DADOS_VAZIOS, cliente: "Nome do cliente", decisor: "Decisor", mensal: 3500, desconto: 15 };
 
@@ -40,7 +42,7 @@ export function ApresentacaoPlayer({ id, tipo = "apresentacao" }: { id: string; 
   const [erro, setErro] = useState<string | null>(null);
   const [ficha, setFicha] = useState(false);
   const [fichaAl, setFichaAl] = useState(false);
-  const [fichaInst, setFichaInst] = useState(false);
+  const [fichaInst, setFichaInst] = useState<false | "institucional" | "mova">(false);
   const [fichaDiag, setFichaDiag] = useState<ApDiag>(DIAG_VAZIO);
   const [fichaDados, setFichaDados] = useState<ApDados>(DADOS_VAZIOS);
   const [fichaPrem, setFichaPrem] = useState<ApPremissas | null>(null);
@@ -119,9 +121,10 @@ export function ApresentacaoPlayer({ id, tipo = "apresentacao" }: { id: string; 
         router.push("/apresentacoes");
       },
       onDados: () => {
-        if (!modelo && deckDe(s.edicoes) === "institucional") {
+        const deck = deckDe(s.edicoes);
+        if (!modelo && (deck === "institucional" || deck === "mova")) {
           setFichaDados(s.dados);
-          setFichaInst(true);
+          setFichaInst(deck);
           return;
         }
         if (!modelo && deckDe(s.edicoes) === "alinhamento") {
@@ -253,9 +256,9 @@ export function ApresentacaoPlayer({ id, tipo = "apresentacao" }: { id: string; 
 
   return (
     <>
-      <div ref={host} />
+      <div ref={host} className={movaFontes} />
       {!carregado && <div className="fixed inset-0 z-[200] grid place-items-center bg-[#050607] text-sm text-[#7c878e]">Abrindo apresentação…</div>}
-      <InstitucionalModal open={fichaInst} modo="editar" nome={fichaDados?.cliente} onClose={() => setFichaInst(false)} onSalvar={salvarInstitucional} />
+      <InstitucionalModal open={!!fichaInst} modo="editar" variante={fichaInst || "institucional"} nome={fichaDados?.cliente} onClose={() => setFichaInst(false)} onSalvar={salvarInstitucional} />
       <AlinhamentoModal open={fichaAl} modo="editar" dados={fichaDados} diag={fichaDiag} onClose={() => setFichaAl(false)} onSalvar={salvarAlinhamento} />
       {fichaPrem && (
         <FichaModal

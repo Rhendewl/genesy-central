@@ -61,7 +61,7 @@ export async function DELETE(_req: NextRequest, { params }: Ctx) {
   const alvo = lista.find((m) => m.id === params.id);
   if (!alvo) return erro("Modelo não encontrado", 404);
   if (lista.filter((m) => m.deck === alvo.deck).length <= 1) {
-    const nome = { proposta: "proposta", alinhamento: "alinhamento comercial", institucional: "apresentação institucional" }[alvo.deck];
+    const nome = { proposta: "proposta", alinhamento: "alinhamento comercial", institucional: "apresentação institucional", mova: "apresentação do Mova" }[alvo.deck];
     return erro(`A conta precisa de pelo menos um modelo de ${nome}`, 400);
   }
   const { error } = await auth.db.from("apresentacoes_modelos").delete().eq("owner_id", auth.ownerId).eq("id", params.id);

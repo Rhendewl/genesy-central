@@ -146,11 +146,11 @@ export interface ApEdicoes {
    */
   proprias?: string[];
   /** Tipo de apresentação. Ausente = proposta de venda. Fica nas edições para o modelo levar o tipo junto. */
-  deck?: "alinhamento" | "institucional";
+  deck?: "alinhamento" | "institucional" | "mova";
 }
 
 /** Tipo de apresentação: proposta de venda (padrão) ou alinhamento comercial com o time do cliente. */
-export type ApDeck = "proposta" | "alinhamento" | "institucional";
+export type ApDeck = "proposta" | "alinhamento" | "institucional" | "mova";
 
 export interface Apresentacao {
   id: string;

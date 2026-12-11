@@ -6,6 +6,7 @@ import {
   deckDe,
   EDICOES_ALINHAMENTO_PADRAO,
   EDICOES_INSTITUCIONAL_PADRAO,
+  EDICOES_MOVA_PADRAO,
   EDICOES_MODELO_PADRAO,
   normalizarDados,
   normalizarDiag,
@@ -75,7 +76,8 @@ export function linhaParaModelo(row: Record<string, unknown>): ApModelo {
 /** Modelos que toda conta ganha além dos de proposta (o tipo fica nas edições). */
 const MODELO_ALINHAMENTO = { nome: "Alinhamento comercial", social: false, edicoes: EDICOES_ALINHAMENTO_PADRAO };
 const MODELO_INSTITUCIONAL = { nome: "Institucional", social: false, edicoes: EDICOES_INSTITUCIONAL_PADRAO };
-const MODELOS_EXTRAS = [MODELO_ALINHAMENTO, MODELO_INSTITUCIONAL];
+const MODELO_MOVA = { nome: "Mova · Lavie", social: false, edicoes: EDICOES_MOVA_PADRAO };
+const MODELOS_EXTRAS = [MODELO_ALINHAMENTO, MODELO_INSTITUCIONAL, MODELO_MOVA];
 
 /**
  * Modelos da conta. Na primeira vez cria "Padrão" e "Com social media" (a partir
