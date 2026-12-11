@@ -154,9 +154,24 @@ export const EDICOES_INSTITUCIONAL_PADRAO: ApEdicoes = {
   deck: "institucional",
 };
 
+/**
+ * Mova (Lavie Construções): apresentação comercial de um empreendimento para o
+ * comprador, com a identidade do Mova. Os perfis e os próximos passos entram um a um.
+ */
+export const EDICOES_MOVA_PADRAO: ApEdicoes = {
+  textos: {},
+  fotos: {},
+  ocultos: [],
+  revelar: ["mv-perfis", "mv-fim"],
+  midias: {},
+  deck: "mova",
+};
+
+const DECKS_EXTRAS: ApDeck[] = ["alinhamento", "institucional", "mova"];
+
 /** Tipo da apresentação ou do modelo (guardado nas edições). */
 export function deckDe(edicoes: Pick<ApEdicoes, "deck"> | null | undefined): ApDeck {
-  return edicoes?.deck === "alinhamento" || edicoes?.deck === "institucional" ? edicoes.deck : "proposta";
+  return edicoes?.deck && DECKS_EXTRAS.includes(edicoes.deck) ? edicoes.deck : "proposta";
 }
 
 /** Espaços de imagem dos slides e quantas imagens cada um aceita. */
@@ -329,7 +344,7 @@ export function normalizarEdicoes(raw: unknown, padrao: ApEdicoes = EDICOES_MODE
     if (urls.length) midias[slot] = urls;
   }
   const out: ApEdicoes = { textos, fotos, ocultos, revelar, midias };
-  if (r.deck === "alinhamento" || r.deck === "institucional") out.deck = r.deck;
+  if (r.deck === "alinhamento" || r.deck === "institucional" || r.deck === "mova") out.deck = r.deck;
   if (Array.isArray(r.proprias)) {
     out.proprias = r.proprias.filter((v): v is string => typeof v === "string" && /^(midia|foto):[a-z0-9-]{1,30}$/i.test(v)).slice(0, 80);
   }
@@ -750,6 +765,8 @@ export function tokens(dados: ApDados, r: ApResultado, hoje = new Date()): Recor
   const cliente = dados.cliente || "Cliente";
   return {
     cliente,
+    /** Primeiro nome (apresentações para uma pessoa, como a do Mova). */
+    nome: (dados.cliente || "").trim().split(/\s+/)[0] || "Você",
     decisor: dados.decisor || `o time da ${cliente}`,
     inicio: dataPorExtenso(dados.inicio || proximaSegunda(hoje)),
     hoje: `${hoje.getDate()} de ${MESES[hoje.getMonth()]} de ${hoje.getFullYear()}`,

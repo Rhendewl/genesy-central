@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
-import { Building2, Copy, FileDown, MessagesSquare, Pencil, Play, Plus, Presentation, SlidersHorizontal, Trash2, X } from "lucide-react";
+import { Building2, Copy, FileDown, MessagesSquare, Pencil, Play, Plus, Presentation, SlidersHorizontal, Trash2, Waves, X } from "lucide-react";
 import { toast } from "sonner";
 import { Header } from "@/components/layout/Header";
 import { Button } from "@/components/ui/button";
@@ -62,7 +62,7 @@ export function ApresentacoesLista() {
   const [ficha, setFicha] = useState<FichaModo | null>(null);
   const [escolherTipo, setEscolherTipo] = useState(false);
   const [novoAlinhamento, setNovoAlinhamento] = useState(false);
-  const [novoInstitucional, setNovoInstitucional] = useState(false);
+  const [novoInstitucional, setNovoInstitucional] = useState<false | "institucional" | "mova">(false);
   const [excluir, setExcluir] = useState<Apresentacao | null>(null);
   const [ocupado, setOcupado] = useState<string | null>(null);
   const [modelos, setModelos] = useState<ApModelo[]>([]);
@@ -105,7 +105,8 @@ export function ApresentacoesLista() {
   }
 
   async function criarInstitucional(nome: string) {
-    const modelo = modelos.find((m) => m.deck === "institucional");
+    const deck = novoInstitucional || "institucional";
+    const modelo = modelos.find((m) => m.deck === deck);
     const resp = await apApi<{ apresentacao: Apresentacao }>("", "POST", {
       dados: { ...DADOS_VAZIOS, cliente: nome, decisor: nome, modeloId: modelo?.id ?? null },
       modeloId: modelo?.id,
@@ -226,7 +227,8 @@ export function ApresentacoesLista() {
             {lista.map((ap, i) => {
               const deck = deckDe(ap.edicoes);
               const al = deck === "alinhamento";
-              const inst = deck === "institucional";
+              const mova = deck === "mova";
+              const inst = deck === "institucional" || mova;
               const r = diagnosticar(ap.diag, premissas);
               const st = statusDaNota(r.nota);
               const inv = calcularInvestimento(ap.dados);
@@ -254,7 +256,7 @@ export function ApresentacoesLista() {
                       </div>
                     )}
                     <div className="absolute bottom-5 left-5 right-16">
-                      <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-[#7c878e]">{al ? "Alinhamento comercial" : inst ? "Institucional" : "Plano de vendas"}</p>
+                      <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-[#7c878e]">{al ? "Alinhamento comercial" : mova ? "Mova · Lavie" : inst ? "Institucional" : "Plano de vendas"}</p>
                       <p className="ap-disp mt-1 truncate text-[26px] leading-tight text-white">{ap.cliente}</p>
                     </div>
                     <span className="absolute inset-0 grid place-items-center opacity-0 transition duration-300 group-hover:opacity-100">
@@ -268,7 +270,7 @@ export function ApresentacoesLista() {
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-sm font-semibold text-[var(--text-title)]">{ap.cliente}</p>
                       <p className="mt-0.5 truncate text-xs text-[var(--muted-foreground)]">
-                        {al ? "Alinhamento comercial" : inst ? "Apresentação institucional" : ap.dados.tipo} · {quando(ap.updated_at)}
+                        {al ? "Alinhamento comercial" : mova ? "Apresentação do Mova" : inst ? "Apresentação institucional" : ap.dados.tipo} · {quando(ap.updated_at)}
                         {deck === "proposta" && inv.mensal > 0 ? ` · ${brl(inv.mensal)}/mês` : ""}
                       </p>
                     </div>
@@ -294,7 +296,7 @@ export function ApresentacoesLista() {
                   </div>
                   {inst ? (
                     <div className="mt-2 flex flex-wrap gap-1.5 px-1">
-                      <span className="rounded-full border border-[var(--glass-border)] px-2.5 py-0.5 text-[11px] text-[var(--muted-foreground)]">Quem somos, metodologia e resultados</span>
+                      <span className="rounded-full border border-[var(--glass-border)] px-2.5 py-0.5 text-[11px] text-[var(--muted-foreground)]">{mova ? "Lavie, lazer, plantas e condição de entrada" : "Quem somos, metodologia e resultados"}</span>
                     </div>
                   ) : al ? (
                     <div className="mt-2 flex flex-wrap gap-1.5 px-1">
@@ -355,7 +357,7 @@ export function ApresentacoesLista() {
                   <img src="/g-cinza.svg" alt="" className="pointer-events-none absolute -right-3 -top-3 h-20 w-auto opacity-[.08] transition duration-500 group-hover:opacity-20" />
                   <p className="ap-disp relative pr-10 text-lg leading-tight text-[var(--text-title)]">{m.nome}</p>
                   <p className="relative mt-1 text-[11px] text-[var(--muted-foreground)]">
-                    {m.deck === "alinhamento" ? "Alinhamento comercial" : m.deck === "institucional" ? "Institucional" : m.social ? "Proposta com social media" : "Proposta sem social media"} · editado em {quando(m.updated_at)}
+                    {m.deck === "alinhamento" ? "Alinhamento comercial" : m.deck === "institucional" ? "Institucional" : m.deck === "mova" ? "Mova · Lavie" : m.social ? "Proposta com social media" : "Proposta sem social media"} · editado em {quando(m.updated_at)}
                   </p>
                   <div className="relative mt-3 flex gap-1.5">
                     <button type="button" className={iconBtn} title="Renomear e configurar" aria-label="Renomear e configurar" onClick={() => setModeloModal({ modelo: m })}>
@@ -388,7 +390,7 @@ export function ApresentacoesLista() {
         open={!!ficha}
         modo={ficha ?? "novo"}
         premissas={premissas}
-        modelos={modelos.filter((m) => m.deck !== "alinhamento")}
+        modelos={modelos.filter((m) => m.deck === "proposta")}
         onClose={() => setFicha(null)}
         onSalvar={criar}
       />
@@ -399,14 +401,14 @@ export function ApresentacoesLista() {
         onClose={() => setNovoAlinhamento(false)}
         onSalvar={criarAlinhamento}
       />
-      <InstitucionalModal open={novoInstitucional} modo="novo" onClose={() => setNovoInstitucional(false)} onSalvar={criarInstitucional} />
+      <InstitucionalModal open={!!novoInstitucional} modo="novo" variante={novoInstitucional || "institucional"} onClose={() => setNovoInstitucional(false)} onSalvar={criarInstitucional} />
       {escolherTipo && (
         <TipoModal
           onClose={() => setEscolherTipo(false)}
           onEscolher={(tipo) => {
             setEscolherTipo(false);
             if (tipo === "alinhamento") setNovoAlinhamento(true);
-            else if (tipo === "institucional") setNovoInstitucional(true);
+            else if (tipo === "institucional" || tipo === "mova") setNovoInstitucional(tipo);
             else setFicha("novo");
           }}
         />
@@ -432,7 +434,7 @@ export function ApresentacoesLista() {
 }
 
 /** Primeiro passo de "Nova apresentação": proposta de venda, alinhamento comercial ou institucional. */
-function TipoModal({ onClose, onEscolher }: { onClose: () => void; onEscolher: (tipo: "proposta" | "alinhamento" | "institucional") => void }) {
+function TipoModal({ onClose, onEscolher }: { onClose: () => void; onEscolher: (tipo: "proposta" | "alinhamento" | "institucional" | "mova") => void }) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
     window.addEventListener("keydown", onKey);
@@ -457,6 +459,12 @@ function TipoModal({ onClose, onEscolher }: { onClose: () => void; onEscolher: (
       titulo: "Institucional",
       texto: "Apresenta a Genesy: quem somos, números, clientes, metodologia e resultados. Sem proposta. Só pede o nome.",
     },
+    {
+      tipo: "mova" as const,
+      icone: <Waves size={20} />,
+      titulo: "Mova · Lavie",
+      texto: "Apresentação comercial do Mova para o comprador: Lavie, João Pessoa, lazer, plantas e a condição de entrada. Só pede o nome do cliente.",
+    },
   ];
   return (
     <div data-ap-modal className="lc-modal-backdrop fixed inset-0 z-[300] flex items-end justify-center sm:items-center sm:p-4" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
@@ -467,7 +475,7 @@ function TipoModal({ onClose, onEscolher }: { onClose: () => void; onEscolher: (
             <X size={16} />
           </button>
         </div>
-        <div className="grid gap-3 p-5 sm:grid-cols-3">
+        <div className="grid gap-3 p-5 sm:grid-cols-2">
           {opcoes.map((o) => (
             <button
               key={o.tipo}
@@ -539,7 +547,7 @@ function ModeloModal({
                 {modelos.map((m) => (
                   <option key={m.id} value={m.id}>
                     {m.nome}
-                    {m.deck === "alinhamento" ? " (alinhamento comercial)" : m.deck === "institucional" ? " (institucional)" : ""}
+                    {m.deck === "alinhamento" ? " (alinhamento comercial)" : m.deck === "institucional" ? " (institucional)" : m.deck === "mova" ? " (Mova)" : ""}
                   </option>
                 ))}
               </select>

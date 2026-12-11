@@ -143,7 +143,7 @@ export function FichaModal({
 
   // Alinhamento comercial: sem proposta (investimento, social media, Instagram e premissas ficam de fora).
   const alinhamento = (modo === "novo" ? modelos?.find((m) => m.id === d.modeloId)?.deck : deckFixo) === "alinhamento";
-  const modelosProposta = (modelos ?? []).filter((m) => m.deck !== "alinhamento");
+  const modelosProposta = (modelos ?? []).filter((m) => m.deck === "proposta");
   const modelosAlinhamento = (modelos ?? []).filter((m) => m.deck === "alinhamento");
 
   const set = <K extends keyof ApDados>(k: K, v: ApDados[K]) => setD((atual) => ({ ...atual, [k]: v }));
