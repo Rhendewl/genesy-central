@@ -60,7 +60,7 @@ export interface LeituraCriativo {
 
 export type MetodoLeitura = "ia" | "local";
 /** Valor gravado em creative_readings.modelo pela leitura local. Mude a versão ao mudar as regras: as leituras antigas são refeitas. */
-export const MODELO_LOCAL = "local-ocr-2";
+export const MODELO_LOCAL = "local-ocr-3";
 export const ehModeloLocal = (modelo: string | null | undefined) => Boolean(modelo?.startsWith("local-ocr"));
 
 const texto = (v: unknown, max = 600) => {

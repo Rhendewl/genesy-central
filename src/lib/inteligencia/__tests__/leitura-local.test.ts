@@ -68,4 +68,22 @@ describe("leitura local (sem IA)", () => {
     expect(l.frase_gancho).toBe("SE A IDEIA É MORAR PERTO DO MAR, COMECE POR JOÃO PESSOA!");
     expect(l.gancho).toBe("localizacao");
   });
+
+  const linhaX = (texto: string, altura: number, y: number, x: number) => ({ texto, altura, y, x, confianca: 90 });
+
+  it("junta pedaços da mesma linha que o OCR separou, da esquerda para a direita", () => {
+    const l = lerLocal({ linhas: [linhaX("a 2 minutos", 70, 203, 520), linhaX("Seu studio", 72, 200, 80), linhaX("da praia", 70, 290, 80)], copy: semCopy });
+    expect(l.frase_gancho).toBe("Seu studio a 2 minutos da praia");
+  });
+
+  it("continua o título quando o tamanho da letra muda no meio da frase", () => {
+    expect(lerLocal({ linhas: [linha("SEU STUDIO", 90, 200), linha("A 2 MINUTOS DA PRAIA", 50, 310)], copy: semCopy }).frase_gancho).toBe("SEU STUDIO A 2 MINUTOS DA PRAIA");
+    expect(lerLocal({ linhas: [linha("Por R$ 900 você garante o", 90, 200), linha("seu studio no litoral", 45, 305)], copy: semCopy }).frase_gancho).toBe("Por R$ 900 você garante o seu studio no litoral");
+  });
+
+  it("não cola o subtítulo no título", () => {
+    expect(lerLocal({ linhas: [linha("Vista mar definitiva", 90, 200), linha("Apartamentos de 2 e 3 quartos", 40, 310)], copy: semCopy }).frase_gancho).toBe("Vista mar definitiva");
+    expect(lerLocal({ linhas: [linha("VISTA MAR.", 90, 200), linha("ENTREGA EM 2027", 60, 300)], copy: semCopy }).frase_gancho).toBe("VISTA MAR.");
+    expect(lerLocal({ linhas: [linha("Studio no Cabo Branco", 90, 200), linha("Fale com um especialista", 40, 300)], copy: semCopy }).frase_gancho).toBe("Studio no Cabo Branco");
+  });
 });
