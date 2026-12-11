@@ -12,7 +12,6 @@ import {
   inferCommercialAutomationSlot,
   nextCommercialAutomationSlot,
   nextCommercialSendDate,
-  type CommercialAutomationSlot,
 } from "@/lib/clientes/commercial-automation";
 import type { CommercialDevelopment, CommercialFrequency } from "@/types/commercial-intelligence";
 
@@ -77,10 +76,10 @@ async function sendPendingDeliveries(params: {
   return { attempted: deliveries.length, sent, failed };
 }
 
-async function resolveTemplate(db: SupabaseClient, userId: string, slot: CommercialAutomationSlot) {
-  const week = slot === "A" ? 1 : 2;
-  const fallback = DEFAULT_COMMERCIAL_TEMPLATES.find((template) => template.week === week);
-  if (!fallback) return null;
+/** Modelo único desde dez/2026: os dois horários (A e B) usam o mesmo formulário. */
+async function resolveTemplate(db: SupabaseClient, userId: string) {
+  const fallback = DEFAULT_COMMERCIAL_TEMPLATES[0];
+  const week = fallback.week;
   const { data: override } = await db
     .from("commercial_templates")
     .select("id,name,description,questions,logic_rules,is_active")
@@ -88,7 +87,7 @@ async function resolveTemplate(db: SupabaseClient, userId: string, slot: Commerc
     .eq("is_system", true)
     .eq("week_number", week)
     .maybeSingle();
-  if (override?.is_active === false) return null;
+  if (override?.is_active === false) return { id: null, name: fallback.name, description: fallback.description, questions: fallback.questions, logicRules: [], week };
   return {
     id: override?.id ?? null,
     name: override?.name ?? fallback.name,
@@ -237,8 +236,7 @@ async function processClient(db: SupabaseClient, settings: AutomationSettings, t
 
   const lastSlot = lastCollection ? inferCommercialAutomationSlot(lastCollection.name, lastCollection.meta_snapshot as Record<string, unknown>) : null;
   const slot = nextCommercialAutomationSlot(lastSlot);
-  const template = await resolveTemplate(db, settings.user_id, slot);
-  if (!template) return defer(`O template ${slot === "A" ? "Semanas 1 e 3" : "Semanas 2 e 4"} não está disponível.`);
+  const template = await resolveTemplate(db, settings.user_id);
 
   const collectionName = `${template.name} · ${format(new Date(`${today}T12:00:00`), "dd/MM/yyyy")}`;
   const automationKey = `commercial:${settings.client_id}:${today}`;
