@@ -194,11 +194,18 @@ export const SLIDES_MOVA: SlideDef[] = [
     </div>`,
   },
   {
-    id: "mv-planta",
-    nome: "Planta",
-    html: `<div class="mv-pg">${topo("mvt", "Pavimento tipo")}
+    id: "mv-planta-2d",
+    nome: "Planta (imagem)",
+    html: `<div class="mv-pg">${topo("mvt2", "Pavimento tipo")}
       <div class="mv-planta" data-a data-lb="Pavimento tipo · 1º ao 8º" style="--d:1">${img("planta-tipo.webp", "", "Planta do pavimento tipo")}</div>
-      <div class="mv-linha" data-a style="--d:2">${E("mvt.s", "21 unidades por andar · 22,53 a 37,78 m² · piscina e área comum no 9º", "mv-sub c")}</div>
+    </div>`,
+  },
+  {
+    id: "mv-planta",
+    nome: "Planta 3D",
+    html: `<div class="mv-pg">${topo("mvt", "Pavimento tipo")}
+      <div class="mv-3d" data-planta3d data-a style="--d:1"></div>
+      <div class="mv-linha" data-a style="--d:2">${E("mvt.s", "21 unidades por andar · 22,53 a 37,78 m² · clique numa unidade para enquadrar", "mv-sub c")}</div>
     </div>`,
   },
   {
