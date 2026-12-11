@@ -61,6 +61,7 @@ const ICON = {
   full: '<svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>',
   pdf: '<svg viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>',
   calc: '<svg viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="2.5"/><path d="M8.5 7h7M8.5 11h.01M12 11h.01M15.5 11h.01M8.5 14.5h.01M12 14.5h.01M15.5 14.5h.01M8.5 18h.01M12 18h3.5"/></svg>',
+  x: '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>',
   move: '<svg viewBox="0 0 24 24"><path d="M12 3v18M3 12h18M12 3l-3 3M12 3l3 3M12 21l-3-3M12 21l3-3M3 12l3-3M3 12l3 3M21 12l-3-3M21 12l-3 3"/></svg>',
   al: (p: string) => `<svg viewBox="0 0 24 24"><path d="${p}"/></svg>`,
 };
@@ -116,6 +117,8 @@ export class ApEngine {
   private off: (() => void)[] = [];
   /** Slides do tipo desta apresentação (proposta, alinhamento comercial ou institucional). */
   private slides: SlideDef[];
+  /** Imagem ampliada ([data-lb]) aberta por cima do slide: lista do slide e índice atual. */
+  private lb: { lista: HTMLElement[]; i: number } | null = null;
   private alinhamento: boolean;
   private deck: ApDeck;
 
@@ -290,6 +293,12 @@ export class ApEngine {
             <button type="submit" class="sim-ok">Confirmar condição</button>
           </div>
         </form>
+      </div>
+      <div class="lb" hidden role="dialog" aria-label="Imagem ampliada">
+        <button class="lb-b lb-x" data-act="lb-x" aria-label="Fechar">${ICON.x}</button>
+        <button class="lb-b lb-p" data-act="lb-prev" aria-label="Anterior">${ICON.back}</button>
+        <figure><img alt=""><figcaption></figcaption></figure>
+        <button class="lb-b lb-n" data-act="lb-next" aria-label="Próxima">${ICON.next}</button>
       </div>
       <div class="cur" aria-hidden="true"></div>
       <input type="file" accept="image/*" hidden>
@@ -510,6 +519,13 @@ export class ApEngine {
         if (e.key === "Escape") this.fecharSim();
         return;
       }
+      if (this.lb) {
+        if (e.key === "Escape") this.fecharLb();
+        else if (["ArrowRight", " ", "PageDown"].includes(e.key)) this.passoLb(1);
+        else if (["ArrowLeft", "PageUp"].includes(e.key)) this.passoLb(-1);
+        e.preventDefault();
+        return;
+      }
       if (e.key === "Escape") {
         if (typing) (t as HTMLElement).blur();
         else if (this.editing) this.toggleEdit(false);
@@ -526,6 +542,14 @@ export class ApEngine {
       else if (e.key === "End") this.go(this.order().length - 1);
       else if (e.key.toLowerCase() === "f") this.fullscreen();
       else if (e.key.toLowerCase() === "e") this.toggleEdit();
+    });
+
+    // Imagem ampliada: clique numa imagem marcada abre por cima do slide.
+    on(canvas, "click", (e: MouseEvent) => {
+      const alvo = (e.target as HTMLElement).closest<HTMLElement>("[data-lb]");
+      if (!alvo || this.editing) return;
+      e.preventDefault();
+      this.abrirLb(alvo);
     });
 
     // Diagnóstico ao vivo
@@ -718,6 +742,15 @@ export class ApEngine {
       case "home":
         this.o.onHome();
         break;
+      case "lb-x":
+        this.fecharLb();
+        break;
+      case "lb-prev":
+        this.passoLb(-1);
+        break;
+      case "lb-next":
+        this.passoLb(1);
+        break;
       case "dados":
         this.o.onDados();
         break;
@@ -878,6 +911,7 @@ export class ApEngine {
   }
 
   go(i: number, instant = false) {
+    if (this.lb) this.fecharLb();
     const ord = this.order();
     const n = Math.max(0, Math.min(ord.length - 1, i));
     const prevId = this.current().id;
@@ -899,6 +933,48 @@ export class ApEngine {
     this.select(null);
     this.syncStool();
     if (prevId !== cur.id || instant) this.enterEffects(cur);
+  }
+
+  // ── Imagem ampliada ──────────────────────────────────────────────────────
+  private abrirLb(el: HTMLElement) {
+    const sl = el.closest<HTMLElement>(".sl");
+    if (!sl) return;
+    const lista = Array.from(sl.querySelectorAll<HTMLElement>("[data-lb]"));
+    this.lb = { lista, i: Math.max(0, lista.indexOf(el)) };
+    this.el.wrap.classList.add("lb-on");
+    this.mostrarLb();
+  }
+
+  private mostrarLb() {
+    if (!this.lb) return;
+    const el = this.lb.lista[this.lb.i];
+    const lb = this.root.querySelector<HTMLElement>(".lb");
+    if (!el || !lb) return;
+    const img = lb.querySelector("img") as HTMLImageElement;
+    const src = el.dataset.lbSrc || el.querySelector("img")?.src || "";
+    img.src = src;
+    const cap = el.dataset.lb || el.querySelector("figcaption, .mv-lg")?.textContent || el.querySelector("img")?.alt || "";
+    (lb.querySelector("figcaption") as HTMLElement).textContent = cap.trim();
+    lb.classList.toggle("so", this.lb.lista.length < 2);
+    lb.hidden = false;
+    lb.classList.remove("in");
+    void lb.offsetWidth;
+    lb.classList.add("in");
+  }
+
+  private passoLb(d: number) {
+    if (!this.lb) return;
+    const n = this.lb.lista.length;
+    this.lb.i = (this.lb.i + d + n) % n;
+    this.mostrarLb();
+  }
+
+  private fecharLb() {
+    this.lb = null;
+    const lb = this.root.querySelector<HTMLElement>(".lb");
+    if (lb) lb.hidden = true;
+    this.el.wrap.classList.remove("lb-on");
+    this.el.wrap.focus();
   }
 
   // ── Simulador de condição ────────────────────────────────────────────────
