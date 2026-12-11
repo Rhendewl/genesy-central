@@ -119,6 +119,9 @@ export class ApEngine {
   private slides: SlideDef[];
   /** Imagem ampliada ([data-lb]) aberta por cima do slide: lista do slide e índice atual. */
   private lb: { lista: HTMLElement[]; i: number } | null = null;
+  /** Planta 3D (slide [data-planta3d] do Mova), montada na primeira entrada. */
+  private planta3d: { setAtivo(v: boolean): void; destroy(): void } | null = null;
+  private planta3dCarregando = false;
   private alinhamento: boolean;
   private deck: ApDeck;
 
@@ -200,6 +203,7 @@ export class ApEngine {
   }
 
   destroy() {
+    this.planta3d?.destroy();
     this.timers.forEach((t) => window.clearTimeout(t));
     window.clearTimeout(this.idleTimer);
     this.ro?.disconnect();
@@ -1550,6 +1554,7 @@ export class ApEngine {
 
   // ── Efeitos de entrada ───────────────────────────────────────────────────
   private leaveEffects(sl: HTMLElement) {
+    if (this.planta3d && sl.querySelector("[data-planta3d]")) this.planta3d.setAtivo(false);
     // Vídeos só tocam no slide atual (memória no celular).
     sl.querySelectorAll<HTMLVideoElement>("video").forEach((v) => v.pause());
     sl.querySelectorAll<SVGCircleElement>(".apring .ar, .al-ring .ar").forEach((c) => c.setAttribute("stroke-dashoffset", c.dataset.c as string));
@@ -1562,6 +1567,18 @@ export class ApEngine {
     this.timers = [];
     this.prepararRevelacao(sl);
     sl.dataset.ini = String(Date.now());
+    const host3d = sl.querySelector<HTMLElement>("[data-planta3d]");
+    if (host3d) {
+      if (this.planta3d) this.planta3d.setAtivo(true);
+      else if (!this.planta3dCarregando) {
+        this.planta3dCarregando = true;
+        void import("./planta3d").then(({ Planta3D }) => {
+          if (!this.root.isConnected) return;
+          this.planta3d = new Planta3D(host3d);
+          this.planta3d.setAtivo(this.current().id === sl.dataset.id);
+        });
+      }
+    }
     sl.querySelectorAll<HTMLVideoElement>("video").forEach((v) => {
       v.muted = true;
       void v.play().catch(() => undefined);
