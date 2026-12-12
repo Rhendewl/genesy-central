@@ -170,7 +170,7 @@ export class Planta3D {
     s.add(sol);
 
     // Laje do pavimento (corredores e áreas comuns ficam neste tom).
-    const laje = new THREE.Mesh(new THREE.BoxGeometry(PW / ESC + 0.6, 0.12, PH / ESC + 0.6), new THREE.MeshStandardMaterial({ color: 0xece6dc, roughness: 1 }));
+    const laje = new THREE.Mesh(new THREE.BoxGeometry(PW / ESC + 0.6, 0.12, PH / ESC + 0.6), new THREE.MeshStandardMaterial({ color: 0xe9e2d6, roughness: 1 }));
     laje.position.set(this.centro.x, -0.061, this.centro.z);
     laje.receiveShadow = true;
     s.add(laje);
