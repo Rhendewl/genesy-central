@@ -1,7 +1,8 @@
 /**
  * Planta 3D interativa do pavimento tipo do Mova (slide "Planta" da
- * apresentação do Mova). A planta humanizada do book vira o piso; cada
- * unidade sobe como um volume translúcido na cor da tipologia. O mouse gira
+ * apresentação do Mova). Cada unidade é um volume de paredes sólidas sobre
+ * um piso na cor da tipologia, com o número, a metragem e a tipologia
+ * escritos no chão. O mouse gira
  * (arrastar), aproxima (rolar) e desloca (botão direito ou Shift). Clicar numa
  * unidade enquadra a câmera nela e mostra a ficha; "Visão geral" volta.
  *
@@ -24,13 +25,13 @@ interface Unidade {
   r: [number, number, number, number];
 }
 
-const PLANTA = "/brand/mova/planta-tipo.webp";
 const PW = 2000;
 const PH = 594;
 const ESC = 100;
 
 const TIPO_NOME: Record<Tipo, string> = { studio: "Studio", "1q": "1 quarto", "2q": "2 quartos" };
-const TIPO_COR: Record<Tipo, number> = { studio: 0xd9c3a3, "1q": 0xa9b8a1, "2q": 0xc98f7a };
+const TIPO_COR: Record<Tipo, number> = { studio: 0xd8c2a0, "1q": 0xa4b49a, "2q": 0xc48a73 };
+const COR_PAREDE = 0xf4f0e9;
 
 const UNIDADES: Unidade[] = [
   { n: "06", area: "37,78", tipo: "2q", r: [45, 55, 205, 170] },
@@ -61,6 +62,37 @@ const PAREDE = 0.05;
 
 const ease = (t: number) => 1 - Math.pow(1 - t, 3);
 
+/** Textura do piso da unidade: cor sólida da tipologia com o rótulo escrito. */
+function rotulo(u: Unidade, w: number, h: number) {
+  const D = 220;
+  const c = document.createElement("canvas");
+  c.width = Math.max(64, Math.round(w * D));
+  c.height = Math.max(64, Math.round(h * D));
+  const x = c.getContext("2d")!;
+  x.fillStyle = `#${TIPO_COR[u.tipo].toString(16).padStart(6, "0")}`;
+  x.fillRect(0, 0, c.width, c.height);
+  // Unidades estreitas e compridas levam o texto na vertical.
+  const vert = h > w * 1.4;
+  x.translate(c.width / 2, c.height / 2);
+  if (vert) x.rotate(-Math.PI / 2);
+  const larg = vert ? c.height : c.width;
+  const base = Math.min(larg / 7, (vert ? c.width : c.height) / 4.2);
+  x.textAlign = "center";
+  x.textBaseline = "middle";
+  x.fillStyle = "rgba(26,24,22,.92)";
+  x.font = `400 ${base * 1.5}px "Instrument Serif", "Times New Roman", serif`;
+  x.fillText(`Apto ${u.n}`, 0, -base * 0.95);
+  x.font = `300 ${base * 0.82}px Jost, system-ui, sans-serif`;
+  x.fillStyle = "rgba(26,24,22,.8)";
+  x.fillText(`${u.area} m²`, 0, base * 0.45);
+  x.font = `400 ${base * 0.5}px Jost, system-ui, sans-serif`;
+  x.fillText(TIPO_NOME[u.tipo].toUpperCase().split("").join(String.fromCharCode(8202)), 0, base * 1.3);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 8;
+  return t;
+}
+
 export class Planta3D {
   private host: HTMLElement;
   private renderer: THREE.WebGLRenderer;
@@ -68,7 +100,7 @@ export class Planta3D {
   private cam: THREE.PerspectiveCamera;
   private controls: OrbitControls;
   private ray = new THREE.Raycaster();
-  private blocos: { u: Unidade; grupo: THREE.Group; mat: THREE.MeshStandardMaterial; piso: THREE.MeshBasicMaterial; centro: THREE.Vector3; tam: number }[] = [];
+  private blocos: { u: Unidade; grupo: THREE.Group; mat: THREE.MeshStandardMaterial; piso: THREE.MeshStandardMaterial; centro: THREE.Vector3; tam: number }[] = [];
   private sel: number = -1;
   private hover: number = -1;
   private raf = 0;
@@ -137,18 +169,8 @@ export class Planta3D {
     sol.shadow.bias = -0.0005;
     s.add(sol);
 
-    // Piso: a planta do book.
-    const tex = new THREE.TextureLoader().load(PLANTA);
-    tex.colorSpace = THREE.SRGBColorSpace;
-    tex.anisotropy = 8;
-    const piso = new THREE.Mesh(new THREE.PlaneGeometry(PW / ESC, PH / ESC), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.95 }));
-    piso.rotation.x = -Math.PI / 2;
-    piso.position.copy(this.centro);
-    piso.receiveShadow = true;
-    s.add(piso);
-
-    // Base em volta da planta (laje), bem discreta.
-    const laje = new THREE.Mesh(new THREE.BoxGeometry(PW / ESC + 1.2, 0.12, PH / ESC + 1.2), new THREE.MeshStandardMaterial({ color: 0xf1ece4, roughness: 1 }));
+    // Laje do pavimento (corredores e áreas comuns ficam neste tom).
+    const laje = new THREE.Mesh(new THREE.BoxGeometry(PW / ESC + 0.6, 0.12, PH / ESC + 0.6), new THREE.MeshStandardMaterial({ color: 0xece6dc, roughness: 1 }));
     laje.position.set(this.centro.x, -0.061, this.centro.z);
     laje.receiveShadow = true;
     s.add(laje);
@@ -172,16 +194,18 @@ export class Planta3D {
       furo.closePath();
       forma.holes.push(furo);
       const geo = new THREE.ExtrudeGeometry(forma, { depth: ALTURA, bevelEnabled: false });
-      const mat = new THREE.MeshStandardMaterial({ color: TIPO_COR[u.tipo], transparent: true, opacity: 0.42, roughness: 0.6, metalness: 0 });
+      const mat = new THREE.MeshStandardMaterial({ color: COR_PAREDE, roughness: 0.85, metalness: 0 });
       const paredes = new THREE.Mesh(geo, mat);
       paredes.rotation.x = -Math.PI / 2;
       paredes.position.set(x, 0, y + h);
       paredes.castShadow = true;
+      paredes.receiveShadow = true;
       paredes.userData.i = i;
       grupo.add(paredes);
-      // Piso tingido (brilha ao passar o mouse e ao selecionar).
-      const pisoMat = new THREE.MeshBasicMaterial({ color: TIPO_COR[u.tipo], transparent: true, opacity: 0.0, depthWrite: false });
+      // Piso sólido na cor da tipologia, com número, metragem e descritivo escritos no chão.
+      const pisoMat = new THREE.MeshStandardMaterial({ map: rotulo(u, w, h), roughness: 0.9 });
       const pisoU = new THREE.Mesh(new THREE.PlaneGeometry(w, h), pisoMat);
+      pisoU.receiveShadow = true;
       pisoU.rotation.x = -Math.PI / 2;
       pisoU.position.set(x + w / 2, 0.004, y + h / 2);
       pisoU.userData.i = i;
@@ -196,7 +220,7 @@ export class Planta3D {
     });
 
     // Núcleo (elevadores e escada).
-    const nucleo = new THREE.Mesh(new THREE.BoxGeometry(5.1, ALTURA * 0.9, 1.45), new THREE.MeshStandardMaterial({ color: 0xe6e0d6, roughness: 1, transparent: true, opacity: 0.5 }));
+    const nucleo = new THREE.Mesh(new THREE.BoxGeometry(5.1, ALTURA * 0.9, 1.45), new THREE.MeshStandardMaterial({ color: 0xe2dbcf, roughness: 1 }));
     nucleo.position.set(745 / ESC + 2.55, (ALTURA * 0.9) / 2, 435 / ESC + 0.725);
     nucleo.castShadow = true;
     s.add(nucleo);
@@ -265,7 +289,7 @@ export class Planta3D {
   geral(instant = false) {
     this.sel = -1;
     this.ficha.hidden = true;
-    const pos = this.centro.clone().add(new THREE.Vector3(0, 12.5, 11.5));
+    const pos = this.centro.clone().add(new THREE.Vector3(0, 10.5, 9.5));
     if (instant) {
       this.cam.position.copy(pos);
       this.controls.target.copy(this.centro);
@@ -308,11 +332,11 @@ export class Planta3D {
       }
     }
     this.controls.update();
+    // Destaque: o piso e as paredes da unidade sob o mouse ou selecionada clareiam.
     this.blocos.forEach((b, i) => {
-      const alvoOp = i === this.sel ? 0.34 : i === this.hover ? 0.22 : 0;
-      b.piso.opacity += (alvoOp - b.piso.opacity) * 0.15;
-      const alvoP = i === this.sel ? 0.72 : this.sel >= 0 ? 0.26 : i === this.hover ? 0.6 : 0.42;
-      b.mat.opacity += (alvoP - b.mat.opacity) * 0.15;
+      const alvo = i === this.sel ? 0.1 : i === this.hover ? 0.06 : 0;
+      b.piso.emissive.setScalar(b.piso.emissive.r + (alvo - b.piso.emissive.r) * 0.15);
+      b.mat.emissive.setScalar(b.mat.emissive.r + (alvo * 0.5 - b.mat.emissive.r) * 0.15);
     });
     // Ficha acompanha a unidade selecionada na tela.
     if (this.sel >= 0 && !this.ficha.hidden) {

@@ -194,13 +194,6 @@ export const SLIDES_MOVA: SlideDef[] = [
     </div>`,
   },
   {
-    id: "mv-planta-2d",
-    nome: "Planta (imagem)",
-    html: `<div class="mv-pg">${topo("mvt2", "Pavimento tipo")}
-      <div class="mv-planta" data-a data-lb="Pavimento tipo · 1º ao 8º" style="--d:1">${img("planta-tipo.webp", "", "Planta do pavimento tipo")}</div>
-    </div>`,
-  },
-  {
     id: "mv-planta",
     nome: "Planta 3D",
     html: `<div class="mv-pg">${topo("mvt", "Pavimento tipo")}

@@ -161,7 +161,7 @@ export const EDICOES_INSTITUCIONAL_PADRAO: ApEdicoes = {
 export const EDICOES_MOVA_PADRAO: ApEdicoes = {
   textos: {},
   fotos: {},
-  ocultos: ["mv-planta-2d"],
+  ocultos: [],
   revelar: [],
   midias: {},
   deck: "mova",
