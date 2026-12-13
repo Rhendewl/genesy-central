@@ -12,9 +12,8 @@
  * Fatos: Mova (book): 176 unidades, 22,53 a 37,78 m², 9 pavimentos, 21
  * unidades por andar do 1º ao 8º, piscina no 9º. Lavie: 15 anos (Convenção
  * Lavie 2026), 150+ casas, 20+ incorporações (site). João Pessoa: +15,15% em
- * 2025, 2ª capital (FipeZAP; Brasil +6,52%). Condição de partida (usuário,
- * 11/12/2026): € 3.950 de entrada e € 125 por mês.
- * Textos editáveis no modo edição. {cliente} = nome completo, {nome} = primeiro nome.
+ * 2025, 2ª capital (FipeZAP; Brasil +6,52%).
+ * Textos editáveis no modo edição. {cliente} = nome completo, {nome} = primeiro nome (fechamento).
  */
 import { E, type SlideDef } from "./slides";
 
@@ -62,11 +61,11 @@ const foto = (k: string, arq: string, legenda: string, cls = "", d = 2) =>
   `<figure class="mv-ph ${cls}" data-a data-lb style="--d:${d}">${img(arq, "", legenda)}${E(k, legenda, "mv-lg", undefined, "figcaption")}</figure>`;
 
 /** Slide de foto inteira com uma frase. */
-const cheio = (id: string, nome: string, k: string, arq: string, titulo: string, sub = "", pos = ""): SlideDef => ({
+const cheio = (id: string, nome: string, k: string, arq: string, titulo: string, sub = "", pos = "", canto: "se" | "ne" = "se"): SlideDef => ({
   id,
   nome,
-  html: `<div class="mv-cheio">${img(arq, `mv-bg ${pos}`, nome)}<div class="mv-veu"></div>
-    <div class="mv-cheio-tx">
+  html: `<div class="mv-cheio">${img(arq, `mv-bg ${pos}`, nome)}<div class="mv-veu ${canto}"></div>
+    <div class="mv-cheio-tx ${canto}">
       <div data-a style="--d:0">${LOGO("md claro")}</div>
       ${E(`${k}.t`, titulo, "mv-h1 claro", 1)}
       ${sub ? E(`${k}.s`, sub, "mv-sub claro mv-pill lg", 2) : ""}
@@ -138,7 +137,7 @@ export const SLIDES_MOVA: SlideDef[] = [
       </div>
     </div>`,
   },
-  cheio("mv-mova", "O Mova", "mvm", "aerea.webp", "A dois minutos\ndo mar.", "Praia de Intermares · ambientes do Studio Anne Furtado", "dir"),
+  cheio("mv-mova", "O Mova", "mvm", "fachada-detalhe.webp", "A dois minutos\ndo mar.", "Praia de Intermares · ambientes do Studio Anne Furtado", "esq", "ne"),
   {
     id: "mv-conceito",
     nome: "Conceito",
@@ -167,7 +166,7 @@ export const SLIDES_MOVA: SlideDef[] = [
     </div>`,
   },
   cheio("mv-movimento", "Movimento", "mvv", "academia.webp", "Do treino ao mar,\na pé.", "Academia, boxe, surf balance, pilates e beach station"),
-  cheio("mv-recuperacao", "Recuperação", "mvr", "banho-chuva.webp", "Depois do movimento,\na pausa.", "Banho de chuva, sauna, flutuação e massagem"),
+  cheio("mv-recuperacao", "Recuperação", "mvr", "banho-chuva.webp", "Depois do movimento,\na pausa.", "Banho de chuva, sauna, flutuação e massagem", "", "ne"),
   cheio("mv-cobertura", "Convivência", "mvb", "cobertura.webp", "No alto,\na piscina.", "Lounge, bar e espaço gourmet na cobertura"),
   {
     id: "mv-rotina",
@@ -204,21 +203,6 @@ export const SLIDES_MOVA: SlideDef[] = [
     html: `<div class="mv-pg">${fundo("aerea.webp")}${topo("mvt", "Pavimento tipo")}
       <div class="mv-3d mv-glass pad0" data-planta3d data-a style="--d:1"></div>
       <div class="mv-linha" data-a style="--d:2">${E("mvt.s", "21 unidades por andar · 22,53 a 37,78 m² · clique numa unidade para enquadrar", "mv-sub c")}</div>
-    </div>`,
-  },
-  {
-    id: "mv-condicao",
-    nome: "Condição",
-    html: `<div class="mv-pg">${fundo("fachada.webp")}${topo("mvq", "Para começar")}
-      <div class="mv-centro mv-glass" data-a style="--d:1">
-        ${E("mvq.t", "{nome}, o seu Mova começa com", "mv-sub c", 1)}
-        <div class="mv-preco">
-          <div data-a style="--d:2">${E("mvq.v1", "€ 3.950", "mv-n xl")}${E("mvq.l1", "de entrada", "mv-cap")}</div>
-          <i data-a style="--d:3"></i>
-          <div data-a style="--d:4">${E("mvq.v2", "€ 125", "mv-n xl")}${E("mvq.l2", "por mês", "mv-cap")}</div>
-        </div>
-        ${E("mvq.n", "Valores de partida. Tabela completa com a equipe comercial da Lavie.", "mv-cap c", 5)}
-      </div>
     </div>`,
   },
   {
