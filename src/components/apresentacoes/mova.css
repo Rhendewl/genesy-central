@@ -108,8 +108,11 @@
 .ap-root .mv-veu{position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,.16),transparent 25%,transparent 60%,rgba(0,0,0,.22))}
 .ap-root .mv-veu::before{content:"";position:absolute;inset:0;-webkit-backdrop-filter:blur(28px);backdrop-filter:blur(28px);
   -webkit-mask-image:radial-gradient(ellipse 46% 40% at 30% 66%,#000 35%,rgba(0,0,0,.5) 65%,transparent 100%);mask-image:radial-gradient(ellipse 46% 40% at 30% 66%,#000 35%,rgba(0,0,0,.5) 65%,transparent 100%)}
+.ap-root .mv-veu.ne::before{-webkit-mask-image:radial-gradient(ellipse 46% 40% at 70% 36%,#000 35%,rgba(0,0,0,.5) 65%,transparent 100%);mask-image:radial-gradient(ellipse 46% 40% at 70% 36%,#000 35%,rgba(0,0,0,.5) 65%,transparent 100%)}
 .ap-root .mv-veu.capa::before,.ap-root .mv-veu.fim::before{-webkit-mask-image:radial-gradient(ellipse 50% 44% at 32% 64%,#000 35%,rgba(0,0,0,.5) 65%,transparent 100%);mask-image:radial-gradient(ellipse 50% 44% at 32% 64%,#000 35%,rgba(0,0,0,.5) 65%,transparent 100%)}
 .ap-root .mv-cheio-tx{position:absolute;left:140px;right:140px;bottom:110px;z-index:2}
+.ap-root .mv-cheio-tx.ne{bottom:auto;top:120px;left:auto;right:140px;text-align:right;display:flex;flex-direction:column;align-items:flex-end}
+.ap-root .mv-bg.esq{object-position:30% 50%}
 .ap-root .mv-cheio-tx .mv-sub{margin-top:18px}
 .ap-root .mv-capa-tx{position:absolute;left:140px;right:140px;bottom:150px;z-index:2}
 .ap-root .mv-capa-tx .mv-sub{margin-top:22px}
@@ -120,11 +123,6 @@
 
 /* Planta */
 
-/* Condição */
-.ap-root .mv-preco{display:flex;align-items:flex-end;gap:70px;margin-top:40px}
-.ap-root .mv-preco>div{display:flex;flex-direction:column;align-items:center;gap:18px}
-.ap-root .mv-preco>i{width:1px;height:150px;background:var(--line2);margin-bottom:40px}
-.ap-root .mv-preco .mv-n.xl{font-size:168px}
 
 /* Imagem ampliada por cima do slide */
 .ap-root .lb{position:absolute;inset:0;z-index:60;display:grid;place-items:center;background:rgba(14,12,10,.86);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);opacity:0;transition:opacity .4s}
