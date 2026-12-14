@@ -70,11 +70,14 @@ const PUBLIC_ROUTES = [
   // visita). Não inclui as rotas do painel (/api/landing-pages).
   "/lp/",
   "/api/lp/",
+  // Apresentações pelo link público (token na URL; a rota valida).
+  "/apresentar/",
+  "/api/public/apresentacoes/",
 ];
 // Redirect authenticated users away from these (login page only)
 const AUTH_REDIRECT_ROUTES = ["/auth"];
-const PUBLIC_SHARE_ROUTES = ["/assinar/", "/simular/", "/portal/", "/form/", "/analise-comercial/", "/coleta/", "/agendar/", "/venda/"];
-const PUBLIC_SHARE_API_ROUTES = ["/api/public/assinaturas/", "/api/public/calculadora/", "/api/portal/", "/api/form/", "/api/commercial-collections/", "/api/agendar/", "/api/public/vgv/"];
+const PUBLIC_SHARE_ROUTES = ["/assinar/", "/simular/", "/portal/", "/form/", "/analise-comercial/", "/coleta/", "/agendar/", "/venda/", "/apresentar/"];
+const PUBLIC_SHARE_API_ROUTES = ["/api/public/assinaturas/", "/api/public/calculadora/", "/api/portal/", "/api/form/", "/api/commercial-collections/", "/api/agendar/", "/api/public/vgv/", "/api/public/apresentacoes/"];
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Área de membros (membros.genesycompany.com)

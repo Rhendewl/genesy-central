@@ -40,10 +40,11 @@ export async function requireApresentacoesAdmin(): Promise<
   return { db, ownerId: profile.owner_id as string, userId: user.id };
 }
 
-export const AP_COLUNAS = "id, cliente, dados, diag, edicoes, created_at, updated_at";
+export const AP_COLUNAS = "id, cliente, dados, diag, edicoes, link_token, created_at, updated_at";
 
 export function linhaParaApresentacao(row: Record<string, unknown>): Apresentacao {
   return {
+    linkToken: (row.link_token as string | null) ?? null,
     id: String(row.id),
     cliente: String(row.cliente ?? ""),
     dados: normalizarDados(row.dados),
