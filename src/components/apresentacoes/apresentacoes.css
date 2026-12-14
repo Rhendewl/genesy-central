@@ -540,3 +540,6 @@
 @media (max-width:640px){.ap-root .sim-grid{grid-template-columns:1fr}.ap-root .sim-res{grid-template-columns:1fr 1fr}}
 @media (max-height:760px){.ap-root .sim-card{padding:22px 26px;gap:14px}.ap-root .sim-hd h3{font-size:26px}.ap-root .sim .fi{height:44px;font-size:18px}.ap-root .sim-grid{gap:10px 14px}.ap-root .sim-res{padding:12px;gap:8px 14px}}
 @media (max-height:600px){.ap-root .sim{align-items:start;overflow:hidden}.ap-root .sim-card{transform-origin:top center;scale:.85}}
+
+/* Link público: barra só com título e tela cheia */
+.ap-root .dbar.pub .ttl-pub{visibility:hidden;pointer-events:none;min-width:120px}

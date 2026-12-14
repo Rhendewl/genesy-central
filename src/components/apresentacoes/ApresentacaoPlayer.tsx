@@ -6,7 +6,7 @@ import { toast } from "sonner";
 import { DADOS_VAZIOS, deckDe, DIAG_VAZIO } from "@/lib/apresentacoes/calc";
 import { ApEngine } from "@/lib/apresentacoes/engine";
 import type { ApDados, ApDiag, ApEdicoes, ApModelo, ApPremissas, Apresentacao } from "@/lib/apresentacoes/types";
-import { apApi, enviarImagem } from "./api";
+import { apApi, copiarLink, enviarImagem } from "./api";
 import { AlinhamentoModal, type AlinhamentoSalvar } from "./AlinhamentoModal";
 import { FichaModal, type FichaMidias } from "./FichaModal";
 import { InstitucionalModal } from "./InstitucionalModal";
@@ -29,8 +29,9 @@ interface Estado {
 }
 
 /** Palco em tela cheia: uma apresentação ou (tipo "modelo") a edição de um modelo. */
-export function ApresentacaoPlayer({ id, tipo = "apresentacao" }: { id: string; tipo?: "apresentacao" | "modelo" }) {
+export function ApresentacaoPlayer({ id, tipo = "apresentacao" }: { id: string; tipo?: "apresentacao" | "modelo" | "publico" }) {
   const modelo = tipo === "modelo";
+  const publico = tipo === "publico";
   const router = useRouter();
   const host = useRef<HTMLDivElement>(null);
   const engine = useRef<ApEngine | null>(null);
@@ -52,7 +53,7 @@ export function ApresentacaoPlayer({ id, tipo = "apresentacao" }: { id: string; 
   const salvarAgora = useCallback(() => {
     window.clearTimeout(timer.current);
     const s = estado.current;
-    if (!s || (!sujo.current.edicoes && !sujo.current.diag)) return fila.current;
+    if (publico || !s || (!sujo.current.edicoes && !sujo.current.diag)) return fila.current;
     const partes = { ...sujo.current };
     sujo.current = { edicoes: false, diag: false };
     const corpo = modelo
@@ -74,14 +75,19 @@ export function ApresentacaoPlayer({ id, tipo = "apresentacao" }: { id: string; 
       }
     });
     return fila.current;
-  }, [id, modelo]);
+  }, [id, modelo, publico]);
 
   // Carregar
   useEffect(() => {
     let vivo = true;
     (async () => {
       try {
-        if (modelo) {
+        if (publico) {
+          const resp = await fetch(`/api/public/apresentacoes/${id}`, { cache: "no-store" });
+          const r = (await resp.json().catch(() => ({}))) as { apresentacao?: Apresentacao; premissas?: ApPremissas; error?: string };
+          if (!resp.ok || !r.apresentacao || !r.premissas) throw new Error(r.error ?? "Esta apresentação não está disponível.");
+          estado.current = { dados: r.apresentacao.dados, diag: r.apresentacao.diag, edicoes: r.apresentacao.edicoes, premissas: r.premissas };
+        } else if (modelo) {
           const r = await apApi<{ modelo: ApModelo; premissas: ApPremissas }>(`/modelos/${id}`);
           const diag = deckDe(r.modelo.edicoes) === "alinhamento" ? { ...DIAG_EXEMPLO_ALINHAMENTO } : { ...DIAG_VAZIO };
           estado.current = { dados: { ...DADOS_EXEMPLO, social: r.modelo.social }, diag, edicoes: r.modelo.edicoes, premissas: r.premissas };
@@ -97,14 +103,14 @@ export function ApresentacaoPlayer({ id, tipo = "apresentacao" }: { id: string; 
     return () => {
       vivo = false;
     };
-  }, [id, modelo]);
+  }, [id, modelo, publico]);
 
   // Montar o palco
   useEffect(() => {
     if (!carregado || !host.current || !estado.current) return;
     const s = estado.current;
     const eng = new ApEngine(host.current, {
-      modo: modelo ? "modelo" : "apresentacao",
+      modo: publico ? "publico" : modelo ? "modelo" : "apresentacao",
       dados: s.dados,
       diag: s.diag,
       edicoes: s.edicoes,
@@ -163,7 +169,8 @@ export function ApresentacaoPlayer({ id, tipo = "apresentacao" }: { id: string; 
           toast.error(e instanceof Error ? e.message : "Não foi possível gerar o PDF", { id });
         }
       },
-      onSalvarModelo: modelo
+      onLink: publico || modelo ? undefined : () => void copiarLink(id),
+      onSalvarModelo: modelo || publico
         ? undefined
         : async () => {
             try {
@@ -198,7 +205,7 @@ export function ApresentacaoPlayer({ id, tipo = "apresentacao" }: { id: string; 
       eng.destroy();
       engine.current = null;
     };
-  }, [carregado, modelo, router, salvarAgora]);
+  }, [carregado, modelo, publico, router, salvarAgora]);
 
   async function salvarFicha(dados: ApDados, premissas: ApPremissas | null, midias: FichaMidias | null) {
     const s = estado.current;
@@ -243,12 +250,14 @@ export function ApresentacaoPlayer({ id, tipo = "apresentacao" }: { id: string; 
 
   if (erro) {
     return (
-      <div className="flex min-h-dvh items-center justify-center p-6">
+      <div className="flex min-h-dvh items-center justify-center bg-[#050607] p-6 text-[#e6e9ec]">
         <div className="lc-card max-w-md p-8 text-center text-sm">
           <p>{erro}</p>
-          <button type="button" className="mt-4 underline" onClick={() => router.push("/apresentacoes")}>
-            Voltar para apresentações
-          </button>
+          {!publico && (
+            <button type="button" className="mt-4 underline" onClick={() => router.push("/apresentacoes")}>
+              Voltar para apresentações
+            </button>
+          )}
         </div>
       </div>
     );

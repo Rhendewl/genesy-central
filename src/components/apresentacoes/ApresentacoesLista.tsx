@@ -4,14 +4,14 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
-import { Building2, Copy, FileDown, MessagesSquare, Pencil, Play, Plus, Presentation, SlidersHorizontal, Trash2, Waves, X } from "lucide-react";
+import { Building2, Copy, FileDown, Link2, MessagesSquare, Pencil, Play, Plus, Presentation, SlidersHorizontal, Trash2, Waves, X } from "lucide-react";
 import { toast } from "sonner";
 import { Header } from "@/components/layout/Header";
 import { Button } from "@/components/ui/button";
 import { ConfirmActionModal } from "@/components/ui/ConfirmActionModal";
 import { alinhamento, brl, calcularInvestimento, DADOS_VAZIOS, deckDe, diagnosticar, PREMISSAS_PADRAO, STATUS_ROTULO, statusDaNota } from "@/lib/apresentacoes/calc";
 import type { ApDados, ApModelo, ApPremissas, Apresentacao } from "@/lib/apresentacoes/types";
-import { apApi } from "./api";
+import { apApi, copiarLink } from "./api";
 import { AlinhamentoModal, type AlinhamentoSalvar } from "./AlinhamentoModal";
 import { FichaModal, type FichaMidias, type FichaModo } from "./FichaModal";
 import { InstitucionalModal } from "./InstitucionalModal";
@@ -286,6 +286,9 @@ export function ApresentacoesLista() {
                           <FileDown size={14} />
                         </button>
                       )}
+                      <button type="button" className={iconBtn} title="Copiar link para o cliente" aria-label="Copiar link" onClick={() => void copiarLink(ap.id)}>
+                        <Link2 size={14} />
+                      </button>
                       <button type="button" className={iconBtn} title="Duplicar" aria-label="Duplicar" disabled={ocupado === ap.id} onClick={() => void duplicar(ap)}>
                         <Copy size={14} />
                       </button>

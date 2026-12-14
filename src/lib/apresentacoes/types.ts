@@ -153,6 +153,8 @@ export interface ApEdicoes {
 export type ApDeck = "proposta" | "alinhamento" | "institucional" | "mova";
 
 export interface Apresentacao {
+  /** Token do link público (vazio = não compartilhada). */
+  linkToken?: string | null;
   id: string;
   cliente: string;
   dados: ApDados;

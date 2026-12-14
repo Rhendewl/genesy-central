@@ -36,7 +36,10 @@ import type { ApDeck } from "./types";
 import type { ApDados, ApDiag, ApEdicoes, ApFoto, ApPremissas, ApResultado, Pilar } from "./types";
 
 export interface EngineOpts {
-  modo: "apresentacao" | "modelo";
+  /** publico: assistir pelo link, sem barra de edição nem dados. */
+  modo: "apresentacao" | "modelo" | "publico";
+  /** Gera (ou mostra) o link público para enviar ao cliente. */
+  onLink?: () => void;
   dados: ApDados;
   diag: ApDiag;
   edicoes: ApEdicoes;
@@ -62,6 +65,7 @@ const ICON = {
   pdf: '<svg viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>',
   calc: '<svg viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="2.5"/><path d="M8.5 7h7M8.5 11h.01M12 11h.01M15.5 11h.01M8.5 14.5h.01M12 14.5h.01M15.5 14.5h.01M8.5 18h.01M12 18h3.5"/></svg>',
   x: '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>',
+  link: '<svg viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg>',
   move: '<svg viewBox="0 0 24 24"><path d="M12 3v18M3 12h18M12 3l-3 3M12 3l3 3M12 21l-3-3M12 21l3-3M3 12l3-3M3 12l3 3M21 12l-3-3M21 12l-3 3"/></svg>',
   al: (p: string) => `<svg viewBox="0 0 24 24"><path d="${p}"/></svg>`,
 };
@@ -214,6 +218,7 @@ export class ApEngine {
   // ── Montagem ─────────────────────────────────────────────────────────────
   private build() {
     const modelo = this.o.modo === "modelo";
+    const publico = this.o.modo === "publico";
     // Alinhamento comercial não tem proposta: sem simulador (o PDF é o guia de atendimento).
     const proposta = !modelo && this.deck === "proposta";
     // Institucional e Mova: sem simulador e sem PDF; "Dados" troca só o nome.
@@ -222,16 +227,17 @@ export class ApEngine {
     <div class="ap-root${this.alinhamento ? " deck-al" : ""}${this.deck === "institucional" ? " deck-in" : ""}${this.deck === "mova" ? " deck-mv" : ""}" tabindex="-1">
       <div class="ap-bg" aria-hidden="true"></div>
       <div class="stage"><div class="canvas"></div></div>
-      <header class="dbar">
-        <button class="btn-g" data-act="home">${ICON.back}<span class="lbl">Apresentações</span></button>
+      <header class="dbar${publico ? " pub" : ""}">
+        ${publico ? '<span class="btn-g ttl-pub"></span>' : `<button class="btn-g" data-act="home">${ICON.back}<span class="lbl">Apresentações</span></button>`}
         <div class="ttl"></div>
         <div class="grp">
           <span class="save-st"></span>
-          ${modelo && this.deck !== "proposta" ? "" : `<button class="btn-g" data-act="dados">${modelo ? "Premissas" : "Dados"}</button>`}
-          ${!proposta ? "" : `<button class="btn-g" data-act="sim" title="Simular uma condição com o cliente">${ICON.calc}<span class="lbl">Simular</span></button>`}
-          ${!temPdf ? "" : `<button class="btn-g" data-act="pdf" title="${this.alinhamento ? "Baixar o guia de atendimento em PDF" : "Baixar o diagnóstico e a proposta em PDF"}">${ICON.pdf}<span class="lbl">PDF</span></button>`}
-          ${modelo ? "" : '<button class="btn-g lbl" data-act="as-model" hidden>Salvar como modelo</button>'}
-          <button class="btn-g" data-act="edit">${ICON.edit}<span class="lbl">Editar</span></button>
+          ${publico || (modelo && this.deck !== "proposta") ? "" : `<button class="btn-g" data-act="dados">${modelo ? "Premissas" : "Dados"}</button>`}
+          ${!proposta || publico ? "" : `<button class="btn-g" data-act="sim" title="Simular uma condição com o cliente">${ICON.calc}<span class="lbl">Simular</span></button>`}
+          ${!temPdf || publico ? "" : `<button class="btn-g" data-act="pdf" title="${this.alinhamento ? "Baixar o guia de atendimento em PDF" : "Baixar o diagnóstico e a proposta em PDF"}">${ICON.pdf}<span class="lbl">PDF</span></button>`}
+          ${modelo || publico ? "" : '<button class="btn-g lbl" data-act="as-model" hidden>Salvar como modelo</button>'}
+          ${modelo || publico ? "" : `<button class="btn-g" data-act="link" title="Link para enviar ao cliente">${ICON.link}<span class="lbl">Link</span></button>`}
+          ${publico ? "" : `<button class="btn-g" data-act="edit">${ICON.edit}<span class="lbl">Editar</span></button>`}
           <button class="btn-g" data-act="fs" aria-label="Tela cheia">${ICON.full}</button>
         </div>
       </header>
@@ -545,7 +551,7 @@ export class ApEngine {
       } else if (e.key === "Home") this.go(0);
       else if (e.key === "End") this.go(this.order().length - 1);
       else if (e.key.toLowerCase() === "f") this.fullscreen();
-      else if (e.key.toLowerCase() === "e") this.toggleEdit();
+      else if (e.key.toLowerCase() === "e" && this.o.modo !== "publico") this.toggleEdit();
     });
 
     // Imagem ampliada: clique numa imagem marcada abre por cima do slide.
@@ -760,6 +766,9 @@ export class ApEngine {
         break;
       case "as-model":
         this.o.onSalvarModelo?.();
+        break;
+      case "link":
+        this.o.onLink?.();
         break;
       case "edit":
         this.toggleEdit();
@@ -1089,6 +1098,7 @@ export class ApEngine {
 
   // ── Edição ───────────────────────────────────────────────────────────────
   toggleEdit(force?: boolean) {
+    if (this.o.modo === "publico") return;
     const curId = this.current().id;
     this.editing = force ?? !this.editing;
     this.el.wrap.classList.toggle("editing", this.editing);

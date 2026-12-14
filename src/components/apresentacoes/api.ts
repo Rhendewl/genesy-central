@@ -55,3 +55,21 @@ export async function enviarImagem(arquivo: Blob, nome: string): Promise<string>
   throw new Error(ultimoErro);
 }
 
+
+/** Gera (ou reaproveita) o link público da apresentação e copia para a área de transferência. */
+export async function copiarLink(id: string): Promise<string> {
+  const { toast } = await import("sonner");
+  try {
+    const r = await apApi<{ url: string }>(`/${id}/link`, "POST");
+    try {
+      await navigator.clipboard.writeText(r.url);
+      toast.success("Link copiado. É só enviar ao cliente.", { description: r.url });
+    } catch {
+      toast.message("Link da apresentação", { description: r.url, duration: 15000 });
+    }
+    return r.url;
+  } catch (e) {
+    toast.error(e instanceof Error ? e.message : "Não foi possível gerar o link");
+    throw e;
+  }
+}
