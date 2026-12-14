@@ -111,12 +111,14 @@ export class Planta3D {
   private off: (() => void)[] = [];
   private centro = new THREE.Vector3(PW / ESC / 2, 0, PH / ESC / 2);
   private down: { x: number; y: number } | null = null;
+  private leve = typeof window !== "undefined" && window.matchMedia("(hover: none), (max-width: 900px)").matches;
 
   constructor(host: HTMLElement) {
     this.host = host;
     host.classList.add("p3d");
     this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: "high-performance" });
-    this.renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+    // Celular: menos pixels e sombra menor, para não estourar a memória da GPU.
+    this.renderer.setPixelRatio(Math.min(this.leve ? 1.5 : 2, window.devicePixelRatio || 1));
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -159,7 +161,7 @@ export class Planta3D {
     const sol = new THREE.DirectionalLight(0xffffff, 1.6);
     sol.position.set(6, 14, 8);
     sol.castShadow = true;
-    sol.shadow.mapSize.set(2048, 2048);
+    sol.shadow.mapSize.set(this.leve ? 1024 : 2048, this.leve ? 1024 : 2048);
     const sc = sol.shadow.camera as THREE.OrthographicCamera;
     sc.left = -14;
     sc.right = 14;

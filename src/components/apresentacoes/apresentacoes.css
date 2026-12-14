@@ -1,7 +1,7 @@
 /* Palco das apresentações (gerado a partir do protótipo; tudo escopado em .ap-root). */
 @font-face{font-family:"TT Firs Neue";src:url("/brand/tt-firs-neue-light.ttf") format("truetype");font-weight:300;font-style:normal;font-display:swap}
 @font-face{font-family:"TT Firs Neue";src:url("/brand/tt-firs-neue-medium.ttf") format("truetype");font-weight:500;font-style:normal;font-display:swap}
-.ap-root{position:fixed;inset:0;z-index:200;overflow:hidden;color-scheme:dark;background:#050607;color:#f3f5f6;font:16px/1.55 var(--sans);-webkit-font-smoothing:antialiased;outline:none;
+.ap-root{position:fixed;inset:0;z-index:200;overflow:hidden;touch-action:pan-y;color-scheme:dark;background:#050607;color:#f3f5f6;font:16px/1.55 var(--sans);-webkit-font-smoothing:antialiased;outline:none;
   --bg:#050607;--ink:#f3f5f6;--soft:#b0b8c1;--steel:#7c878e;--muted:#5d666c;--line:hsla(0,0%,100%,.075);--line2:hsla(0,0%,100%,.14);
   --accent:#8fb6cf;--silver:linear-gradient(130deg,#f7f8f9,#c9ced4 48%,#8e979e);--prog:linear-gradient(90deg,#5f7d90,#b0c4d1 55%,#fff);
   --crit:#ff4d4f;--warn:#ffb020;--ok:#22d07d;--disp:"TT Firs Neue","Plus Jakarta Sans",system-ui,sans-serif;--sans:var(--font-sans,"Plus Jakarta Sans"),system-ui,sans-serif}

@@ -140,8 +140,19 @@
 .ap-root .lb.so .lb-p,.ap-root .lb.so .lb-n{display:none}
 .ap-root.lb-on .dbar,.ap-root.lb-on .dnav{opacity:0;pointer-events:none}
 
+/* Desfoques (filter e backdrop-filter) só no slide atual: nos outros, o Safari
+   do iPhone mantém as camadas na GPU e derruba a página a partir do 3º ou 4º slide. */
+.ap-root .sl:not(.on) .mv-fundo{filter:none;visibility:hidden}
+.ap-root .sl:not(.on) .mv-glass,.ap-root .sl:not(.on) .mv-pill,.ap-root .sl:not(.on) .mv-lg,.ap-root .sl:not(.on) .mv-veu::before{-webkit-backdrop-filter:none;backdrop-filter:none}
+.ap-root .sl:not(.on) .mv-veu::before{display:none}
 @media (hover:none),(max-width:900px){
   .ap-root .sl.on .mv-bg{animation:none}
+  .ap-root .mv-fundo{filter:blur(18px) brightness(.7);inset:-4%;width:108%;height:108%}
+  .ap-root .mv-veu::before{-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
+  .ap-root .mv-glass{-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
+  .ap-root .mv-pill,.ap-root .mv-lg{-webkit-backdrop-filter:none;backdrop-filter:none;background:rgba(20,18,15,.45)}
+  .ap-root .mv-cheio .mv-bg{translate:0 0;scale:1}
+  .ap-root .mv-fundo{translate:0 0}
   .ap-root .mv-lg,.ap-root .sl.on .mv-amp{opacity:1}
   .ap-root .lb{-webkit-backdrop-filter:none;backdrop-filter:none;background:rgba(14,12,10,.94)}
 }
