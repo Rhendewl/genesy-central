@@ -452,6 +452,40 @@ export class ApEngine {
       if (!box || arrasteCar) return;
       if (!(e.relatedTarget as HTMLElement | null)?.closest?.(".in-card")) carrosselDe(box).setSobre(false);
     });
+    // Deslizar com o dedo passa os slides (celular e tablet). Ignora quando o
+    // toque começa num controle próprio (carrossel, planta 3D, imagem ampliada,
+    // campos) ou no modo edição.
+    let swipe: { id: number; x: number; y: number; t: number } | null = null;
+    on(wrap, "pointerdown", (e: PointerEvent) => {
+      if (e.pointerType === "mouse" || this.editing || this.lb) return;
+      const alvo = e.target as HTMLElement;
+      if (alvo.closest(".in-car, .p3d, .lb, .sim, input, textarea, select, button, [contenteditable]")) return;
+      swipe = { id: e.pointerId, x: e.clientX, y: e.clientY, t: e.timeStamp };
+    });
+    on(wrap, "pointerup", (e: PointerEvent) => {
+      if (!swipe || e.pointerId !== swipe.id) return;
+      const dx = e.clientX - swipe.x;
+      const dy = e.clientY - swipe.y;
+      const dt = e.timeStamp - swipe.t;
+      swipe = null;
+      if (Math.abs(dx) < 48 || Math.abs(dx) < Math.abs(dy) * 1.3 || dt > 900) return;
+      if (dx < 0) this.next();
+      else this.go(this.idx - 1);
+    });
+    // Se o navegador tomar o gesto (pointercancel), ainda decide pelo touchend.
+    on(wrap, "pointercancel", () => undefined);
+    on(wrap, "touchend", (e: TouchEvent) => {
+      if (!swipe) return;
+      const t = e.changedTouches[0];
+      if (!t) return;
+      const dx = t.clientX - swipe.x;
+      const dy = t.clientY - swipe.y;
+      const dt = e.timeStamp - swipe.t;
+      swipe = null;
+      if (Math.abs(dx) < 48 || Math.abs(dx) < Math.abs(dy) * 1.3 || dt > 900) return;
+      if (dx < 0) this.next();
+      else this.go(this.idx - 1);
+    });
     on(canvas, "pointerdown", (e: PointerEvent) => {
       const box = (e.target as HTMLElement).closest<HTMLElement>(".in-car");
       if (!box || this.editing) return;
