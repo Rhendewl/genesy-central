@@ -246,12 +246,12 @@ export function GerenciadorTrafego({ accounts, selectedAccountId, onSelectAccoun
   };
 
   return (
-    <div className="grid gap-4 md:grid-cols-[240px_minmax(0,1fr)] md:items-stretch">
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-4 md:grid-cols-[240px_minmax(0,1fr)] md:items-stretch">
       {/* ── Contas: o único lugar para escolher a conta ────────────────── */}
-      <div className="relative md:min-h-[480px]">
-        <aside className="lc-card flex min-h-0 flex-col overflow-hidden md:absolute md:inset-0">
+      <div className="relative min-w-0 md:min-h-[480px]">
+        <aside className="lc-card flex min-h-0 min-w-0 flex-col overflow-hidden md:absolute md:inset-0">
           <p className="px-4 pb-2 pt-3.5 text-[11px] font-semibold uppercase tracking-wide text-[var(--icon)]">Contas de anúncios</p>
-          <div className="flex gap-1.5 overflow-x-auto px-2 pb-2 md:block md:flex-1 md:space-y-0.5 md:overflow-y-auto md:overflow-x-hidden">
+          <div className="flex gap-1.5 overflow-x-auto overscroll-x-contain scrollbar-none px-2 pb-2 md:block md:flex-1 md:space-y-0.5 md:overflow-y-auto md:overflow-x-hidden">
             {itemConta(null, "Todas as contas", `${brl(totalContas)} no mês`, <LayoutGrid size={14} />, null)}
             <div className="mx-2 my-1.5 hidden h-px md:block" style={{ background: "var(--border)" }} />
             {contas.map(c => {
