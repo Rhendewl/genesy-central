@@ -69,6 +69,45 @@ async function metaGet<T>(path: string, token: string): Promise<T> {
   return res.json() as Promise<T>;
 }
 
+/** Erro da Meta com o código dela, para a tela explicar o que houve. */
+export class MetaApiError extends Error {
+  constructor(message: string, public code: number | null) {
+    super(message);
+    this.name = "MetaApiError";
+  }
+}
+
+export interface MetaObjectState {
+  id: string;
+  name?: string;
+  status?: string;
+  effective_status?: string;
+  daily_budget?: string;
+  lifetime_budget?: string;
+}
+
+/** Situação atual de uma campanha, conjunto ou anúncio na Meta. */
+export async function getMetaObjectState(externalId: string, token: string, comOrcamento: boolean): Promise<MetaObjectState> {
+  const campos = ["id", "name", "status", "effective_status", ...(comOrcamento ? ["daily_budget", "lifetime_budget"] : [])].join(",");
+  const res = await fetch(`${GRAPH}/${encodeURIComponent(externalId)}?fields=${campos}`, { headers: { Authorization: `Bearer ${token}` }, cache: "no-store", signal: AbortSignal.timeout(20000) });
+  const body = (await res.json().catch(() => ({}))) as MetaObjectState & { error?: { message?: string; code?: number } };
+  if (!res.ok || body.error) throw new MetaApiError(body.error?.message ?? `Meta API ${res.status}`, body.error?.code ?? null);
+  return body;
+}
+
+/** Altera campos de uma campanha, conjunto ou anúncio (status, orçamento em centavos). */
+export async function updateMetaObject(externalId: string, token: string, campos: Record<string, string>): Promise<void> {
+  const res = await fetch(`${GRAPH}/${encodeURIComponent(externalId)}`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams(campos).toString(),
+    cache: "no-store",
+    signal: AbortSignal.timeout(20000),
+  });
+  const body = (await res.json().catch(() => ({}))) as { success?: boolean; error?: { message?: string; code?: number; error_user_msg?: string } };
+  if (!res.ok || body.error) throw new MetaApiError(body.error?.error_user_msg || body.error?.message || `Meta API ${res.status}`, body.error?.code ?? null);
+}
+
 // ── Ad accounts ───────────────────────────────────────────────────────────────
 
 export async function getAdAccounts(token: string): Promise<MetaAdAccount[]> {

@@ -22,9 +22,10 @@ import {
   linkMeta, rotuloOrcamento, serieDiaria, somar, statusMeta, totaisPor,
   type TomStatus, type Totais,
 } from "@/lib/trafego-gerenciador";
-import { useDadosConta, useGastoPorConta, type AnuncioG } from "@/hooks/useGerenciadorTrafego";
+import { useDadosConta, useGastoPorConta, type AnuncioG, type CampanhaG, type ConjuntoG } from "@/hooks/useGerenciadorTrafego";
 import { DashboardTrafego } from "@/components/trafego/DashboardTrafego";
 import { useGideonContexto } from "@/store/gideon-contexto";
+import { BotaoOrcamento, ChaveStatus, useAcoesTrafego, type AlvoDeAcao } from "@/components/trafego/AcoesTrafego";
 
 // ── Formatos ─────────────────────────────────────────────────────────────────
 
@@ -300,7 +301,12 @@ interface ContaProps {
 type Nivel = "campanhas" | "conjuntos" | "anuncios";
 
 function ContaView({ conta, since, until, desde, year, month, revision, onSync, syncing }: ContaProps) {
-  const { dados, carregando, erro } = useDadosConta(conta.id, desde, until, revision);
+  const { dados, carregando, erro, recarregar } = useDadosConta(conta.id, desde, until, revision);
+  // Pausar, ativar e orçamento: muda na Meta e recarrega o que a Meta confirmou.
+  const acoes = useAcoesTrafego(conta.id, recarregar);
+  const alvoCampanha = (c: CampanhaG): AlvoDeAcao => ({ nivel: "campanha", id: c.id, nome: c.name, status: c.status, orcamento: rotuloOrcamento(c.daily_budget, c.total_budget) });
+  const alvoConjunto = (c: ConjuntoG): AlvoDeAcao => ({ nivel: "conjunto", id: c.id, nome: c.name, status: c.status, orcamento: rotuloOrcamento(c.daily_budget, c.lifetime_budget) });
+  const alvoAnuncio = (a: AnuncioG): AlvoDeAcao => ({ nivel: "anuncio", id: a.id, nome: a.name, status: a.status, orcamento: null });
   const [modo, setModo] = useState<"campanhas" | "analise">("campanhas");
   const [campanhaSel, setCampanhaSel] = useState<string | null>(null);
   const [conjuntoSel, setConjuntoSel] = useState<string | null>(null);
@@ -356,6 +362,7 @@ function ContaView({ conta, since, until, desde, year, month, revision, onSync, 
         t: calc.porConjunto.get(conjunto.id) ?? VAZIO,
         serie: serieDiaria(dados.metricasAnuncio.filter(r => ids.has(r.ad_id)), until),
         link: linkMeta(conta.account_id, "adsets", conjunto.external_id),
+        alvo: alvoConjunto(conjunto) as AlvoDeAcao | null,
       };
     }
     if (campanha) {
@@ -366,6 +373,7 @@ function ContaView({ conta, since, until, desde, year, month, revision, onSync, 
         t: calc.porCampanha.get(campanha.id) ?? VAZIO,
         serie: serieDiaria(dados.metricasCampanha.filter(r => r.campaign_id === campanha.id), until),
         link: linkMeta(conta.account_id, "campaigns", campanha.external_id),
+        alvo: alvoCampanha(campanha) as AlvoDeAcao | null,
       };
     }
     return {
@@ -375,7 +383,9 @@ function ContaView({ conta, since, until, desde, year, month, revision, onSync, 
       t: calc.conta,
       serie: serieDiaria(dados.metricasCampanha, until),
       link: linkMeta(conta.account_id, "campaigns"),
+      alvo: null as AlvoDeAcao | null,
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [dados, calc, campanha, conjunto, conta, until]);
 
   const semNivelAnuncio = !!dados && dados.campanhas.length > 0 && dados.conjuntos.length === 0 && dados.anuncios.length === 0;
@@ -425,7 +435,11 @@ function ContaView({ conta, since, until, desde, year, month, revision, onSync, 
                   {resumo.detalhes.map((d, i) => <span key={d}>{resumo.status || i > 0 ? "· " : ""}{d}</span>)}
                 </div>
               </div>
-              <div className="flex items-center gap-1">
+              <div className="flex flex-wrap items-center gap-1">
+                {resumo.alvo && (<>
+                  <span className="mr-1"><ChaveStatus alvo={resumo.alvo} onPedir={acoes.pedirStatus} ocupado={acoes.ocupado === resumo.alvo.id} comRotulo /></span>
+                  <BotaoOrcamento alvo={resumo.alvo} onPedir={acoes.pedirOrcamento} comRotulo />
+                </>)}
                 <button
                   onClick={() => setGrafico(v => !v)}
                   className={cn("inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-medium", grafico ? "bg-[#4a8fd4]/15 text-[#4a8fd4]" : "text-[var(--icon)] hover:bg-[var(--hover)]")}
@@ -487,18 +501,21 @@ function ContaView({ conta, since, until, desde, year, month, revision, onSync, 
                   {listas.anuncios.map(a => {
                     const t = calc.porAnuncio.get(a.id) ?? VAZIO;
                     return (
-                      <button key={a.id} onClick={() => setAnuncioSel(a.id)} className={cn("lc-card overflow-hidden text-left transition-transform hover:-translate-y-0.5", anuncioSel === a.id && "ring-2 ring-[#4a8fd4]")}>
+                      <div key={a.id} role="button" tabIndex={0} onClick={() => setAnuncioSel(a.id)} onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); setAnuncioSel(a.id); } }} className={cn("lc-card cursor-pointer overflow-hidden text-left transition-transform hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4a8fd4]", anuncioSel === a.id && "ring-2 ring-[#4a8fd4]")}>
                         <Miniatura src={a.thumbnail_url} formato={a.formato} className="aspect-[4/5] w-full" />
                         <div className="space-y-1.5 px-3 py-2.5">
                           <p className="truncate text-[13px] font-medium text-[var(--text-title)]" title={a.name}>{a.name}</p>
-                          <Status effective={a.effective_status} status={a.status} />
+                          <div className="flex items-center justify-between gap-2">
+                            <Status effective={a.effective_status} status={a.status} />
+                            <ChaveStatus alvo={alvoAnuncio(a)} onPedir={acoes.pedirStatus} ocupado={acoes.ocupado === a.id} />
+                          </div>
                           <div className="grid grid-cols-3 gap-1 pt-1 text-[11px]">
                             <MiniNum rotulo="Gasto" valor={brl(t.gasto)} />
                             <MiniNum rotulo="Resultados" valor={inteiro(t.resultados)} />
                             <MiniNum rotulo="Custo" valor={custo(t.cpr)} />
                           </div>
                         </div>
-                      </button>
+                      </div>
                     );
                   })}
                 </div>
@@ -509,6 +526,7 @@ function ContaView({ conta, since, until, desde, year, month, revision, onSync, 
                     serie={serieDiaria(dados.metricasAnuncio.filter(r => r.ad_id === anuncio.id), until)}
                     link={linkMeta(conta.account_id, "ads", anuncio.external_id)}
                     onFechar={() => setAnuncioSel(null)}
+                    acao={<ChaveStatus alvo={alvoAnuncio(anuncio)} onPedir={acoes.pedirStatus} ocupado={acoes.ocupado === anuncio.id} comRotulo />}
                   />
                 )}
               </div>
@@ -520,6 +538,8 @@ function ContaView({ conta, since, until, desde, year, month, revision, onSync, 
                   status: <Status status={c.status} />,
                   orcamento: textoOrcamento(c.daily_budget, c.total_budget) || "Nos conjuntos",
                   t: calc.porCampanha.get(c.id) ?? VAZIO,
+                  chave: <ChaveStatus alvo={alvoCampanha(c)} onPedir={acoes.pedirStatus} ocupado={acoes.ocupado === c.id} />,
+                  editar: <BotaoOrcamento alvo={alvoCampanha(c)} onPedir={acoes.pedirOrcamento} />,
                   abrir: () => { setCampanhaSel(c.id); setConjuntoSel(null); },
                 }))}
               />
@@ -531,6 +551,8 @@ function ContaView({ conta, since, until, desde, year, month, revision, onSync, 
                   status: <Status effective={c.effective_status} status={c.status} />,
                   orcamento: textoOrcamento(c.daily_budget, c.lifetime_budget) || "Da campanha",
                   t: calc.porConjunto.get(c.id) ?? VAZIO,
+                  chave: <ChaveStatus alvo={alvoConjunto(c)} onPedir={acoes.pedirStatus} ocupado={acoes.ocupado === c.id} />,
+                  editar: <BotaoOrcamento alvo={alvoConjunto(c)} onPedir={acoes.pedirOrcamento} />,
                   abrir: () => setConjuntoSel(c.id),
                 }))}
               />
@@ -538,6 +560,7 @@ function ContaView({ conta, since, until, desde, year, month, revision, onSync, 
           </div>
         )}
       </>)}
+      {acoes.modal}
     </div>
   );
 }
@@ -561,6 +584,9 @@ interface Linha {
   orcamento: string;
   t: Totais;
   thumb?: string | null;
+  /** Chave de ligado e pausado, e o lápis do orçamento. */
+  chave: React.ReactNode;
+  editar: React.ReactNode;
   abrir: () => void;
 }
 
@@ -568,10 +594,11 @@ function Tabela({ linhas }: { linhas: Linha[] }) {
   return (
     <div className="lc-card overflow-hidden">
       <div className="overflow-x-auto">
-        <table className="w-full min-w-[720px] text-sm">
+        <table className="w-full min-w-[780px] text-sm">
           <thead>
             <tr className="text-left text-[11px] text-[var(--icon)]">
-              <th className="px-4 py-2.5 font-medium">Nome</th>
+              <th className="w-12 py-2.5 pl-4 font-medium"><span className="sr-only">Ligado ou pausado</span></th>
+              <th className="px-3 py-2.5 font-medium">Nome</th>
               <th className="px-3 py-2.5 font-medium">Orçamento</th>
               <th className="px-3 py-2.5 text-right font-medium">Gasto no mês</th>
               <th className="px-3 py-2.5 text-right font-medium" title={AJUDA_RESULTADO}>Resultados</th>
@@ -583,7 +610,8 @@ function Tabela({ linhas }: { linhas: Linha[] }) {
           <tbody>
             {linhas.map(l => (
               <tr key={l.id} onClick={l.abrir} className="group cursor-pointer border-t transition-colors hover:bg-[var(--hover)]" style={{ borderColor: "var(--border)" }}>
-                <td className="px-4 py-2.5">
+                <td className="py-2.5 pl-4 align-middle">{l.chave}</td>
+                <td className="px-3 py-2.5">
                   <div className="flex min-w-0 items-center gap-3">
                     {l.thumb !== undefined && <Miniatura src={l.thumb ?? null} className="h-9 w-9 shrink-0 rounded-lg" />}
                     <div className="min-w-0">
@@ -595,7 +623,7 @@ function Tabela({ linhas }: { linhas: Linha[] }) {
                     </div>
                   </div>
                 </td>
-                <td className="whitespace-nowrap px-3 py-2.5 text-[var(--icon)]">{l.orcamento}</td>
+                <td className="whitespace-nowrap px-3 py-2.5 text-[var(--icon)]"><span className="inline-flex items-center gap-1">{l.orcamento}{l.editar}</span></td>
                 <td className="whitespace-nowrap px-3 py-2.5 text-right font-medium text-[var(--text-title)]">{brl(l.t.gasto)}</td>
                 <td className="whitespace-nowrap px-3 py-2.5 text-right text-[var(--text-title)]">{inteiro(l.t.resultados)}</td>
                 <td className="whitespace-nowrap px-3 py-2.5 text-right text-[var(--text-title)]">{custo(l.t.cpr)}</td>
@@ -612,8 +640,8 @@ function Tabela({ linhas }: { linhas: Linha[] }) {
 
 // ── Painel do anúncio ────────────────────────────────────────────────────────
 
-function PainelAnuncio({ anuncio, t, serie, link, onFechar }: {
-  anuncio: AnuncioG; t: Totais; serie: ReturnType<typeof serieDiaria>; link: string | null; onFechar: () => void;
+function PainelAnuncio({ anuncio, t, serie, link, onFechar, acao }: {
+  anuncio: AnuncioG; t: Totais; serie: ReturnType<typeof serieDiaria>; link: string | null; onFechar: () => void; acao?: React.ReactNode;
 }) {
   return (
     <>
@@ -623,7 +651,7 @@ function PainelAnuncio({ anuncio, t, serie, link, onFechar }: {
           <div className="min-w-0 flex-1">
             <p className="text-[11px] uppercase tracking-wide text-[var(--icon)]">Anúncio</p>
             <p className="mt-0.5 text-sm font-semibold leading-snug text-[var(--text-title)]">{anuncio.name}</p>
-            <div className="mt-1"><Status effective={anuncio.effective_status} status={anuncio.status} /></div>
+            <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1.5"><Status effective={anuncio.effective_status} status={anuncio.status} />{acao}</div>
           </div>
           <button onClick={onFechar} aria-label="Fechar" className="flex h-7 w-7 items-center justify-center rounded-lg text-[var(--icon)] hover:bg-[var(--hover)]"><X size={14} /></button>
         </div>
