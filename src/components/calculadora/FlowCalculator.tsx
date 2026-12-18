@@ -17,9 +17,25 @@ import {
   type FlowPaymentState,
 } from '@/lib/flowPaymentCalculations';
 import { generateFlowPaymentPDF } from '@/services/flowPaymentPdf';
+import { SearchPicker } from '@/components/ui/SearchPicker';
+import { AE, AR, AU, BO, BR, CA, CH, CL, CN, CO, EU, GB, JP, MX, PE, PY, US, UY } from 'country-flag-icons/react/3x2';
+
+const FLAGS = { AE, AR, AU, BO, BR, CA, CH, CL, CN, CO, EU, GB, JP, MX, PE, PY, US, UY };
 import { DEFAULT_FLOW_CURRENCY, FLOW_CURRENCIES, flowCurrencySymbol, formatFlowMoney, isFlowCurrency, type FlowCurrency } from '@/lib/flowCurrency';
 
 const CURRENCY_STORAGE_KEY = 'genesy:calculadora:moeda';
+
+function CurrencyFlag({ code }: { code: string }) {
+  const Flag = FLAGS[code as keyof typeof FLAGS];
+  return Flag ? <Flag className="h-[14px] w-[21px] rounded-[2px] shadow-sm" /> : null;
+}
+
+const CURRENCY_ITEMS = FLOW_CURRENCIES.map((c) => ({
+  id: c.code,
+  label: `${c.label} (${flowCurrencySymbol(c.code)})`,
+  description: `${c.countries} · ${c.code}`,
+  icon: <CurrencyFlag code={c.flag} />,
+}));
 
 const FLOW_SECTIONS = [
   { key: 'entrada' as const, label: 'Entrada' },
@@ -425,16 +441,16 @@ const Calculadora = ({ publicMode = false }: { publicMode?: boolean }) => {
                 </div>
                 <div className="space-y-2">
                   <label htmlFor="flow-currency" className="text-sm font-medium text-muted-foreground">Moeda</label>
-                  <select
+                  <SearchPicker
                     id="flow-currency"
-                    className="flow-input w-full"
+                    aria-label="Moeda"
+                    items={CURRENCY_ITEMS}
                     value={currency}
-                    onChange={(e) => { if (isFlowCurrency(e.target.value)) setCurrency(e.target.value); }}
-                  >
-                    {FLOW_CURRENCIES.map((c) => (
-                      <option key={c.code} value={c.code}>{c.label} — {flowCurrencySymbol(c.code)}</option>
-                    ))}
-                  </select>
+                    onChange={(value) => { if (isFlowCurrency(value)) setCurrency(value); }}
+                    searchThreshold={1}
+                    searchPlaceholder="Buscar país ou moeda…"
+                    emptyText="Nenhum país encontrado"
+                  />
                 </div>
                 <div className="space-y-2">
                   <label htmlFor="flow-total" className="text-sm font-medium text-muted-foreground">Valor total do imóvel</label>
