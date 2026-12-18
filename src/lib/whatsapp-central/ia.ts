@@ -6,6 +6,8 @@
 
 import { WA_IA_FICHA_VAZIA, type WaIaConfig, type WaIaDecisao, type WaIaFicha, type WaIaPerfil, type WaIaPerfilQualificavel, type WaIaResposta } from "./types";
 
+import { chaveDoHorario, instrucoesDeReuniao, type ContextoDeReuniao } from "./agenda";
+
 export const IA_MAX_MENSAGENS = 3;
 export const IA_MAX_CARACTERES = 600;
 export const IA_MAX_HISTORICO = 40;
@@ -181,6 +183,14 @@ export function limparMensagens(v: unknown): string[] {
     .slice(0, IA_MAX_MENSAGENS);
 }
 
+function lerReuniao(v: unknown): WaIaResposta["reuniao"] {
+  const o = (v && typeof v === "object" ? v : null) as Record<string, unknown> | null;
+  const inicio = chaveDoHorario(o?.inicio);
+  if (!o || !inicio) return null;
+  const email = String(o.email ?? "").trim().toLowerCase();
+  return { inicio, formato: o.formato === "presencial" ? "presencial" : "meet", email: /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ? email.slice(0, 200) : null };
+}
+
 export function normalizarResposta(v: unknown, fichaAnterior: WaIaFicha, config: Pick<WaIaConfig, "perfis_qualificados" | "trafego_minimo_por_perfil">): WaIaResposta {
   const o = (v && typeof v === "object" ? v : {}) as Record<string, unknown>;
   const lida = normalizarFicha(o.ficha, fichaAnterior);
@@ -192,6 +202,7 @@ export function normalizarResposta(v: unknown, fichaAnterior: WaIaFicha, config:
     motivo: texto(o.motivo, 300),
     resumo: texto(o.resumo, 600),
     ficha,
+    reuniao: lerReuniao(o.reuniao),
   };
 }
 
@@ -221,6 +232,8 @@ export interface ContextoDaIa {
   /** "nutricao": já se sabe que este lead não é para reunião agora. */
   estado: "ativa" | "nutricao";
   primeiraResposta: boolean;
+  /** Com a agenda ligada: horários livres e regras para marcar a reunião. */
+  reuniao?: ContextoDeReuniao | null;
 }
 
 /**
@@ -277,6 +290,7 @@ export function montarSistemaEmPartes(config: WaIaConfig, ctx: ContextoDaIa, doc
       `Ficha até agora: ${JSON.stringify(ctx.ficha)}`,
       ctx.estado === "nutricao" ? "Este lead já foi classificado como não qualificado. Responda dúvidas com simpatia, sem insistir na qualificação. Se ele trouxer informação nova que mude a ficha, atualize." : "",
       ctx.primeiraResposta ? "Esta é sua primeira mensagem para ele: apresente-se em uma frase curta." : "Você já se apresentou: não se apresente de novo.",
+      ctx.reuniao && ctx.estado !== "nutricao" ? `\n${instrucoesDeReuniao(ctx.reuniao)}` : "",
     ].filter(Boolean).join("\n")
   );
   return { fixo: partes.filter(Boolean).join("\n\n"), variavel };
@@ -304,6 +318,16 @@ export const FERRAMENTA_RESPONDER = {
       decisao: { type: "string", enum: ["continuar", "qualificado", "nao_qualificado", "encaminhar"] },
       motivo: { type: "string", description: "Uma frase explicando a decisão, para a equipe." },
       resumo: { type: "string", description: "Resumo da conversa em até 3 frases, para quem for assumir." },
+      reuniao: {
+        type: "object",
+        description: "Só quando o lead escolheu um horário da lista de horários livres. Sem isso, omita.",
+        properties: {
+          inicio: { type: "string", description: "Início escolhido, no formato AAAA-MM-DDTHH:MM, igual ao da lista." },
+          formato: { type: "string", enum: ["meet", "presencial"] },
+          email: { type: "string", description: "E-mail do lead para o convite, se ele informou." },
+        },
+        required: ["inicio", "formato"],
+      },
       ficha: {
         type: "object",
         properties: {

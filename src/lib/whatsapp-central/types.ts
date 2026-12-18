@@ -289,6 +289,8 @@ export interface WaIaResposta {
   motivo: string;
   resumo: string;
   ficha: WaIaFicha;
+  /** O lead escolheu um horário da agenda: a plataforma marca a reunião. */
+  reuniao: { inicio: string; formato: "meet" | "presencial"; email: string | null } | null;
 }
 
 export const IA_ESTADO_ROTULO: Record<WaIaEstado, string> = { ativa: "Em qualificação", nutricao: "Em nutrição", transferida: "Passado para uma pessoa" };

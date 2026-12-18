@@ -6,9 +6,10 @@ import { LeadScoreEngine } from "@/lib/crm/lead-score-engine";
 import { getPlatformEventBus } from "@/lib/event-bus/platform";
 import { persistOperationalAlert } from "@/lib/notifications/operational-alert";
 import {
-  FERRAMENTA_RESPONDER, IA_MAX_DOCUMENTOS_CARACTERES, IA_MAX_HISTORICO, IA_MAX_OBSERVACOES, WA_IA_CONFIG_PADRAO, montarSistemaEmPartes, montarTranscricao, normalizarFicha, normalizarIaConfig, normalizarResposta, notaDaFicha,
+  FERRAMENTA_RESPONDER, IA_MAX_DOCUMENTOS_CARACTERES, IA_MAX_HISTORICO, IA_MAX_OBSERVACOES, WA_IA_CONFIG_PADRAO, montarSistemaEmPartes, montarTranscricao, fichaEmLinhas, normalizarFicha, normalizarIaConfig, normalizarResposta, notaDaFicha,
   type ContextoDaIa, type DocumentoDaIa, type FalaDaConversa,
 } from "./ia";
+import { contextoDeReuniao, marcarReuniao, type ReuniaoMarcada } from "./agenda-server";
 import { dentroDoHorario, janelaAberta, proximoHorario } from "./rules";
 import { CONTATO_COLUNAS, linhaParaConfig, type ContatoLinha, type WaDb } from "./server";
 import { WA_IA_FICHA_VAZIA, type WaIaConfig, type WaIaResposta } from "./types";
@@ -190,6 +191,8 @@ async function responderContato(db: WaDb, contato: ContatoIa, agora: Date): Prom
   const { data: etapa } = lead?.stage_id ? await db.from("crm_stages").select("name").eq("id", lead.stage_id).maybeSingle() : { data: null };
   const fichaAnterior = normalizarFicha(contato.ia_ficha, WA_IA_FICHA_VAZIA);
   const jaFalou = ((msgs ?? []) as { origem: string }[]).some((m) => m.origem === "ia");
+  // Com a agenda ligada, ela vê os horários livres e marca a reunião sozinha.
+  const agenda = await contextoDeReuniao(db, ownerId, contato.id, agora).catch((e) => (console.error("[whatsapp-central/ia] agenda", e), null));
   const resposta = await gerarResposta(
     config,
     {
@@ -197,6 +200,7 @@ async function responderContato(db: WaDb, contato: ContatoIa, agora: Date): Prom
       ficha: fichaAnterior,
       estado: contato.ia_estado === "nutricao" ? "nutricao" : "ativa",
       primeiraResposta: !jaFalou,
+      reuniao: agenda?.contexto ?? null,
     },
     falas,
     await carregarConhecimento(db, ownerId),
@@ -207,6 +211,23 @@ async function responderContato(db: WaDb, contato: ContatoIa, agora: Date): Prom
   if (atual?.assumido_por || atual?.opt_out_at) return "ignoradas";
   if (atual?.ia_pendente_desde) return "ignoradas"; // chegou mensagem nova: a próxima rodada responde com tudo
 
+  // Lead qualificado com agenda ligada: ela segue na conversa até marcar. Só então passa para uma pessoa.
+  const podeMarcar = Boolean(agenda && !agenda.contexto.marcada && agenda.contexto.horarios);
+  let marcada: ReuniaoMarcada | null = null;
+  if (resposta.decisao === "qualificado" && podeMarcar && agenda && resposta.reuniao) {
+    marcada = await marcarReuniao(db, ownerId, agenda.disponivel, resposta.reuniao, {
+      contatoId: contato.id, leadId: lead?.id ?? null, nome: lead?.name || contato.nome || contato.phone, telefone: contato.phone, resumo: resposta.resumo, ficha: fichaEmLinhas(resposta.ficha),
+    }).catch((e) => (console.error("[whatsapp-central/ia] marcar reunião", e), null));
+    if (marcada) {
+      const local = marcada.formato === "presencial" ? (agenda.disponivel.config.endereco_presencial ? `Endereço: ${agenda.disponivel.config.endereco_presencial}` : "") : marcada.meet_url ? `Link da reunião: ${marcada.meet_url}` : "";
+      resposta.mensagens = [...resposta.mensagens.slice(0, 2), [`Reunião confirmada: ${marcada.quando}.`, local].filter(Boolean).join("\n")];
+    } else {
+      // O horário foi ocupado entre a oferta e a escolha, ou o Google recusou: não confirma o que não marcou.
+      resposta.mensagens = ["Esse horário acabou de ser preenchido aqui na agenda. Pode ser em outro? Me diz um dia que fica bom que eu te passo as opções."];
+    }
+  }
+  const agendando = resposta.decisao === "qualificado" && podeMarcar && !marcada;
+
   const linhas = resposta.mensagens.map((corpo, i) => ({
     owner_id: ownerId, contato_id: contato.id, lead_id: contato.lead_id, direcao: "saida", origem: "ia", corpo, status: "fila", agendada_para: new Date(agora.getTime() + i * 1000).toISOString(),
   }));
@@ -214,7 +235,7 @@ async function responderContato(db: WaDb, contato: ContatoIa, agora: Date): Prom
   if (erroFila) throw new Error(erroFila.message);
 
   const decisao = resposta.decisao;
-  const estado = decisao === "qualificado" || decisao === "encaminhar" ? "transferida" : decisao === "nao_qualificado" ? "nutricao" : contato.ia_estado === "nutricao" ? "nutricao" : "ativa";
+  const estado = agendando ? "ativa" : decisao === "qualificado" || decisao === "encaminhar" ? "transferida" : decisao === "nao_qualificado" ? "nutricao" : contato.ia_estado === "nutricao" ? "nutricao" : "ativa";
   await db
     .from("wa_contatos")
     .update({
@@ -228,14 +249,24 @@ async function responderContato(db: WaDb, contato: ContatoIa, agora: Date): Prom
 
   const mudouDeEstado = estado !== contato.ia_estado;
   const quem = contato.nome || lead?.name || "Um contato";
+  if (agendando) {
+    // Avisa uma vez que há um qualificado em agendamento, para ninguém ser pego de surpresa.
+    await persistOperationalAlert(db, {
+      ownerUserId: ownerId, roles: ["admin"], eventId: `wa-central-ia-agendando:${contato.id}`, source: "whatsapp_central",
+      title: `Lead qualificado: ${quem}`, body: `${config.nome} está combinando o horário da reunião.`, actionUrl: `/whatsapp?aba=conversas&contato=${contato.id}`,
+    }).catch(() => undefined);
+    return "respondidas";
+  }
   if (decisao === "qualificado" && mudouDeEstado) {
     if (lead) {
-      await anotarNoLead(db, ownerId, lead.id, config.nome, notaDaFicha(config.nome, "Lead qualificado: ficha de qualificação", resposta));
-      if (config.stage_qualificado_id) await moverLead(db, ownerId, lead.id, config.stage_qualificado_id, `Qualificado por ${config.nome} no WhatsApp`);
+      const nota = notaDaFicha(config.nome, marcada ? `Lead qualificado, reunião marcada para ${marcada.quando} com ${marcada.com}` : "Lead qualificado: ficha de qualificação", resposta);
+      await anotarNoLead(db, ownerId, lead.id, config.nome, marcada?.meet_url ? `${nota}\n\nLink da reunião: ${marcada.meet_url}` : nota);
+      const destino = (marcada && agenda?.disponivel.config.stage_reuniao_id) || config.stage_qualificado_id;
+      if (destino) await moverLead(db, ownerId, lead.id, destino, marcada ? `Reunião marcada por ${config.nome} para ${marcada.quando}` : `Qualificado por ${config.nome} no WhatsApp`);
     }
     await persistOperationalAlert(db, {
       ownerUserId: ownerId, roles: ["admin"], eventId: `wa-central-ia-qualificado:${contato.id}`, source: "whatsapp_central",
-      title: `Lead qualificado: ${quem}`, body: (resposta.resumo || "A ficha de qualificação está na conversa.").slice(0, 180), actionUrl: `/whatsapp?aba=conversas&contato=${contato.id}`,
+      title: marcada ? `Reunião marcada: ${quem}, ${marcada.quando}` : `Lead qualificado: ${quem}`, body: (resposta.resumo || "A ficha de qualificação está na conversa.").slice(0, 180), actionUrl: `/whatsapp?aba=conversas&contato=${contato.id}`,
     }).catch(() => undefined);
     return "qualificados";
   }

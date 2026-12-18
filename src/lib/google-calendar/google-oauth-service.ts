@@ -29,7 +29,7 @@ function getRedirectUri(): string {
   return `${appUrl}/api/google-calendar/callback`;
 }
 
-export function buildAuthorizationUrl(state: string): string {
+export function buildAuthorizationUrl(state: string, opcoes: { escolherConta?: boolean } = {}): string {
   const { clientId } = getCredentials();
   const params = new URLSearchParams({
     client_id:     clientId,
@@ -37,7 +37,8 @@ export function buildAuthorizationUrl(state: string): string {
     response_type: "code",
     scope:         SCOPES,
     access_type:   "offline",
-    prompt:        "consent",   // always return refresh_token
+    // consent: always return refresh_token. select_account: let the person pick which Google account.
+    prompt:        opcoes.escolherConta ? "consent select_account" : "consent",
     state,
   });
   return `${GOOGLE_AUTH_URL}?${params}`;
