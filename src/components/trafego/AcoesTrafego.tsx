@@ -71,24 +71,28 @@ export function ChaveStatus({ alvo, onPedir, ocupado, comRotulo = false }: { alv
   if (s === "encerrado") return comRotulo ? null : <span className="inline-block w-9" aria-hidden="true" />;
   const ligado = s === "ligado";
   const rotulo = `${ligado ? "Pausar" : "Ativar"} ${ARTIGO[alvo.nivel]} ${alvo.nome}`;
+  // O visual vem do estilo global dos interruptores da plataforma: o botão é o
+  // trilho e o filho direto é o botão interno. O rótulo fica fora dele.
+  const pedir = (e: React.MouseEvent) => { e.stopPropagation(); if (!ocupado) onPedir(alvo); };
   return (
-    <button
-      type="button"
-      role="switch"
-      aria-checked={ligado}
-      aria-label={rotulo}
-      title={ligado ? "Ligado na Meta. Clique para pausar." : "Pausado na Meta. Clique para ativar."}
-      disabled={ocupado}
-      onClick={(e) => { e.stopPropagation(); onPedir(alvo); }}
-      className="group/chave inline-flex shrink-0 items-center gap-2 rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4a8fd4] disabled:opacity-60"
-    >
-      <span className="relative inline-flex h-5 w-9 items-center rounded-full transition-colors duration-200" style={{ background: ligado ? "#3fbf7f" : "color-mix(in srgb, var(--icon) 38%, transparent)" }}>
-        <span className={cn("absolute grid h-4 w-4 place-items-center rounded-full bg-white shadow transition-transform duration-200", ligado ? "translate-x-[18px]" : "translate-x-0.5")}>
-          {ocupado && <Loader2 size={10} className="animate-spin text-slate-500" />}
+    <span className="inline-flex shrink-0 items-center gap-2">
+      <button
+        type="button"
+        role="switch"
+        aria-checked={ligado}
+        aria-label={rotulo}
+        title={ligado ? "Ligado na Meta. Clique para pausar." : "Pausado na Meta. Clique para ativar."}
+        disabled={ocupado}
+        onClick={pedir}
+        className="relative h-5 w-9 shrink-0 rounded-full transition-colors disabled:opacity-60"
+      >
+        {/* Mesmas medidas da chave das automações do CRM. */}
+        <span className="absolute left-0.5 top-0.5 grid h-4 w-4 place-items-center rounded-full transition-transform" style={{ transform: ligado ? "translateX(16px)" : "translateX(0)" }}>
+          {ocupado && <Loader2 size={10} className="animate-spin text-slate-400" />}
         </span>
-      </span>
-      {comRotulo && <span className="text-xs font-medium text-[var(--text-title)]">{ligado ? "Pausar" : "Ativar"}</span>}
-    </button>
+      </button>
+      {comRotulo && <span aria-hidden="true" onClick={pedir} className="cursor-pointer select-none text-xs font-medium text-[var(--text-title)]">{ligado ? "Pausar" : "Ativar"}</span>}
+    </span>
   );
 }
 
