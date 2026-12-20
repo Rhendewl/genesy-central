@@ -19,6 +19,8 @@ export function astraCallsConfig(): AstraCallsConfig | null {
 export interface ContactCheck { exists: boolean; jid: string | null; number: string | null; lid: string | null }
 export interface Restriction { active: boolean; secondsRemaining: number }
 export interface SentMessage { id: string | null }
+export interface AstraGroup { jid?: string; id?: string; name?: string; subject?: string; announce?: boolean; participants?: unknown[]; size?: number; isCommunity?: boolean }
+export interface AstraParticipant { jid?: string; phone?: string; lid?: string; number?: string; name?: string; pushName?: string; admin?: boolean | string; isAdmin?: boolean; isSuperAdmin?: boolean }
 
 export class AstraCallsClient {
   constructor(private config: AstraCallsConfig, private fetcher: typeof fetch = fetch) {}
@@ -85,6 +87,45 @@ export class AstraCallsClient {
       body: JSON.stringify({ to, url: input.url, filename: input.filename, caption: input.caption, mimetype: "application/pdf" }),
     }, 45_000);
     return { id: body.id ?? messageId };
+  }
+
+  // ── Grupos (aba Grupo da Central). `to` aceita o JID do grupo (…@g.us). ──
+
+  async sendImage(to: string, input: { url: string; caption: string }, messageId: string): Promise<SentMessage> {
+    const body = await this.request<{ id?: string }>(this.session("/messages/image"), {
+      method: "POST", headers: { "X-Message-ID": messageId }, body: JSON.stringify({ to, url: input.url, caption: input.caption }),
+    }, 45_000);
+    return { id: body.id ?? messageId };
+  }
+
+  async sendPoll(to: string, input: { name: string; options: string[]; multipleAnswers: boolean }, messageId: string): Promise<SentMessage> {
+    const body = await this.request<{ id?: string }>(this.session("/messages/poll"), {
+      method: "POST", headers: { "X-Message-ID": messageId }, body: JSON.stringify({ to, ...input }),
+    });
+    return { id: body.id ?? messageId };
+  }
+
+  /** Evento nativo do WhatsApp (convite com data e link). Horários em epoch SEGUNDOS. */
+  async sendEvent(to: string, input: { name: string; description?: string; startTime: number; endTime?: number; joinLink?: string; location?: string }, messageId: string): Promise<SentMessage> {
+    const body = await this.request<{ id?: string }>(this.session("/messages/event"), {
+      method: "POST", headers: { "X-Message-ID": messageId }, body: JSON.stringify({ to, ...input }),
+    });
+    return { id: body.id ?? messageId };
+  }
+
+  async listGroups(): Promise<AstraGroup[]> {
+    const body = await this.request<AstraGroup[] | { groups?: AstraGroup[] }>(this.session("/groups"), {}, 30_000);
+    return Array.isArray(body) ? body : body.groups ?? [];
+  }
+
+  async groupParticipants(groupJid: string): Promise<AstraParticipant[]> {
+    const body = await this.request<AstraParticipant[] | { participants?: AstraParticipant[] }>(this.session(`/groups/${encodeURIComponent(groupJid)}/participants`), {}, 30_000);
+    return Array.isArray(body) ? body : body.participants ?? [];
+  }
+
+  /** true = só administradores enviam; false = todos podem escrever. */
+  async setGroupAnnounce(groupJid: string, enabled: boolean) {
+    await this.request(this.session(`/groups/${encodeURIComponent(groupJid)}/settings/announce`), { method: "PUT", body: JSON.stringify({ enabled }) });
   }
 
   async listWebhooks(): Promise<Array<{ id?: string; url?: string }>> {

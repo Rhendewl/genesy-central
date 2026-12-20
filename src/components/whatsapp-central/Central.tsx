@@ -2,12 +2,13 @@
 
 import { useEffect, useRef, useState } from "react";
 import { motion, useReducedMotion } from "framer-motion";
-import { Bot, LayoutDashboard, Sparkles, MessageSquareText, MessagesSquare, Send, ShieldCheck } from "lucide-react";
+import { Bot, LayoutDashboard, Sparkles, MessageSquareText, MessagesSquare, Send, ShieldCheck, UsersRound } from "lucide-react";
 import { Header } from "@/components/layout/Header";
 import { Automacoes } from "./Automacoes";
 import { ContatosRegras } from "./ContatosRegras";
 import { Conversas } from "./Conversas";
 import { Disparos } from "./Disparos";
+import { Grupo } from "./Grupo";
 import { Ia } from "./Ia";
 import { Modelos } from "./Modelos";
 import { VisaoGeral } from "./VisaoGeral";
@@ -20,6 +21,7 @@ const ABAS = [
   { id: "conversas", rotulo: "Chat", curto: "Chat", icone: MessagesSquare },
   { id: "automacoes", rotulo: "Automações", curto: "Automações", icone: Bot },
   { id: "disparos", rotulo: "Disparos", curto: "Disparos", icone: Send },
+  { id: "grupo", rotulo: "Grupo", curto: "Grupo", icone: UsersRound },
   { id: "modelos", rotulo: "Modelos", curto: "Modelos", icone: MessageSquareText },
   { id: "ia", rotulo: "Atendimento IA", curto: "IA", icone: Sparkles },
   { id: "regras", rotulo: "Contatos e regras", curto: "Regras", icone: ShieldCheck },
@@ -61,7 +63,7 @@ export function CentralWhatsapp() {
         <div className="-mx-4 sm:-mx-6">
           <Header
             title="Central do WhatsApp"
-            subtitle="Disparos, automações, modelos e conversas num só lugar"
+            subtitle="Disparos, automações, grupo, modelos e conversas num só lugar"
             actions={simulacao ? <Etiqueta tom="ambar">Modo simulação · nada é enviado de verdade</Etiqueta> : undefined}
           />
         </div>
@@ -91,6 +93,7 @@ export function CentralWhatsapp() {
         </nav>
         {aba === "visao" && <VisaoGeral abrir={abrir} onModo={(modo) => setSimulacao(modo === "simulacao")} />}
         {aba === "disparos" && <Disparos />}
+        {aba === "grupo" && <Grupo />}
         {aba === "automacoes" && <Automacoes />}
         {aba === "modelos" && <Modelos />}
         {aba === "conversas" && <Conversas />}
