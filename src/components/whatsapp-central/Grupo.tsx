@@ -1,23 +1,17 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { BarChart3, CalendarDays, Check, ExternalLink, ImageIcon, Loader2, MessageSquareText, Pencil, Plus, RefreshCw, Send, Smartphone, Trash2, Users, X } from "lucide-react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { Check, ExternalLink, Layers, Loader2, Pencil, Plus, RefreshCw, Send, Smartphone, Trash2, Users, X } from "lucide-react";
 import { toast } from "sonner";
 import { Botao } from "@/components/lp/admin/ui";
-import { AdminModal, Field, inputClass, textareaClass } from "@/components/membros/admin/shared";
+import { AdminModal } from "@/components/membros/admin/shared";
 import { ConfirmActionModal } from "@/components/ui/ConfirmActionModal";
 import { Switch } from "@/components/ui/Switch";
-import { MAX_TEXTO_GRUPO, type GrupoConfig, type GrupoPost, type TipoPost } from "@/lib/whatsapp-grupo/rules";
-import { enviarArquivo, waApi } from "./api";
+import type { GrupoConfig, GrupoPost } from "@/lib/whatsapp-grupo/rules";
+import { waApi } from "./api";
+import { EditorPostagem, FUSO, TIPOS, corpoDoRascunho, novoRascunho, rascunhoDe, type Rascunho } from "./EditorPostagem";
 import { Cartao, Etiqueta, VERDE, Vazio, type Tom } from "./pecas";
 
-const FUSO = "America/Fortaleza";
-const TIPOS: { id: TipoPost; rotulo: string; icone: typeof MessageSquareText }[] = [
-  { id: "texto", rotulo: "Texto", icone: MessageSquareText },
-  { id: "imagem", rotulo: "Imagem", icone: ImageIcon },
-  { id: "enquete", rotulo: "Enquete", icone: BarChart3 },
-  { id: "evento", rotulo: "Evento", icone: CalendarDays },
-];
 const STATUS: Record<string, { rotulo: string; tom: Tom }> = {
   rascunho: { rotulo: "Rascunho", tom: "neutro" },
   agendada: { rotulo: "Agendada", tom: "azul" },
@@ -26,99 +20,48 @@ const STATUS: Record<string, { rotulo: string; tom: Tom }> = {
   falhou: { rotulo: "Falhou", tom: "vermelho" },
   cancelada: { rotulo: "Cancelada", tom: "neutro" },
 };
+const PENDENTES = ["rascunho", "agendada", "falhou", "cancelada"];
 
-// Fortaleza não tem horário de verão: o campo de data e hora do navegador é lido como -03:00.
-const isoParaCampo = (iso: string | null | undefined) => {
-  if (!iso) return "";
-  const p = Object.fromEntries(new Intl.DateTimeFormat("en-CA", { timeZone: FUSO, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(new Date(iso)).map((x) => [x.type, x.value]));
-  return `${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}`;
-};
-const campoParaIso = (v: string) => (v ? new Date(`${v}:00-03:00`).toISOString() : "");
 const diaDe = (iso: string) => {
   const t = new Date(iso).toLocaleDateString("pt-BR", { timeZone: FUSO, weekday: "long", day: "2-digit", month: "2-digit" });
   return t.charAt(0).toUpperCase() + t.slice(1);
 };
 const horaDe = (iso: string) => new Date(iso).toLocaleTimeString("pt-BR", { timeZone: FUSO, hour: "2-digit", minute: "2-digit" });
 
-/** Negrito (*x*) e itálico (_x_) do WhatsApp na prévia. */
-function Formatado({ texto }: { texto: string }) {
-  const partes = texto.split(/(\*[^*\n]+\*|_[^_\n]+_|~[^~\n]+~)/g);
-  return (
-    <>
-      {partes.map((p, i) =>
-        /^\*[^*\n]+\*$/.test(p) ? <strong key={i}>{p.slice(1, -1)}</strong>
-        : /^_[^_\n]+_$/.test(p) ? <em key={i}>{p.slice(1, -1)}</em>
-        : /^~[^~\n]+~$/.test(p) ? <s key={i}>{p.slice(1, -1)}</s>
-        : <span key={i}>{p}</span>,
-      )}
-    </>
-  );
+/** Uma postagem avulsa ou uma sequência inteira, como aparece na agenda. */
+interface Unidade { chave: string; posts: GrupoPost[]; status: GrupoPost["status"]; quando: string }
+
+function statusDaSequencia(posts: GrupoPost[]): GrupoPost["status"] {
+  const tem = (s: string) => posts.some((p) => p.status === s);
+  if (tem("enviando")) return "enviando";
+  if (posts.every((p) => p.status === "enviada")) return "enviada";
+  if (tem("falhou")) return "falhou";
+  if (tem("agendada")) return "agendada";
+  if (posts.every((p) => p.status === "cancelada")) return "cancelada";
+  if (tem("rascunho")) return "rascunho";
+  return posts[0].status;
 }
 
-interface Rascunho {
-  id: string | null;
-  tipo: TipoPost;
-  titulo: string;
-  texto: string;
-  imagem_url: string;
-  opcoes: string[];
-  multipla: boolean;
-  evento_nome: string;
-  evento_inicio: string;
-  evento_fim: string;
-  evento_link: string;
-  evento_local: string;
-  agendada_para: string;
+function unidades(posts: GrupoPost[]): Unidade[] {
+  const porSeq = new Map<string, GrupoPost[]>();
+  const lista: Unidade[] = [];
+  for (const p of posts) {
+    if (!p.sequencia_id) {
+      lista.push({ chave: p.id, posts: [p], status: p.status, quando: p.agendada_para });
+      continue;
+    }
+    const g = porSeq.get(p.sequencia_id);
+    if (g) g.push(p);
+    else porSeq.set(p.sequencia_id, [p]);
+  }
+  for (const [id, g] of Array.from(porSeq.entries())) {
+    g.sort((a, b) => a.sequencia_ordem - b.sequencia_ordem);
+    lista.push({ chave: id, posts: g, status: statusDaSequencia(g), quando: g[0].agendada_para });
+  }
+  return lista.sort((a, b) => a.quando.localeCompare(b.quando));
 }
 
-const NOVO = (): Rascunho => {
-  const amanha = new Date(Date.now() + 86_400_000);
-  const campo = isoParaCampo(amanha.toISOString()).slice(0, 10);
-  return { id: null, tipo: "texto", titulo: "", texto: "", imagem_url: "", opcoes: ["", ""], multipla: false, evento_nome: "", evento_inicio: "", evento_fim: "", evento_link: "", evento_local: "", agendada_para: `${campo}T08:00` };
-};
-
-const deRascunho = (p: GrupoPost): Rascunho => ({
-  id: p.id, tipo: p.tipo, titulo: p.titulo, texto: p.texto, imagem_url: p.imagem_url ?? "",
-  opcoes: p.enquete_opcoes?.length ? p.enquete_opcoes : ["", ""], multipla: p.enquete_multipla,
-  evento_nome: p.evento_nome ?? "", evento_inicio: isoParaCampo(p.evento_inicio), evento_fim: isoParaCampo(p.evento_fim),
-  evento_link: p.evento_link ?? "", evento_local: p.evento_local ?? "", agendada_para: isoParaCampo(p.agendada_para),
-});
-
-function PreviaGrupo({ f, grupo }: { f: Rascunho; grupo: string }) {
-  return (
-    <div className="rounded-2xl p-4" style={{ background: "#0b141a" }}>
-      <p className="mb-2 truncate text-[11px] font-semibold text-[#8696a0]">{grupo}</p>
-      <div className="max-w-[300px] rounded-[4px_12px_12px_12px] px-3 py-2.5 text-[13px] leading-[1.45] text-[#e9edef]" style={{ background: "#1f2c34" }}>
-        {f.tipo === "imagem" && (f.imagem_url ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img src={f.imagem_url} alt="" className="mb-2 max-h-52 w-full rounded-lg object-cover" />
-        ) : <div className="mb-2 flex h-28 items-center justify-center rounded-lg text-xs text-[#8696a0]" style={{ background: "#17232b" }}>Imagem</div>)}
-        {f.tipo === "enquete" ? (
-          <div className="space-y-2">
-            <p className="font-semibold">{f.texto || <span className="opacity-50">Pergunta da enquete</span>}</p>
-            <p className="text-[11px] text-[#8696a0]">{f.multipla ? "Selecione uma ou mais opções" : "Selecione uma opção"}</p>
-            {f.opcoes.filter((o) => o.trim()).map((o, i) => (
-              <div key={i} className="flex items-center gap-2">
-                <span className={`h-4 w-4 shrink-0 border border-[#8696a0] ${f.multipla ? "rounded" : "rounded-full"}`} />
-                <span className="min-w-0 flex-1 break-words">{o}</span>
-              </div>
-            ))}
-          </div>
-        ) : f.tipo === "evento" ? (
-          <div className="space-y-1.5">
-            <div className="flex items-center gap-2 text-[#25d366]"><CalendarDays size={15} /><span className="text-[11px] font-semibold uppercase tracking-wide">Evento</span></div>
-            <p className="font-semibold">{f.evento_nome || <span className="opacity-50">Nome do evento</span>}</p>
-            {f.evento_inicio && <p className="text-[12px] text-[#8696a0]">{new Date(campoParaIso(f.evento_inicio)).toLocaleString("pt-BR", { timeZone: FUSO, weekday: "short", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}</p>}
-            {f.texto && <p className="whitespace-pre-wrap break-words"><Formatado texto={f.texto} /></p>}
-            {f.evento_link && <p className="truncate text-[#53bdeb]">{f.evento_link}</p>}
-          </div>
-        ) : (
-          <p className="whitespace-pre-wrap break-words">{f.texto ? <Formatado texto={f.texto} /> : <span className="opacity-50">A mensagem aparece aqui</span>}</p>
-        )}
-      </div>
-    </div>
-  );
-}
+const resumoDe = (p: GrupoPost) => (p.tipo === "evento" ? p.evento_nome ?? "" : p.texto);
 
 function Linha({ titulo, texto, children }: { titulo: string; texto?: string; children: ReactNode }) {
   return (
@@ -141,12 +84,10 @@ export function Grupo() {
   const [erro, setErro] = useState<string | null>(null);
   const [filtro, setFiltro] = useState<"proximas" | "enviadas" | "todas">("proximas");
   const [form, setForm] = useState<Rascunho | null>(null);
-  const [excluir, setExcluir] = useState<GrupoPost | null>(null);
+  const [excluir, setExcluir] = useState<Unidade | null>(null);
   const [ocupado, setOcupado] = useState(false);
   const [escolher, setEscolher] = useState<{ jid: string; nome: string; so_admins: boolean; participantes: number | null }[] | null>(null);
   const [carregandoGrupos, setCarregandoGrupos] = useState(false);
-  const [subindo, setSubindo] = useState(false);
-  const arquivo = useRef<HTMLInputElement>(null);
 
   const carregar = useCallback(async () => {
     try {
@@ -196,47 +137,30 @@ export function Grupo() {
     }
   }
 
-  async function anexar(file: File | undefined) {
-    if (!file || !form) return;
-    if (!file.type.startsWith("image/")) {
-      toast.error("Escolha uma imagem (JPG, PNG ou WebP).");
-      return;
-    }
-    setSubindo(true);
-    try {
-      const m = await enviarArquivo(file);
-      setForm((f) => (f ? { ...f, imagem_url: String(m.midia_url) } : f));
-    } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Não foi possível anexar");
-    } finally {
-      setSubindo(false);
-      if (arquivo.current) arquivo.current.value = "";
-    }
-  }
-
   const salvarPost = (status: "rascunho" | "agendada") =>
     executar(async () => {
       if (!form) return;
-      const corpo = {
-        tipo: form.tipo, titulo: form.titulo, texto: form.texto, imagem_url: form.imagem_url,
-        enquete_opcoes: form.opcoes, enquete_multipla: form.multipla,
-        evento_nome: form.evento_nome, evento_inicio: campoParaIso(form.evento_inicio), evento_fim: campoParaIso(form.evento_fim),
-        evento_link: form.evento_link, evento_local: form.evento_local,
-        agendada_para: campoParaIso(form.agendada_para), status,
-      };
-      if (form.id) {
+      const corpo = corpoDoRascunho(form, status);
+      const virouSequencia = form.blocos.length > 1;
+      if (form.sequencia_id) {
+        await waApi(`/grupo/sequencias/${form.sequencia_id}`, "PUT", corpo);
+      } else if (form.id && !virouSequencia) {
         await waApi(`/grupo/posts/${form.id}`, "PUT", corpo);
         if (status === "agendada") await waApi(`/grupo/posts/${form.id}`, "PATCH", { acao: "agendar" });
       } else {
+        // Nova, ou uma avulsa que ganhou blocos e virou sequência.
         await waApi("/grupo/posts", "POST", corpo);
+        if (form.id) await waApi(`/grupo/posts/${form.id}`, "DELETE");
       }
       setForm(null);
-      toast.success(status === "rascunho" ? "Salvo em rascunho" : "Postagem agendada");
+      const n = form.blocos.length;
+      toast.success(status === "rascunho" ? "Salvo em rascunho" : n > 1 ? `Sequência de ${n} blocos agendada` : "Postagem agendada");
     });
 
-  const acaoPost = (p: GrupoPost, acao: string, ok: string) =>
+  const acao = (u: Unidade, nome: string, ok: string) =>
     executar(async () => {
-      await waApi(`/grupo/posts/${p.id}`, "PATCH", { acao });
+      const seq = u.posts[0].sequencia_id;
+      await waApi(seq ? `/grupo/sequencias/${seq}` : `/grupo/posts/${u.posts[0].id}`, "PATCH", { acao: nome });
       toast.success(ok);
     });
 
@@ -244,18 +168,19 @@ export function Grupo() {
   if (!config) return <div className="flex justify-center py-16"><Loader2 className="animate-spin text-[var(--muted-foreground)]" /></div>;
 
   const agora = Date.now();
-  const visiveis = posts.filter((p) =>
-    filtro === "proximas" ? ["rascunho", "agendada", "enviando", "falhou"].includes(p.status)
-    : filtro === "enviadas" ? p.status === "enviada"
+  const todas = unidades(posts);
+  const visiveis = todas.filter((u) =>
+    filtro === "proximas" ? ["rascunho", "agendada", "enviando", "falhou"].includes(u.status)
+    : filtro === "enviadas" ? u.status === "enviada"
     : true,
   );
   const ordenados = filtro === "enviadas" ? [...visiveis].reverse() : visiveis;
-  const dias: { dia: string; itens: GrupoPost[] }[] = [];
-  for (const p of ordenados) {
-    const d = diaDe(p.agendada_para);
+  const dias: { dia: string; itens: Unidade[] }[] = [];
+  for (const u of ordenados) {
+    const d = diaDe(u.quando);
     const ultimo = dias[dias.length - 1];
-    if (ultimo?.dia === d) ultimo.itens.push(p);
-    else dias.push({ dia: d, itens: [p] });
+    if (ultimo?.dia === d) ultimo.itens.push(u);
+    else dias.push({ dia: d, itens: [u] });
   }
   const proximaAgendada = posts.find((p) => p.status === "agendada" && new Date(p.agendada_para).getTime() >= agora - 60_000);
   const nomeGrupo = config.grupo_nome ?? "Grupo";
@@ -303,7 +228,7 @@ export function Grupo() {
           </div>
         </div>
         <div className="rounded-2xl p-4" style={{ background: "color-mix(in srgb, var(--text-title) 4%, transparent)" }}>
-          <Linha titulo="Envio ligado" texto={config.ativo ? "As postagens agendadas saem sozinhas, uma por minuto no máximo." : "Desligado: nada sai para o grupo. Agende à vontade e ligue quando quiser começar."}>
+          <Linha titulo="Envio ligado" texto={config.ativo ? "As postagens agendadas saem sozinhas na hora marcada. Sequências saem em ordem, 3 segundos entre os blocos." : "Desligado: nada sai para o grupo. Agende à vontade e ligue quando quiser começar."}>
             <Switch checked={config.ativo} label="Envio ligado" onChange={(v) => {
               if (v && !config.grupo_jid) {
                 toast.error("Escolha o grupo antes de ligar o envio.");
@@ -321,45 +246,65 @@ export function Grupo() {
           <Botao tamanho="md" variante={filtro === "enviadas" ? "sucesso" : "vidro"} onClick={() => setFiltro("enviadas")}>Enviadas</Botao>
           <Botao tamanho="md" variante={filtro === "todas" ? "sucesso" : "vidro"} onClick={() => setFiltro("todas")}>Todas</Botao>
         </div>
-        <Botao className="w-full sm:w-auto" variante="sucesso" tamanho="md" icone={<Plus size={15} />} onClick={() => setForm(NOVO())}>Nova postagem</Botao>
+        <Botao className="w-full sm:w-auto" variante="sucesso" tamanho="md" icone={<Plus size={15} />} onClick={() => setForm(novoRascunho())}>Nova postagem</Botao>
       </div>
 
       {dias.length === 0 ? (
         <Vazio
           titulo={filtro === "enviadas" ? "Nada enviado ainda" : "Agenda vazia"}
           texto={filtro === "enviadas" ? "As postagens aparecem aqui depois que saem." : "Crie uma postagem aqui ou peça ao Claude para agendar o mês pelo conector da Genesy."}
-          acao={filtro !== "enviadas" ? <Botao variante="sucesso" icone={<Plus size={13} />} onClick={() => setForm(NOVO())}>Nova postagem</Botao> : undefined}
+          acao={filtro !== "enviadas" ? <Botao variante="sucesso" icone={<Plus size={13} />} onClick={() => setForm(novoRascunho())}>Nova postagem</Botao> : undefined}
         />
       ) : (
         <div className="space-y-5">
           {dias.map((d) => (
             <section key={d.dia} className="space-y-2">
               <p className="px-1 text-xs font-semibold text-[var(--muted-foreground)]">{d.dia}</p>
-              {d.itens.map((p) => {
+              {d.itens.map((u) => {
+                const p = u.posts[0];
+                const seq = u.posts.length > 1 || Boolean(p.sequencia_id);
                 const tipo = TIPOS.find((t) => t.id === p.tipo) ?? TIPOS[0];
-                const st = STATUS[p.status] ?? STATUS.rascunho;
-                const pendente = ["rascunho", "agendada", "falhou", "cancelada"].includes(p.status);
-                const resumo = p.tipo === "evento" ? p.evento_nome ?? "" : p.texto;
+                const st = STATUS[u.status] ?? STATUS.rascunho;
+                const pendente = u.posts.some((x) => PENDENTES.includes(x.status)) && !u.posts.some((x) => x.status === "enviando");
+                const editavel = PENDENTES.includes(u.status) && !u.posts.some((x) => x.status === "enviada" || x.status === "enviando");
+                const erroDe = u.posts.find((x) => x.erro)?.erro;
+                const enviados = u.posts.filter((x) => x.status === "enviada").length;
                 return (
-                  <Cartao key={p.id} cor={p.status === "falhou" ? "#ef4444" : p.status === "enviada" ? VERDE : "#94a3b8"} brilho={0.08} className="p-4">
+                  <Cartao key={u.chave} cor={u.status === "falhou" ? "#ef4444" : u.status === "enviada" ? VERDE : "#94a3b8"} brilho={0.08} className="p-4">
                     <div className="flex flex-wrap items-start gap-3">
-                      <span className="w-12 shrink-0 pt-0.5 text-sm font-semibold tabular-nums text-[var(--text-title)]">{horaDe(p.agendada_para)}</span>
+                      <span className="w-12 shrink-0 pt-0.5 text-sm font-semibold tabular-nums text-[var(--text-title)]">{horaDe(u.quando)}</span>
                       <div className="min-w-0 flex-1 basis-60 space-y-1.5">
                         <div className="flex flex-wrap items-center gap-1.5">
-                          <Etiqueta><tipo.icone size={11} />{tipo.rotulo}</Etiqueta>
-                          <Etiqueta tom={st.tom}>{st.rotulo}</Etiqueta>
+                          {seq ? <Etiqueta><Layers size={11} />Sequência · {u.posts.length} blocos</Etiqueta> : <Etiqueta><tipo.icone size={11} />{tipo.rotulo}</Etiqueta>}
+                          <Etiqueta tom={st.tom}>{st.rotulo}{seq && enviados > 0 && enviados < u.posts.length ? ` ${enviados}/${u.posts.length}` : ""}</Etiqueta>
                           {p.origem === "claude" && <Etiqueta tom="azul">Claude</Etiqueta>}
                           {p.titulo && <span className="text-xs font-semibold text-[var(--text-title)]">{p.titulo}</span>}
                         </div>
-                        <p className="line-clamp-2 whitespace-pre-line text-xs leading-5 text-[var(--muted-foreground)]">{resumo}</p>
-                        {p.erro && <p className="text-[11px] text-red-400">{p.erro}</p>}
+                        {seq ? (
+                          <ol className="space-y-1">
+                            {u.posts.map((b, n) => {
+                              const t = TIPOS.find((x) => x.id === b.tipo) ?? TIPOS[0];
+                              return (
+                                <li key={b.id} className="flex items-start gap-2 text-xs leading-5 text-[var(--muted-foreground)]">
+                                  <span className="w-4 shrink-0 tabular-nums">{n + 1}.</span>
+                                  <t.icone size={12} className="mt-1 shrink-0" />
+                                  <span className="line-clamp-1 min-w-0 flex-1">{resumoDe(b)}</span>
+                                  {b.status === "enviada" && <Check size={12} className="mt-1 shrink-0" style={{ color: VERDE }} />}
+                                </li>
+                              );
+                            })}
+                          </ol>
+                        ) : (
+                          <p className="line-clamp-2 whitespace-pre-line text-xs leading-5 text-[var(--muted-foreground)]">{resumoDe(p)}</p>
+                        )}
+                        {erroDe && <p className="text-[11px] text-red-400">{erroDe}</p>}
                       </div>
                       <div className="grid w-full grid-cols-2 gap-1.5 sm:flex sm:w-auto sm:flex-wrap sm:justify-end">
-                        {pendente && <Botao className="w-full sm:w-auto" icone={<Pencil size={13} />} onClick={() => setForm(deRascunho(p))}>Editar</Botao>}
-                        {(p.status === "rascunho" || p.status === "falhou" || p.status === "cancelada") && <Botao className="w-full sm:w-auto" variante="sucesso" icone={<Check size={13} />} disabled={ocupado} onClick={() => void acaoPost(p, "agendar", "Agendada")}>Agendar</Botao>}
-                        {pendente && p.status !== "cancelada" && <Botao className="w-full sm:w-auto" icone={<Send size={13} />} disabled={ocupado || !config.ativo} title={config.ativo ? undefined : "Ligue o envio do grupo primeiro"} onClick={() => void acaoPost(p, "enviar_agora", "Sai no próximo minuto")}>Enviar agora</Botao>}
-                        {p.status === "agendada" && <Botao className="w-full sm:w-auto" icone={<X size={13} />} disabled={ocupado} onClick={() => void acaoPost(p, "cancelar", "Cancelada")}>Cancelar</Botao>}
-                        {p.status !== "enviando" && <Botao className="w-full sm:w-auto" variante="perigo" aria-label="Excluir postagem" icone={<Trash2 size={13} />} onClick={() => setExcluir(p)}><span className="sm:hidden">Excluir</span></Botao>}
+                        {editavel && <Botao className="w-full sm:w-auto" icone={<Pencil size={13} />} onClick={() => setForm(rascunhoDe(u.posts))}>Editar</Botao>}
+                        {pendente && u.status !== "agendada" && <Botao className="w-full sm:w-auto" variante="sucesso" icone={<Check size={13} />} disabled={ocupado} onClick={() => void acao(u, "agendar", "Agendada")}>Agendar</Botao>}
+                        {pendente && u.status !== "cancelada" && <Botao className="w-full sm:w-auto" icone={<Send size={13} />} disabled={ocupado || !config.ativo} title={config.ativo ? undefined : "Ligue o envio do grupo primeiro"} onClick={() => void acao(u, "enviar_agora", "Sai no próximo minuto")}>Enviar agora</Botao>}
+                        {u.status === "agendada" && <Botao className="w-full sm:w-auto" icone={<X size={13} />} disabled={ocupado} onClick={() => void acao(u, "cancelar", "Cancelada")}>Cancelar</Botao>}
+                        {u.status !== "enviando" && <Botao className="w-full sm:w-auto" variante="perigo" aria-label={seq ? "Excluir sequência" : "Excluir postagem"} icone={<Trash2 size={13} />} onClick={() => setExcluir(u)}><span className="sm:hidden">Excluir</span></Botao>}
                       </div>
                     </div>
                   </Cartao>
@@ -372,7 +317,7 @@ export function Grupo() {
 
       <AdminModal
         open={Boolean(form)}
-        title={form?.id ? "Editar postagem" : "Nova postagem"}
+        title={form?.sequencia_id ? "Editar sequência" : form?.id ? "Editar postagem" : "Nova postagem"}
         subtitle={`Sai em ${nomeGrupo} na data marcada, pelo número do AstraCalls`}
         onClose={() => setForm(null)}
         width="max-w-4xl"
@@ -383,77 +328,7 @@ export function Grupo() {
           </>
         }
       >
-        {form && (
-          <div className="grid gap-5 md:grid-cols-[minmax(0,1fr)_300px]">
-            <div className="space-y-4">
-              <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4">
-                {TIPOS.map((t) => (
-                  <button key={t.id} type="button" onClick={() => setForm({ ...form, tipo: t.id })} aria-pressed={form.tipo === t.id}
-                    className="inline-flex h-10 items-center justify-center gap-2 rounded-full text-[13px] font-semibold transition"
-                    style={form.tipo === t.id ? { background: "rgba(37,211,102,.16)", color: "var(--text-title)", boxShadow: "inset 0 0 0 1px rgba(37,211,102,.5)" } : { background: "color-mix(in srgb, var(--text-title) 6%, transparent)", color: "var(--muted-foreground)" }}>
-                    <t.icone size={15} style={form.tipo === t.id ? { color: VERDE } : undefined} />{t.rotulo}
-                  </button>
-                ))}
-              </div>
-              <div className="grid gap-3 sm:grid-cols-2">
-                <Field label="Sai em"><input type="datetime-local" value={form.agendada_para} onChange={(e) => setForm({ ...form, agendada_para: e.target.value })} className={`${inputClass} w-full`} /></Field>
-                <Field label="Rótulo (só no painel)"><input value={form.titulo} maxLength={80} onChange={(e) => setForm({ ...form, titulo: e.target.value })} placeholder="Ex.: Segunda do Anúncio" className={`${inputClass} w-full`} /></Field>
-              </div>
-
-              {form.tipo === "imagem" && (
-                <Field label="Imagem">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <Botao carregando={subindo} icone={<ImageIcon size={13} />} onClick={() => arquivo.current?.click()}>{form.imagem_url ? "Trocar imagem" : "Escolher imagem"}</Botao>
-                    {form.imagem_url && <Etiqueta tom="verde">Imagem anexada</Etiqueta>}
-                    <input ref={arquivo} type="file" accept="image/jpeg,image/png,image/webp" className="hidden" onChange={(e) => void anexar(e.target.files?.[0])} />
-                  </div>
-                </Field>
-              )}
-
-              {form.tipo === "evento" && (
-                <>
-                  <Field label="Nome do evento"><input value={form.evento_nome} maxLength={120} onChange={(e) => setForm({ ...form, evento_nome: e.target.value })} placeholder="Ex.: Aula ao vivo: do lead à visita" className={`${inputClass} w-full`} /></Field>
-                  <div className="grid gap-3 sm:grid-cols-2">
-                    <Field label="Começa"><input type="datetime-local" value={form.evento_inicio} onChange={(e) => setForm({ ...form, evento_inicio: e.target.value })} className={`${inputClass} w-full`} /></Field>
-                    <Field label="Termina (opcional)"><input type="datetime-local" value={form.evento_fim} onChange={(e) => setForm({ ...form, evento_fim: e.target.value })} className={`${inputClass} w-full`} /></Field>
-                  </div>
-                  <Field label="Link da chamada (opcional)"><input value={form.evento_link} onChange={(e) => setForm({ ...form, evento_link: e.target.value })} placeholder="https://meet.google.com/…" className={`${inputClass} w-full`} /></Field>
-                </>
-              )}
-
-              <Field
-                label={form.tipo === "enquete" ? "Pergunta" : form.tipo === "imagem" ? "Legenda" : form.tipo === "evento" ? "Descrição (opcional)" : "Mensagem"}
-                hint={form.tipo === "enquete" ? "Até 255 caracteres." : "*negrito*, _itálico_ e ~tachado~ funcionam como no WhatsApp."}
-              >
-                <textarea value={form.texto} onChange={(e) => setForm({ ...form, texto: e.target.value.slice(0, form.tipo === "enquete" ? 255 : MAX_TEXTO_GRUPO) })} rows={form.tipo === "enquete" ? 2 : 9} className={`${textareaClass} w-full`} style={{ minHeight: form.tipo === "enquete" ? 70 : 236 }} />
-                <span className="mt-1 block text-right text-[11px] tabular-nums text-[var(--muted-foreground)]">{form.texto.length}/{form.tipo === "enquete" ? 255 : MAX_TEXTO_GRUPO}</span>
-              </Field>
-
-              {form.tipo === "enquete" && (
-                <div className="space-y-2">
-                  <span className="block text-xs font-semibold text-[var(--text-title)]">Opções</span>
-                  {form.opcoes.map((o, i) => (
-                    <div key={i} className="flex items-center gap-2">
-                      <input value={o} maxLength={100} onChange={(e) => setForm({ ...form, opcoes: form.opcoes.map((x, j) => (j === i ? e.target.value : x)) })} placeholder={`Opção ${i + 1}`} className={`${inputClass} w-full`} />
-                      {form.opcoes.length > 2 && <Botao variante="fantasma" tamanho="icone" aria-label={`Remover opção ${i + 1}`} icone={<X size={14} />} onClick={() => setForm({ ...form, opcoes: form.opcoes.filter((_, j) => j !== i) })} />}
-                    </div>
-                  ))}
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    {form.opcoes.length < 12 && <Botao variante="fantasma" icone={<Plus size={13} />} onClick={() => setForm({ ...form, opcoes: [...form.opcoes, ""] })}>Adicionar opção</Botao>}
-                    <label className="flex items-center gap-2 text-xs text-[var(--text-title)]">
-                      <Switch checked={form.multipla} label="Várias respostas" onChange={(v) => setForm({ ...form, multipla: v })} />
-                      Permitir várias respostas
-                    </label>
-                  </div>
-                </div>
-              )}
-            </div>
-            <div>
-              <p className="mb-2 text-xs font-semibold text-[var(--text-title)]">Prévia</p>
-              <PreviaGrupo f={form} grupo={nomeGrupo} />
-            </div>
-          </div>
-        )}
+        {form && <EditorPostagem form={form} setForm={setForm} grupo={nomeGrupo} />}
       </AdminModal>
 
       <AdminModal open={Boolean(escolher)} title="Escolher o grupo" subtitle="Grupos em que o número do AstraCalls está. Ele precisa ser administrador do grupo para postar." onClose={() => setEscolher(null)} width="max-w-lg">
@@ -477,13 +352,14 @@ export function Grupo() {
 
       <ConfirmActionModal
         open={Boolean(excluir)}
-        title="Excluir postagem?"
-        description={excluir?.status === "enviada" ? "Sai só do painel. A mensagem continua no grupo." : "A postagem deixa de existir e não sai para o grupo."}
+        title={excluir && excluir.posts.length > 1 ? `Excluir a sequência de ${excluir.posts.length} blocos?` : "Excluir postagem?"}
+        description={excluir?.posts.some((x) => x.status === "enviada") ? "Sai só do painel. O que já foi enviado continua no grupo." : "Nada disso sai para o grupo."}
         loading={ocupado}
         onCancel={() => setExcluir(null)}
         onConfirm={() => executar(async () => {
           if (!excluir) return;
-          await waApi(`/grupo/posts/${excluir.id}`, "DELETE");
+          const seq = excluir.posts[0].sequencia_id;
+          await waApi(seq ? `/grupo/sequencias/${seq}` : `/grupo/posts/${excluir.posts[0].id}`, "DELETE");
           setExcluir(null);
           toast.success("Excluída");
         })}

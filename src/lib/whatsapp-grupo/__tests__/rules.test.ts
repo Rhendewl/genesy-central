@@ -11,6 +11,10 @@ import {
   salaDeveEstarAberta,
   textoBoasVindas,
   validarPost,
+  validarSequencia,
+  dividirEmBlocos,
+  linkGoogleAgenda,
+  textoConviteAgenda,
 } from "../rules";
 
 // 2027-01-14 é quinta-feira. 22:30 UTC = 19:30 em Fortaleza.
@@ -103,4 +107,41 @@ describe("falhas", () => {
   const agora = new Date("2027-01-14T12:00:00Z");
   it("volta para a fila em 5 minutos", () => expect(depoisDaFalha(1, agora)).toEqual({ status: "agendada", agendada_para: "2027-01-14T12:05:00.000Z" }));
   it("desiste na terceira", () => expect(depoisDaFalha(3, agora)).toEqual({ status: "falhou" }));
+});
+
+describe("sequências", () => {
+  const quando = "2027-01-18T08:00:00-03:00";
+  it("valida cada bloco com a data e o status da sequência", () => {
+    const blocos = validarSequencia({ agendada_para: quando, status: "agendada", titulo: "Live", blocos: [{ tipo: "texto", texto: "Oi" }, { tipo: "enquete", texto: "P?", enquete_opcoes: ["A", "B"] }] });
+    expect(blocos).toHaveLength(2);
+    expect(blocos.every((b) => b.agendada_para === "2027-01-18T11:00:00.000Z" && b.titulo === "Live")).toBe(true);
+  });
+  it("aponta o bloco com problema", () => {
+    expect(() => validarSequencia({ agendada_para: quando, blocos: [{ tipo: "texto", texto: "Oi" }, { tipo: "texto", texto: "" }] })).toThrow(/Bloco 2/);
+    expect(() => validarSequencia({ agendada_para: quando, blocos: [] })).toThrow(/bloco/);
+    expect(() => validarSequencia({ agendada_para: quando, blocos: Array.from({ length: 16 }, () => ({ tipo: "texto", texto: "x" })) })).toThrow(/15/);
+  });
+  it("divide o texto pelos parágrafos", () => {
+    expect(dividirEmBlocos("Um\nainda um\n\nDois de verdade\nlinha 2\n \n\nTrês\nlinha 2\n")).toEqual(["Um\nainda um", "Dois de verdade\nlinha 2", "Três\nlinha 2"]);
+    expect(dividirEmBlocos("*Título*\n\nPrimeiro parágrafo.\n\nSegundo parágrafo.")).toEqual(["*Título*\n\nPrimeiro parágrafo.", "Segundo parágrafo."]);
+    expect(dividirEmBlocos("Só um")).toEqual(["Só um"]);
+  });
+});
+
+describe("convite de agenda", () => {
+  const ev = { evento_nome: "Live de tráfego", evento_inicio: "2026-12-20T23:52:00.000Z", evento_fim: null, texto: "Tema: tráfego", evento_link: "https://meet.google.com/abc", evento_local: null };
+  it("monta o link do Google Agenda com 1 hora de duração padrão", () => {
+    const u = new URL(String(linkGoogleAgenda(ev)));
+    expect(u.hostname).toBe("calendar.google.com");
+    expect(u.searchParams.get("text")).toBe("Live de tráfego");
+    expect(u.searchParams.get("dates")).toBe("20261220T235200Z/20261221T005200Z");
+    expect(u.searchParams.get("location")).toBe("https://meet.google.com/abc");
+  });
+  it("texto com data local e links", () => {
+    const t = String(textoConviteAgenda(ev));
+    expect(t).toContain("📅 *Live de tráfego*");
+    expect(t).toContain("Domingo, 20/12, às 20:52");
+    expect(t).toContain("Link para entrar: https://meet.google.com/abc");
+  });
+  it("sem início não há link", () => expect(linkGoogleAgenda({ ...ev, evento_inicio: null })).toBeNull());
 });

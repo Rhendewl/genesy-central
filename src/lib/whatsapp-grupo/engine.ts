@@ -3,6 +3,7 @@ import type { WaDb } from "@/lib/whatsapp-central/server";
 import {
   CONFIG_COLUNAS,
   POST_COLUNAS,
+  INTERVALO_SEQUENCIA_MS,
   depoisDaFalha,
   horaDasBoasVindas,
   linhaParaGrupoConfig,
@@ -13,6 +14,7 @@ import {
   relogioLocal,
   salaDeveEstarAberta,
   textoBoasVindas,
+  textoConviteAgenda,
   type GrupoConfig,
   type GrupoPost,
 } from "./rules";
@@ -22,7 +24,7 @@ import {
 // 1. devolve à fila postagens presas em "enviando" (o id da mensagem é o mesmo,
 //    então o AstraCalls não duplica);
 // 2. abre ou fecha a sala (só administradores enviam / todos enviam);
-// 3. envia UMA postagem vencida por minuto;
+// 3. envia UMA postagem vencida por minuto (ou uma sequência inteira, em ordem);
 // 4. uma vez por dia, dá boas-vindas a quem entrou.
 // Sessão do AstraCalls caída (503 / not paired) não gasta tentativa.
 // ─────────────────────────────────────────────────────────────────────────────
@@ -81,21 +83,13 @@ async function cuidarDaSala(db: WaDb, cliente: Cliente, ownerId: string, config:
   return undefined;
 }
 
-/** Envia a postagem vencida mais antiga. Devolve "enviada", "falhou", "sessao" (sessão caída) ou null (nada a enviar). */
-async function enviarProxima(db: WaDb, cliente: Cliente, ownerId: string, jid: string, agora: Date): Promise<"enviada" | "falhou" | "sessao" | null> {
-  const { data: vencidas } = await db
-    .from("wa_grupo_posts")
-    .select(POST_COLUNAS)
-    .eq("owner_id", ownerId)
-    .eq("status", "agendada")
-    .lte("agendada_para", agora.toISOString())
-    .order("agendada_para", { ascending: true })
-    .limit(1);
-  const linha = vencidas?.[0];
-  if (!linha) return null;
+type Resultado = "enviada" | "falhou" | "sessao";
+
+/** Reserva e envia uma postagem. Evento com convite de agenda manda também o texto com o link. */
+async function enviarUma(db: WaDb, cliente: Cliente, jid: string, id: string, agora: Date): Promise<{ resultado: Resultado | null; post?: GrupoPost; depois?: ReturnType<typeof depoisDaFalha> }> {
   // Reserva: só quem trocar "agendada" por "enviando" envia (evita envio duplo).
-  const { data: reservada } = await db.from("wa_grupo_posts").update({ status: "enviando" }).eq("id", linha.id).eq("status", "agendada").select(POST_COLUNAS);
-  if (!reservada?.length) return null;
+  const { data: reservada } = await db.from("wa_grupo_posts").update({ status: "enviando" }).eq("id", id).eq("status", "agendada").select(POST_COLUNAS);
+  if (!reservada?.length) return { resultado: null };
   const post = linhaParaPost(reservada[0]);
   try {
     let messageId = post.mensagem_id;
@@ -105,16 +99,80 @@ async function enviarProxima(db: WaDb, cliente: Cliente, ownerId: string, jid: s
     }
     const enviada = await enviarPostagem(cliente, jid, post, messageId);
     await db.from("wa_grupo_posts").update({ status: "enviada", enviada_em: agora.toISOString(), erro: null, mensagem_id: enviada.id ?? messageId }).eq("id", post.id);
-    return "enviada";
+    if (post.tipo === "evento" && post.evento_link_agenda) {
+      const convite = textoConviteAgenda(post);
+      // O evento já saiu: falha no convite não desfaz nem repete o evento.
+      if (convite) await cliente.sendText(jid, convite, await cliente.newMessageId()).catch(() => undefined);
+    }
+    return { resultado: "enviada", post };
   } catch (e) {
     if (sessaoCaiu(e)) {
       await db.from("wa_grupo_posts").update({ status: "agendada", erro: "WhatsApp do AstraCalls desconectado. Sai quando reconectar." }).eq("id", post.id);
-      return "sessao";
+      return { resultado: "sessao", post };
     }
     const tentativas = post.tentativas + 1;
-    await db.from("wa_grupo_posts").update({ tentativas, erro: mensagemDeErro(e), ...depoisDaFalha(tentativas, agora) }).eq("id", post.id);
-    return "falhou";
+    const depois = depoisDaFalha(tentativas, agora);
+    await db.from("wa_grupo_posts").update({ tentativas, erro: mensagemDeErro(e), ...depois }).eq("id", post.id);
+    return { resultado: "falhou", post, depois };
   }
+}
+
+/**
+ * Envia a postagem vencida mais antiga. Se ela é de uma sequência, envia os blocos
+ * que faltam, em ordem, com uma pausa curta entre eles. Bloco que falha segura os
+ * seguintes: eles voltam junto com ele (ou ficam como falha, se ele desistir).
+ */
+async function enviarProxima(db: WaDb, cliente: Cliente, ownerId: string, jid: string, agora: Date, esperar: (ms: number) => Promise<void>): Promise<{ enviadas: number; falhas: number; sessao: boolean }> {
+  const placar = { enviadas: 0, falhas: 0, sessao: false };
+  const { data: vencidas } = await db
+    .from("wa_grupo_posts")
+    .select(POST_COLUNAS)
+    .eq("owner_id", ownerId)
+    .eq("status", "agendada")
+    .lte("agendada_para", agora.toISOString())
+    .order("agendada_para", { ascending: true })
+    .order("sequencia_ordem", { ascending: true })
+    .limit(1);
+  const linha = vencidas?.[0];
+  if (!linha) return placar;
+
+  let fila: GrupoPost[] = [linhaParaPost(linha)];
+  if (linha.sequencia_id) {
+    const { data: blocos } = await db
+      .from("wa_grupo_posts")
+      .select(POST_COLUNAS)
+      .eq("owner_id", ownerId)
+      .eq("sequencia_id", linha.sequencia_id)
+      .eq("status", "agendada")
+      .lte("agendada_para", agora.toISOString())
+      .order("sequencia_ordem", { ascending: true });
+    fila = (blocos ?? []).map(linhaParaPost);
+  }
+
+  for (let i = 0; i < fila.length; i++) {
+    if (i > 0) await esperar(INTERVALO_SEQUENCIA_MS);
+    const { resultado, post, depois } = await enviarUma(db, cliente, jid, fila[i].id, agora);
+    if (resultado === null) continue;
+    if (resultado === "enviada") {
+      placar.enviadas += 1;
+      continue;
+    }
+    // Parou no meio: os blocos seguintes não podem passar na frente deste.
+    const resto = fila.slice(i + 1).map((p) => p.id);
+    if (resultado === "sessao") placar.sessao = true;
+    if (resultado === "falhou") {
+      placar.falhas += 1;
+      if (resto.length) {
+        const ordem = (post?.sequencia_ordem ?? i) + 1;
+        const mudanca = depois?.status === "falhou"
+          ? { status: "falhou", erro: `Não saiu porque o bloco ${ordem} falhou. Agende a sequência de novo.` }
+          : { agendada_para: depois?.agendada_para };
+        await db.from("wa_grupo_posts").update(mudanca).in("id", resto);
+      }
+    }
+    break;
+  }
+  return placar;
 }
 
 async function darBoasVindas(db: WaDb, cliente: Cliente, ownerId: string, config: GrupoConfig, vistos: string[] | null, agora: Date): Promise<number> {
@@ -130,8 +188,9 @@ async function darBoasVindas(db: WaDb, cliente: Cliente, ownerId: string, config
   return novos.length;
 }
 
-export async function runGrupo(db: WaDb, opcoes: { cliente?: Cliente; agora?: Date } = {}): Promise<ResultadoGrupo> {
+export async function runGrupo(db: WaDb, opcoes: { cliente?: Cliente; agora?: Date; esperar?: (ms: number) => Promise<void> } = {}): Promise<ResultadoGrupo> {
   const agora = opcoes.agora ?? new Date();
+  const esperar = opcoes.esperar ?? ((ms: number) => new Promise<void>((ok) => setTimeout(ok, ms)));
   const { data: linhas, error } = await db.from("wa_grupo_config").select(`owner_id, participantes_vistos, ${CONFIG_COLUNAS}`).eq("ativo", true).not("grupo_jid", "is", null);
   if (error) return { contas: 0, enviadas: 0, falhas: 0, erro: error.message };
   if (!linhas?.length) return { contas: 0, enviadas: 0, falhas: 0 };
@@ -156,10 +215,10 @@ export async function runGrupo(db: WaDb, opcoes: { cliente?: Cliente; agora?: Da
       const sala = await cuidarDaSala(db, cliente, ownerId, config, agora);
       if (sala) resultado.sala = sala;
 
-      const envio = await enviarProxima(db, cliente, ownerId, jid, agora);
-      if (envio === "enviada") resultado.enviadas += 1;
-      if (envio === "falhou") resultado.falhas += 1;
-      if (envio === "sessao") {
+      const envio = await enviarProxima(db, cliente, ownerId, jid, agora, esperar);
+      resultado.enviadas += envio.enviadas;
+      resultado.falhas += envio.falhas;
+      if (envio.sessao) {
         await anotarErro(db, ownerId, "O WhatsApp do AstraCalls está desconectado. Reconecte o número no painel do AstraCalls.", agora);
         continue;
       }

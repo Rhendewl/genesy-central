@@ -1,6 +1,6 @@
 import { createAdminSupabaseClientSemCache } from "@/lib/supabase-admin";
 import { ErroGrupo, MAX_TEXTO_GRUPO, POST_COLUNAS, horaTexto, linhaParaPost, validarPost, type GrupoPost } from "@/lib/whatsapp-grupo/rules";
-import { carregarGrupoConfig, criarPosts, listarPosts } from "@/lib/whatsapp-grupo/server";
+import { carregarGrupoConfig, criarPosts, criarSequencia, listarPosts } from "@/lib/whatsapp-grupo/server";
 import { ErroFerramenta, type McpFerramenta } from "./protocol";
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -27,6 +27,7 @@ const POSTAGEM_SCHEMA = {
     evento_fim: { type: "string" },
     evento_link: { type: "string", description: "Link da chamada (https)." },
     evento_local: { type: "string" },
+    evento_link_agenda: { type: "boolean", description: "Só evento: manda também um texto com data e link \"adicionar à agenda\" logo depois do evento (padrão true)." },
     agendada_para: { type: "string", description: "Quando a postagem sai, ISO 8601 com fuso de Fortaleza (-03:00)." },
   },
   required: ["tipo", "agendada_para"],
@@ -44,6 +45,7 @@ function resumo(p: GrupoPost) {
     texto: p.texto.length > 160 ? `${p.texto.slice(0, 160)}…` : p.texto,
     ...(p.enquete_opcoes ? { opcoes: p.enquete_opcoes } : {}),
     ...(p.evento_nome ? { evento: p.evento_nome, evento_inicio: p.evento_inicio } : {}),
+    ...(p.sequencia_id ? { sequencia_id: p.sequencia_id, bloco: p.sequencia_ordem + 1 } : {}),
     ...(p.erro ? { erro: p.erro } : {}),
   };
 }
@@ -89,12 +91,13 @@ export const FERRAMENTAS_GRUPO_WHATSAPP: McpFerramenta[] = [
     name: "grupo_whatsapp_agendar",
     title: "Agendar postagens no grupo de WhatsApp",
     description:
-      "Agenda de 1 a 40 postagens no grupo de WhatsApp (texto, imagem, enquete ou evento). Só chame depois de o dono aprovar os textos no chat. status=\"agendada\" (padrão depois da aprovação) faz a postagem sair sozinha na data; \"rascunho\" deixa para o dono revisar no painel. A plataforma envia no máximo uma postagem por minuto e só quando o envio do grupo está ligado no painel. Não invente números, casos ou depoimentos.",
+      "Agenda de 1 a 40 postagens no grupo de WhatsApp (texto, imagem, enquete ou evento). Só chame depois de o dono aprovar os textos no chat. status=\"agendada\" (padrão depois da aprovação) faz a postagem sair sozinha na data; \"rascunho\" deixa para o dono revisar no painel. A plataforma envia no máximo uma postagem por minuto e só quando o envio do grupo está ligado no painel. Com sequencia=true, as postagens desta chamada viram UMA sequência (até 15 blocos): saem em ordem, a 3 segundos uma da outra, na data da primeira. Use sequência para dividir um conteúdo longo em blocos curtos (evita o \"Ler mais\") ou para emendar texto + enquete/evento. Não invente números, casos ou depoimentos.",
     inputSchema: {
       type: "object",
       properties: {
         postagens: { type: "array", minItems: 1, maxItems: 40, items: POSTAGEM_SCHEMA },
         status: { type: "string", enum: ["agendada", "rascunho"], description: "Vale para todas. Padrão: rascunho." },
+        sequencia: { type: "boolean", description: "true = as postagens desta chamada formam uma sequência, na ordem enviada, com o horário da primeira." },
       },
       required: ["postagens"],
       additionalProperties: false,
@@ -105,7 +108,9 @@ export const FERRAMENTAS_GRUPO_WHATSAPP: McpFerramenta[] = [
       if (lista.length > 40) throw new ErroFerramenta("No máximo 40 postagens por chamada.");
       const status = args.status === "agendada" ? "agendada" : "rascunho";
       const banco = db();
-      const criados = await comoErro(() => criarPosts(banco, ctx.ownerId, lista.map((p) => ({ ...p, status })), "claude"));
+      const criados = args.sequencia === true
+        ? await comoErro(() => criarSequencia(banco, ctx.ownerId, { agendada_para: lista[0].agendada_para, titulo: lista[0].titulo, status, blocos: lista }, "claude"))
+        : await comoErro(() => criarPosts(banco, ctx.ownerId, lista.map((p) => ({ ...p, status })), "claude"));
       const config = await carregarGrupoConfig(banco, ctx.ownerId);
       return {
         criadas: criados.length,

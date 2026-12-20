@@ -9,7 +9,7 @@ function fakeDb(tabelas: Record<string, Linha[]>) {
     from(nome: string) {
       const filtros: ((l: Linha) => boolean)[] = [];
       let mudanca: Linha | null = null;
-      let ordem: string | null = null;
+      const ordens: string[] = [];
       let limite = Infinity;
       const linhas = () => (tabelas[nome] ??= []).filter((l) => filtros.every((f) => f(l)));
       const q = {
@@ -17,16 +17,26 @@ function fakeDb(tabelas: Record<string, Linha[]>) {
         update: (m: Linha) => ((mudanca = m), q),
         eq: (c: string, v: unknown) => (filtros.push((l) => l[c] === v), q),
         lte: (c: string, v: string) => (filtros.push((l) => String(l[c]) <= v), q),
+        in: (c: string, vs: unknown[]) => (filtros.push((l) => vs.includes(l[c])), q),
         lt: (c: string, v: string) => (filtros.push((l) => String(l[c]) < v), q),
         not: (c: string) => (filtros.push((l) => l[c] != null), q),
-        order: (c: string) => ((ordem = c), q),
+        order: (c: string) => (ordens.push(c), q),
         limit: (n: number) => ((limite = n), q),
         then(ok: (r: { data: Linha[]; error: null }) => unknown) {
           let alvo = linhas();
           if (mudanca) {
             for (const l of alvo) Object.assign(l, mudanca, { updated_at: new Date().toISOString() });
           }
-          if (ordem) alvo = [...alvo].sort((a, b) => String(a[ordem!]).localeCompare(String(b[ordem!])));
+          if (ordens.length) {
+            alvo = [...alvo].sort((a, b) => {
+              for (const c of ordens) {
+                const [x, y] = [a[c] ?? 0, b[c] ?? 0];
+                const d = typeof x === "number" && typeof y === "number" ? x - y : String(x).localeCompare(String(y));
+                if (d) return d;
+              }
+              return 0;
+            });
+          }
           return Promise.resolve({ data: alvo.slice(0, limite).map((l) => ({ ...l })), error: null }).then(ok);
         },
       };
@@ -132,5 +142,77 @@ describe("fila do grupo", () => {
     const r = await runGrupo(fakeDb(tabelas) as never, { cliente: c, agora: new Date("2027-01-15T14:00:00Z") });
     expect(r.boas_vindas).toBe(1);
     expect(c.sendText).toHaveBeenCalledWith(JID, "Oi @5583933334444", "MSG1");
+  });
+
+  it("sequência sai inteira, em ordem, com pausa entre os blocos", async () => {
+    const seq = "seq-1";
+    const tabelas = {
+      wa_grupo_config: [config()],
+      wa_grupo_posts: [
+        post({ id: "b2", sequencia_id: seq, sequencia_ordem: 1, tipo: "enquete", texto: "Qual?", enquete_opcoes: ["A", "B"] }),
+        post({ id: "b1", sequencia_id: seq, sequencia_ordem: 0, texto: "Primeiro" }),
+        post({ id: "b3", sequencia_id: seq, sequencia_ordem: 2, texto: "Terceiro" }),
+      ],
+    };
+    const c = cliente();
+    const ordem: string[] = [];
+    c.sendText.mockImplementation(async (_j: string, t: string) => (ordem.push(t), { id: "W" }));
+    c.sendPoll.mockImplementation(async () => (ordem.push("enquete"), { id: "W" }));
+    const esperas: number[] = [];
+    const r = await runGrupo(fakeDb(tabelas) as never, { cliente: c, agora: quinta1930, esperar: async (ms) => void esperas.push(ms) });
+    expect(r.enviadas).toBe(3);
+    expect(ordem).toEqual(["Primeiro", "enquete", "Terceiro"]);
+    expect(esperas).toEqual([3000, 3000]);
+    expect(tabelas.wa_grupo_posts.every((p) => p.status === "enviada")).toBe(true);
+  });
+
+  it("bloco que falha segura os seguintes na mesma nova hora", async () => {
+    const seq = "seq-2";
+    const tabelas = {
+      wa_grupo_config: [config()],
+      wa_grupo_posts: [
+        post({ id: "b1", sequencia_id: seq, sequencia_ordem: 0, texto: "Um" }),
+        post({ id: "b2", sequencia_id: seq, sequencia_ordem: 1, texto: "Dois" }),
+        post({ id: "b3", sequencia_id: seq, sequencia_ordem: 2, texto: "Três" }),
+      ],
+    };
+    const c = cliente();
+    c.sendText.mockResolvedValueOnce({ id: "W" }).mockRejectedValueOnce(new AstraCallsError("bad", 400));
+    const r = await runGrupo(fakeDb(tabelas) as never, { cliente: c, agora: quinta1930, esperar: async () => undefined });
+    expect(r).toMatchObject({ enviadas: 1, falhas: 1 });
+    const [b1, b2, b3] = tabelas.wa_grupo_posts;
+    expect(b1.status).toBe("enviada");
+    expect(b2).toMatchObject({ status: "agendada", tentativas: 1, agendada_para: "2027-01-14T22:35:00.000Z" });
+    expect(b3).toMatchObject({ status: "agendada", agendada_para: "2027-01-14T22:35:00.000Z" });
+  });
+
+  it("depois da terceira falha, os blocos seguintes ficam como falha", async () => {
+    const seq = "seq-3";
+    const tabelas = {
+      wa_grupo_config: [config()],
+      wa_grupo_posts: [
+        post({ id: "b1", sequencia_id: seq, sequencia_ordem: 0, texto: "Um", tentativas: 2 }),
+        post({ id: "b2", sequencia_id: seq, sequencia_ordem: 1, texto: "Dois" }),
+      ],
+    };
+    const c = cliente();
+    c.sendText.mockRejectedValueOnce(new AstraCallsError("bad", 400));
+    await runGrupo(fakeDb(tabelas) as never, { cliente: c, agora: quinta1930, esperar: async () => undefined });
+    expect(tabelas.wa_grupo_posts[0].status).toBe("falhou");
+    expect(tabelas.wa_grupo_posts[1]).toMatchObject({ status: "falhou" });
+    expect(String(tabelas.wa_grupo_posts[1].erro)).toMatch(/bloco 1/);
+  });
+
+  it("evento manda também o convite com o link da agenda", async () => {
+    const tabelas = { wa_grupo_config: [config()], wa_grupo_posts: [post({ tipo: "evento", texto: "", evento_nome: "Live", evento_inicio: "2027-01-21T22:00:00.000Z", evento_link_agenda: true })] };
+    const c = cliente();
+    await runGrupo(fakeDb(tabelas) as never, { cliente: c, agora: quinta1930 });
+    expect(c.sendEvent).toHaveBeenCalled();
+    expect(c.sendText).toHaveBeenCalledWith(JID, expect.stringContaining("calendar.google.com"), "MSG1");
+
+    const t2 = { wa_grupo_config: [config()], wa_grupo_posts: [post({ tipo: "evento", texto: "", evento_nome: "Live", evento_inicio: "2027-01-21T22:00:00.000Z", evento_link_agenda: false })] };
+    const c2 = cliente();
+    await runGrupo(fakeDb(t2) as never, { cliente: c2, agora: quinta1930 });
+    expect(c2.sendText).not.toHaveBeenCalled();
   });
 });
