@@ -89,6 +89,16 @@ export class AstraCallsClient {
     return { id: body.id ?? messageId };
   }
 
+  /** Estado da conta (sem as credenciais SIP que a rota também devolve). */
+  async sessionStatus(): Promise<{ estado: string; conectado: boolean; numero: string | null } | null> {
+    const body = await this.request<{ sessions?: Array<{ id?: string; state?: string; paired?: boolean; jid?: string; lastJid?: string }> }>(`${this.config.baseUrl}/api/sessions`, {}, 10_000);
+    const s = (body.sessions ?? []).find((x) => x.id === this.config.sessionId);
+    if (!s) return null;
+    const jid = String(s.jid || s.lastJid || "");
+    const numero = jid.split(/[:@]/)[0].replace(/\D/g, "") || null;
+    return { estado: String(s.state ?? "desconhecido"), conectado: s.state === "open" && s.paired !== false, numero };
+  }
+
   // ── Grupos (aba Grupo da Central). `to` aceita o JID do grupo (…@g.us). ──
 
   async sendImage(to: string, input: { url: string; caption: string }, messageId: string): Promise<SentMessage> {

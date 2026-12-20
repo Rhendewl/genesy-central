@@ -4,6 +4,8 @@ import { useCallback, useEffect, useState } from "react";
 import { motion } from "framer-motion";
 import { ArrowRight, BellRing, CheckCheck, Eye, MessageCircleReply, Send } from "lucide-react";
 import { Botao } from "@/components/lp/admin/ui";
+import { AnalyticsPeriodPicker } from "@/components/crm/AnalyticsPeriodPicker";
+import { ATALHO_PADRAO, periodoDoAtalho, rotuloDoPeriodo, type Periodo } from "@/lib/whatsapp-central/periodo";
 import { GATILHO_ROTULO, type WaModo } from "@/lib/whatsapp-central/types";
 import type { AbaId } from "./Central";
 import { dataHora, numero, pct, reais, waApi, type VisaoGeralPayload } from "./api";
@@ -15,17 +17,18 @@ const linha = "flex items-center justify-between gap-3 border-t border-[var(--bo
 export function VisaoGeral({ abrir, onModo }: { abrir: (aba: AbaId) => void; onModo: (modo: WaModo) => void }) {
   const [dados, setDados] = useState<VisaoGeralPayload | null>(null);
   const [erro, setErro] = useState<string | null>(null);
+  const [periodo, setPeriodo] = useState<Periodo>(() => periodoDoAtalho(ATALHO_PADRAO, new Date()));
 
   const carregar = useCallback(async () => {
     try {
-      const json = await waApi<VisaoGeralPayload>("");
+      const json = await waApi<VisaoGeralPayload>(`?de=${periodo.de}&ate=${periodo.ate}`);
       setDados(json);
       onModo(json.config.modo);
       setErro(null);
     } catch (e) {
       setErro(e instanceof Error ? e.message : "Erro ao carregar");
     }
-  }, [onModo]);
+  }, [onModo, periodo]);
 
   useEffect(() => {
     void carregar();
@@ -45,6 +48,7 @@ export function VisaoGeral({ abrir, onModo }: { abrir: (aba: AbaId) => void; onM
   }
 
   const n = dados.numeros;
+  const rotulo = rotuloDoPeriodo(dados.periodo ?? periodo, new Date());
   const simulacao = dados.config.modo === "simulacao";
   const cartoes = [
     { rotulo: "Enviadas", valor: numero(n.enviadas), detalhe: `${numero(n.enviadas_hoje)} hoje`, cor: "#38bdf8", icone: Send },
@@ -80,8 +84,11 @@ export function VisaoGeral({ abrir, onModo }: { abrir: (aba: AbaId) => void; onM
         </button>
       )}
 
-      <div className="flex items-center justify-between">
-        <p className="text-xs font-medium text-[var(--muted-foreground)]">Últimos 7 dias</p>
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+        <p className="text-xs font-medium text-[var(--muted-foreground)]">Números do período: {rotulo}</p>
+        <div className="w-full sm:w-[300px]">
+          <AnalyticsPeriodPicker rotulo="Período" comHistorico={false} start={periodo.de} end={periodo.ate} onChange={(de, ate) => de && ate && setPeriodo({ de, ate })} />
+        </div>
       </div>
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {cartoes.map((c, i) => (
@@ -104,16 +111,16 @@ export function VisaoGeral({ abrir, onModo }: { abrir: (aba: AbaId) => void; onM
         <div className="lg:col-span-2">
           <Cartao brilho={0} className="p-5">
             <div className="mb-3 flex items-baseline justify-between gap-3">
-              <h2 className="text-sm font-semibold text-[var(--text-title)]">Envios e respostas por dia</h2>
-              <span className="text-[11px] text-[var(--muted-foreground)]">Últimos 14 dias</span>
+              <h2 className="text-sm font-semibold text-[var(--text-title)]">Envios e respostas por {dados.periodo?.passo === 7 ? "semana" : "dia"}</h2>
+              <span className="text-[11px] text-[var(--muted-foreground)]">{rotulo}</span>
             </div>
-            <GraficoDiario serie={dados.serie ?? []} />
+            <GraficoDiario serie={dados.serie ?? []} semanal={dados.periodo?.passo === 7} />
           </Cartao>
         </div>
         <Cartao cor={VERDE} brilho={0.14} className="p-5">
           <div className="mb-4 flex items-baseline justify-between gap-3">
             <h2 className="text-sm font-semibold text-[var(--text-title)]">Do envio à resposta</h2>
-            <span className="text-[11px] text-[var(--muted-foreground)]">7 dias</span>
+            <span className="text-[11px] text-[var(--muted-foreground)]">{rotulo}</span>
           </div>
           <Funil enviadas={n.enviadas} entregues={n.entregues} lidas={n.lidas} responderam={n.responderam} semEntrega={simulacao} />
           {simulacao && <p className="mt-3 text-[11px] leading-4 text-[var(--muted-foreground)]">Entregues e lidas aparecem com o envio real ligado.</p>}
@@ -129,13 +136,13 @@ export function VisaoGeral({ abrir, onModo }: { abrir: (aba: AbaId) => void; onM
           <div className={linha}><span className="text-[var(--muted-foreground)]">Horário de envio</span><span>{dados.config.hora_inicio}h às {dados.config.hora_fim}h</span></div>
           <div className={linha}><span className="text-[var(--muted-foreground)]">Ritmo máximo</span><span>{numero(dados.config.max_por_minuto)} por minuto</span></div>
           <div className={linha}><span className="text-[var(--muted-foreground)]">Limite por contato</span><span>{dados.config.limite_contato_dia} por dia</span></div>
-          <div className={linha}><span className="text-[var(--muted-foreground)]">Pediram para parar (7 dias)</span><span>{numero(n.pediram_para_parar)}</span></div>
-          <div className={linha}><span className="text-[var(--muted-foreground)]">Falhas (7 dias)</span><span style={n.falhas ? { color: "#fcd34d" } : undefined}>{numero(n.falhas)}</span></div>
+          <div className={linha}><span className="text-[var(--muted-foreground)]">Pediram para parar no período</span><span>{numero(n.pediram_para_parar)}</span></div>
+          <div className={linha}><span className="text-[var(--muted-foreground)]">Falhas no período</span><span style={n.falhas ? { color: "#fcd34d" } : undefined}>{numero(n.falhas)}</span></div>
           {!simulacao && (
             <>
               <div className={linha}><span className="text-[var(--muted-foreground)]">Número</span><span>{dados.config.numero ?? "–"}</span></div>
               <div className={linha}>
-                <span className="text-[var(--muted-foreground)]">Custo estimado do mês</span>
+                <span className="text-[var(--muted-foreground)]">Custo estimado do período</span>
                 <span title={`Marketing ${dados.custo.marketing} · Utilidade ${dados.custo.utilidade} · Atendimento ${dados.custo.servico} mensagens cobradas`}>{dados.custo.incompleto ? "Informe os preços" : reais(dados.custo.total)}</span>
               </div>
             </>
