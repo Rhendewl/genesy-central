@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { BarChart3, CalendarDays, Check, ImageIcon, Loader2, MessageSquareText, Pencil, Plus, RefreshCw, Send, Trash2, Users, X } from "lucide-react";
+import { BarChart3, CalendarDays, Check, ExternalLink, ImageIcon, Loader2, MessageSquareText, Pencil, Plus, RefreshCw, Send, Smartphone, Trash2, Users, X } from "lucide-react";
 import { toast } from "sonner";
 import { Botao } from "@/components/lp/admin/ui";
 import { AdminModal, Field, inputClass, textareaClass } from "@/components/membros/admin/shared";
@@ -12,7 +12,6 @@ import { enviarArquivo, waApi } from "./api";
 import { Cartao, Etiqueta, VERDE, Vazio, type Tom } from "./pecas";
 
 const FUSO = "America/Fortaleza";
-const DIAS = ["Domingo", "Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado"];
 const TIPOS: { id: TipoPost; rotulo: string; icone: typeof MessageSquareText }[] = [
   { id: "texto", rotulo: "Texto", icone: MessageSquareText },
   { id: "imagem", rotulo: "Imagem", icone: ImageIcon },
@@ -35,11 +34,6 @@ const isoParaCampo = (iso: string | null | undefined) => {
   return `${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}`;
 };
 const campoParaIso = (v: string) => (v ? new Date(`${v}:00-03:00`).toISOString() : "");
-const minParaHora = (m: number) => `${String(Math.floor(m / 60) % 24).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
-const horaParaMin = (v: string) => {
-  const [h, m] = v.split(":").map(Number);
-  return (h || 0) * 60 + (m || 0);
-};
 const diaDe = (iso: string) => {
   const t = new Date(iso).toLocaleDateString("pt-BR", { timeZone: FUSO, weekday: "long", day: "2-digit", month: "2-digit" });
   return t.charAt(0).toUpperCase() + t.slice(1);
@@ -142,6 +136,8 @@ export function Grupo() {
   const [config, setConfig] = useState<GrupoConfig | null>(null);
   const [posts, setPosts] = useState<GrupoPost[]>([]);
   const [astra, setAstra] = useState(true);
+  const [sessao, setSessao] = useState<{ estado: string; conectado: boolean; numero: string | null } | null>(null);
+  const [painel, setPainel] = useState("https://app.otomatic.com.br");
   const [erro, setErro] = useState<string | null>(null);
   const [filtro, setFiltro] = useState<"proximas" | "enviadas" | "todas">("proximas");
   const [form, setForm] = useState<Rascunho | null>(null);
@@ -149,19 +145,17 @@ export function Grupo() {
   const [ocupado, setOcupado] = useState(false);
   const [escolher, setEscolher] = useState<{ jid: string; nome: string; so_admins: boolean; participantes: number | null }[] | null>(null);
   const [carregandoGrupos, setCarregandoGrupos] = useState(false);
-  const [sala, setSala] = useState<Partial<GrupoConfig>>({});
-  const [boas, setBoas] = useState<Partial<GrupoConfig>>({});
   const [subindo, setSubindo] = useState(false);
   const arquivo = useRef<HTMLInputElement>(null);
 
   const carregar = useCallback(async () => {
     try {
-      const j = await waApi<{ config: GrupoConfig; posts: GrupoPost[]; astracalls: boolean }>("/grupo");
+      const j = await waApi<{ config: GrupoConfig; posts: GrupoPost[]; astracalls: boolean; sessao: typeof sessao; painel_astracalls: string }>("/grupo");
+      setSessao(j.sessao);
+      setPainel(j.painel_astracalls);
       setConfig(j.config);
       setPosts(j.posts);
       setAstra(j.astracalls);
-      setSala({ sala_ativa: j.config.sala_ativa, sala_dia: j.config.sala_dia, sala_inicio_min: j.config.sala_inicio_min, sala_fim_min: j.config.sala_fim_min, sala_msg_abrir: j.config.sala_msg_abrir, sala_msg_fechar: j.config.sala_msg_fechar });
-      setBoas({ boas_vindas_ativa: j.config.boas_vindas_ativa, boas_vindas_hora: j.config.boas_vindas_hora, boas_vindas_texto: j.config.boas_vindas_texto });
       setErro(null);
     } catch (e) {
       setErro(e instanceof Error ? e.message : "Erro ao carregar");
@@ -290,6 +284,24 @@ export function Grupo() {
             <Botao className="w-full sm:w-auto" carregando={carregandoGrupos} icone={<Users size={13} />} onClick={() => void abrirGrupos()}>{config.grupo_jid ? "Trocar grupo" : "Escolher grupo"}</Botao>
           </div>
         </div>
+        <div className="flex flex-col gap-3 rounded-2xl p-4 sm:flex-row sm:items-center sm:justify-between" style={{ background: "color-mix(in srgb, var(--text-title) 4%, transparent)" }}>
+          <div className="flex min-w-0 items-start gap-3">
+            <Smartphone size={18} className="mt-0.5 shrink-0" style={{ color: sessao == null ? "var(--muted-foreground)" : sessao.conectado ? VERDE : "#f87171" }} />
+            <div className="min-w-0">
+              <p className="flex flex-wrap items-center gap-2 text-sm font-semibold text-[var(--text-title)]">
+                Número que posta (AstraCalls)
+                {sessao == null ? <Etiqueta>Sem resposta</Etiqueta> : sessao.conectado ? <Etiqueta tom="verde">Conectado</Etiqueta> : <Etiqueta tom="vermelho">Desconectado</Etiqueta>}
+              </p>
+              <p className="mt-0.5 text-xs leading-5 text-[var(--muted-foreground)]">
+                {sessao == null ? "Não foi possível consultar o AstraCalls agora. Abra o painel para conferir." : sessao.conectado ? `${sessao.numero ? `+${sessao.numero} · ` : ""}Pronto para postar.` : "Abra o painel do AstraCalls, clique em Reativar e leia o QR Code com o celular do número. As postagens esperam na fila."}
+              </p>
+            </div>
+          </div>
+          <div className="flex flex-col gap-2 sm:shrink-0 sm:flex-row">
+            <Botao className="w-full sm:w-auto" icone={<RefreshCw size={13} />} disabled={ocupado} onClick={() => void carregar()}>Atualizar</Botao>
+            <Botao className="w-full sm:w-auto" variante={sessao && !sessao.conectado ? "sucesso" : "vidro"} href={painel} externo icone={<ExternalLink size={13} />}>{sessao && !sessao.conectado ? "Reconectar no AstraCalls" : "Abrir AstraCalls"}</Botao>
+          </div>
+        </div>
         <div className="rounded-2xl p-4" style={{ background: "color-mix(in srgb, var(--text-title) 4%, transparent)" }}>
           <Linha titulo="Envio ligado" texto={config.ativo ? "As postagens agendadas saem sozinhas, uma por minuto no máximo." : "Desligado: nada sai para o grupo. Agende à vontade e ligue quando quiser começar."}>
             <Switch checked={config.ativo} label="Envio ligado" onChange={(v) => {
@@ -302,45 +314,6 @@ export function Grupo() {
           </Linha>
         </div>
       </Cartao>
-
-      <div className="grid gap-4 lg:grid-cols-2">
-        <Cartao cor="#38bdf8" brilho={0.16} className="space-y-4 p-5">
-          <Linha titulo="Sala aberta" texto="No dia e horário escolhidos, todos podem escrever no grupo. Fora disso, só administradores. Abre e fecha sozinha, com aviso.">
-            <Switch checked={Boolean(sala.sala_ativa)} label="Sala aberta" onChange={(v) => setSala({ ...sala, sala_ativa: v })} />
-          </Linha>
-          <div className="grid gap-3 sm:grid-cols-3">
-            <Field label="Dia">
-              <select value={sala.sala_dia ?? 4} onChange={(e) => setSala({ ...sala, sala_dia: Number(e.target.value) })} className={`${inputClass} w-full`}>
-                {DIAS.map((d, i) => <option key={d} value={i}>{d}</option>)}
-              </select>
-            </Field>
-            <Field label="Abre"><input type="time" value={minParaHora(sala.sala_inicio_min ?? 1140)} onChange={(e) => setSala({ ...sala, sala_inicio_min: horaParaMin(e.target.value) })} className={`${inputClass} w-full`} /></Field>
-            <Field label="Fecha"><input type="time" value={minParaHora(sala.sala_fim_min ?? 1200)} onChange={(e) => setSala({ ...sala, sala_fim_min: horaParaMin(e.target.value) || 1440 })} className={`${inputClass} w-full`} /></Field>
-          </div>
-          <Field label="Mensagem ao abrir" hint="{inicio} e {fim} viram os horários. Vazio: abre sem mensagem.">
-            <textarea value={sala.sala_msg_abrir ?? ""} onChange={(e) => setSala({ ...sala, sala_msg_abrir: e.target.value })} rows={3} className={`${textareaClass} w-full`} style={{ minHeight: 92 }} />
-          </Field>
-          <Field label="Mensagem ao fechar">
-            <textarea value={sala.sala_msg_fechar ?? ""} onChange={(e) => setSala({ ...sala, sala_msg_fechar: e.target.value })} rows={2} className={`${textareaClass} w-full`} style={{ minHeight: 70 }} />
-          </Field>
-          <div className="flex justify-end"><Botao className="w-full sm:w-auto" variante="sucesso" tamanho="md" carregando={ocupado} onClick={() => void salvarConfig(sala, "Sala aberta salva")}>Salvar sala aberta</Botao></div>
-        </Cartao>
-
-        <Cartao cor="#a78bfa" brilho={0.16} className="space-y-4 p-5">
-          <Linha titulo="Boas-vindas em lote" texto="Uma vez por dia, a partir da hora escolhida, uma mensagem marca quem entrou desde a véspera. No primeiro dia ela só registra quem já está no grupo.">
-            <Switch checked={Boolean(boas.boas_vindas_ativa)} label="Boas-vindas" onChange={(v) => setBoas({ ...boas, boas_vindas_ativa: v })} />
-          </Linha>
-          <Field label="A partir de">
-            <select value={boas.boas_vindas_hora ?? 10} onChange={(e) => setBoas({ ...boas, boas_vindas_hora: Number(e.target.value) })} className={`${inputClass} w-full sm:w-40`}>
-              {Array.from({ length: 24 }, (_, h) => <option key={h} value={h}>{`${h}h`}</option>)}
-            </select>
-          </Field>
-          <Field label="Mensagem" hint="{mencoes} vira o @ de cada pessoa nova.">
-            <textarea value={boas.boas_vindas_texto ?? ""} onChange={(e) => setBoas({ ...boas, boas_vindas_texto: e.target.value.slice(0, MAX_TEXTO_GRUPO) })} rows={7} className={`${textareaClass} w-full`} style={{ minHeight: 188 }} />
-          </Field>
-          <div className="flex justify-end"><Botao className="w-full sm:w-auto" variante="sucesso" tamanho="md" carregando={ocupado} onClick={() => void salvarConfig(boas, "Boas-vindas salvas")}>Salvar boas-vindas</Botao></div>
-        </Cartao>
-      </div>
 
       <div className="flex flex-col gap-3 pt-2 sm:flex-row sm:items-center sm:justify-between">
         <div className="grid grid-cols-3 gap-2 sm:flex">
@@ -483,7 +456,7 @@ export function Grupo() {
         )}
       </AdminModal>
 
-      <AdminModal open={Boolean(escolher)} title="Escolher o grupo" subtitle="Grupos em que o número do AstraCalls está. Ele precisa ser administrador para postar e abrir a sala." onClose={() => setEscolher(null)} width="max-w-lg">
+      <AdminModal open={Boolean(escolher)} title="Escolher o grupo" subtitle="Grupos em que o número do AstraCalls está. Ele precisa ser administrador do grupo para postar." onClose={() => setEscolher(null)} width="max-w-lg">
         {escolher && (escolher.length === 0 ? (
           <p className="py-6 text-center text-sm text-[var(--muted-foreground)]">O número do AstraCalls não está em nenhum grupo. Adicione-o ao grupo pelo seu celular e tente de novo.</p>
         ) : (
