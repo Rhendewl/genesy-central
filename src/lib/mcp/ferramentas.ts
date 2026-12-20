@@ -7,6 +7,7 @@ import { conferirDestino, urlPublicaSegura } from "./seguranca";
 import { FERRAMENTAS_FINANCEIRO } from "./financeiro";
 import { FERRAMENTAS_LEITURA } from "./leitura";
 import { FERRAMENTAS_LANDING_PAGES } from "./landing-pages";
+import { FERRAMENTAS_GRUPO_WHATSAPP } from "./grupo-whatsapp";
 import { responsavelDoPipeline } from "@/lib/gideon/tarefas";
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -422,4 +423,5 @@ export const FERRAMENTAS_GENESY: McpFerramenta[] = [
   ...FERRAMENTAS_FINANCEIRO,
   ...FERRAMENTAS_LEITURA,
   ...FERRAMENTAS_LANDING_PAGES,
+  ...FERRAMENTAS_GRUPO_WHATSAPP,
 ];
