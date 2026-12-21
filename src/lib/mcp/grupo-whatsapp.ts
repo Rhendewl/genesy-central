@@ -27,7 +27,7 @@ const POSTAGEM_SCHEMA = {
     evento_fim: { type: "string" },
     evento_link: { type: "string", description: "Link da chamada (https)." },
     evento_local: { type: "string" },
-    evento_link_agenda: { type: "boolean", description: "Só evento: manda também um texto com data e link \"adicionar à agenda\" logo depois do evento (padrão true)." },
+    evento_link_agenda: { type: "boolean", description: "Só evento: manda também um texto com data e link \"adicionar à agenda\" logo depois do evento (padrão false: o card nativo já tem o botão)." },
     agendada_para: { type: "string", description: "Quando a postagem sai, ISO 8601 com fuso de Fortaleza (-03:00)." },
   },
   required: ["tipo", "agendada_para"],

@@ -109,6 +109,7 @@ export const NAV_AREAS: NavArea[] = [
     icon: BriefcaseBusiness,
     modules: [
       { id: "crm", label: "CRM", description: "Funil, pipelines, roletas e automações", href: "/crm", icon: Users, permKey: "crm", section: "Vendas", keywords: ["leads", "funil", "pipeline", "roleta"] },
+      { id: "meu-whatsapp", label: "Meu WhatsApp", description: "Resposta na hora para o lead novo, pelo seu WhatsApp", href: "/meu-whatsapp", icon: WhatsappIcon, permKey: "crm", section: "Vendas", keywords: ["whatsapp do corretor", "resposta automática", "resposta rápida", "qr code", "conectar whatsapp", "lead novo", "zap"] },
       { id: "agenda", label: "Agenda", description: "Reuniões e horários que o lead marca", href: "/agendamentos", icon: Calendar, permKey: "agendamentos", section: "Vendas", keywords: ["agendamentos", "reuniões"] },
       { id: "apresentacoes", label: "Apresentações", description: "Diagnóstico ao vivo e proposta em PDF", href: "/apresentacoes", icon: Presentation, adminOnly: true, section: "Vendas", keywords: ["proposta", "diagnóstico", "pitch"] },
       { id: "formularios", label: "Formulários", description: "Captação e qualificação de leads", href: "/formularios", icon: NotepadText, permKey: "formularios", section: "Ferramentas", keywords: ["forms", "captação"] },

@@ -97,7 +97,7 @@ describe("fila do grupo", () => {
     const t2 = { wa_grupo_config: [config()], wa_grupo_posts: [post({ tipo: "evento", texto: "", evento_nome: "Aula", evento_inicio: "2027-01-21T22:00:00.000Z", evento_link: "https://meet.x" })] };
     const c2 = cliente();
     await runGrupo(fakeDb(t2) as never, { cliente: c2, agora: quinta1930 });
-    expect(c2.sendEvent).toHaveBeenCalledWith(JID, expect.objectContaining({ name: "Aula", startTime: Date.parse("2027-01-21T22:00:00.000Z") / 1000, joinLink: "https://meet.x" }), "MSG1");
+    expect(c2.sendEvent).toHaveBeenCalledWith(JID, expect.objectContaining({ name: "Aula", startTime: Date.parse("2027-01-21T22:00:00.000Z") / 1000, endTime: Date.parse("2027-01-21T23:00:00.000Z") / 1000, joinLink: "https://meet.x" }), "MSG1");
   });
 
   it("sessão caída não gasta tentativa; outro erro tenta de novo em 5 min", async () => {

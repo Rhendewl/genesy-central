@@ -46,11 +46,14 @@ export async function enviarPostagem(cliente: Cliente, jid: string, post: GrupoP
       return cliente.sendPoll(jid, { name: post.texto, options: post.enquete_opcoes ?? [], multipleAnswers: post.enquete_multipla }, messageId);
     case "evento": {
       const seg = (iso: string | null) => (iso ? Math.floor(new Date(iso).getTime() / 1000) : undefined);
+      const inicio = seg(post.evento_inicio) ?? Math.floor(Date.now() / 1000);
       return cliente.sendEvent(jid, {
         name: String(post.evento_nome ?? post.titulo),
         description: post.texto || undefined,
-        startTime: seg(post.evento_inicio) ?? Math.floor(Date.now() / 1000),
-        endTime: seg(post.evento_fim),
+        startTime: inicio,
+        // Sem horário de término o card não apareceu no WhatsApp (teste de 20/12);
+        // com término, apareceu. Por isso vai sempre: 1 hora depois do início se ficou em branco.
+        endTime: seg(post.evento_fim) ?? inicio + 3600,
         joinLink: post.evento_link ?? undefined,
         location: post.evento_local ?? undefined,
       }, messageId);

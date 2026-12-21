@@ -75,7 +75,7 @@ const chave = () => `b${Date.now().toString(36)}${(contador++).toString(36)}`;
 
 export const blocoVazio = (tipo: TipoPost = "texto", texto = ""): Bloco => ({
   chave: chave(), tipo, texto, imagem_url: "", opcoes: ["", ""], multipla: false,
-  evento_nome: "", evento_inicio: "", evento_fim: "", evento_link: "", evento_local: "", link_agenda: true,
+  evento_nome: "", evento_inicio: "", evento_fim: "", evento_link: "", evento_local: "", link_agenda: false,
 });
 
 export function novoRascunho(): Rascunho {
@@ -243,7 +243,7 @@ function CamposDoBloco({ b, mudar, onDividir, compacto = false }: { b: Bloco; mu
           <Field label="Nome do evento"><input value={b.evento_nome} maxLength={120} onChange={(e) => mudar({ evento_nome: e.target.value })} placeholder="Ex.: Aula ao vivo: do lead à visita" className={`${inputClass} w-full`} /></Field>
           <div className="grid gap-3 sm:grid-cols-2">
             <Field label="Começa"><input type="datetime-local" value={b.evento_inicio} onChange={(e) => mudar({ evento_inicio: e.target.value })} className={`${inputClass} w-full`} /></Field>
-            <Field label="Termina (opcional)"><input type="datetime-local" value={b.evento_fim} onChange={(e) => mudar({ evento_fim: e.target.value })} className={`${inputClass} w-full`} /></Field>
+            <Field label="Termina (vazio = 1 hora depois)"><input type="datetime-local" value={b.evento_fim} onChange={(e) => mudar({ evento_fim: e.target.value })} className={`${inputClass} w-full`} /></Field>
           </div>
           <Field label="Link da chamada (opcional)"><input value={b.evento_link} onChange={(e) => mudar({ evento_link: e.target.value })} placeholder="https://meet.google.com/…" className={`${inputClass} w-full`} /></Field>
           <label className="flex items-start gap-3 rounded-2xl p-3 text-xs leading-5 text-[var(--muted-foreground)]" style={{ background: "color-mix(in srgb, var(--text-title) 4%, transparent)" }}>
