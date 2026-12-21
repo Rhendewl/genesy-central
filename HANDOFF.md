@@ -39,6 +39,12 @@ SaaS multiusuário para gestão de operações de marketing/vendas de uma agênc
 - **Leitura sem IA** (padrão quando a IA falha ou está sem crédito): OCR com Tesseract (`src/lib/inteligencia/ocr.ts`, português do pacote `@tesseract.js-data/por`, layout automático, worker único que desliga após 2 min ocioso) + regras (`leitura-local.ts`, testes em `__tests__/leitura-local.test.ts`). Grava `modelo = 'local-ocr'`; com a IA de volta, a rota refaz essas leituras com IA. Erro de conta da IA pausa a IA por 15 min.
 - Publicação: aplicar `supabase/migrations/20261211120000_inteligencia_criativos.sql` antes do merge. Se o merge vier antes, o sync de anúncios segue sem gravar a copy e a tela avisa o banco pendente.
 
+### Fase 3 (dez/2026)
+
+- **Temperatura dos bairros** (`termometroBairros` em `agregacao.ts`): cinco sinais públicos com peso — vendas de imóveis novos 30% (média mensal nos últimos 6 meses do Creci 360°, descontada quando o bairro aparece em poucos meses), preço do m² 20%, valorização 12m 20% (FipeZAP venda), lançamentos 15% (Creci 360°) e aluguel do m² 15% (FipeZAP locação). Sem dado, os pesos se redistribuem; com menos da metade do peso, a nota é puxada para 50. VGV dos clientes soma até 6 pontos. O painel do bairro mostra cada sinal.
+- Carga de dados: `supabase/migrations/20261220120000_inteligencia_mercado_dez26.sql` (FipeZAP nov/26 venda e out/26 locação; Creci 360° mai–out/26 por bairro). Para atualizar, criar outra migration com os meses novos (idempotente por mês e fonte).
+- Mapa: arrastar, roda do mouse, pinça do touchpad (wheel + ctrlKey), dois dedos no celular, duplo clique e botões +/−/reset (`MapaMercado.tsx`).
+
 ### Próximas etapas
 
 - Fala dos primeiros segundos dos vídeos na leitura de criativos (hoje lê a capa + copy).

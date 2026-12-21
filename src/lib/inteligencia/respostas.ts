@@ -32,7 +32,10 @@ const milhar = (v: number) => (v >= 1e6 ? `R$ ${(v / 1e6).toLocaleString("pt-BR"
 function onde(d: PacoteInteligencia): RespostaPilar {
   const { mercado, vgv } = d;
   const total = mercado.joaoPessoa.unidades?.valor ?? null;
-  const vendem = mercado.bairros.filter((b) => b.unidades !== null && b.cidade === "João Pessoa").sort((a, b) => b.unidades! - a.unidades!);
+  // Só o mês mais recente com ranking de bairros: meses diferentes não se comparam.
+  const doJp = mercado.bairros.filter((b) => b.unidades !== null && b.cidade === "João Pessoa");
+  const mesRecente = doJp.map((b) => b.mesVendas ?? "").sort().pop();
+  const vendem = doJp.filter((b) => b.mesVendas === mesRecente).sort((a, b) => b.unidades! - a.unidades!);
   const top = vendem.slice(0, 3);
   const somaTop = top.reduce((s, b) => s + b.unidades!, 0);
   const mediaM2 = mercado.joaoPessoa.m2?.valor ?? null;
@@ -41,6 +44,7 @@ function onde(d: PacoteInteligencia): RespostaPilar {
     .sort((a, b) => b.valorizacao! - a.valorizacao!)[0];
   const maisCaro = mercado.bairros.filter((b) => b.m2 !== null).sort((a, b) => b.m2! - a.m2!)[0];
   const genesy = vgv.porBairro[0];
+  const maisLancou = mercado.bairros.filter((b) => b.lancamentos !== null).sort((a, b) => b.lancamentos! - a.lancamentos!)[0];
 
   if (!top.length) {
     return {
@@ -60,6 +64,7 @@ function onde(d: PacoteInteligencia): RespostaPilar {
     `${top[0].nome}: ${top[0].unidades} unidades novas vendidas em ${periodo}${total ? ` (${Math.round((top[0].unidades! / total) * 100)}% de João Pessoa)` : ""}.`,
     ...(oportunidade && mediaV !== null ? [`${oportunidade.nome} valorizou ${pct(oportunidade.valorizacao, true)} em 12 meses (média da cidade: ${pct(mediaV, true)}) com m² de ${brl(oportunidade.m2)}.`] : []),
     ...(maisCaro ? [`m² mais caro: ${maisCaro.nome}, ${brl(maisCaro.m2)} (média da cidade: ${brl(mediaM2)}).`] : []),
+    ...(maisLancou ? [`Mais lançamentos: ${maisLancou.nome}, ${maisLancou.lancamentos} unidades em ${maisLancou.periodoLancamentos}.`] : []),
     ...(mercado.cabedelo.unidades ? [`Cabedelo: ${mercado.cabedelo.unidades.valor} unidades novas em ${mercado.cabedelo.unidades.periodo}; Intermares, Poço e Jacaré lideram.`] : []),
     ...(genesy ? [`Nos clientes Genesy, ${genesy.rotulo} soma mais vendas: ${genesy.vendas} (${pct(genesy.pct)}).`] : []),
   ];

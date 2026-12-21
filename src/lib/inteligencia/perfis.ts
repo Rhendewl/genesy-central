@@ -121,4 +121,8 @@ export const ROTULO_PARTICIPACAO: Record<string, string> = {
   "participacao_estagio:em_obra": "Imóveis em construção",
   "participacao_programa:mcmv": "Minha Casa, Minha Vida",
   "participacao_dormitorios:dois_quartos": "2 quartos",
+  "participacao_dormitorios:um_quarto": "1 quarto",
+  "participacao_dormitorios:tres_quartos": "3 quartos",
+  "participacao_estagio:pronto": "Imóveis prontos",
+  "participacao_estagio:na_planta": "Imóveis na planta",
 };

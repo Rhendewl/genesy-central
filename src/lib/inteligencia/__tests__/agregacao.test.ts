@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { montarMercado, origemDoComprador, publicoDaCampanha, resumirTrafego, resumirVgv, temperaturaBairros, type LinhaIndicador } from "../agregacao";
-import { faltandoNoPublico, lerCamposInteligencia, chaveLugar } from "../campos-venda";
+import { montarMercado, origemDoComprador, publicoDaCampanha, resumirTrafego, resumirVgv, temperaturaBairros, termometroBairros, type LinhaIndicador } from "../agregacao";
+import { faltandoNoPublico, lerCamposInteligencia } from "../campos-venda";
 import { marketingPermissionForPath } from "@/lib/module-permissions";
 
 const linha = (over: Partial<LinhaIndicador>): LinhaIndicador => ({
@@ -39,23 +39,64 @@ describe("montarMercado", () => {
   });
 });
 
-describe("temperaturaBairros", () => {
-  const b = (nome: string, valorizacao: number | null, unidades: number | null = null) => ({ nome, chave: chaveLugar(nome), cidade: "João Pessoa", m2: 1, valorizacao, unidades, periodoPreco: null, periodoVendas: null });
+describe("termometroBairros", () => {
+  // Números reais de dez/2026: FipeZAP venda (nov) e locação (out), Creci 360° (mai a out).
+  const fipe: Array<[string, number, number]> = [["Cabo Branco", 12424, 4.3], ["Jardim Oceania", 11028, 10.4], ["Altiplano Cabo Branco", 10776, 13.1], ["Brisamar", 9441, 9.3], ["Manaíra", 9054, 9.9], ["Aeroclube", 9012, 15.4], ["Bessa", 8546, 9.2], ["Jardim Cidade Universitária", 5966, 14.4], ["Torre", 5715, 5.5], ["Portal do Sol", 5682, 6.0]];
+  const aluguel: Array<[string, number]> = [["Cabo Branco", 62.9], ["Jardim Oceania", 56.4], ["Altiplano Cabo Branco", 55.9], ["Bessa", 55.7], ["Manaíra", 55.1], ["Miramar", 49.7], ["Aeroclube", 49.2], ["Portal do Sol", 43.6], ["Bancários", 36.8], ["Jardim Cidade Universitária", 33.1]];
+  const vendas: Array<[string, string, number]> = [
+    ["2026-05", "Altiplano Cabo Branco", 46], ["2026-05", "Bessa", 27], ["2026-05", "Jardim Oceania", 24], ["2026-05", "Cabo Branco", 17],
+    ["2026-06", "Jardim Oceania", 60], ["2026-06", "Altiplano Cabo Branco", 53], ["2026-06", "Aeroclube", 46], ["2026-06", "Cabo Branco", 44],
+    ["2026-08", "Manaíra", 67], ["2026-08", "Jardim Oceania", 38], ["2026-08", "Aeroclube", 33], ["2026-08", "Altiplano Cabo Branco", 31],
+    ["2026-09", "Altiplano Cabo Branco", 51], ["2026-09", "Manaíra", 49], ["2026-09", "Jardim Oceania", 35],
+    ["2026-10", "Altiplano Cabo Branco", 66], ["2026-10", "Bessa", 48], ["2026-10", "Jardim Oceania", 44], ["2026-10", "Manaíra", 34], ["2026-10", "Cabo Branco", 24],
+    ["2025-12", "Torre", 90],
+  ];
+  const rows = [
+    ...fipe.flatMap(([n, m2, v]) => [linha({ neighborhood: n, value: m2, reference_month: "2026-11-01" }), linha({ neighborhood: n, metric: "valorizacao_12m", value: v, unit: "pct", reference_month: "2026-11-01" })]),
+    ...aluguel.map(([n, a]) => linha({ neighborhood: n, metric: "aluguel_m2", value: a, reference_month: "2026-10-01" })),
+    ...vendas.map(([mes, n, u]) => linha({ neighborhood: n, metric: "unidades_vendidas", value: u, unit: "unidades", reference_month: `${mes}-01`, source: "creci_360" })),
+    ...[["Cabo Branco", 144], ["Altiplano Cabo Branco", 85], ["Bessa", 47], ["Manaíra", 40]].map(([n, u]) => linha({ neighborhood: String(n), metric: "lancamentos", value: Number(u), unit: "unidades", reference_month: "2026-09-01", source: "creci_360" })),
+  ];
+  const m = montarMercado(rows);
+  const t = termometroBairros(m.bairros);
+  const nota = (chave: string) => t.get(chave)?.t ?? -1;
 
-  it("vai de 0 a 100 pela valorização e dá bônus a quem mais vende", () => {
-    const t = temperaturaBairros([b("A", 3), b("B", 10), b("C", 20), b("D", null, 99)]);
-    expect(t.get("a")).toBe(0);
-    expect(t.get("c")).toBe(100);
-    expect(t.get("b")).toBe(50);
-    expect(t.has("d")).toBe(false);
-    const comVenda = temperaturaBairros([b("A", 3, 10), b("B", 10), b("C", 20)]);
-    expect(comVenda.get("a")).toBe(15);
+  it("monta média de vendas na janela de 6 meses, aluguel e lançamentos", () => {
+    const alt = m.bairros.find((b) => b.chave === "altiplano-cabo-branco")!;
+    expect(alt).toMatchObject({ unidades: 66, periodoVendas: "ago/2026", mesesComVendas: 5, mesesReportados: 5, vendasMedia: 49.4, aluguel: 55.9, lancamentos: 85 });
+    expect(m.bairros.find((b) => b.chave === "torre")).toMatchObject({ vendasMedia: null, mesesComVendas: 0 });
   });
 
-  it("soma até 10 pontos pela demanda vista no VGV dos clientes", () => {
-    const t = temperaturaBairros([b("A", 3), b("B", 10), b("C", 20)], new Map([["b", 4], ["a", 2]]));
-    expect(t.get("b")).toBe(60);
-    expect(t.get("a")).toBe(5);
+  it("Cabo Branco fica quente: valorização mais baixa, mas lidera preço, aluguel e lançamentos", () => {
+    const cb = t.get("cabo-branco")!;
+    expect(cb.sinais).toMatchObject({ preco: 100, aluguel: 100, lancamentos: 100, valorizacao: 0 });
+    expect(cb.t).toBeGreaterThanOrEqual(60);
+  });
+
+  it("ordena os líderes e deixa a periferia fria", () => {
+    expect(nota("altiplano-cabo-branco")).toBeGreaterThanOrEqual(80);
+    expect(nota("altiplano-cabo-branco")).toBeGreaterThan(nota("cabo-branco"));
+    expect(nota("jardim-oceania")).toBeGreaterThan(nota("bessa"));
+    expect(nota("torre")).toBeLessThan(25);
+    expect(nota("portal-do-sol")).toBeLessThan(25);
+  });
+
+  it("com pouco dado puxa para o meio e informa a cobertura", () => {
+    const miramar = t.get("miramar")!;
+    expect(miramar.cobertura).toBe(0.15);
+    expect(miramar.t).toBeGreaterThan(40);
+    expect(miramar.t).toBeLessThan(60);
+  });
+
+  it("soma até 6 pontos pelas vendas dos clientes Genesy", () => {
+    const com = termometroBairros(m.bairros, new Map([["torre", 3], ["bessa", 1]]));
+    expect(com.get("torre")!.t - nota("torre")).toBe(6);
+    expect(com.get("torre")!.bonusGenesy).toBe(6);
+    expect(com.get("bessa")!.bonusGenesy).toBe(2);
+  });
+
+  it("temperaturaBairros devolve só a nota", () => {
+    expect(temperaturaBairros(m.bairros).get("cabo-branco")).toBe(nota("cabo-branco"));
   });
 });
 

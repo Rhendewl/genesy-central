@@ -46,7 +46,7 @@ export function AbaOQueVende({ dados, resposta }: { dados: PacoteInteligencia; r
               <Historico dados={dados} />
             </div>
             <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
-              {mercado.participacoes.filter((p) => p.metrica !== "participacao_tipologia").map((p, i) => {
+              {mercado.participacoes.filter((p) => p.metrica !== "participacao_tipologia" && p === mercado.participacoes.filter((x) => x.metrica === p.metrica).sort((a, b) => b.valor - a.valor)[0]).map((p, i) => {
                 const chave = `${p.metrica}:${p.dimensao}`;
                 return (
                   <Card key={chave} className="gap-3">
