@@ -117,8 +117,9 @@ export function InteligenciaImobiliaria() {
         )}
 
         {/* Faixa dos pilares: navegação principal do módulo, fixa no topo ao rolar.
-            O vidro fica no invólucro; a <nav> segue sem fundo para a luz da seleção. */}
-        <div className="sticky top-2 z-30 rounded-[20px] border p-1.5 shadow-[0_18px_40px_-24px_rgba(0,0,0,.7)] backdrop-blur-xl"
+            O vidro fica no invólucro; a <nav> segue sem fundo para a luz da seleção. Sem respiro
+            em cima: a luz da aba ativa nasce na linha superior da cápsula. */}
+        <div className="sticky top-2 z-30 overflow-hidden rounded-[20px] border px-1.5 pb-1.5 pt-0 shadow-[0_18px_40px_-24px_rgba(0,0,0,.7)] backdrop-blur-xl"
           style={{ borderColor: "color-mix(in srgb, var(--text-title) 14%, transparent)", background: "linear-gradient(180deg, color-mix(in srgb, var(--text-title) 6%, transparent), color-mix(in srgb, var(--text-title) 2%, transparent)), var(--bg-modal)" }}>
           <nav ref={abas.trackRef} aria-label="Pilares da inteligência" className="relative grid grid-cols-2 gap-1 md:grid-cols-4">
             {abas.indicator}
@@ -127,7 +128,7 @@ export function InteligenciaImobiliaria() {
               const Icone = a.icone;
               return (
                 <button key={a.id} type="button" data-active={ativa} aria-pressed={ativa} onClick={() => setAba(a.id)}
-                  className="relative z-[1] flex min-h-[60px] flex-col items-center justify-center gap-0.5 rounded-[14px] px-3 py-2 text-center transition-colors">
+                  className="relative z-[1] flex min-h-[64px] flex-col items-center justify-center gap-0.5 rounded-[14px] px-3 pb-2 pt-3 text-center transition-colors">
                   <span className="flex items-center gap-2">
                     <Icone size={15} strokeWidth={2} style={{ color: ativa ? "var(--text-title)" : "var(--muted-foreground)" }} />
                     <span className="text-[13px] font-semibold sm:text-sm" style={{ color: ativa ? "var(--text-title)" : "var(--text-subtitle)" }}>{a.label}</span>

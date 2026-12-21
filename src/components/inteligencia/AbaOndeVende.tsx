@@ -4,7 +4,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { useMemo, useState } from "react";
 import { Flame, Trophy, ZoomIn, ZoomOut } from "lucide-react";
 import { Segmented } from "@/components/ui/FormControls";
-import { temperaturaBairros, type PacoteInteligencia } from "@/lib/inteligencia/agregacao";
+import { PESOS_TERMOMETRO, ROTULO_SINAL, termometroBairros, type BairroMercado, type PacoteInteligencia, type SinalTermometro, type Termometro } from "@/lib/inteligencia/agregacao";
 import { chaveLugar } from "@/lib/inteligencia/campos-venda";
 import { BAIRROS_JP, PONTOS_CABEDELO } from "@/lib/inteligencia/mapa-jp";
 import { CHAVE_CABEDELO, CIDADE_DA_CHAVE, MapaMercado, NOMES_MAPA, type ValorMapa } from "./MapaMercado";
@@ -23,8 +23,8 @@ const CAMADAS: Array<{ value: Camada; label: string }> = [
 ];
 
 const ORDENS: Array<{ value: Ordem; label: string; explica: string }> = [
-  { value: "temp", label: "Calor", explica: "Temperatura de 0 a 100: valorização, volume de vendas e vendas dos clientes" },
-  { value: "vendas", label: "Vendas", explica: "Imóveis novos vendidos no último mês divulgado (Creci 360°)" },
+  { value: "temp", label: "Calor", explica: "Temperatura de 0 a 100: vendas, lançamentos, preço, valorização e aluguel" },
+  { value: "vendas", label: "Vendas", explica: "Média mensal de imóveis novos vendidos nos últimos 6 meses (Creci 360°)" },
   { value: "var", label: "Valorização", explica: "Quanto o preço anunciado subiu em 12 meses (FipeZAP)" },
   { value: "m2", label: "m²", explica: "Preço anunciado do metro quadrado (FipeZAP)" },
   { value: "genesy", label: "Genesy", explica: "Vendas registradas pelos clientes no VGV, 12 meses" },
@@ -48,26 +48,27 @@ export function AbaOndeVende({ dados, resposta, cidade, selecionado, onSeleciona
   const base = useMemo(() => {
     const porChave = new Map(mercado.bairros.map((b) => [b.chave, b]));
     const genesy = new Map(vgv.porBairro.map((b) => [chaveLugar(b.rotulo), b]));
-    const temp = temperaturaBairros(mercado.bairros, new Map(Array.from(genesy.entries()).map(([k, b]) => [k, b.vendas])));
+    const termo = termometroBairros(mercado.bairros, new Map(Array.from(genesy.entries()).map(([k, b]) => [k, b.vendas])));
+    const temp = new Map(Array.from(termo.entries()).map(([k, v]) => [k, v.t]));
     const vals = mercado.bairros.map((b) => b.valorizacao).filter((v): v is number => v !== null);
     const m2s = mercado.bairros.map((b) => b.m2).filter((v): v is number => v !== null);
-    const uni = mercado.bairros.map((b) => b.unidades).filter((v): v is number => v !== null);
+    const uni = mercado.bairros.map((b) => b.vendasMedia).filter((v): v is number => v !== null);
     const maxGenesy = Math.max(0, ...Array.from(genesy.values()).map((b) => b.vendas));
     const escala = (v: number | null, lista: number[]) => {
       if (v === null || !lista.length) return null;
       const min = Math.min(...lista), max = Math.max(...lista);
       return max === min ? 50 : ((v - min) / (max - min)) * 100;
     };
-    return { porChave, genesy, temp, vals, m2s, uni, maxGenesy, escala };
+    return { porChave, genesy, termo, temp, vals, m2s, uni, maxGenesy, escala };
   }, [mercado.bairros, vgv.porBairro]);
 
   const medidaDe = (chave: string, c: Camada): ValorMapa => {
     const b = base.porChave.get(chave);
     const g = base.genesy.get(chave);
-    if (c === "temp") { const t = base.temp.get(chave) ?? null; return { t, texto: t === null ? "sem dado de preço" : `${t} / 100` }; }
+    if (c === "temp") { const t = base.temp.get(chave) ?? null; return { t, texto: t === null ? "sem dado público" : `${t} / 100` }; }
     if (c === "var") return { t: base.escala(b?.valorizacao ?? null, base.vals), texto: b?.valorizacao != null ? `${pct(b.valorizacao, true)} em 12 meses` : "sem dado" };
     if (c === "m2") return { t: base.escala(b?.m2 ?? null, base.m2s), texto: b?.m2 != null ? `${brl(b.m2)} / m²` : "sem dado" };
-    if (c === "vendas") return { t: b?.unidades != null ? (b.unidades / Math.max(1, ...base.uni)) * 100 : null, texto: b?.unidades != null ? `${b.unidades} unidades em ${b.periodoVendas}` : "sem dado de vendas" };
+    if (c === "vendas") return { t: b?.vendasMedia != null ? (b.vendasMedia / Math.max(1, ...base.uni)) * 100 : null, texto: b?.vendasMedia != null ? `${num(Math.round(b.vendasMedia))} unid./mês em média` : "sem dado de vendas" };
     return { t: g ? (g.vendas / Math.max(1, base.maxGenesy)) * 100 : null, texto: g ? `${g.vendas} venda${g.vendas === 1 ? "" : "s"} no VGV` : "nenhuma venda registrada" };
   };
 
@@ -88,10 +89,10 @@ export function AbaOndeVende({ dados, resposta, cidade, selecionado, onSeleciona
     : { nome: NOMES_MAPA[chaveFoco] ?? chaveFoco, cidade: CIDADE_DA_CHAVE(chaveFoco), texto: valores.get(chaveFoco)?.texto ?? "sem dado" };
 
   const legenda: Record<Camada, [string, string, string]> = {
-    temp: ["Frio", "Quente", "Como ler: quanto mais vermelho, mais o bairro valoriza e vende. A nota vai de 0 a 100 e soma a valorização em 12 meses (comparada entre os bairros), um bônus para os 3 que mais vendem e outro para onde os clientes da Genesy vendem."],
+    temp: ["Frio", "Quente", "Como ler: quanto mais vermelho, mais aquecido. A nota de 0 a 100 junta cinco sinais públicos: vendas de imóveis novos (30%), preço do m² (20%), valorização em 12 meses (20%), lançamentos (15%) e aluguel do m² (15%). Toque num bairro para ver cada sinal."],
     var: [pct(menor(base.vals), true), pct(maior(base.vals), true), `Como ler: quanto mais vermelho, mais o preço anunciado subiu em 12 meses (FipeZAP). Média da cidade: ${pct(mercado.joaoPessoa.valorizacao?.valor, true)}.`],
     m2: [brl(menor(base.m2s)), brl(maior(base.m2s)), `Como ler: vermelho é o m² mais caro, azul o mais barato (preço anunciado, FipeZAP). Média da cidade: ${brl(mercado.joaoPessoa.m2?.valor)}.`],
-    vendas: ["0", num(Math.max(0, ...base.uni)), "Como ler: quanto mais vermelho, mais imóveis novos vendidos no mês (Índice Creci 360°). Só aparecem os bairros que o índice divulga."],
+    vendas: ["0", `${num(Math.round(Math.max(0, ...base.uni)))}/mês`, "Como ler: quanto mais vermelho, mais imóveis novos vendidos por mês, em média, nos últimos 6 meses (Índice Creci 360°). Só aparecem os bairros que o índice divulga entre os que mais vendem."],
     genesy: ["0", num(base.maxGenesy), "Como ler: onde os clientes da Genesy mais venderam nos últimos 12 meses, pelas vendas registradas no VGV."],
   };
 
@@ -107,7 +108,7 @@ export function AbaOndeVende({ dados, resposta, cidade, selecionado, onSeleciona
 
       <div className="grid items-stretch gap-4 lg:grid-cols-2">
         <Card className="lg:min-h-full" aria-label="Mapa de João Pessoa e Cabedelo">
-          <Titulo icone={<Icone cor={COR_PILAR.onde}><Flame size={15} /></Icone>} titulo="Mapa de calor" sub="Toque num bairro para ver números e motivo" />
+          <Titulo icone={<Icone cor={COR_PILAR.onde}><Flame size={15} /></Icone>} titulo="Mapa de calor" sub="Toque num bairro para ver os sinais. Arraste para mover; roda do mouse ou pinça para aproximar." />
           <Segmented size="sm" aria-label="Camada do mapa" options={CAMADAS} value={camada} onChange={setCamada} />
           <div className="relative flex flex-1 flex-col items-center justify-center overflow-hidden rounded-2xl border"
             style={{ borderColor: "var(--border)", background: "radial-gradient(80% 60% at 90% 25%, rgba(37,99,235,.16), transparent 60%), radial-gradient(70% 50% at 10% 90%, rgba(6,182,212,.06), transparent 60%), linear-gradient(90deg, color-mix(in srgb, var(--background) 60%, transparent), rgba(37,99,235,.08))" }}>
@@ -137,7 +138,7 @@ export function AbaOndeVende({ dados, resposta, cidade, selecionado, onSeleciona
         <div className="flex min-w-0 flex-col gap-4">
           <AnimatePresence mode="wait">
             <motion.div key={selecionado} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }} transition={{ duration: 0.25 }}>
-              <PainelBairro chave={selecionado} dados={dados} temperatura={selecionado === CHAVE_CABEDELO ? null : base.temp.get(selecionado) ?? null}
+              <PainelBairro chave={selecionado} dados={dados} termo={selecionado === CHAVE_CABEDELO ? null : base.termo.get(selecionado) ?? null}
                 comparando={comparar.includes(selecionado)} onComparar={() => setComparar((c) => c.includes(selecionado) ? c.filter((x) => x !== selecionado) : [...c, selecionado].slice(-2))} />
             </motion.div>
           </AnimatePresence>
@@ -209,29 +210,44 @@ export function AbaOndeVende({ dados, resposta, cidade, selecionado, onSeleciona
   );
 }
 
-function PainelBairro({ chave, dados, temperatura, comparando, onComparar }: { chave: string; dados: PacoteInteligencia; temperatura: number | null; comparando: boolean; onComparar: () => void }) {
+/** O que cada sinal mostra para o bairro, em texto curto. */
+function textoDoSinal(k: SinalTermometro, b: BairroMercado, dados: PacoteInteligencia): string {
+  const jp = dados.mercado.joaoPessoa;
+  if (k === "vendas") return `${num(Math.round(b.vendasMedia ?? 0))} unid./mês · entre os que mais vendem em ${b.mesesComVendas} de ${b.mesesReportados} meses`;
+  if (k === "lancamentos") return `${num(b.lancamentos)} unidades lançadas em ${b.periodoLancamentos}`;
+  if (k === "preco") return `${brl(b.m2)}/m² · média ${brl(jp.m2?.valor)}`;
+  if (k === "valorizacao") return `${pct(b.valorizacao, true)} · média ${pct(jp.valorizacao?.valor, true)}`;
+  return `${brl(b.aluguel, 2)}/m² · média ${brl(jp.aluguel?.valor, 2)}`;
+}
+
+const NOME_FORTE: Record<SinalTermometro, string> = { vendas: "vende muito", lancamentos: "recebe muitos lançamentos", preco: "tem m² entre os mais caros", valorizacao: "valoriza acima dos outros", aluguel: "tem aluguel alto (demanda de quem mora e de quem investe)" };
+const NOME_FRACO: Record<SinalTermometro, string> = { vendas: "vende pouco entre os que aparecem no ranking", lancamentos: "recebe poucos lançamentos", preco: "tem m² mais barato", valorizacao: "valorizou menos que os outros bairros medidos", aluguel: "tem aluguel mais baixo" };
+
+function PainelBairro({ chave, dados, termo, comparando, onComparar }: { chave: string; dados: PacoteInteligencia; termo: Termometro | null; comparando: boolean; onComparar: () => void }) {
   const { mercado, vgv } = dados;
   const b = mercado.bairros.find((x) => x.chave === chave);
   const g = vgv.porBairro.find((x) => chaveLugar(x.rotulo) === chave);
   const cidade = CIDADE_DA_CHAVE(chave);
-  const mediaM2 = mercado.joaoPessoa.m2?.valor ?? null;
-  const mediaV = mercado.joaoPessoa.valorizacao?.valor ?? null;
-  const totalCidade = cidade === "Cabedelo" ? mercado.cabedelo.unidades?.valor : mercado.joaoPessoa.unidades?.valor;
   const ehCabedelo = chave === CHAVE_CABEDELO;
-  const maxM2 = Math.max(1, ...mercado.bairros.map((x) => x.m2 ?? 0));
-  const maxV = Math.max(1, ...mercado.bairros.map((x) => x.valorizacao ?? 0));
-  const maxU = Math.max(1, ...mercado.bairros.map((x) => x.unidades ?? 0));
+  const temperatura = termo?.t ?? null;
 
+  const sinais = (Object.keys(PESOS_TERMOMETRO) as SinalTermometro[]).filter((k) => termo?.sinais[k] != null);
+  const fortes = sinais.filter((k) => termo!.sinais[k]! >= 70);
+  const fracos = sinais.filter((k) => termo!.sinais[k]! <= 30);
   const porques: string[] = [];
-  if (b?.valorizacao != null && mediaV != null) porques.push(`Valorizou ${pct(b.valorizacao, true)} em 12 meses, ${b.valorizacao > mediaV ? "acima" : "abaixo"} da média da cidade.`);
-  if (b?.m2 != null && mediaM2 != null) porques.push(b.m2 < mediaM2 ? "O m² está abaixo da média: entrada mais barata, atrai primeiro imóvel e investidor com pouco capital." : "O m² está acima da média: público de renda mais alta e imóveis maiores.");
-  if (b?.unidades != null) porques.push(`${b.unidades} unidades novas vendidas em ${b.periodoVendas}${totalCidade ? `, ${Math.round((b.unidades / totalCidade) * 100)}% de ${cidade}` : ""}.`);
-  if (g) porques.push(`Os clientes da Genesy registraram ${g.vendas} venda${g.vendas === 1 ? "" : "s"} aqui (${brl(g.vgv)})${g.m2Medio ? `, com m² real médio de ${brl(g.m2Medio)}` : ""}.`);
-  if (ehCabedelo && mercado.cabedelo.unidades) porques.push(`${mercado.cabedelo.unidades.valor} unidades novas em ${mercado.cabedelo.unidades.periodo}, VGV de ${brl((mercado.cabedelo.vgv?.valor ?? 0) * 1e6)}. Intermares, Poço e Jacaré lideram.`);
+  if (termo && b) {
+    if (fortes.length) porques.push(`${b.nome} ${fortes.map((k) => NOME_FORTE[k]).join(", ").replace(/, ([^,]*)$/, " e $1")}.`);
+    if (fracos.length) porques.push(`Pesa contra: ${fracos.map((k) => NOME_FRACO[k]).join(", ").replace(/, ([^,]*)$/, " e $1")}.`);
+    if (b.valorizacao != null && b.m2 != null && (mercado.joaoPessoa.m2?.valor ?? Infinity) < b.m2 && termo.sinais.valorizacao != null && termo.sinais.valorizacao <= 30) porques.push("Bairro de m² alto valoriza mais devagar em percentual: a base já é cara. A procura aparece em preço, aluguel e lançamentos.");
+    if (termo.cobertura < 0.5) porques.push(`Poucos dados públicos deste bairro (${sinais.length} de 5 sinais): a nota fica perto do meio até haver mais números.`);
+  }
+  if (g) porques.push(`Os clientes da Genesy registraram ${g.vendas} venda${g.vendas === 1 ? "" : "s"} aqui (${brl(g.vgv)})${g.m2Medio ? `, com m² real médio de ${brl(g.m2Medio)}` : ""}${termo?.bonusGenesy ? `: +${termo.bonusGenesy} pontos na nota` : ""}.`);
+  if (ehCabedelo && mercado.cabedelo.unidades) porques.push(`${mercado.cabedelo.unidades.valor} unidades novas em ${mercado.cabedelo.unidades.periodo}, VGV de ${brl((mercado.cabedelo.vgv?.valor ?? 0) * 1e6)}. Intermares lidera; Camboinha, Ponta de Campina, Poço e Jacaré vêm depois.`);
   if (!b && !g && !ehCabedelo) porques.push("Sem número público deste bairro ainda. As vendas registradas no VGV vão mostrar preço e velocidade reais aqui.");
 
   const acao = temperatura == null ? "Usar as vendas do VGV para medir preço e velocidade aqui antes de aumentar a verba."
-    : temperatura >= 80 ? "Priorizar verba aqui. Testar gancho de valorização e de última chance de preço."
+    : temperatura >= 80 ? "Priorizar verba aqui: o bairro vende e valoriza. Testar gancho de valorização e de última chance de preço."
+    : temperatura >= 60 && termo?.sinais.preco != null && termo.sinais.preco >= 70 ? "Público de renda alta: anunciar endereço, vista e produto; a valorização pesa menos que a localização na decisão."
     : temperatura >= 60 ? "Manter presença e comparar o custo por lead com os bairros vizinhos."
     : temperatura >= 40 ? "Anunciar com foco em preço e condição de pagamento."
     : "Evitar gancho de valorização; falar de preço de entrada e moradia.";
@@ -251,12 +267,30 @@ function PainelBairro({ chave, dados, temperatura, comparando, onComparar }: { c
           </button>
         )}
       </div>
-      <div className="flex flex-col gap-3">
-        {b?.m2 != null && <Barra rotulo="Preço anunciado do m²" valor={brl(b.m2)} largura={(b.m2 / maxM2) * 100} cor={mediaM2 && b.m2 > mediaM2 ? "#f97316" : "#2563eb"} nota={`Média da cidade: ${brl(mediaM2)}`} />}
-        {b?.valorizacao != null && <Barra rotulo="Valorização em 12 meses" valor={pct(b.valorizacao, true)} largura={(b.valorizacao / maxV) * 100} cor={mediaV && b.valorizacao > mediaV ? "#dc2626" : "#06b6d4"} nota={`Média da cidade: ${pct(mediaV, true)}`} delay={0.05} />}
-        {b?.unidades != null && <Barra rotulo={`Vendas de imóveis novos (${b.periodoVendas})`} valor={`${b.unidades} unid.`} largura={(b.unidades / maxU) * 100} cor="#a3e635" delay={0.1} />}
-        {g && <Barra rotulo="Vendas dos clientes Genesy (12 meses)" valor={`${g.vendas} · ${brl(g.vgv)}`} largura={Math.min(100, g.pct * 2)} cor="#b0b8c1" nota={g.m2Medio ? `m² real médio: ${brl(g.m2Medio)}` : undefined} delay={0.15} />}
-      </div>
+      {termo && b && sinais.length > 0 && (
+        <div className="flex flex-col gap-2.5">
+          <div className="flex items-baseline justify-between gap-2">
+            <h3 className="text-[13px] font-semibold" style={{ color: "var(--text-title)" }}>Os sinais da nota</h3>
+            <span className="text-[11px]" style={{ color: "var(--muted-foreground)" }}>{sinais.length} de 5 sinais com dado</span>
+          </div>
+          {(Object.keys(PESOS_TERMOMETRO) as SinalTermometro[]).map((k, i) => {
+            const v = termo.sinais[k];
+            return (
+              <div key={k} className="flex flex-col gap-1" style={{ opacity: v == null ? 0.45 : 1 }}>
+                <div className="flex items-baseline justify-between gap-3 text-[12px]">
+                  <span style={{ color: "var(--text-subtitle)" }}>{ROTULO_SINAL[k]} <span style={{ color: "var(--muted-foreground)" }}>· {Math.round(PESOS_TERMOMETRO[k] * 100)}%</span></span>
+                  <span className="shrink-0 font-semibold tabular-nums" style={{ color: "var(--text-title)" }}>{v == null ? "sem dado" : `${v}/100`}</span>
+                </div>
+                <div className="h-2 overflow-hidden rounded-full" style={{ background: "var(--hover)" }}>
+                  {v != null && <motion.div className="h-full rounded-full" style={{ background: gradiente(corCalor(v) ?? "#27a3ff") }} initial={{ width: 0 }} animate={{ width: `${Math.max(3, v)}%` }} transition={{ duration: 0.7, delay: i * 0.05 }} />}
+                </div>
+                {v != null && <span className="text-[11px]" style={{ color: "var(--muted-foreground)" }}>{textoDoSinal(k, b, dados)}</span>}
+              </div>
+            );
+          })}
+        </div>
+      )}
+      {g && <Barra rotulo="Vendas dos clientes Genesy (12 meses)" valor={`${g.vendas} · ${brl(g.vgv)}`} largura={Math.min(100, g.pct * 2)} cor="#b0b8c1" nota={g.m2Medio ? `m² real médio: ${brl(g.m2Medio)}` : undefined} />}
       <div className="flex flex-col gap-2">
         <h3 className="text-[13px] font-semibold" style={{ color: "var(--text-title)" }}>Por que está assim</h3>
         <ul className="flex flex-col gap-1.5">

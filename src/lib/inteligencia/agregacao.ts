@@ -39,13 +39,28 @@ export interface BairroMercado {
   cidade: string;
   m2: number | null;
   valorizacao: number | null;
+  /** Unidades novas vendidas no mês mais recente em que o bairro apareceu. */
   unidades: number | null;
   periodoPreco: string | null;
   periodoVendas: string | null;
+  /** Mês (AAAA-MM) de `unidades`. */
+  mesVendas: string | null;
+  /** Aluguel anunciado do m² e variação em 12 meses (FipeZAP locação). */
+  aluguel: number | null;
+  aluguelVar: number | null;
+  periodoAluguel: string | null;
+  /** Unidades lançadas no último mês com dado por bairro. */
+  lancamentos: number | null;
+  periodoLancamentos: string | null;
+  /** Média de unidades vendidas por mês nos meses em que o bairro apareceu no Creci 360°. */
+  vendasMedia: number | null;
+  /** Em quantos meses o bairro apareceu entre os que mais venderam, e quantos meses a cidade teve ranking. */
+  mesesComVendas: number;
+  mesesReportados: number;
 }
 
 export interface Mercado {
-  joaoPessoa: { m2: Indicador | null; valorizacao: Indicador | null; unidades: Indicador | null; vgv: Indicador | null; historico: Array<{ mes: string; rotulo: string; valor: number }> };
+  joaoPessoa: { m2: Indicador | null; valorizacao: Indicador | null; unidades: Indicador | null; vgv: Indicador | null; aluguel: Indicador | null; lancamentos: Indicador | null; historico: Array<{ mes: string; rotulo: string; valor: number }> };
   cabedelo: { unidades: Indicador | null; vgv: Indicador | null };
   bairros: BairroMercado[];
   participacoes: Array<{ metrica: string; dimensao: string; cidade: string; valor: number; periodo: string; fonte: string; nota: string | null }>;
@@ -68,26 +83,54 @@ export function montarMercado(rows: LinhaIndicador[]): Mercado {
     .map((r) => ({ mes: r.reference_month.slice(0, 7), rotulo: r.period_label ?? r.reference_month.slice(0, 7), valor: Number(r.value) }))
     .sort((a, b) => a.mes.localeCompare(b.mes));
 
+  // Janela das vendas por bairro: até 6 meses antes do mês mais recente com ranking de bairros.
+  const mesesVenda = (cidade: string) => {
+    const meses = Array.from(new Set(ordenadas.filter((r) => r.city === cidade && r.neighborhood && r.metric === "unidades_vendidas").map((r) => r.reference_month.slice(0, 7)))).sort().reverse();
+    if (!meses.length) return new Set<string>();
+    const [a, m] = meses[0].split("-").map(Number);
+    const limite = new Date(Date.UTC(a, m - 1 - 6, 1)).toISOString().slice(0, 7);
+    return new Set(meses.filter((x) => x > limite));
+  };
+  const janelas = new Map<string, Set<string>>();
+  const janela = (cidade: string) => janelas.get(cidade) ?? janelas.set(cidade, mesesVenda(cidade)).get(cidade)!;
+
   const bairros = new Map<string, BairroMercado>();
+  const vendasPorBairro = new Map<string, number[]>();
   for (const r of ordenadas) {
     if (!r.neighborhood || r.dimension) continue;
     const chave = chaveLugar(r.neighborhood);
-    const atual = bairros.get(chave) ?? { nome: r.neighborhood, chave, cidade: r.city, m2: null, valorizacao: null, unidades: null, periodoPreco: null, periodoVendas: null };
-    if (r.metric === "m2_anunciado" && atual.m2 === null) { atual.m2 = Number(r.value); atual.periodoPreco = r.period_label; }
-    if (r.metric === "valorizacao_12m" && atual.valorizacao === null) atual.valorizacao = Number(r.value);
-    if (r.metric === "unidades_vendidas" && atual.unidades === null) { atual.unidades = Number(r.value); atual.periodoVendas = r.period_label; }
+    const atual = bairros.get(chave) ?? {
+      nome: r.neighborhood, chave, cidade: r.city, m2: null, valorizacao: null, unidades: null, periodoPreco: null, periodoVendas: null, mesVendas: null,
+      aluguel: null, aluguelVar: null, periodoAluguel: null, lancamentos: null, periodoLancamentos: null, vendasMedia: null, mesesComVendas: 0, mesesReportados: 0,
+    };
+    const v = Number(r.value);
+    if (r.metric === "m2_anunciado" && atual.m2 === null) { atual.m2 = v; atual.periodoPreco = r.period_label; }
+    if (r.metric === "valorizacao_12m" && atual.valorizacao === null) atual.valorizacao = v;
+    if (r.metric === "aluguel_m2" && atual.aluguel === null) { atual.aluguel = v; atual.periodoAluguel = r.period_label; }
+    if (r.metric === "aluguel_var_12m" && atual.aluguelVar === null) atual.aluguelVar = v;
+    if (r.metric === "lancamentos" && atual.lancamentos === null) { atual.lancamentos = v; atual.periodoLancamentos = r.period_label; }
+    if (r.metric === "unidades_vendidas") {
+      if (atual.unidades === null) { atual.unidades = v; atual.periodoVendas = r.period_label; atual.mesVendas = r.reference_month.slice(0, 7); }
+      if (janela(r.city).has(r.reference_month.slice(0, 7))) vendasPorBairro.set(chave, [...(vendasPorBairro.get(chave) ?? []), v]);
+    }
     bairros.set(chave, atual);
+  }
+  for (const b of Array.from(bairros.values())) {
+    const lista = vendasPorBairro.get(b.chave) ?? [];
+    b.mesesReportados = janela(b.cidade).size;
+    b.mesesComVendas = lista.length;
+    b.vendasMedia = lista.length ? r1(lista.reduce((x, y) => x + y, 0) / lista.length) : null;
   }
 
   const vistas = new Set<string>();
   const participacoes = ordenadas.filter((r) => r.metric.startsWith("participacao_") && r.dimension).filter((r) => {
-    const k = `${r.city}|${r.metric}|${r.dimension}`;
+    const k = `${r.metric}|${r.dimension}`;
     if (vistas.has(k)) return false;
     vistas.add(k);
     return true;
   }).map((r) => ({ metrica: r.metric, dimensao: r.dimension!, cidade: r.city, valor: Number(r.value), periodo: r.period_label ?? r.reference_month.slice(0, 7), fonte: r.source_label, nota: r.notes }));
 
-  const conhecidas = new Set(["m2_anunciado", "valorizacao_12m", "unidades_vendidas", "vgv"]);
+  const conhecidas = new Set(["m2_anunciado", "valorizacao_12m", "unidades_vendidas", "vgv", "aluguel_m2", "aluguel_var_12m", "lancamentos"]);
   const destaques = ordenadas.filter((r) => !conhecidas.has(r.metric) && !r.metric.startsWith("participacao_"))
     .map((r) => ({ metrica: r.metric, cidade: r.city, valor: Number(r.value), periodo: r.period_label ?? r.reference_month.slice(0, 7), fonte: r.source_label, nota: r.notes }));
 
@@ -106,6 +149,8 @@ export function montarMercado(rows: LinhaIndicador[]): Mercado {
       valorizacao: ind(ultimo("João Pessoa", "valorizacao_12m")),
       unidades: ind(ultimo("João Pessoa", "unidades_vendidas")),
       vgv: ind(ultimo("João Pessoa", "vgv")),
+      aluguel: ind(ultimo("João Pessoa", "aluguel_m2")),
+      lancamentos: ind(ultimo("João Pessoa", "lancamentos")),
       historico,
     },
     cabedelo: { unidades: ind(ultimo("Cabedelo", "unidades_vendidas")), vgv: ind(ultimo("Cabedelo", "vgv")) },
@@ -116,23 +161,81 @@ export function montarMercado(rows: LinhaIndicador[]): Mercado {
   };
 }
 
+export type SinalTermometro = "vendas" | "lancamentos" | "preco" | "valorizacao" | "aluguel";
+
+/** Peso de cada sinal na temperatura. */
+export const PESOS_TERMOMETRO: Record<SinalTermometro, number> = { vendas: 0.3, lancamentos: 0.15, preco: 0.2, valorizacao: 0.2, aluguel: 0.15 };
+
+export const ROTULO_SINAL: Record<SinalTermometro, string> = {
+  vendas: "Vendas de imóveis novos", lancamentos: "Lançamentos", preco: "Preço do m²", valorizacao: "Valorização em 12 meses", aluguel: "Aluguel do m²",
+};
+
+export interface Termometro {
+  /** 0 a 100. */
+  t: number;
+  /** Nota de 0 a 100 de cada sinal; null quando não há dado do bairro. */
+  sinais: Record<SinalTermometro, number | null>;
+  /** Soma dos pesos dos sinais com dado (0 a 1). */
+  cobertura: number;
+  /** Pontos somados pelas vendas dos clientes Genesy. */
+  bonusGenesy: number;
+}
+
+const escalaLinear = (v: number | null, lista: number[]) => {
+  if (v === null || lista.length < 2) return null;
+  const min = Math.min(...lista), max = Math.max(...lista);
+  return max === min ? 50 : ((v - min) / (max - min)) * 100;
+};
+
 /**
- * Temperatura de 0 a 100 por bairro: valorização em 12 meses (percentil entre os
- * bairros com preço) + bônus para os 3 que mais vendem + bônus de demanda da
- * Genesy (vendas registradas no VGV). Bairro sem preço fica sem temperatura.
+ * Temperatura de 0 a 100 por bairro, com cinco sinais públicos:
+ * - vendas (30%): média mensal de unidades novas vendidas nos meses em que o bairro
+ *   aparece no Creci 360°, comparada à do líder (raiz, para não esmagar o 2º lugar),
+ *   descontada quando o bairro aparece em poucos meses;
+ * - lançamentos (15%): unidades lançadas, comparadas ao bairro que mais lançou;
+ * - preço do m² (20%), valorização em 12 meses (20%) e aluguel do m² (15%): posição
+ *   entre o menor e o maior valor dos bairros que o FipeZAP mede.
+ * Sem dado de um sinal, os pesos se redistribuem entre os outros; com pouco dado
+ * (menos da metade do peso), a nota é puxada para o meio (50). As vendas dos
+ * clientes Genesy somam até 6 pontos.
  */
-export function temperaturaBairros(bairros: BairroMercado[], vendasGenesy: Map<string, number> = new Map()): Map<string, number> {
-  const comPreco = bairros.filter((b) => b.valorizacao !== null).sort((a, b) => a.valorizacao! - b.valorizacao!);
-  const top3 = new Set([...bairros].filter((b) => b.unidades !== null).sort((a, b) => b.unidades! - a.unidades!).slice(0, 3).map((b) => b.chave));
+export function termometroBairros(bairros: BairroMercado[], vendasGenesy: Map<string, number> = new Map()): Map<string, Termometro> {
+  const valores = (f: (b: BairroMercado) => number | null) => bairros.map(f).filter((v): v is number => v !== null);
+  const precos = valores((b) => b.m2), vals = valores((b) => b.valorizacao), alugueis = valores((b) => b.aluguel);
+  const maxLanc = Math.max(0, ...valores((b) => b.lancamentos));
+  const recorrentes = bairros.filter((b) => b.vendasMedia !== null && b.mesesComVendas >= 2).map((b) => b.vendasMedia!);
+  const refVendas = Math.max(0, ...(recorrentes.length ? recorrentes : valores((b) => b.vendasMedia)));
   const maxGenesy = Math.max(0, ...Array.from(vendasGenesy.values()));
-  const out = new Map<string, number>();
-  comPreco.forEach((b, i) => {
-    const base = comPreco.length > 1 ? (i / (comPreco.length - 1)) * 100 : 50;
-    const bonusVendas = top3.has(b.chave) ? 15 : 0;
-    const bonusGenesy = maxGenesy > 0 ? ((vendasGenesy.get(b.chave) ?? 0) / maxGenesy) * 10 : 0;
-    out.set(b.chave, Math.round(Math.min(100, base + bonusVendas + bonusGenesy)));
-  });
+
+  const out = new Map<string, Termometro>();
+  for (const b of bairros) {
+    const freq = b.mesesReportados > 0 ? b.mesesComVendas / b.mesesReportados : 0;
+    const sinais: Record<SinalTermometro, number | null> = {
+      vendas: b.vendasMedia !== null && refVendas > 0 ? Math.min(1, Math.sqrt(b.vendasMedia / refVendas)) * (0.6 + 0.4 * freq) * 100 : null,
+      lancamentos: b.lancamentos !== null && maxLanc > 0 ? Math.sqrt(b.lancamentos / maxLanc) * 100 : null,
+      preco: escalaLinear(b.m2, precos),
+      valorizacao: escalaLinear(b.valorizacao, vals),
+      aluguel: escalaLinear(b.aluguel, alugueis),
+    };
+    let soma = 0, pesos = 0;
+    for (const [k, v] of Object.entries(sinais) as Array<[SinalTermometro, number | null]>) {
+      if (v === null) continue;
+      soma += v * PESOS_TERMOMETRO[k];
+      pesos += PESOS_TERMOMETRO[k];
+    }
+    if (pesos === 0) continue;
+    const nota = soma / pesos;
+    const ajustada = 50 + (nota - 50) * Math.min(1, pesos / 0.5);
+    const bonusGenesy = maxGenesy > 0 ? Math.round(((vendasGenesy.get(b.chave) ?? 0) / maxGenesy) * 6) : 0;
+    const arred = Object.fromEntries(Object.entries(sinais).map(([k, v]) => [k, v === null ? null : Math.round(v)])) as Record<SinalTermometro, number | null>;
+    out.set(b.chave, { t: Math.round(Math.max(0, Math.min(100, ajustada + bonusGenesy))), sinais: arred, cobertura: Math.round(pesos * 100) / 100, bonusGenesy });
+  }
   return out;
+}
+
+/** Só a nota de 0 a 100 de cada bairro (mapa, ranking e PDF). */
+export function temperaturaBairros(bairros: BairroMercado[], vendasGenesy: Map<string, number> = new Map()): Map<string, number> {
+  return new Map(Array.from(termometroBairros(bairros, vendasGenesy).entries()).map(([k, v]) => [k, v.t]));
 }
 
 // ── VGV dos clientes ─────────────────────────────────────────────────────────
@@ -360,9 +463,11 @@ export function gerarAlertas(p: PacoteInteligencia): Alerta[] {
   if (oportunidade && media !== null && oportunidade.valorizacao! > media) {
     out.push({ tom: "oportunidade", titulo: "Oportunidade", texto: `${oportunidade.nome} valoriza ${pct(oportunidade.valorizacao!)} em 12 meses com m² de ${brl(oportunidade.m2!)}${mediaM2 ? `, ${oportunidade.m2! < mediaM2 ? "abaixo" : "perto"} da média da cidade` : ""}.` });
   }
-  const lider = [...p.mercado.bairros].filter((b) => b.unidades !== null && b.cidade === "João Pessoa").sort((a, b) => b.unidades! - a.unidades!)[0];
+  const doJp = p.mercado.bairros.filter((b) => b.unidades !== null && b.cidade === "João Pessoa");
+  const mesRecente = doJp.map((b) => b.mesVendas ?? "").sort().pop();
+  const lider = doJp.filter((b) => b.mesVendas === mesRecente).sort((a, b) => b.unidades! - a.unidades!)[0];
   const total = p.mercado.joaoPessoa.unidades?.valor;
-  if (lider && total) out.push({ tom: "lideranca", titulo: "Liderança", texto: `${lider.nome} vendeu ${lider.unidades} unidades novas em ${lider.periodoVendas ?? "um mês"}: ${Math.round((lider.unidades! / total) * 100)}% da capital.` });
+  if (lider && total && p.mercado.joaoPessoa.unidades?.periodo === lider.periodoVendas) out.push({ tom: "lideranca", titulo: "Liderança", texto: `${lider.nome} vendeu ${lider.unidades} unidades novas em ${lider.periodoVendas ?? "um mês"}: ${Math.round((lider.unidades! / total) * 100)}% da capital.` });
   const [melhor, segundo] = p.trafego.porFormato;
   if (melhor && segundo && melhor.custo !== null && segundo.custo !== null) out.push({ tom: "trafego", titulo: "Tráfego", texto: `${melhor.rotulo} trouxe lead de formulário a ${brl(melhor.custo)}; ${segundo.rotulo.toLowerCase()}, a ${brl(segundo.custo)} (${p.dias} dias).` });
   const fora = p.mercado.destaques.find((d) => d.metrica === "compradores_fora_pb_alto_padrao");
