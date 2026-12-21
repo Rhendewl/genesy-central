@@ -284,7 +284,7 @@ export function validarPost(body: Record<string, unknown>): PostEntrada {
   if (link && !URL_OK.test(link)) throw new ErroGrupo("O link do evento precisa começar com https://");
   return {
     ...base, evento_nome: nome, evento_inicio: inicio, evento_fim: fim, evento_link: link || null,
-    evento_local: texto(body.evento_local, 200).trim() || null, evento_link_agenda: body.evento_link_agenda !== false,
+    evento_local: texto(body.evento_local, 200).trim() || null, evento_link_agenda: body.evento_link_agenda === true,
   };
 }
 
