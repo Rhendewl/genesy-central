@@ -7,6 +7,13 @@ export const MAX_TEXTO_GRUPO = 4000;
 export const MAX_PERGUNTA = 255;
 export const MAX_OPCAO = 100;
 export const MAX_TENTATIVAS = 3;
+/** Blocos por sequência e pausa entre eles (parece alguém digitando, não uma rajada). */
+export const MAX_BLOCOS = 15;
+export const INTERVALO_SEQUENCIA_MS = 3000;
+/** A partir daqui o WhatsApp costuma cortar a mensagem com "Ler mais" (varia com a tela). */
+export const LIMITE_LER_MAIS = 500;
+/** Texto com parágrafos e mais que isto já ganha o atalho de dividir em blocos. */
+export const SUGERIR_DIVISAO = 280;
 
 export const TIPOS_POST = ["texto", "imagem", "enquete", "evento"] as const;
 export type TipoPost = (typeof TIPOS_POST)[number];
@@ -77,10 +84,13 @@ export interface GrupoPost {
   enviada_em: string | null;
   origem: "manual" | "claude";
   created_at: string;
+  sequencia_id: string | null;
+  sequencia_ordem: number;
+  evento_link_agenda: boolean;
 }
 
 export const POST_COLUNAS =
-  "id, tipo, titulo, texto, imagem_url, enquete_opcoes, enquete_multipla, evento_nome, evento_inicio, evento_fim, evento_link, evento_local, agendada_para, status, tentativas, erro, mensagem_id, enviada_em, origem, created_at";
+  "id, tipo, titulo, texto, imagem_url, enquete_opcoes, enquete_multipla, evento_nome, evento_inicio, evento_fim, evento_link, evento_local, evento_link_agenda, agendada_para, status, tentativas, erro, mensagem_id, enviada_em, origem, created_at, sequencia_id, sequencia_ordem";
 export const CONFIG_COLUNAS =
   "grupo_jid, grupo_nome, ativo, sala_ativa, sala_dia, sala_inicio_min, sala_fim_min, sala_msg_abrir, sala_msg_fechar, sala_aberta_em, boas_vindas_ativa, boas_vindas_hora, boas_vindas_texto, boas_vindas_ultima, ultimo_erro, ultimo_erro_em";
 
@@ -112,7 +122,14 @@ export function linhaParaGrupoConfig(row: Record<string, unknown> | null | undef
 
 export function linhaParaPost(row: Record<string, unknown>): GrupoPost {
   const opcoes = Array.isArray(row.enquete_opcoes) ? (row.enquete_opcoes as unknown[]).map(String) : null;
-  return { ...(row as unknown as GrupoPost), enquete_opcoes: opcoes, enquete_multipla: row.enquete_multipla === true };
+  return {
+    ...(row as unknown as GrupoPost),
+    enquete_opcoes: opcoes,
+    enquete_multipla: row.enquete_multipla === true,
+    sequencia_id: (row.sequencia_id as string | null) ?? null,
+    sequencia_ordem: Number(row.sequencia_ordem ?? 0),
+    evento_link_agenda: row.evento_link_agenda !== false,
+  };
 }
 
 /** Dia da semana (0 = domingo), minutos desde 0h e data (AAAA-MM-DD) em Fortaleza. */
@@ -220,6 +237,7 @@ export interface PostEntrada {
   evento_fim: string | null;
   evento_link: string | null;
   evento_local: string | null;
+  evento_link_agenda: boolean;
   agendada_para: string;
   status: "rascunho" | "agendada";
 }
@@ -234,7 +252,7 @@ export function validarPost(body: Record<string, unknown>): PostEntrada {
   const status = body.status === "rascunho" ? "rascunho" : "agendada";
   const base: PostEntrada = {
     tipo, titulo, texto: corpo, imagem_url: null, enquete_opcoes: null, enquete_multipla: false,
-    evento_nome: null, evento_inicio: null, evento_fim: null, evento_link: null, evento_local: null,
+    evento_nome: null, evento_inicio: null, evento_fim: null, evento_link: null, evento_local: null, evento_link_agenda: false,
     agendada_para: agendada, status,
   };
   if (tipo === "texto") {
@@ -264,11 +282,77 @@ export function validarPost(body: Record<string, unknown>): PostEntrada {
   if (fim && new Date(fim) <= new Date(inicio)) throw new ErroGrupo("O fim do evento precisa ser depois do início.");
   const link = texto(body.evento_link, 500).trim();
   if (link && !URL_OK.test(link)) throw new ErroGrupo("O link do evento precisa começar com https://");
-  return { ...base, evento_nome: nome, evento_inicio: inicio, evento_fim: fim, evento_link: link || null, evento_local: texto(body.evento_local, 200).trim() || null };
+  return {
+    ...base, evento_nome: nome, evento_inicio: inicio, evento_fim: fim, evento_link: link || null,
+    evento_local: texto(body.evento_local, 200).trim() || null, evento_link_agenda: body.evento_link_agenda !== false,
+  };
 }
 
 /** Depois de uma falha: volta para a fila em 5 min, até MAX_TENTATIVAS. */
 export function depoisDaFalha(tentativas: number, agora: Date): { status: StatusPost; agendada_para?: string } {
   if (tentativas >= MAX_TENTATIVAS) return { status: "falhou" };
   return { status: "agendada", agendada_para: new Date(agora.getTime() + 5 * 60_000).toISOString() };
+}
+
+/**
+ * Sequência: blocos que saem juntos, em ordem, na mesma data. Recebe
+ * { agendada_para, status, titulo, blocos: [{ tipo, texto, ... }] }.
+ */
+export function validarSequencia(body: Record<string, unknown>): PostEntrada[] {
+  const blocos = Array.isArray(body.blocos) ? (body.blocos as Record<string, unknown>[]) : [];
+  if (blocos.length < 1) throw new ErroGrupo("Adicione ao menos um bloco.");
+  if (blocos.length > MAX_BLOCOS) throw new ErroGrupo(`Uma sequência tem no máximo ${MAX_BLOCOS} blocos.`);
+  const comum = { agendada_para: body.agendada_para, status: body.status, titulo: body.titulo };
+  return blocos.map((b, i) => {
+    try {
+      return validarPost({ ...b, ...comum });
+    } catch (e) {
+      if (e instanceof ErroGrupo && blocos.length > 1) throw new ErroGrupo(`Bloco ${i + 1}: ${e.message}`);
+      throw e;
+    }
+  });
+}
+
+/** Quebra um texto longo em blocos pelos parágrafos (linhas em branco). */
+export function dividirEmBlocos(texto: string): string[] {
+  const partes = texto.replace(/\r\n/g, "\n").split(/\n[ \t]*\n+/).map((t) => t.trim()).filter(Boolean);
+  // Título solto (uma linha curta) vai junto com o parágrafo seguinte.
+  const blocos: string[] = [];
+  for (let i = 0; i < partes.length; i++) {
+    const titulo = !partes[i].includes("\n") && partes[i].length <= 80 && i < partes.length - 1;
+    if (titulo) {
+      blocos.push(`${partes[i]}\n\n${partes[i + 1]}`);
+      i++;
+    } else {
+      blocos.push(partes[i]);
+    }
+  }
+  return blocos;
+}
+
+const carimboUtc = (iso: string) => new Date(iso).toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
+
+/** Link "adicionar à agenda" do Google Agenda (abre no celular e no computador). */
+export function linkGoogleAgenda(post: Pick<GrupoPost, "evento_nome" | "evento_inicio" | "evento_fim" | "texto" | "evento_link" | "evento_local">): string | null {
+  if (!post.evento_inicio || !post.evento_nome) return null;
+  const fim = post.evento_fim ?? new Date(new Date(post.evento_inicio).getTime() + 3600_000).toISOString();
+  const detalhes = [post.texto, post.evento_link].filter(Boolean).join("\n\n");
+  const q = new URLSearchParams({ action: "TEMPLATE", text: post.evento_nome, dates: `${carimboUtc(post.evento_inicio)}/${carimboUtc(fim)}` });
+  if (detalhes) q.set("details", detalhes);
+  const local = post.evento_local || post.evento_link;
+  if (local) q.set("location", local);
+  return `https://calendar.google.com/calendar/render?${q.toString()}`;
+}
+
+/** Texto que sai logo depois do evento nativo, com data e o link da agenda. */
+export function textoConviteAgenda(post: Pick<GrupoPost, "evento_nome" | "evento_inicio" | "evento_fim" | "texto" | "evento_link" | "evento_local">): string | null {
+  const link = linkGoogleAgenda(post);
+  if (!link || !post.evento_inicio) return null;
+  const d = new Date(post.evento_inicio);
+  const dia = d.toLocaleDateString("pt-BR", { timeZone: FUSO_GRUPO, weekday: "long", day: "2-digit", month: "2-digit" });
+  const hora = d.toLocaleTimeString("pt-BR", { timeZone: FUSO_GRUPO, hour: "2-digit", minute: "2-digit" });
+  const quando = `${dia.charAt(0).toUpperCase()}${dia.slice(1)}, às ${hora}`;
+  const linhas = [`📅 *${post.evento_nome}*`, quando, "", `Adicionar à agenda: ${link}`];
+  if (post.evento_link) linhas.push(`Link para entrar: ${post.evento_link}`);
+  return linhas.join("\n");
 }

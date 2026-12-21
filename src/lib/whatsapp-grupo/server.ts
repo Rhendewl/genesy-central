@@ -1,6 +1,7 @@
 import type { WaDb } from "@/lib/whatsapp-central/server";
 import { AstraCallsClient, astraCallsConfig } from "@/lib/whatsapp-nurture/astracalls";
-import { CONFIG_COLUNAS, ErroGrupo, MAX_TEXTO_GRUPO, POST_COLUNAS, linhaParaGrupoConfig, linhaParaPost, validarPost, type GrupoConfig, type GrupoPost } from "./rules";
+import { randomUUID } from "crypto";
+import { CONFIG_COLUNAS, ErroGrupo, MAX_TEXTO_GRUPO, POST_COLUNAS, linhaParaGrupoConfig, linhaParaPost, validarPost, validarSequencia, type GrupoConfig, type GrupoPost } from "./rules";
 
 export function clienteAstra(): AstraCallsClient | null {
   const cfg = astraCallsConfig();
@@ -34,6 +35,38 @@ export async function criarPosts(db: WaDb, ownerId: string, itens: Record<string
   const { data, error } = await db.from("wa_grupo_posts").insert(linhas).select(POST_COLUNAS);
   if (error) throw new Error(error.message);
   return (data ?? []).map(linhaParaPost).sort((a, b) => a.agendada_para.localeCompare(b.agendada_para));
+}
+
+/**
+ * Cria uma sequência (blocos que saem juntos, em ordem). Com um bloco só, vira
+ * postagem avulsa. Devolve os blocos na ordem.
+ */
+export async function criarSequencia(db: WaDb, ownerId: string, body: Record<string, unknown>, origem: "manual" | "claude", sequenciaId?: string): Promise<GrupoPost[]> {
+  const blocos = validarSequencia(body);
+  const id = blocos.length > 1 ? sequenciaId ?? randomUUID() : null;
+  const linhas = blocos.map((b, i) => ({ owner_id: ownerId, origem, ...b, sequencia_id: id, sequencia_ordem: id ? i : 0 }));
+  const { data, error } = await db.from("wa_grupo_posts").insert(linhas).select(POST_COLUNAS);
+  if (error) throw new Error(error.message);
+  return (data ?? []).map(linhaParaPost).sort((a, b) => a.sequencia_ordem - b.sequencia_ordem);
+}
+
+export async function carregarSequencia(db: WaDb, ownerId: string, sequenciaId: string): Promise<GrupoPost[]> {
+  const { data, error } = await db.from("wa_grupo_posts").select(POST_COLUNAS).eq("owner_id", ownerId).eq("sequencia_id", sequenciaId).order("sequencia_ordem", { ascending: true });
+  if (error) throw new Error(error.message);
+  return (data ?? []).map(linhaParaPost);
+}
+
+/** Troca todos os blocos de uma sequência que ainda não saiu. */
+export async function substituirSequencia(db: WaDb, ownerId: string, sequenciaId: string, body: Record<string, unknown>): Promise<GrupoPost[]> {
+  const atuais = await carregarSequencia(db, ownerId, sequenciaId);
+  if (!atuais.length) throw new ErroGrupo("Sequência não encontrada.");
+  if (atuais.some((p) => p.status === "enviada" || p.status === "enviando")) {
+    throw new ErroGrupo("Parte desta sequência já saiu. Crie uma sequência nova com o que falta.");
+  }
+  validarSequencia(body); // valida antes de apagar
+  const { error } = await db.from("wa_grupo_posts").delete().eq("owner_id", ownerId).eq("sequencia_id", sequenciaId);
+  if (error) throw new Error(error.message);
+  return criarSequencia(db, ownerId, body, atuais[0].origem, sequenciaId);
 }
 
 /** Campos de configuração que o painel pode mudar (o resto é estado da fila). */
