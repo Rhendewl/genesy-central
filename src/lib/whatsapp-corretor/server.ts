@@ -79,8 +79,36 @@ export async function carregarConexao(db: CorretorDb, profileId: string): Promis
   };
 }
 
+/** Conta principal do AstraCalls (a do dono): a mesma do grupo e das rotinas. */
+export function sessaoPrincipal(): string | null {
+  return (process.env.ASTRACALLS_SESSION_ID ?? "").trim() || null;
+}
+
+export function ehDono(ownerId: string, pessoa: Pessoa) {
+  return pessoa.auth_user_id === ownerId;
+}
+
+/**
+ * O dono não tem uma segunda conta: o "Meu WhatsApp" dele é a conta principal
+ * (ASTRACALLS_SESSION_ID), a mesma que posta no grupo e manda as rotinas. Assim,
+ * conectar num lugar conecta em todos. Garante a linha apontando para ela.
+ */
+export async function vincularSessaoDoDono(db: CorretorDb, ownerId: string, pessoa: Pessoa): Promise<string | null> {
+  const principal = sessaoPrincipal();
+  if (!principal || !ehDono(ownerId, pessoa)) return null;
+  const atual = await carregarConexao(db, pessoa.id);
+  if (atual.sessao_id !== principal) {
+    await db.from("wa_corretor_conexoes").upsert({
+      profile_id: pessoa.id, owner_id: ownerId, sessao_id: principal, estado: atual.sessao_id ? atual.estado : "desconectado", updated_at: new Date().toISOString(),
+    }, { onConflict: "profile_id" });
+  }
+  return principal;
+}
+
 /** Garante a conta do corretor no AstraCalls (cria na primeira conexão). */
 export async function garantirSessao(db: CorretorDb, astra: AstraCallsAdmin, ownerId: string, pessoa: Pessoa): Promise<string> {
+  const principal = await vincularSessaoDoDono(db, ownerId, pessoa);
+  if (principal) return principal;
   const atual = await carregarConexao(db, pessoa.id);
   if (atual.sessao_id) {
     const existe = (await astra.listar()).some((s) => s.id === atual.sessao_id);

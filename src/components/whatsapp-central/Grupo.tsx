@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState, type ReactNode } from "react";
-import { Check, ExternalLink, Layers, Loader2, Pencil, Plus, RefreshCw, Send, Smartphone, Trash2, Users, X } from "lucide-react";
+import { Check, ExternalLink, Layers, Loader2, Pencil, Plus, RefreshCw, Send, Smartphone, Trash2, Users, X, QrCode } from "lucide-react";
 import { toast } from "sonner";
 import { Botao } from "@/components/lp/admin/ui";
 import { AdminModal } from "@/components/membros/admin/shared";
@@ -224,7 +224,8 @@ export function Grupo() {
           </div>
           <div className="flex flex-col gap-2 sm:shrink-0 sm:flex-row">
             <Botao className="w-full sm:w-auto" icone={<RefreshCw size={13} />} disabled={ocupado} onClick={() => void carregar()}>Atualizar</Botao>
-            <Botao className="w-full sm:w-auto" variante={sessao && !sessao.conectado ? "sucesso" : "vidro"} href={painel} externo icone={<ExternalLink size={13} />}>{sessao && !sessao.conectado ? "Reconectar no AstraCalls" : "Abrir AstraCalls"}</Botao>
+            <Botao className="w-full sm:w-auto" variante={sessao && !sessao.conectado ? "sucesso" : "vidro"} href="/meu-whatsapp" icone={<QrCode size={13} />}>{sessao && !sessao.conectado ? "Conectar em Meu WhatsApp" : "Meu WhatsApp"}</Botao>
+            <Botao className="w-full sm:w-auto" href={painel} externo icone={<ExternalLink size={13} />}>Painel AstraCalls</Botao>
           </div>
         </div>
         <div className="rounded-2xl p-4" style={{ background: "color-mix(in srgb, var(--text-title) 4%, transparent)" }}>

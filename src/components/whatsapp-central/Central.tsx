@@ -2,13 +2,14 @@
 
 import { useEffect, useRef, useState } from "react";
 import { motion, useReducedMotion } from "framer-motion";
-import { Bot, LayoutDashboard, Sparkles, MessageSquareText, MessagesSquare, Send, ShieldCheck, UsersRound } from "lucide-react";
+import { Bot, LayoutDashboard, Sparkles, MessageSquareText, MessagesSquare, Send, ShieldCheck, UsersRound, Repeat } from "lucide-react";
 import { Header } from "@/components/layout/Header";
 import { Automacoes } from "./Automacoes";
 import { ContatosRegras } from "./ContatosRegras";
 import { Conversas } from "./Conversas";
 import { Disparos } from "./Disparos";
 import { Grupo } from "./Grupo";
+import { Rotinas } from "./Rotinas";
 import { Ia } from "./Ia";
 import { Modelos } from "./Modelos";
 import { VisaoGeral } from "./VisaoGeral";
@@ -22,6 +23,7 @@ const ABAS = [
   { id: "automacoes", rotulo: "Automações", curto: "Automações", icone: Bot },
   { id: "disparos", rotulo: "Disparos", curto: "Disparos", icone: Send },
   { id: "grupo", rotulo: "Grupo", curto: "Grupo", icone: UsersRound },
+  { id: "rotinas", rotulo: "Rotinas", curto: "Rotinas", icone: Repeat },
   { id: "modelos", rotulo: "Modelos", curto: "Modelos", icone: MessageSquareText },
   { id: "ia", rotulo: "Atendimento IA", curto: "IA", icone: Sparkles },
   { id: "regras", rotulo: "Contatos e regras", curto: "Regras", icone: ShieldCheck },
@@ -94,6 +96,7 @@ export function CentralWhatsapp() {
         {aba === "visao" && <VisaoGeral abrir={abrir} onModo={(modo) => setSimulacao(modo === "simulacao")} />}
         {aba === "disparos" && <Disparos />}
         {aba === "grupo" && <Grupo />}
+        {aba === "rotinas" && <Rotinas />}
         {aba === "automacoes" && <Automacoes />}
         {aba === "modelos" && <Modelos />}
         {aba === "conversas" && <Conversas />}

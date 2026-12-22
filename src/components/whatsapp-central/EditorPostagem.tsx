@@ -105,7 +105,7 @@ export function rascunhoDe(posts: GrupoPost[]): Rascunho {
   };
 }
 
-const corpoDoBloco = (b: Bloco) => ({
+export const corpoDoBloco = (b: Bloco) => ({
   tipo: b.tipo, texto: b.texto, imagem_url: b.imagem_url,
   enquete_opcoes: b.opcoes, enquete_multipla: b.multipla,
   evento_nome: b.evento_nome, evento_inicio: campoParaIso(b.evento_inicio), evento_fim: campoParaIso(b.evento_fim),
@@ -119,11 +119,11 @@ export function corpoDoRascunho(f: Rascunho, status: "rascunho" | "agendada") {
   return { ...comum, blocos: f.blocos.map(corpoDoBloco) };
 }
 
-function Bolha({ children }: { children: React.ReactNode }) {
+export function Bolha({ children }: { children: React.ReactNode }) {
   return <div className="max-w-[300px] rounded-[4px_12px_12px_12px] px-3 py-2.5 text-[13px] leading-[1.45] text-[#e9edef]" style={{ background: "#1f2c34" }}>{children}</div>;
 }
 
-function PreviaBloco({ b }: { b: Bloco }) {
+export function PreviaBloco({ b }: { b: Bloco }) {
   if (b.tipo === "enquete") {
     return (
       <Bolha>
@@ -186,10 +186,11 @@ export function PreviaGrupo({ f, grupo }: { f: Rascunho; grupo: string }) {
   );
 }
 
-function SeletorTipo({ tipo, onChange }: { tipo: TipoPost; onChange: (t: TipoPost) => void }) {
+export function SeletorTipo({ tipo, onChange, permitidos }: { tipo: TipoPost; onChange: (t: TipoPost) => void; permitidos?: TipoPost[] }) {
+  const lista = permitidos ? TIPOS.filter((t) => permitidos.includes(t.id)) : TIPOS;
   return (
-    <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4">
-      {TIPOS.map((t) => (
+    <div className={`grid grid-cols-2 gap-1.5 ${lista.length === 3 ? "sm:grid-cols-3" : "sm:grid-cols-4"}`}>
+      {lista.map((t) => (
         <button key={t.id} type="button" onClick={() => onChange(t.id)} aria-pressed={tipo === t.id}
           className="inline-flex h-10 items-center justify-center gap-2 rounded-full text-[13px] font-semibold transition"
           style={tipo === t.id ? { background: "rgba(37,211,102,.16)", color: "var(--text-title)", boxShadow: "inset 0 0 0 1px rgba(37,211,102,.5)" } : { background: "color-mix(in srgb, var(--text-title) 6%, transparent)", color: "var(--muted-foreground)" }}>
@@ -200,7 +201,7 @@ function SeletorTipo({ tipo, onChange }: { tipo: TipoPost; onChange: (t: TipoPos
   );
 }
 
-function CamposDoBloco({ b, mudar, onDividir, compacto = false }: { b: Bloco; mudar: (m: Partial<Bloco>) => void; onDividir: () => void; compacto?: boolean }) {
+export function CamposDoBloco({ b, mudar, onDividir, compacto = false, tipos }: { b: Bloco; mudar: (m: Partial<Bloco>) => void; onDividir: () => void; compacto?: boolean; tipos?: TipoPost[] }) {
   const arquivo = useRef<HTMLInputElement>(null);
   const [subindo, setSubindo] = useState(false);
   const longo = b.tipo === "texto" && b.texto.length > LIMITE_LER_MAIS;
@@ -227,7 +228,7 @@ function CamposDoBloco({ b, mudar, onDividir, compacto = false }: { b: Bloco; mu
   const max = b.tipo === "enquete" ? MAX_PERGUNTA : MAX_TEXTO_GRUPO;
   return (
     <div className="space-y-4">
-      <SeletorTipo tipo={b.tipo} onChange={(tipo) => mudar({ tipo })} />
+      <SeletorTipo tipo={b.tipo} onChange={(tipo) => mudar({ tipo })} permitidos={tipos} />
 
       {b.tipo === "imagem" && (
         <Field label="Imagem">
