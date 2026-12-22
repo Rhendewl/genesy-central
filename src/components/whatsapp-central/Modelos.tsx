@@ -1,5 +1,6 @@
 "use client";
 
+import { SearchPicker } from "@/components/ui/SearchPicker";
 import { useCallback, useEffect, useState } from "react";
 import { Check, Pencil, Plus, Send, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
@@ -179,10 +180,8 @@ export function Modelos() {
               )}
               {!form.resposta_rapida && (
                 <Field label="Categoria" hint="Marketing: ofertas e convites. Utilidade: confirmações, lembretes e documentos de algo que o lead já pediu.">
-                  <select value={form.categoria} onChange={(e) => setForm({ ...form, categoria: e.target.value as Rascunho["categoria"] })} className={`${inputClass} w-full`}>
-                    <option value="marketing">Marketing</option>
-                    <option value="utilidade">Utilidade</option>
-                  </select>
+                  <SearchPicker aria-label="Categoria" value={form.categoria} onChange={(v) => setForm({ ...form, categoria: v as Rascunho["categoria"] })}
+                    items={[{ id: "marketing", label: "Marketing" }, { id: "utilidade", label: "Utilidade" }]} />
                 </Field>
               )}
               <Compositor corpo={form.corpo} midia={form.midia} onCorpo={(v) => setForm({ ...form, corpo: v })} onMidia={(m) => setForm({ ...form, midia: m })} />

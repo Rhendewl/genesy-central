@@ -1,5 +1,6 @@
 "use client";
 
+import { DateTimeInput } from "@/components/ui/DateInput";
 import { useRef, useState } from "react";
 import { ArrowDown, ArrowUp, BarChart3, CalendarDays, ImageIcon, Layers, MessageSquareText, Plus, Scissors, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
@@ -242,8 +243,8 @@ function CamposDoBloco({ b, mudar, onDividir, compacto = false }: { b: Bloco; mu
         <>
           <Field label="Nome do evento"><input value={b.evento_nome} maxLength={120} onChange={(e) => mudar({ evento_nome: e.target.value })} placeholder="Ex.: Aula ao vivo: do lead à visita" className={`${inputClass} w-full`} /></Field>
           <div className="grid gap-3 sm:grid-cols-2">
-            <Field label="Começa"><input type="datetime-local" value={b.evento_inicio} onChange={(e) => mudar({ evento_inicio: e.target.value })} className={`${inputClass} w-full`} /></Field>
-            <Field label="Termina (vazio = 1 hora depois)"><input type="datetime-local" value={b.evento_fim} onChange={(e) => mudar({ evento_fim: e.target.value })} className={`${inputClass} w-full`} /></Field>
+            <Field label="Começa"><DateTimeInput value={b.evento_inicio} onChange={(e) => mudar({ evento_inicio: e.target.value })} className={`${inputClass} w-full`} /></Field>
+            <Field label="Termina (vazio = 1 hora depois)"><DateTimeInput value={b.evento_fim} onChange={(e) => mudar({ evento_fim: e.target.value })} className={`${inputClass} w-full`} /></Field>
           </div>
           <Field label="Link da chamada (opcional)"><input value={b.evento_link} onChange={(e) => mudar({ evento_link: e.target.value })} placeholder="https://meet.google.com/…" className={`${inputClass} w-full`} /></Field>
           <label className="flex items-start gap-3 rounded-2xl p-3 text-xs leading-5 text-[var(--muted-foreground)]" style={{ background: "color-mix(in srgb, var(--text-title) 4%, transparent)" }}>
@@ -339,7 +340,7 @@ export function EditorPostagem({ form, setForm, grupo }: { form: Rascunho; setFo
         </div>
 
         <div className="grid gap-3 sm:grid-cols-2">
-          <Field label="Sai em"><input type="datetime-local" value={form.agendada_para} onChange={(e) => setForm({ ...form, agendada_para: e.target.value })} className={`${inputClass} w-full`} /></Field>
+          <Field label="Sai em"><DateTimeInput value={form.agendada_para} onChange={(e) => setForm({ ...form, agendada_para: e.target.value })} className={`${inputClass} w-full`} /></Field>
           <Field label="Rótulo (só no painel)"><input value={form.titulo} maxLength={80} onChange={(e) => setForm({ ...form, titulo: e.target.value })} placeholder="Ex.: Segunda do Anúncio" className={`${inputClass} w-full`} /></Field>
         </div>
 

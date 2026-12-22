@@ -100,23 +100,46 @@ export async function listarModelos(db: CorretorDb, profileId: string): Promise<
   return ((data ?? []) as Record<string, unknown>[]).map(linhaParaModelo);
 }
 
-export interface FormularioVisto { chave: string; nome: string; leads: number; ultimo: string }
+export interface FormularioVisto { chave: string; nome: string; origem: "Meta" | "Genesy" | "Outro"; leads: number; ultimo: string }
 
-/** Formulários de onde vieram os leads da pessoa nos últimos 120 dias. */
+/**
+ * Todos os formulários da conta: os da Genesy (`forms`), os do Meta já cadastrados
+ * (`meta_form_subscriptions`) e qualquer outro que tenha trazido lead em 180 dias.
+ * "leads" conta os leads da pessoa (ou da conta, para o dono) em 180 dias.
+ */
 export async function formulariosDoCorretor(db: CorretorDb, ownerId: string, pessoa: Pessoa): Promise<FormularioVisto[]> {
-  const desde = new Date(Date.now() - 120 * 86_400_000).toISOString();
-  let q = db.from("leads").select("form_id, form_name, created_at").eq("user_id", ownerId).gte("created_at", desde).order("created_at", { ascending: false }).limit(2000);
-  q = pessoa.auth_user_id === ownerId ? q : q.eq("assigned_to", pessoa.id);
-  const { data } = await q;
+  const desde = new Date(Date.now() - 180 * 86_400_000).toISOString();
+  const [genesy, meta, leadsConta] = await Promise.all([
+    db.from("forms").select("id, name").eq("user_id", ownerId).is("deleted_at", null),
+    db.from("meta_form_subscriptions").select("form_id, form_name").eq("user_id", ownerId),
+    db.from("leads").select("form_id, form_name, assigned_to, created_at").eq("user_id", ownerId).gte("created_at", desde).order("created_at", { ascending: false }).limit(10000),
+  ]);
   const mapa = new Map<string, FormularioVisto>();
-  for (const l of (data ?? []) as { form_id: string | null; form_name: string | null; created_at: string }[]) {
-    const chave = chaveDoFormulario(l);
-    if (!chave) continue;
-    const item = mapa.get(chave);
-    if (item) item.leads++;
-    else mapa.set(chave, { chave, nome: (l.form_name || l.form_id || "Formulário").trim(), leads: 1, ultimo: l.created_at });
+  const incluir = (form: { form_id: string | null; form_name: string | null }, origem: FormularioVisto["origem"]) => {
+    const chave = chaveDoFormulario(form);
+    if (!chave) return null;
+    const atual = mapa.get(chave);
+    if (atual) {
+      if (atual.origem === "Outro") atual.origem = origem;
+      if ((!atual.nome || atual.nome === form.form_id) && form.form_name) atual.nome = form.form_name.trim();
+      return atual;
+    }
+    const item: FormularioVisto = { chave, nome: (form.form_name || form.form_id || "Formulário").trim(), origem, leads: 0, ultimo: "" };
+    mapa.set(chave, item);
+    return item;
+  };
+  for (const f of (genesy.data ?? []) as { id: string; name: string | null }[]) incluir({ form_id: f.id, form_name: f.name }, "Genesy");
+  for (const f of (meta.data ?? []) as { form_id: string; form_name: string | null }[]) incluir({ form_id: f.form_id, form_name: f.form_name }, "Meta");
+  const dono = pessoa.auth_user_id === ownerId;
+  for (const l of (leadsConta.data ?? []) as { form_id: string | null; form_name: string | null; assigned_to: string | null; created_at: string }[]) {
+    const item = incluir(l, "Outro");
+    if (!item) continue;
+    if (!item.ultimo) item.ultimo = l.created_at;
+    if (dono || l.assigned_to === pessoa.id) item.leads++;
   }
-  return Array.from(mapa.values()).sort((a, b) => b.ultimo.localeCompare(a.ultimo)).slice(0, 60);
+  // Primeiro os que trazem lead para a pessoa, depois os mais recentes, depois por nome.
+  return Array.from(mapa.values()).sort((a, b) =>
+    Number(b.leads > 0) - Number(a.leads > 0) || b.ultimo.localeCompare(a.ultimo) || a.nome.localeCompare(b.nome, "pt-BR"));
 }
 
 export interface EnvioPainel { id: string; lead_id: string; lead_nome: string | null; status: string; motivo: string | null; modelo_id: string | null; created_at: string; enviada_em: string | null }

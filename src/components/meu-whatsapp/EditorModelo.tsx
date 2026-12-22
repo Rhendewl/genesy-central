@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { RotateCcw, Save } from "lucide-react";
+import { Check, RotateCcw, Save, Search } from "lucide-react";
 import { toast } from "sonner";
 import { Botao } from "@/components/lp/admin/ui";
 import { AdminModal, Field, inputClass, textareaClass } from "@/components/membros/admin/shared";
@@ -100,9 +100,18 @@ export function EditorModelo({ aberto, modelo, padrao, apresentacao, formularios
   const citaNome = !ehPadrao && citaEmpreendimento(`${r.bloco1}\n${r.bloco2}`, r.empreendimento || r.nome);
   const formsVistos = useMemo(() => {
     const vistos = new Set(formularios.map((f) => f.chave));
-    const extras = r.formularios.filter((c) => !vistos.has(c)).map((c) => ({ chave: c, nome: c.replace(/^(id|nome):/, ""), leads: 0, ultimo: "" }));
+    const extras: Formulario[] = r.formularios.filter((c) => !vistos.has(c)).map((c) => ({ chave: c, nome: c.replace(/^(id|nome):/, ""), origem: "Outro", leads: 0, ultimo: "" }));
     return [...formularios, ...extras];
   }, [formularios, r.formularios]);
+  const [busca, setBusca] = useState("");
+  useEffect(() => { if (aberto) setBusca(""); }, [aberto]);
+  // Os marcados ficam no topo (só na abertura, para a lista não pular enquanto marca).
+  const ordemInicial = useMemo(() => new Set(modelo?.formularios ?? []), [modelo]);
+  const formsFiltrados = useMemo(() => {
+    const termo = busca.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+    const lista = termo ? formsVistos.filter((f) => f.nome.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().includes(termo)) : formsVistos;
+    return [...lista].sort((a, b) => Number(ordemInicial.has(b.chave)) - Number(ordemInicial.has(a.chave)));
+  }, [busca, formsVistos, ordemInicial]);
 
   async function salvar() {
     setSalvando(true);
@@ -211,20 +220,32 @@ export function EditorModelo({ aberto, modelo, padrao, apresentacao, formularios
           {!ehPadrao && (
             <Field label="Formulários deste imóvel" hint="O lead que vier destes formulários recebe esta mensagem.">
               {formsVistos.length ? (
-                <div className="max-h-48 space-y-1 overflow-y-auto rounded-2xl p-2" style={{ background: "color-mix(in srgb, var(--text-title) 4%, transparent)" }}>
-                  {formsVistos.map((f) => {
-                    const marcado = r.formularios.includes(f.chave);
-                    return (
-                      <label key={f.chave} className="flex cursor-pointer items-center gap-3 rounded-xl px-2 py-1.5 text-sm hover:bg-[color-mix(in_srgb,var(--text-title)_6%,transparent)]">
-                        <input type="checkbox" checked={marcado} onChange={() => setR((a) => ({ ...a, formularios: marcado ? a.formularios.filter((c) => c !== f.chave) : [...a.formularios, f.chave] }))} />
-                        <span className="min-w-0 flex-1 truncate text-[var(--text-title)]">{f.nome}</span>
-                        {f.leads > 0 && <span className="shrink-0 text-[11px] text-[var(--muted-foreground)]">{f.leads} leads</span>}
-                      </label>
-                    );
-                  })}
+                <div className="space-y-2">
+                  <div className="relative">
+                    <Search size={14} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[var(--muted-foreground)]" />
+                    <input value={busca} onChange={(e) => setBusca(e.target.value)} placeholder={`Buscar entre ${formsVistos.length} formulários`} className={`${inputClass} w-full !pl-9`} />
+                  </div>
+                  <div className="max-h-64 space-y-1 overflow-y-auto rounded-2xl p-1.5" style={{ background: "color-mix(in srgb, var(--text-title) 4%, transparent)" }}>
+                    {formsFiltrados.map((f) => {
+                      const marcado = r.formularios.includes(f.chave);
+                      return (
+                        <button key={f.chave} type="button" aria-pressed={marcado}
+                          onClick={() => setR((a) => ({ ...a, formularios: marcado ? a.formularios.filter((c) => c !== f.chave) : [...a.formularios, f.chave] }))}
+                          className={`flex min-h-11 w-full items-center gap-3 rounded-xl px-3 py-2 text-left text-sm transition-colors ${marcado ? "lc-selecao" : "hover:bg-[color-mix(in_srgb,var(--text-title)_6%,transparent)]"}`}>
+                          <span className={`grid h-5 w-5 shrink-0 place-items-center rounded-md border ${marcado ? "border-emerald-400 bg-emerald-400 text-black" : "border-[var(--glass-border)]"}`}>{marcado && <Check size={13} strokeWidth={3} />}</span>
+                          <span className="min-w-0 flex-1">
+                            <span className="block truncate text-[var(--text-title)]">{f.nome}</span>
+                            <span className="block text-[11px] text-[var(--muted-foreground)]">{f.origem === "Outro" ? "Outra origem" : `Formulário ${f.origem}`}{f.leads > 0 ? ` · ${f.leads} leads em 180 dias` : ""}</span>
+                          </span>
+                        </button>
+                      );
+                    })}
+                    {!formsFiltrados.length && <p className="px-3 py-4 text-center text-xs text-[var(--muted-foreground)]">Nenhum formulário com esse nome.</p>}
+                  </div>
+                  {r.formularios.length > 0 && <p className="text-[11px] text-[var(--muted-foreground)]">{r.formularios.length} marcado{r.formularios.length > 1 ? "s" : ""}</p>}
                 </div>
               ) : (
-                <p className="text-xs text-[var(--muted-foreground)]">Ainda não chegou lead de formulário para esta pessoa nos últimos 120 dias. Assim que chegar, o formulário aparece aqui.</p>
+                <p className="text-xs text-[var(--muted-foreground)]">Nenhum formulário na conta ainda. Crie um formulário na Genesy ou cadastre os do Meta em CRM › Formulários Meta.</p>
               )}
             </Field>
           )}

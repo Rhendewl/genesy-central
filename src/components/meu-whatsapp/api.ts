@@ -23,7 +23,7 @@ export interface Conexao {
   ultimo_erro: string | null;
 }
 
-export interface Formulario { chave: string; nome: string; leads: number; ultimo: string }
+export interface Formulario { chave: string; nome: string; origem: "Meta" | "Genesy" | "Outro"; leads: number; ultimo: string }
 export interface Envio { id: string; lead_id: string; lead_nome: string | null; status: string; motivo: string | null; modelo_id: string | null; created_at: string; enviada_em: string | null }
 export interface PessoaEquipe { id: string; nome: string; dono: boolean; estado: string; ativo: boolean; numero: string | null; enviadas_7d: number }
 

@@ -1,5 +1,6 @@
 "use client";
 
+import { SearchPicker } from "@/components/ui/SearchPicker";
 import dynamic from "next/dynamic";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowLeft, BadgeCheck, BellRing, Bot, ChevronDown, Paperclip, Zap, ExternalLink, FileText, Hand, IdCard, MessagesSquare, Search, Send, Undo2, type LucideIcon } from "lucide-react";
@@ -410,10 +411,9 @@ function Conversa({ id, onVoltar, onMudou }: { id: string; onVoltar: () => void;
           <div className="space-y-2">
             <p className="text-xs leading-5 text-[var(--muted-foreground)]">A janela de 24h está fechada. Até o lead escrever de novo, só é possível enviar um modelo aprovado pela Meta.</p>
             <div className="flex flex-wrap gap-2">
-              <select value={modeloId} onChange={(e) => setModeloId(e.target.value)} aria-label="Modelo aprovado" className={`${inputClass} min-w-0 flex-1`}>
-                <option value="">{aprovados.length ? "Escolha um modelo aprovado" : "Nenhum modelo aprovado ainda"}</option>
-                {aprovados.map((m) => <option key={m.id} value={m.id}>{m.nome}</option>)}
-              </select>
+              <SearchPicker aria-label="Modelo aprovado" className="min-w-0 flex-1" value={modeloId} onChange={setModeloId} disabled={!aprovados.length}
+                placeholder={aprovados.length ? "Escolha um modelo aprovado" : "Nenhum modelo aprovado ainda"} searchPlaceholder="Buscar modelo…"
+                items={aprovados.map((m) => ({ id: m.id, label: m.nome }))} />
               <Botao variante="sucesso" tamanho="md" icone={<Send size={14} />} carregando={ocupado} disabled={!modeloId} onClick={() => void enviar()}>Enviar modelo</Botao>
             </div>
           </div>
