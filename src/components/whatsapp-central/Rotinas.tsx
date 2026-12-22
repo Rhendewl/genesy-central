@@ -6,7 +6,7 @@ import { toast } from "sonner";
 import { Botao } from "@/components/lp/admin/ui";
 import { ConfirmActionModal } from "@/components/ui/ConfirmActionModal";
 import { Switch } from "@/components/ui/Switch";
-import { descreverQuando, type Rotina, type RotinaEnvio } from "@/lib/whatsapp-rotinas/rules";
+import { descreverIntervalo, descreverQuando, type Rotina, type RotinaEnvio } from "@/lib/whatsapp-rotinas/rules";
 import { waApi } from "./api";
 import { EditorRotina, type GrupoDisponivel } from "./EditorRotina";
 import { Formatado } from "./EditorPostagem";
@@ -140,7 +140,7 @@ export function Rotinas() {
                       {!r.ativa && <Etiqueta>Pausada</Etiqueta>}
                       {ultimo && r.ultimo_status !== "enviada" && <Etiqueta tom={ultimo.tom}>{ultimo.rotulo}</Etiqueta>}
                     </div>
-                    <p className="mt-1 flex items-center gap-1.5 text-xs text-[var(--muted-foreground)]"><Repeat size={12} /> {descreverQuando(r)}</p>
+                    <p className="mt-1 flex items-center gap-1.5 text-xs text-[var(--muted-foreground)]"><Repeat size={12} /> {descreverQuando(r)}{r.destinos.length > 1 ? ` · ${descreverIntervalo(r.intervalo_seg)}` : ""}</p>
                     <p className="mt-0.5 flex items-center gap-1.5 text-xs text-[var(--muted-foreground)]"><UsersRound size={12} /> {r.destinos.length} grupo{r.destinos.length > 1 ? "s" : ""}: {r.destinos.slice(0, 3).map((d) => d.nome).join(", ")}{r.destinos.length > 3 ? ` e mais ${r.destinos.length - 3}` : ""}</p>
                   </div>
                   <Switch checked={r.ativa} label={r.ativa ? "Pausar rotina" : "Ligar rotina"} onChange={(v) => { if (ocupado !== r.id) void acao(r, v ? "ativar" : "pausar", v ? "Rotina ligada" : "Rotina pausada"); }} />
