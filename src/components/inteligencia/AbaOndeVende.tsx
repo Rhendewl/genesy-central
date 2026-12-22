@@ -110,9 +110,12 @@ export function AbaOndeVende({ dados, resposta, cidade, selecionado, onSeleciona
         <Card className="lg:min-h-full" aria-label="Mapa de João Pessoa e Cabedelo">
           <Titulo icone={<Icone cor={COR_PILAR.onde}><Flame size={15} /></Icone>} titulo="Mapa de calor" sub="Toque num bairro para ver os sinais. Arraste para mover; roda do mouse ou pinça para aproximar." />
           <Segmented size="sm" aria-label="Camada do mapa" options={CAMADAS} value={camada} onChange={setCamada} />
-          <div className="relative flex flex-1 flex-col items-center justify-center overflow-hidden rounded-2xl border"
+          <div className="relative min-h-[clamp(440px,64vh,620px)] flex-1 overflow-hidden rounded-2xl border"
             style={{ borderColor: "var(--border)", background: "radial-gradient(80% 60% at 90% 25%, rgba(37,99,235,.16), transparent 60%), radial-gradient(70% 50% at 10% 90%, rgba(6,182,212,.06), transparent 60%), linear-gradient(90deg, color-mix(in srgb, var(--background) 60%, transparent), rgba(37,99,235,.08))" }}>
-            <MapaMercado className="block h-[clamp(440px,64vh,620px)] w-auto max-w-full" valores={valores} selecionado={selecionado} hover={hover} zoom={zoom} cidade={cidade} rotulos={rotulos} onSelect={onSelecionar} onHover={setHover} />
+            {/* O desenho ocupa o quadro inteiro: ao mover ou aproximar, nada é cortado antes da borda. */}
+            <div className="absolute inset-0">
+              <MapaMercado className="block h-full w-full" valores={valores} selecionado={selecionado} hover={hover} zoom={zoom} cidade={cidade} rotulos={rotulos} onSelect={onSelecionar} onHover={setHover} />
+            </div>
 
             <div className="pointer-events-none absolute left-3 top-3 hidden w-[min(210px,46%)] rounded-xl border p-3 backdrop-blur-md sm:block" style={{ borderColor: "var(--glass-border)", background: "var(--bg-modal)" }}>
               <p className="text-[10px] uppercase tracking-[.12em]" style={{ color: "var(--muted-foreground)" }}>{foco.cidade}</p>
@@ -125,7 +128,7 @@ export function AbaOndeVende({ dados, resposta, cidade, selecionado, onSeleciona
               {zoom ? <ZoomOut size={15} /> : <ZoomIn size={15} />}
             </button>
 
-            <div className="pointer-events-none m-3 w-[calc(100%-24px)] rounded-xl border p-3 backdrop-blur-md sm:absolute sm:bottom-3 sm:left-3 sm:m-0 sm:w-[min(230px,52%)]" style={{ borderColor: "var(--glass-border)", background: "var(--bg-modal)" }}>
+            <div className="pointer-events-none absolute bottom-3 left-3 w-[min(230px,58%)] rounded-xl border p-3 backdrop-blur-md" style={{ borderColor: "var(--glass-border)", background: "var(--bg-modal)" }}>
               <p className="mb-1.5 text-[11px] font-semibold" style={{ color: "var(--text-title)" }}>{CAMADAS.find((c) => c.value === camada)?.label}</p>
               <div className="h-2.5 rounded-full" style={{ background: GRADIENTE_CALOR }} />
               <div className="mt-1 flex justify-between text-[10px] tabular-nums" style={{ color: "var(--text-subtitle)" }}><span>{legenda[camada][0]}</span><span>{legenda[camada][1]}</span></div>

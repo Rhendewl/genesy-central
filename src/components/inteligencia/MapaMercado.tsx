@@ -29,11 +29,17 @@ interface Vista { x: number; y: number; s: number }
 const VISTA_INICIAL: Vista = { x: 0, y: 0, s: 1 };
 const ESCALA_MIN = 1, ESCALA_MAX = 8;
 
-/** Mantém pelo menos um quarto do mapa dentro do quadro. */
-function limitar(v: Vista): Vista {
+/** Área visível do quadro em coordenadas do mapa (o quadro pode ser mais largo ou mais alto que o desenho). */
+interface Visivel { x0: number; y0: number; x1: number; y1: number }
+const VISIVEL_PADRAO: Visivel = { x0: 0, y0: 0, x1: MAPA_W, y1: MAPA_H };
+
+/** Mantém pelo menos 20% do mapa dentro da área visível do quadro. */
+function limitar(v: Vista, vis: Visivel = VISIVEL_PADRAO): Vista {
   const s = Math.max(ESCALA_MIN, Math.min(ESCALA_MAX, v.s));
-  const x = Math.min(MAPA_W * 0.75, Math.max(MAPA_W * 0.25 - MAPA_W * s, v.x));
-  const y = Math.min(MAPA_H * 0.75, Math.max(MAPA_H * 0.25 - MAPA_H * s, v.y));
+  const w = MAPA_W * s, h = MAPA_H * s;
+  const mx = 0.2 * Math.min(w, vis.x1 - vis.x0), my = 0.2 * Math.min(h, vis.y1 - vis.y0);
+  const x = Math.min(vis.x1 - mx, Math.max(vis.x0 + mx - w, v.x));
+  const y = Math.min(vis.y1 - my, Math.max(vis.y0 + my - h, v.y));
   return { x, y, s };
 }
 
@@ -74,10 +80,24 @@ export const MapaMercado = memo(function MapaMercado({
   const gesto = useRef<{ inicio: { x: number; y: number }; vista: Vista; moveu: boolean; dist?: number; meio?: { x: number; y: number } } | null>(null);
   const bloquearClique = useRef(false);
 
+  /** Área do quadro em coordenadas do mapa, para o limite de arraste. */
+  const visivel = useCallback((): Visivel => {
+    const svg = svgRef.current;
+    const ctm = svg?.getScreenCTM();
+    if (!svg || !ctm) return VISIVEL_PADRAO;
+    const r = svg.getBoundingClientRect();
+    const inv = ctm.inverse();
+    const a = new DOMPoint(r.left, r.top).matrixTransform(inv), b = new DOMPoint(r.right, r.bottom).matrixTransform(inv);
+    return { x0: a.x, y0: a.y, x1: b.x, y1: b.y };
+  }, []);
+
+  /** Quantas unidades do mapa cabem num pixel da tela. */
+  const porPixel = useCallback(() => 1 / Math.max(1e-6, svgRef.current?.getScreenCTM()?.a ?? 1), []);
+
   const mudar = useCallback((v: Vista, comAnimacao: boolean) => {
     setAnimar(comAnimacao);
-    setVista(limitar(v));
-  }, []);
+    setVista(limitar(v, visivel()));
+  }, [visivel]);
 
   // "Aproximar do bairro": centraliza ao ligar e ao trocar de bairro com ele ligado; ao desligar, volta à cidade.
   const zoomAnterior = useRef(zoom);
@@ -111,8 +131,7 @@ export const MapaMercado = memo(function MapaMercado({
       const escalaDelta = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 400 : 1;
       if (!e.ctrlKey && Math.abs(e.deltaX) > Math.abs(e.deltaY)) {
         // arraste de dois dedos na horizontal: move
-        const r = svg.getBoundingClientRect();
-        const k = MAPA_W / Math.max(1, r.width);
+        const k = porPixel();
         mudar({ ...vistaRef.current, x: vistaRef.current.x - e.deltaX * escalaDelta * k, y: vistaRef.current.y - e.deltaY * escalaDelta * k }, false);
         return;
       }
@@ -121,7 +140,7 @@ export const MapaMercado = memo(function MapaMercado({
     };
     svg.addEventListener("wheel", onWheel, { passive: false });
     return () => svg.removeEventListener("wheel", onWheel);
-  }, [mudar, paraSvg, zoomEm]);
+  }, [mudar, paraSvg, porPixel, zoomEm]);
 
   const aoApertar = (e: ReactPointerEvent<SVGSVGElement>) => {
     if (e.pointerType === "mouse" && e.button !== 0) return;
@@ -140,7 +159,7 @@ export const MapaMercado = memo(function MapaMercado({
     ponteiros.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
     const g = gesto.current;
     const svg = svgRef.current!;
-    const k = MAPA_W / Math.max(1, svg.getBoundingClientRect().width);
+    const k = porPixel();
     const pts = Array.from(ponteiros.current.values());
     if (pts.length >= 2 && g.dist && g.meio) {
       const [a, b] = pts;
@@ -183,7 +202,7 @@ export const MapaMercado = memo(function MapaMercado({
   const mostrar = new Set([...rotulos, selecionado, hover ?? ""]);
 
   return (
-    <div className="relative max-w-full">
+    <div className="relative h-full w-full">
     <svg
       ref={svgRef}
       viewBox={`0 0 ${MAPA_W} ${MAPA_H}`} role="img"
