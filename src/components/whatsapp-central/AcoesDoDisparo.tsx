@@ -3,6 +3,8 @@
 // Passo "Depois que a mensagem sair" do disparo: três ações que se ligam e
 // desligam, cada uma abrindo só o que precisa, e uma linha que conta o que vai
 // acontecer com cada lead.
+import { TimeInput } from "@/components/ui/TimeInput";
+import { DateInput } from "@/components/ui/DateInput";
 import { useEffect, useMemo, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { ArrowRight, ArrowRightLeft, BellPlus, Check, Send, Tag, type LucideIcon } from "lucide-react";
@@ -146,8 +148,8 @@ export function AcoesDoDisparo({ opcoes, pipelineIds, etapasFiltradas, inicio, o
             <input value={titulo} onChange={(e) => setTitulo(e.target.value)} placeholder="Ex.: Fazer follow 02" maxLength={160} className={`${inputClass} w-full`} />
             <div className="flex flex-wrap items-center gap-1.5">
               {ATALHOS.map((a) => <Pilula key={a.rotulo} ativa={dia === emDias(a.dias) && hora === a.hora} cor={ACOES[2].cor} onClick={() => { setDia(emDias(a.dias)); setHora(a.hora); }}>{a.rotulo}</Pilula>)}
-              <input type="date" aria-label="Dia do lembrete" value={dia} onChange={(e) => setDia(e.target.value)} className={`${inputClass} !h-8 w-[150px]`} />
-              <input type="time" aria-label="Hora do lembrete" value={hora} onChange={(e) => setHora(e.target.value)} className={`${inputClass} !h-8 w-[110px]`} />
+              <DateInput aria-label="Dia do lembrete" value={dia} onChange={(e) => setDia(e.target.value)} className={`${inputClass} !min-h-8 !h-8 w-[160px]`} />
+              <TimeInput aria-label="Hora do lembrete" value={hora} onChange={setHora} className={`${inputClass} !min-h-8 !h-8 w-[110px]`} />
             </div>
           </Bloco>
         )}

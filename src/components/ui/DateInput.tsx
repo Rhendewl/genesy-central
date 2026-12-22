@@ -3,6 +3,7 @@
 import { forwardRef, useId, useRef, useState, type ChangeEvent, type InputHTMLAttributes } from "react";
 import { Popover } from "@base-ui/react/popover";
 import { CalendarDays, ChevronLeft, ChevronRight } from "lucide-react";
+import { TimeInput } from "./TimeInput";
 
 export const localDate = (date: Date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
 const parse = (raw: string) => { const value = raw.length === 7 ? `${raw}-01` : raw; return /^\d{4}-\d{2}-\d{2}$/.test(value) ? new Date(`${value}T12:00:00`) : new Date(); };
@@ -43,11 +44,11 @@ export const DateInput = forwardRef<HTMLInputElement, Props>(function DateInput(
   </Popover.Root>;
 });
 
-export function DateTimeInput({ value, onChange, min, max, className, ...props }: Props) {
+export function DateTimeInput({ value, onChange, min, max, className, popupZIndex, ...props }: Props) {
   const current = String(value ?? "");
   const change = (next: string) => onChange?.({ target: { value: next, name: props.name ?? "" }, currentTarget: { value: next }, type: "change" } as ChangeEvent<HTMLInputElement>);
   const date = current.slice(0, 10), time = current.slice(11, 16);
-  return <div className="app-datetime-input"><DateInput {...props} name={undefined} className={className} value={date} min={min ? String(min).slice(0, 10) : undefined} max={max ? String(max).slice(0, 10) : undefined} onChange={event => change(event.target.value ? `${event.target.value}T${time || "09:00"}` : "")} /><input aria-label="Horário" type="time" required={props.required} disabled={props.disabled} className={className ?? "lc-form-control"} value={time} min={min && date === String(min).slice(0, 10) ? String(min).slice(11, 16) : undefined} max={max && date === String(max).slice(0, 10) ? String(max).slice(11, 16) : undefined} onChange={event => change(`${date || localDate(new Date())}T${event.target.value}`)} />{props.name && <input type="hidden" name={props.name} value={current} />}</div>;
+  return <div className="app-datetime-input"><DateInput {...props} name={undefined} className={className} popupZIndex={popupZIndex} value={date} min={min ? String(min).slice(0, 10) : undefined} max={max ? String(max).slice(0, 10) : undefined} onChange={event => change(event.target.value ? `${event.target.value}T${time || "09:00"}` : "")} /><TimeInput aria-label="Horário" required={props.required} disabled={props.disabled} className={className ?? "lc-form-control"} popupZIndex={popupZIndex} value={time} onChange={next => change(`${date || localDate(new Date())}T${next}`)} />{props.name && <input type="hidden" name={props.name} value={current} />}</div>;
 }
 
 export function DateRangeCalendar({ from, to, onApply, onCancel, immediate = false }: { from: Date | null; to: Date | null; onApply: (from: Date, to: Date) => void; onCancel?: () => void; immediate?: boolean }) {

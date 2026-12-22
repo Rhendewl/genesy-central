@@ -1,5 +1,6 @@
 "use client";
 
+import { SearchPicker } from "@/components/ui/SearchPicker";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSegmentIndicator } from "@/components/ui/useSegmentIndicator";
 import { ArrowRight, Check, GripVertical, ChevronLeft, Clock3, FileText, Layers, Pencil, Plus, RotateCw, Search, Shuffle, Trash2, Users, X } from "lucide-react";
@@ -325,10 +326,8 @@ function QueueEditor({ data, draft, setDraft, busy, profile, formLabel, onSave, 
           <button type="button" aria-label="Tirar formulário da fila" className="rounded-full p-0.5 text-[var(--muted-foreground)] hover:bg-red-500/10 hover:text-red-500" onClick={() => toggleForm(f)}><X size={12} /></button></span>)}</div>}
         <div ref={sourceSeg.trackRef} className="relative mb-3 flex rounded-xl border border-[var(--glass-border)] p-0.5 text-xs">{sourceSeg.indicator}{(["meta", "genesy"] as const).map(s => <button key={s} type="button" data-active={source === s} onClick={() => { setSource(s); setSearch(""); }} className={`relative z-[1] flex-1 rounded-lg px-3 py-1.5 transition-colors ${source === s ? "font-medium" : "text-[var(--muted-foreground)]"}`}>{s === "meta" ? "Facebook / Instagram (Meta)" : "Formulários Genesy"}</button>)}</div>
         {source === "meta" && (pages.length ? <label className="mb-3 block space-y-1 text-xs"><span className="font-medium">Primeiro, escolha a página</span>
-          <select aria-label="Página do Facebook" className={field} value={pageId} onChange={e => { setPageId(e.target.value); setSearch(""); }}>
-            <option value="" disabled>Escolha a página…</option>
-            {pages.map(p => <option key={p.meta_page_id} value={p.meta_page_id}>{p.page_name ?? p.meta_page_id}{p.is_active ? "" : " (captura desligada)"}</option>)}
-          </select></label>
+          <SearchPicker aria-label="Página do Facebook" value={pageId} onChange={id => { setPageId(id); setSearch(""); }} searchThreshold={2} placeholder="Escolha a página…" searchPlaceholder={`Buscar entre ${pages.length} páginas…`} emptyText="Nenhuma página com esse nome"
+            items={pages.map(p => ({ id: p.meta_page_id, label: p.page_name ?? p.meta_page_id, badge: p.is_active ? undefined : "Captura desligada" }))} /></label>
           : <p className="rounded-xl border border-dashed border-[var(--glass-border)] p-5 text-center text-xs text-[var(--muted-foreground)]">Nenhuma página do Facebook conectada. Conecte em Marketing → Formulários Meta.</p>)}
         {(source === "genesy" || pageId) && <>
           <div className="relative mb-3"><Search size={14} className="absolute left-3 top-3 text-[var(--muted-foreground)]" /><input aria-label="Buscar formulários" className={`${field} !pl-9`} placeholder={source === "meta" ? `Buscar nos formulários de ${pageName(pageId)}…` : "Buscar formulário…"} value={search} onChange={e => setSearch(e.target.value)} /></div>
@@ -362,10 +361,8 @@ function QueueEditor({ data, draft, setDraft, busy, profile, formLabel, onSave, 
             <span className="min-w-0 flex-1 truncate text-sm font-medium">{p?.full_name ?? "Usuário removido"}</span>
             <button type="button" aria-label="Tirar da fila" className="rounded-lg p-1.5 text-[var(--muted-foreground)] hover:bg-red-500/10 hover:text-red-500" onClick={() => setDraft({ ...draft, participants: draft.participants.filter(x => x.profile_id !== item.profile_id) })}><X size={13} /></button>
           </div>
-          <select aria-label={`Etapa de entrada de ${p?.full_name ?? "corretor"}`} className={`${field} mt-2 !py-2 text-xs`} value={item.stage_id} onChange={e => setDraft({ ...draft, participants: draft.participants.map(x => x.profile_id === item.profile_id ? { ...x, stage_id: e.target.value } : x) })}>
-            <option value="">Escolha onde o lead entra</option>
-            {data.pipelines.filter(pl => pl.is_active).map(pl => <optgroup key={pl.id} label={pl.name}>{pl.crm_stages.filter(s => s.is_active).sort((a, b) => a.order_index - b.order_index).map(s => <option key={s.id} value={s.id}>{pl.name} → {s.name}</option>)}</optgroup>)}
-          </select>
+          <SearchPicker aria-label={`Etapa de entrada de ${p?.full_name ?? "corretor"}`} className="mt-2" value={item.stage_id} onChange={id => setDraft({ ...draft, participants: draft.participants.map(x => x.profile_id === item.profile_id ? { ...x, stage_id: id } : x) })} placeholder="Escolha onde o lead entra" searchPlaceholder="Buscar pipeline ou etapa…"
+            items={data.pipelines.filter(pl => pl.is_active).flatMap(pl => pl.crm_stages.filter(s => s.is_active).sort((a, b) => a.order_index - b.order_index).map(s => ({ id: s.id, label: s.name, description: pl.name, group: pl.name })))} />
           {warn && <p className="mt-1 text-[10px] text-amber-400">Este corretor pode não ter acesso a esta pipeline. Prefira a pipeline dele.</p>}
         </li>; })}</ol>}
       </section>
