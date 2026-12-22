@@ -292,6 +292,21 @@ export async function getInsightsGeo(
   return rows;
 }
 
+export interface MetaAgeInsightRow { age: string; spend?: string; actions?: MetaInsightAction[] }
+
+/** Investimento e leads por faixa de idade, só das campanhas informadas. A Meta não guarda isso por dia aqui: é lido na hora. */
+export async function getInsightsPorIdade(adAccountId: string, token: string, since: string, until: string, campaignIds: string[]): Promise<MetaAgeInsightRow[]> {
+  const cleanId = adAccountId.replace(/^act_/, "");
+  const timeRange = encodeURIComponent(JSON.stringify({ since, until }));
+  const rows: MetaAgeInsightRow[] = [];
+  for (let i = 0; i < campaignIds.length; i += 50) {
+    const filtering = encodeURIComponent(JSON.stringify([{ field: "campaign.id", operator: "IN", value: campaignIds.slice(i, i + 50) }]));
+    const page = await metaGet<{ data: MetaAgeInsightRow[] }>(`/act_${cleanId}/insights?fields=spend,actions&time_range=${timeRange}&level=account&breakdowns=age&filtering=${filtering}&limit=50`, token);
+    rows.push(...(page.data ?? []));
+  }
+  return rows;
+}
+
 // ── Page webhook subscription ─────────────────────────────────────────────────
 
 /**

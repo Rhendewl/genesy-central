@@ -74,7 +74,7 @@ async function logoDataUrl(color: string) {
   }
 }
 
-async function loadAssets(): Promise<TrafficReportPdfAssets> {
+export async function loadTrafficReportAssets(): Promise<TrafficReportPdfAssets> {
   const [logoDark, logoLight, light, medium] = await Promise.all([
     logoDataUrl("#111417"),
     logoDataUrl("#ffffff"),
@@ -242,7 +242,7 @@ export async function saveTrafficReportPdf(data: TrafficReportData, fileHandle: 
 }
 
 export async function createTrafficReportPdfBlob(data: TrafficReportData) {
-  const assets = await loadAssets();
+  const assets = await loadTrafficReportAssets();
   const pdf = createTrafficReportPdf(data, assets);
   return pdf.output("blob");
 }
