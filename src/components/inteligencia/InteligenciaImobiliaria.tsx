@@ -100,7 +100,7 @@ export function InteligenciaImobiliaria() {
           </div>
         }
       />
-      <div className="mx-auto flex max-w-7xl flex-col gap-4 px-4 sm:px-6">
+      <div className="mx-auto flex max-w-7xl flex-col gap-3 px-4 sm:px-6">
         {alertas.length > 0 && (
           <div aria-live="polite" className="flex min-h-11 items-center gap-3 overflow-hidden rounded-2xl border px-4 py-2" style={{ borderColor: "var(--glass-border)", background: "var(--glass-bg-soft)" }}>
             <span className="flex shrink-0 items-center gap-2 text-[10px] font-semibold tracking-[.12em] text-emerald-400">
@@ -128,7 +128,7 @@ export function InteligenciaImobiliaria() {
               const Icone = a.icone;
               return (
                 <button key={a.id} type="button" data-active={ativa} aria-pressed={ativa} onClick={() => setAba(a.id)}
-                  className="relative z-[1] flex min-h-[64px] flex-col items-center justify-center gap-0.5 rounded-[14px] px-3 pb-2 pt-3 text-center transition-colors">
+                  className="relative z-[1] flex min-h-[54px] flex-col items-center justify-center gap-0.5 rounded-[14px] px-3 pb-1.5 pt-2.5 text-center transition-colors">
                   <span className="flex items-center gap-2">
                     <Icone size={15} strokeWidth={2} style={{ color: ativa ? "var(--text-title)" : "var(--muted-foreground)" }} />
                     <span className="text-[13px] font-semibold sm:text-sm" style={{ color: ativa ? "var(--text-title)" : "var(--text-subtitle)" }}>{a.label}</span>
