@@ -41,7 +41,7 @@ function fakeDb(tabelas: Record<string, Linha[]>) {
 
 const AGORA = new Date("2026-12-21T12:00:30.000Z"); // segunda 9h00 em Fortaleza
 const rotina = (extra: Linha = {}): Linha => ({
-  id: "R1", owner_id: "O1", nome: "Análise", ativa: true, frequencia: "semanal", dias_semana: [1], dia_mes: null, hora_min: 540,
+  id: "R1", owner_id: "O1", nome: "Análise", ativa: true, frequencia: "semanal", dias_semana: [1], dia_mes: null, hora_min: 540, intervalo_seg: 4,
   destinos: [{ jid: "a@g.us", nome: "Colmeia", link: "https://g.co/colmeia" }, { jid: "b@g.us", nome: "Lavie", link: "https://g.co/lavie" }],
   blocos: [{ tipo: "texto", texto: "Bom dia, {grupo}! Link: {link}", imagem_url: null, enquete_opcoes: null, enquete_multipla: false, evento_nome: null, evento_inicio: null, evento_fim: null, evento_link: null, evento_local: null, evento_link_agenda: false }],
   proxima_em: "2026-12-21T12:00:00.000Z", ultima_em: null, ultimo_status: null, ultimo_erro: null, created_at: "", updated_at: "",
@@ -95,6 +95,23 @@ describe("rotinas", () => {
     await runRotinas(fakeDb(t), c, { agora: new Date("2026-12-21T15:00:00.000Z"), esperar: semEspera });
     expect(c.sendText).not.toHaveBeenCalled();
     expect(t.wa_rotinas[0]).toMatchObject({ ultimo_status: "pulada", proxima_em: "2026-12-28T12:00:00.000Z" });
+  });
+
+  it("intervalo de 1 minuto: um grupo por rodada do cron", async () => {
+    const t = { wa_rotinas: [rotina({ intervalo_seg: 60 })], wa_rotina_envios: [] as Linha[] };
+    const c = cliente();
+    await runRotinas(fakeDb(t), c, { agora: AGORA, esperar: semEspera });
+    expect(c.sendText).toHaveBeenCalledTimes(1);
+    expect(t.wa_rotina_envios[0]).toMatchObject({ status: "enviando", enviados: 1 });
+    expect(t.wa_rotina_envios[0].continuar_em).toBeTruthy();
+    // 20 s depois ainda não é hora.
+    await runRotinas(fakeDb(t), c, { agora: new Date(AGORA.getTime() + 20_000), esperar: semEspera });
+    expect(c.sendText).toHaveBeenCalledTimes(1);
+    // 70 s depois sai o segundo e a rotina fecha.
+    await runRotinas(fakeDb(t), c, { agora: new Date(AGORA.getTime() + 70_000), esperar: semEspera });
+    expect(c.sendText).toHaveBeenCalledTimes(2);
+    expect(t.wa_rotina_envios[0]).toMatchObject({ status: "enviada", enviados: 2 });
+    expect(t.wa_rotinas[0]).toMatchObject({ ultimo_status: "enviada", proxima_em: "2026-12-28T12:00:00.000Z" });
   });
 
   it("pausada ou ainda não vencida não sai", async () => {

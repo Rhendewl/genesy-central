@@ -21,7 +21,7 @@ export async function listarEnvios(db: WaDb, ownerId: string, limite = 40): Prom
 export function colunasDaEntrada(e: RotinaEntrada, ativa: boolean, agora = new Date()) {
   const proxima = ativa ? proximaExecucao(e, agora) : null;
   return {
-    nome: e.nome, frequencia: e.frequencia, dias_semana: e.dias_semana, dia_mes: e.dia_mes, hora_min: e.hora_min,
+    nome: e.nome, frequencia: e.frequencia, dias_semana: e.dias_semana, dia_mes: e.dia_mes, hora_min: e.hora_min, intervalo_seg: e.intervalo_seg,
     destinos: e.destinos, blocos: e.blocos, ativa: ativa && Boolean(proxima), proxima_em: proxima ? proxima.toISOString() : null,
     updated_at: agora.toISOString(),
   };

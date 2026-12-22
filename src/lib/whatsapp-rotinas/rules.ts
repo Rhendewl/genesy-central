@@ -11,6 +11,8 @@ export const MAX_DESTINOS = 60;
 export const MAX_BLOCOS_ROTINA = 10;
 export const INTERVALO_BLOCOS_MS = 3000;
 export const INTERVALO_DESTINOS_MS = 4000;
+/** Intervalos entre grupos que o painel oferece (segundos). A partir de 30 s o envio continua no próximo minuto do cron. */
+export const INTERVALOS = [4, 60, 120, 300, 600] as const;
 /** Rotina que não conseguiu sair (número caído) tenta de novo por até 2 horas; depois pula para a próxima vez. */
 export const TOLERANCIA_MIN = 120;
 export const TIPOS_ROTINA: TipoPost[] = ["texto", "imagem", "enquete"];
@@ -34,6 +36,7 @@ export interface Rotina {
   dias_semana: number[];
   dia_mes: number | null;
   hora_min: number;
+  intervalo_seg: number;
   destinos: Destino[];
   blocos: BlocoRotina[];
   proxima_em: string | null;
@@ -44,7 +47,7 @@ export interface Rotina {
   updated_at: string;
 }
 
-export const ROTINA_COLUNAS = "id, nome, ativa, frequencia, dias_semana, dia_mes, hora_min, destinos, blocos, proxima_em, ultima_em, ultimo_status, ultimo_erro, created_at, updated_at";
+export const ROTINA_COLUNAS = "id, nome, ativa, frequencia, dias_semana, dia_mes, hora_min, intervalo_seg, destinos, blocos, proxima_em, ultima_em, ultimo_status, ultimo_erro, created_at, updated_at";
 
 export interface DetalheEnvio { jid: string; nome: string; ok: boolean; erro?: string }
 
@@ -58,11 +61,12 @@ export interface RotinaEnvio {
   falhas: number;
   detalhes: DetalheEnvio[];
   erro: string | null;
+  continuar_em: string | null;
   concluida_em: string | null;
   created_at: string;
 }
 
-export const ENVIO_COLUNAS = "id, rotina_id, agendada_para, status, total, enviados, falhas, detalhes, erro, concluida_em, created_at";
+export const ENVIO_COLUNAS = "id, rotina_id, agendada_para, status, total, enviados, falhas, detalhes, erro, continuar_em, concluida_em, created_at";
 
 // ── Leitura do banco ───────────────────────────────────────────────────────────
 
@@ -77,6 +81,7 @@ export function linhaParaRotina(row: Record<string, unknown>): Rotina {
     dias_semana: Array.isArray(row.dias_semana) ? (row.dias_semana as unknown[]).map(Number).filter((d) => d >= 0 && d <= 6) : [],
     dia_mes: row.dia_mes == null ? null : Number(row.dia_mes),
     hora_min: Number(row.hora_min ?? 540),
+    intervalo_seg: Math.max(0, Number(row.intervalo_seg ?? 4)),
     destinos: destinos.map((d) => ({ jid: String(d.jid ?? ""), nome: String(d.nome ?? ""), link: String(d.link ?? "") })).filter((d) => d.jid),
     blocos,
     proxima_em: (row.proxima_em as string | null) ?? null,
@@ -99,6 +104,7 @@ export function linhaParaEnvio(row: Record<string, unknown>): RotinaEnvio {
     falhas: Number(row.falhas ?? 0),
     detalhes: Array.isArray(row.detalhes) ? (row.detalhes as DetalheEnvio[]) : [],
     erro: (row.erro as string | null) ?? null,
+    continuar_em: (row.continuar_em as string | null) ?? null,
     concluida_em: (row.concluida_em as string | null) ?? null,
     created_at: String(row.created_at ?? ""),
   };
@@ -200,6 +206,7 @@ export interface RotinaEntrada {
   dias_semana: number[];
   dia_mes: number | null;
   hora_min: number;
+  intervalo_seg: number;
   destinos: Destino[];
   blocos: BlocoRotina[];
 }
@@ -221,6 +228,8 @@ export function validarRotina(body: Record<string, unknown> | null): RotinaEntra
   if (!partes) throw new ErroGrupo("Escolha o horário.");
   const hora_min = Number(partes[1]) * 60 + Number(partes[2]);
   if (hora_min < 0 || hora_min >= 1440) throw new ErroGrupo("Horário inválido.");
+  const intervalo_seg = Number(body.intervalo_seg ?? 4);
+  if (!INTERVALOS.includes(intervalo_seg as (typeof INTERVALOS)[number])) throw new ErroGrupo("Intervalo entre grupos inválido.");
 
   const brutos = Array.isArray(body.destinos) ? (body.destinos as Record<string, unknown>[]) : [];
   const vistos = new Set<string>();
@@ -255,7 +264,7 @@ export function validarRotina(body: Record<string, unknown> | null): RotinaEntra
     const semLink = destinos.filter((d) => !d.link);
     if (semLink.length) throw new ErroGrupo(`A mensagem usa {link}, mas ${semLink.length === 1 ? `o grupo "${semLink[0].nome}" está` : `${semLink.length} grupos estão`} sem link.`);
   }
-  return { nome, frequencia, dias_semana, dia_mes, hora_min, destinos, blocos };
+  return { nome, frequencia, dias_semana, dia_mes, hora_min, intervalo_seg, destinos, blocos };
 }
 
 /** Resultado de um envio para o painel. */
@@ -264,4 +273,9 @@ export function statusDoEnvio(total: number, enviados: number, falhas: number): 
   if (falhas === 0) return "enviada";
   if (enviados === 0) return "falhou";
   return "parcial";
+}
+
+export function descreverIntervalo(seg: number): string {
+  if (seg < 30) return "um atrás do outro";
+  return seg < 60 ? `${seg} s entre grupos` : `${Math.round(seg / 60)} min entre grupos`;
 }

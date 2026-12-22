@@ -93,6 +93,8 @@ export async function runRotinas(db: WaDb, cliente: Cliente | null, opcoes: Opco
     }
     const envio = await abrirEnvio(db, rotina, ownerId, agendada);
     if (!envio) continue;
+    // Intervalo longo entre grupos: o próximo grupo só sai quando der a hora.
+    if (envio.continuar_em && new Date(envio.continuar_em).getTime() > agora.getTime()) continue;
     resumo.rotinas++;
     const detalhes: DetalheEnvio[] = [...envio.detalhes];
     const feitos = new Set(detalhes.map((d) => d.jid));
@@ -116,7 +118,15 @@ export async function runRotinas(db: WaDb, cliente: Cliente | null, opcoes: Opco
         resumo.grupos_falhos++;
       }
       await gravarEnvio(db, envio, detalhes, agora);
-      await esperar(INTERVALO_DESTINOS_MS);
+      const faltam = rotina.destinos.some((d) => !feitos.has(d.jid) && !detalhes.some((x) => x.jid === d.jid));
+      if (!faltam) break;
+      const intervalo = Math.max(INTERVALO_DESTINOS_MS, rotina.intervalo_seg * 1000);
+      if (intervalo >= 30_000) {
+        // Deixa marcado quando o próximo grupo pode sair e devolve o controle ao cron.
+        await db.from("wa_rotina_envios").update({ continuar_em: new Date(agora.getTime() + intervalo).toISOString() }).eq("id", envio.id);
+        break;
+      }
+      await esperar(intervalo);
     }
 
     if (caiu) {

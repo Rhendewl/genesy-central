@@ -8,7 +8,7 @@ import { AdminModal, Field, inputClass } from "@/components/membros/admin/shared
 import { SearchPicker } from "@/components/ui/SearchPicker";
 import { TimeInput } from "@/components/ui/TimeInput";
 import { dividirEmBlocos, type TipoPost } from "@/lib/whatsapp-grupo/rules";
-import { MAX_BLOCOS_ROTINA, TIPOS_ROTINA, aplicarVariaveis, descreverQuando, proximaExecucao, type BlocoRotina, type Destino, type Frequencia, type Rotina } from "@/lib/whatsapp-rotinas/rules";
+import { INTERVALOS, MAX_BLOCOS_ROTINA, TIPOS_ROTINA, aplicarVariaveis, descreverIntervalo, descreverQuando, proximaExecucao, type BlocoRotina, type Destino, type Frequencia, type Rotina } from "@/lib/whatsapp-rotinas/rules";
 import { waApi } from "./api";
 import { CamposDoBloco, PreviaBloco, blocoVazio, corpoDoBloco, type Bloco } from "./EditorPostagem";
 import { Etiqueta, VERDE } from "./pecas";
@@ -21,6 +21,7 @@ interface Rascunho {
   dias_semana: number[];
   dia_mes: number;
   hora: string;
+  intervalo_seg: number;
   destinos: Destino[];
   blocos: Bloco[];
   ativa: boolean;
@@ -35,9 +36,9 @@ const blocoDe = (b: BlocoRotina): Bloco => ({
 });
 
 function inicial(r: Rotina | null): Rascunho {
-  if (!r) return { nome: "", frequencia: "semanal", dias_semana: [1], dia_mes: 1, hora: "09:00", destinos: [], blocos: [blocoVazio()], ativa: true };
+  if (!r) return { nome: "", frequencia: "semanal", dias_semana: [1], dia_mes: 1, hora: "09:00", intervalo_seg: 4, destinos: [], blocos: [blocoVazio()], ativa: true };
   return {
-    nome: r.nome, frequencia: r.frequencia, dias_semana: r.dias_semana, dia_mes: r.dia_mes ?? 1, hora: hhmm(r.hora_min),
+    nome: r.nome, frequencia: r.frequencia, dias_semana: r.dias_semana, dia_mes: r.dia_mes ?? 1, hora: hhmm(r.hora_min), intervalo_seg: r.intervalo_seg,
     destinos: r.destinos, blocos: r.blocos.length ? r.blocos.map(blocoDe) : [blocoVazio()], ativa: r.ativa,
   };
 }
@@ -99,7 +100,7 @@ export function EditorRotina({ aberto, rotina, grupos, carregandoGrupos, onFecha
     setSalvando(true);
     try {
       const corpo = {
-        nome: r.nome, frequencia: r.frequencia, dias_semana: r.dias_semana, dia_mes: r.dia_mes, hora: r.hora,
+        nome: r.nome, frequencia: r.frequencia, dias_semana: r.dias_semana, dia_mes: r.dia_mes, hora: r.hora, intervalo_seg: r.intervalo_seg,
         destinos: r.destinos, blocos: r.blocos.map(corpoDoBloco), ativa: r.ativa,
       };
       const res = rotina
@@ -127,7 +128,7 @@ export function EditorRotina({ aberto, rotina, grupos, carregandoGrupos, onFecha
       footer={
         <div className="flex w-full flex-col-reverse gap-2 sm:flex-row sm:items-center sm:justify-between">
           <p className="text-xs text-[var(--muted-foreground)]">
-            {quando.texto}{quando.proxima && r.ativa ? ` · próxima: ${quando.proxima.toLocaleString("pt-BR", { timeZone: "America/Fortaleza", weekday: "short", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}` : ""}
+            {quando.texto}{r.destinos.length > 1 ? ` · ${descreverIntervalo(r.intervalo_seg)}` : ""}{quando.proxima && r.ativa ? ` · próxima: ${quando.proxima.toLocaleString("pt-BR", { timeZone: "America/Fortaleza", weekday: "short", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}` : ""}
           </p>
           <div className="flex flex-col gap-2 sm:flex-row">
             <Botao className="w-full justify-center sm:w-auto" onClick={onFechar}>Cancelar</Botao>
@@ -213,6 +214,12 @@ export function EditorRotina({ aberto, rotina, grupos, carregandoGrupos, onFecha
               })}
               {!listaGrupos.length && <p className="px-3 py-6 text-center text-xs text-[var(--muted-foreground)]">{carregandoGrupos ? "Carregando…" : busca ? "Nenhum grupo com esse nome." : "O número não está em nenhum grupo ainda."}</p>}
             </div>
+            {r.destinos.length > 1 && (
+              <Field label="Intervalo entre os grupos" hint="Um atrás do outro sai em segundos; com intervalo, cada grupo recebe no seu minuto.">
+                <SearchPicker aria-label="Intervalo entre os grupos" value={String(r.intervalo_seg)} onChange={(v) => setR({ ...r, intervalo_seg: Number(v) })}
+                  items={INTERVALOS.map((seg) => ({ id: String(seg), label: seg < 30 ? "Um atrás do outro (4 s)" : `${seg / 60} minuto${seg > 60 ? "s" : ""}` }))} />
+              </Field>
+            )}
             {usaLink && <p className="text-[11px] leading-4 text-[var(--muted-foreground)]">A mensagem usa <code>{"{link}"}</code>: cada grupo marcado precisa do próprio link (ex.: o da análise comercial daquele cliente).</p>}
           </section>
 
