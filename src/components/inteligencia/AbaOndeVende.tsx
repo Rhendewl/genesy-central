@@ -89,7 +89,7 @@ export function AbaOndeVende({ dados, resposta, cidade, selecionado, onSeleciona
     : { nome: NOMES_MAPA[chaveFoco] ?? chaveFoco, cidade: CIDADE_DA_CHAVE(chaveFoco), texto: valores.get(chaveFoco)?.texto ?? "sem dado" };
 
   const legenda: Record<Camada, [string, string, string]> = {
-    temp: ["Frio", "Quente", "Como ler: quanto mais vermelho, mais aquecido. A nota de 0 a 100 junta cinco sinais públicos: vendas de imóveis novos (30%), preço do m² (20%), valorização em 12 meses (20%), lançamentos (15%) e aluguel do m² (15%). Toque num bairro para ver cada sinal."],
+    temp: ["Frio", "Quente", "Como ler: quanto mais vermelho, mais aquecido. Nota de 0 a 100 com cinco sinais públicos (vendas, preço, valorização, lançamentos e aluguel); toque num bairro para ver cada um."],
     var: [pct(menor(base.vals), true), pct(maior(base.vals), true), `Como ler: quanto mais vermelho, mais o preço anunciado subiu em 12 meses (FipeZAP). Média da cidade: ${pct(mercado.joaoPessoa.valorizacao?.valor, true)}.`],
     m2: [brl(menor(base.m2s)), brl(maior(base.m2s)), `Como ler: vermelho é o m² mais caro, azul o mais barato (preço anunciado, FipeZAP). Média da cidade: ${brl(mercado.joaoPessoa.m2?.valor)}.`],
     vendas: ["0", `${num(Math.round(Math.max(0, ...base.uni)))}/mês`, "Como ler: quanto mais vermelho, mais imóveis novos vendidos por mês, em média, nos últimos 6 meses (Índice Creci 360°). Só aparecem os bairros que o índice divulga entre os que mais vendem."],
@@ -97,78 +97,92 @@ export function AbaOndeVende({ dados, resposta, cidade, selecionado, onSeleciona
   };
 
   const pool = [...BAIRROS_JP.map((b) => b.id), ...PONTOS_CABEDELO.map((p) => p.id)].filter((k) => cidade === "todos" || (cidade === "cab") === (CIDADE_DA_CHAVE(k) === "Cabedelo"));
-  const ranking = pool.map((k) => ({ k, v: medidaDe(k, ordem) })).filter((x) => x.v.t !== null).sort((a, b) => b.v.t! - a.v.t!).slice(0, 7);
+  const ranking = pool.map((k) => ({ k, v: medidaDe(k, ordem) })).filter((x) => x.v.t !== null).sort((a, b) => b.v.t! - a.v.t!).slice(0, 10);
 
   const corCamada = (t: number | null) => corCalor(t) ?? "var(--muted-foreground)";
   const rotuloCurto = (texto: string) => texto.replace(" em 12 meses", "").replace(" / m²", "").replace(/ em .*$/, "").replace(" no VGV", "").replace(" / 100", "°");
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-3">
       <Resposta cor={COR_PILAR.onde} pergunta={resposta.pergunta} resposta={resposta.frase} numeros={resposta.numeros} acao={resposta.acao} />
 
-      <div className="grid items-stretch gap-4 lg:grid-cols-2">
-        <Card className="lg:min-h-full" aria-label="Mapa de João Pessoa e Cabedelo">
-          <Titulo icone={<Icone cor={COR_PILAR.onde}><Flame size={15} /></Icone>} titulo="Mapa de calor" sub="Toque num bairro para ver os sinais. Arraste para mover; roda do mouse ou pinça para aproximar." />
-          <Segmented size="sm" aria-label="Camada do mapa" options={CAMADAS} value={camada} onChange={setCamada} />
-          <div className="relative min-h-[clamp(440px,64vh,620px)] flex-1 overflow-hidden rounded-2xl border"
+      {/* Mapa e bairro lado a lado, na altura da tela (descontados cabeçalho e abas). */}
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-3 lg:h-[clamp(500px,calc(100vh-190px),680px)] lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
+        <Card className="lg:h-full lg:min-h-0" aria-label="Mapa de João Pessoa e Cabedelo">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex min-w-0 flex-[1_1_220px] items-center gap-2.5">
+              <Icone cor={COR_PILAR.onde}><Flame size={15} /></Icone>
+              <div className="min-w-0">
+                <h2 className="text-sm font-semibold" style={{ color: "var(--text-title)" }}>Mapa de calor</h2>
+                <p className="truncate text-[11px]" style={{ color: "var(--muted-foreground)" }}>Toque num bairro · arraste para mover · roda ou pinça para aproximar</p>
+              </div>
+            </div>
+            <Segmented size="sm" aria-label="Camada do mapa" options={CAMADAS} value={camada} onChange={setCamada} />
+          </div>
+          <div className="relative min-h-[380px] flex-1 overflow-hidden rounded-2xl border lg:min-h-0"
             style={{ borderColor: "var(--border)", background: "radial-gradient(80% 60% at 90% 25%, rgba(37,99,235,.16), transparent 60%), radial-gradient(70% 50% at 10% 90%, rgba(6,182,212,.06), transparent 60%), linear-gradient(90deg, color-mix(in srgb, var(--background) 60%, transparent), rgba(37,99,235,.08))" }}>
             {/* O desenho ocupa o quadro inteiro: ao mover ou aproximar, nada é cortado antes da borda. */}
             <div className="absolute inset-0">
               <MapaMercado className="block h-full w-full" valores={valores} selecionado={selecionado} hover={hover} zoom={zoom} cidade={cidade} rotulos={rotulos} onSelect={onSelecionar} onHover={setHover} />
             </div>
 
-            <div className="pointer-events-none absolute left-3 top-3 hidden w-[min(210px,46%)] rounded-xl border p-3 backdrop-blur-md sm:block" style={{ borderColor: "var(--glass-border)", background: "var(--bg-modal)" }}>
+            <div className="pointer-events-none absolute left-2.5 top-2.5 hidden max-w-[46%] rounded-xl border px-3 py-2 backdrop-blur-md sm:block" style={{ borderColor: "var(--glass-border)", background: "var(--bg-modal)" }}>
               <p className="text-[10px] uppercase tracking-[.12em]" style={{ color: "var(--muted-foreground)" }}>{foco.cidade}</p>
-              <p className="text-sm font-bold leading-tight" style={{ color: "var(--text-title)" }}>{foco.nome}</p>
-              <p className="mt-0.5 text-xs" style={{ color: "var(--text-subtitle)" }}>{foco.texto}</p>
+              <p className="text-[13px] font-bold leading-tight" style={{ color: "var(--text-title)" }}>{foco.nome}</p>
+              <p className="text-[11px]" style={{ color: "var(--text-subtitle)" }}>{foco.texto}</p>
             </div>
 
             <button type="button" onClick={() => onZoom(!zoom)} aria-label={zoom ? "Ver a cidade inteira" : "Aproximar do bairro"} title={zoom ? "Ver a cidade inteira" : "Aproximar do bairro"}
-              className="absolute right-3 top-3 grid h-9 w-9 place-items-center rounded-xl border backdrop-blur-md transition-colors hover:bg-[var(--hover)]" style={{ borderColor: "var(--glass-border)", background: "var(--bg-modal)", color: "var(--text-title)" }}>
-              {zoom ? <ZoomOut size={15} /> : <ZoomIn size={15} />}
+              className="absolute right-2.5 top-2.5 grid h-8 w-8 place-items-center rounded-lg border backdrop-blur-md transition-colors hover:bg-[var(--hover)]" style={{ borderColor: "var(--glass-border)", background: "var(--bg-modal)", color: "var(--text-title)" }}>
+              {zoom ? <ZoomOut size={14} /> : <ZoomIn size={14} />}
             </button>
 
-            <div className="pointer-events-none absolute bottom-3 left-3 w-[min(230px,58%)] rounded-xl border p-3 backdrop-blur-md" style={{ borderColor: "var(--glass-border)", background: "var(--bg-modal)" }}>
-              <p className="mb-1.5 text-[11px] font-semibold" style={{ color: "var(--text-title)" }}>{CAMADAS.find((c) => c.value === camada)?.label}</p>
-              <div className="h-2.5 rounded-full" style={{ background: GRADIENTE_CALOR }} />
+            <div className="pointer-events-none absolute bottom-2.5 left-2.5 w-[min(200px,55%)] rounded-xl border px-3 py-2 backdrop-blur-md" style={{ borderColor: "var(--glass-border)", background: "var(--bg-modal)" }}>
+              <p className="mb-1 text-[11px] font-semibold" style={{ color: "var(--text-title)" }}>{CAMADAS.find((c) => c.value === camada)?.label}</p>
+              <div className="h-2 rounded-full" style={{ background: GRADIENTE_CALOR }} />
               <div className="mt-1 flex justify-between text-[10px] tabular-nums" style={{ color: "var(--text-subtitle)" }}><span>{legenda[camada][0]}</span><span>{legenda[camada][1]}</span></div>
-              <div className="mt-1.5 flex items-center gap-1.5 text-[10px]" style={{ color: "var(--muted-foreground)" }}><span className="h-2.5 w-2.5 rounded-sm border" style={{ borderColor: "color-mix(in srgb, var(--text-title) 25%, transparent)", background: "color-mix(in srgb, var(--text-title) 7%, transparent)" }} />Sem dado ainda</div>
+              <div className="mt-1 flex items-center gap-1.5 text-[10px]" style={{ color: "var(--muted-foreground)" }}><span className="h-2 w-2 rounded-sm border" style={{ borderColor: "color-mix(in srgb, var(--text-title) 25%, transparent)", background: "color-mix(in srgb, var(--text-title) 7%, transparent)" }} />Sem dado ainda</div>
             </div>
           </div>
           <ComoLer>{legenda[camada][2]}</ComoLer>
         </Card>
 
-        <div className="flex min-w-0 flex-col gap-4">
-          <AnimatePresence mode="wait">
-            <motion.div key={selecionado} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }} transition={{ duration: 0.25 }}>
-              <PainelBairro chave={selecionado} dados={dados} termo={selecionado === CHAVE_CABEDELO ? null : base.termo.get(selecionado) ?? null}
-                comparando={comparar.includes(selecionado)} onComparar={() => setComparar((c) => c.includes(selecionado) ? c.filter((x) => x !== selecionado) : [...c, selecionado].slice(-2))} />
-            </motion.div>
-          </AnimatePresence>
-
-          <Card className="flex-1" aria-label="Ranking de bairros">
-            <Titulo icone={<Icone cor={COR_PILAR.onde}><Trophy size={15} /></Icone>} titulo="Ranking dos bairros" sub={ORDENS.find((o) => o.value === ordem)?.explica} />
-            <Segmented size="sm" aria-label="Ordenar por" value={ordem} onChange={setOrdem} options={ORDENS.map(({ value, label }) => ({ value, label }))} />
-            {ranking.length ? (
-              <ol className="flex flex-col gap-0.5">
-                {ranking.map(({ k, v }, i) => (
-                  <motion.li key={k} layout transition={{ type: "spring", stiffness: 380, damping: 34 }}>
-                    <button type="button" onClick={() => onSelecionar(k)} onMouseEnter={() => setHover(k)} onMouseLeave={() => setHover(null)}
-                      className="flex min-h-11 w-full items-center gap-3 rounded-xl border px-2.5 py-1.5 text-left transition-colors hover:bg-[var(--hover)]"
-                      style={{ borderColor: k === selecionado ? "color-mix(in srgb, var(--text-title) 22%, transparent)" : "transparent", background: k === selecionado ? "color-mix(in srgb, var(--text-title) 4%, transparent)" : undefined }}>
-                      <span className="grid h-6 w-6 shrink-0 place-items-center rounded-lg text-[11px] font-bold tabular-nums" style={i === 0 ? { background: corCamada(v.t), color: "#000" } : { color: "var(--muted-foreground)", background: "var(--hover)" }}>{i + 1}</span>
-                      <span className="flex min-w-0 flex-1 flex-col gap-1">
-                        <span className="flex justify-between gap-2 text-[13px]"><span className="truncate font-medium" style={{ color: "var(--text-title)" }}>{NOMES_MAPA[k] ?? k}</span><span className="shrink-0 font-semibold tabular-nums" style={{ color: "var(--text-title)" }}>{rotuloCurto(v.texto)}</span></span>
-                        <span className="block h-2 overflow-hidden rounded-full" style={{ background: "var(--hover)" }}><motion.span className="block h-full rounded-full" style={{ background: gradiente(corCamada(v.t)) }} initial={{ width: 0 }} animate={{ width: `${Math.max(4, v.t!)}%` }} transition={{ duration: 0.7, delay: i * 0.03 }} /></span>
-                      </span>
-                    </button>
-                  </motion.li>
-                ))}
-              </ol>
-            ) : <Fonte>Ainda não há dados para ordenar por esse critério.</Fonte>}
-          </Card>
-        </div>
+        <AnimatePresence mode="wait">
+          <motion.div key={selecionado} className="min-h-0 lg:h-full" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }} transition={{ duration: 0.25 }}>
+            <PainelBairro chave={selecionado} dados={dados} termo={selecionado === CHAVE_CABEDELO ? null : base.termo.get(selecionado) ?? null}
+              comparando={comparar.includes(selecionado)} onComparar={() => setComparar((c) => c.includes(selecionado) ? c.filter((x) => x !== selecionado) : [...c, selecionado].slice(-2))} />
+          </motion.div>
+        </AnimatePresence>
       </div>
+
+      <Card aria-label="Ranking de bairros">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex min-w-0 flex-[1_1_220px] items-center gap-2.5">
+            <Icone cor={COR_PILAR.onde}><Trophy size={15} /></Icone>
+            <div className="min-w-0">
+              <h2 className="text-sm font-semibold" style={{ color: "var(--text-title)" }}>Ranking dos bairros</h2>
+              <p className="text-[11px]" style={{ color: "var(--muted-foreground)" }}>{ORDENS.find((o) => o.value === ordem)?.explica}</p>
+            </div>
+          </div>
+          <Segmented size="sm" aria-label="Ordenar por" value={ordem} onChange={setOrdem} options={ORDENS.map(({ value, label }) => ({ value, label }))} />
+        </div>
+        {ranking.length ? (
+          <ol className="grid gap-x-6 gap-y-0.5 sm:grid-cols-2">
+            {ranking.map(({ k, v }, i) => (
+              <motion.li key={k} layout transition={{ type: "spring", stiffness: 380, damping: 34 }}>
+                <button type="button" onClick={() => onSelecionar(k)} onMouseEnter={() => setHover(k)} onMouseLeave={() => setHover(null)}
+                  className="flex w-full items-center gap-2.5 rounded-lg border px-2 py-1.5 text-left transition-colors hover:bg-[var(--hover)]"
+                  style={{ borderColor: k === selecionado ? "color-mix(in srgb, var(--text-title) 22%, transparent)" : "transparent", background: k === selecionado ? "color-mix(in srgb, var(--text-title) 4%, transparent)" : undefined }}>
+                  <span className="grid h-5 w-5 shrink-0 place-items-center rounded-md text-[10px] font-bold tabular-nums" style={i === 0 ? { background: corCamada(v.t), color: "#000" } : { color: "var(--muted-foreground)", background: "var(--hover)" }}>{i + 1}</span>
+                  <span className="w-36 shrink-0 truncate text-[13px] font-medium sm:w-40" style={{ color: "var(--text-title)" }}>{NOMES_MAPA[k] ?? k}</span>
+                  <span className="block h-1.5 flex-1 overflow-hidden rounded-full" style={{ background: "var(--hover)" }}><motion.span className="block h-full rounded-full" style={{ background: gradiente(corCamada(v.t)) }} initial={{ width: 0 }} animate={{ width: `${Math.max(4, v.t!)}%` }} transition={{ duration: 0.7, delay: i * 0.03 }} /></span>
+                  <span className="w-20 shrink-0 text-right text-[12px] font-semibold tabular-nums" style={{ color: "var(--text-title)" }}>{rotuloCurto(v.texto)}</span>
+                </button>
+              </motion.li>
+            ))}
+          </ol>
+        ) : <Fonte>Ainda não há dados para ordenar por esse critério.</Fonte>}
+      </Card>
 
       <AnimatePresence>
         {comparar.length > 0 && (
@@ -257,47 +271,49 @@ function PainelBairro({ chave, dados, termo, comparando, onComparar }: { chave: 
   const corT = corCalor(temperatura) ?? "var(--glass-border)";
 
   return (
-    <Card as="aside" aria-label="Bairro selecionado" destaque={corCalor(temperatura) ?? undefined}>
+    <Card as="aside" aria-label="Bairro selecionado" destaque={corCalor(temperatura) ?? undefined} className="lg:h-full lg:overflow-y-auto">
       <div className="flex items-start justify-between gap-3">
-        <div className="flex min-w-0 flex-col gap-1.5">
+        <div className="flex min-w-0 flex-col gap-1">
           <span className="text-[10px] uppercase tracking-[.14em]" style={{ color: "var(--muted-foreground)" }}>{cidade}</span>
-          <h2 className="text-xl font-semibold" style={{ color: "var(--text-title)" }}>{NOMES_MAPA[chave] ?? chave}</h2>
-          <span className="self-start rounded-full border px-2.5 py-1 text-xs font-medium" style={{ borderColor: corT, background: corCalor(temperatura, 0.16) ?? "transparent", color: "var(--text-title)" }}>{nomeTemperatura(temperatura)}{temperatura != null && ` · ${temperatura}/100`}</span>
+          <div className="flex flex-wrap items-center gap-2">
+            <h2 className="text-lg font-semibold leading-tight" style={{ color: "var(--text-title)" }}>{NOMES_MAPA[chave] ?? chave}</h2>
+            <span className="rounded-full border px-2 py-0.5 text-[11px] font-medium" style={{ borderColor: corT, background: corCalor(temperatura, 0.16) ?? "transparent", color: "var(--text-title)" }}>{nomeTemperatura(temperatura)}{temperatura != null && ` · ${temperatura}/100`}</span>
+          </div>
         </div>
         {!ehCabedelo && (
-          <button type="button" aria-pressed={comparando} onClick={onComparar} className="min-h-9 shrink-0 rounded-xl border px-3 text-[11px] font-medium transition-colors" style={{ borderColor: comparando ? "var(--choice-active-border)" : "var(--border)", background: comparando ? "var(--choice-active-bg)" : "transparent", color: "var(--text-title)" }}>
+          <button type="button" aria-pressed={comparando} onClick={onComparar} className="min-h-8 shrink-0 rounded-lg border px-2.5 text-[11px] font-medium transition-colors" style={{ borderColor: comparando ? "var(--choice-active-border)" : "var(--border)", background: comparando ? "var(--choice-active-bg)" : "transparent", color: "var(--text-title)" }}>
             {comparando ? "Na comparação" : "+ Comparar"}
           </button>
         )}
       </div>
       {termo && b && sinais.length > 0 && (
-        <div className="flex flex-col gap-2.5">
+        <div className="flex flex-col gap-2">
           <div className="flex items-baseline justify-between gap-2">
-            <h3 className="text-[13px] font-semibold" style={{ color: "var(--text-title)" }}>Os sinais da nota</h3>
-            <span className="text-[11px]" style={{ color: "var(--muted-foreground)" }}>{sinais.length} de 5 sinais com dado</span>
+            <h3 className="text-[12px] font-semibold" style={{ color: "var(--text-title)" }}>Os sinais da nota</h3>
+            <span className="text-[11px]" style={{ color: "var(--muted-foreground)" }}>{sinais.length} de 5 com dado</span>
           </div>
           {(Object.keys(PESOS_TERMOMETRO) as SinalTermometro[]).map((k, i) => {
             const v = termo.sinais[k];
             return (
               <div key={k} className="flex flex-col gap-1" style={{ opacity: v == null ? 0.45 : 1 }}>
-                <div className="flex items-baseline justify-between gap-3 text-[12px]">
-                  <span style={{ color: "var(--text-subtitle)" }}>{ROTULO_SINAL[k]} <span style={{ color: "var(--muted-foreground)" }}>· {Math.round(PESOS_TERMOMETRO[k] * 100)}%</span></span>
-                  <span className="shrink-0 font-semibold tabular-nums" style={{ color: "var(--text-title)" }}>{v == null ? "sem dado" : `${v}/100`}</span>
+                <div className="flex items-baseline gap-2 text-[12px]">
+                  <span className="shrink-0" style={{ color: "var(--text-subtitle)" }}>{ROTULO_SINAL[k]} <span style={{ color: "var(--muted-foreground)" }}>· {Math.round(PESOS_TERMOMETRO[k] * 100)}%</span></span>
+                  <span className="min-w-0 flex-1 truncate text-right text-[11px]" title={v != null ? textoDoSinal(k, b, dados) : undefined} style={{ color: "var(--muted-foreground)" }}>{v != null ? textoDoSinal(k, b, dados) : ""}</span>
+                  <span className="w-14 shrink-0 text-right font-semibold tabular-nums" style={{ color: "var(--text-title)" }}>{v == null ? "sem dado" : `${v}/100`}</span>
                 </div>
-                <div className="h-2 overflow-hidden rounded-full" style={{ background: "var(--hover)" }}>
+                <div className="h-1.5 overflow-hidden rounded-full" style={{ background: "var(--hover)" }}>
                   {v != null && <motion.div className="h-full rounded-full" style={{ background: gradiente(corCalor(v) ?? "#27a3ff") }} initial={{ width: 0 }} animate={{ width: `${Math.max(3, v)}%` }} transition={{ duration: 0.7, delay: i * 0.05 }} />}
                 </div>
-                {v != null && <span className="text-[11px]" style={{ color: "var(--muted-foreground)" }}>{textoDoSinal(k, b, dados)}</span>}
               </div>
             );
           })}
         </div>
       )}
       {g && <Barra rotulo="Vendas dos clientes Genesy (12 meses)" valor={`${g.vendas} · ${brl(g.vgv)}`} largura={Math.min(100, g.pct * 2)} cor="#b0b8c1" nota={g.m2Medio ? `m² real médio: ${brl(g.m2Medio)}` : undefined} />}
-      <div className="flex flex-col gap-2">
-        <h3 className="text-[13px] font-semibold" style={{ color: "var(--text-title)" }}>Por que está assim</h3>
-        <ul className="flex flex-col gap-1.5">
-          {porques.map((p) => <li key={p} className="flex gap-2.5 text-[13px] leading-relaxed" style={{ color: "var(--text-subtitle)" }}><span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--accent-blue)]" />{p}</li>)}
+      <div className="flex flex-col gap-1.5">
+        <h3 className="text-[12px] font-semibold" style={{ color: "var(--text-title)" }}>Por que está assim</h3>
+        <ul className="flex flex-col gap-1">
+          {porques.map((p) => <li key={p} className="flex gap-2 text-[12px] leading-relaxed" style={{ color: "var(--text-subtitle)" }}><span className="mt-[7px] h-1 w-1 shrink-0 rounded-full bg-[var(--accent-blue)]" />{p}</li>)}
         </ul>
       </div>
       <Porque titulo="O que fazer" cor={temperatura != null && temperatura >= 60 ? "#f97316" : "#27a3ff"}>{acao}</Porque>

@@ -3,6 +3,12 @@
   100% { r: 22; opacity: 0; }
 }
 .inteligencia-pulso { animation: inteligencia-pulso 1.8s ease-out infinite; }
+/* Pulso dos pontos do mapa, em pixels de tela (o ponto já desfaz o zoom). */
+@keyframes inteligencia-pulso-tela {
+  0% { r: 5; opacity: .7; }
+  100% { r: 16; opacity: 0; }
+}
+.inteligencia-pulso-tela { animation: inteligencia-pulso-tela 1.8s ease-out infinite; }
 @media (prefers-reduced-motion: reduce) {
-  .inteligencia-pulso { animation: none; }
+  .inteligencia-pulso, .inteligencia-pulso-tela { animation: none; }
 }

@@ -26,7 +26,12 @@ function caixaDa(chave: string): [number, number, number, number] {
 }
 
 interface Vista { x: number; y: number; s: number }
-const VISTA_INICIAL: Vista = { x: 0, y: 0, s: 1 };
+/**
+ * Enquadramento inicial: a faixa leste, da orla de João Pessoa a Cabedelo, onde
+ * estão os bairros com dado. O oeste da cidade continua a um arraste.
+ */
+const CENTRO_INICIAL = { x: 405, y: 400, s: 1.3 };
+const VISTA_INICIAL: Vista = { x: MAPA_W / 2 - CENTRO_INICIAL.s * CENTRO_INICIAL.x, y: MAPA_H / 2 - CENTRO_INICIAL.s * CENTRO_INICIAL.y, s: CENTRO_INICIAL.s };
 const ESCALA_MIN = 1, ESCALA_MAX = 8;
 
 /** Área visível do quadro em coordenadas do mapa (o quadro pode ser mais largo ou mais alto que o desenho). */
@@ -74,6 +79,20 @@ export const MapaMercado = memo(function MapaMercado({
   const [vista, setVista] = useState<Vista>(VISTA_INICIAL);
   const [animar, setAnimar] = useState(true);
   const [arrastando, setArrastando] = useState(false);
+  // Pixels de tela por unidade do mapa no zoom 1 (muda com o tamanho do quadro).
+  const [escalaTela, setEscalaTela] = useState(1);
+  useEffect(() => {
+    const svg = svgRef.current;
+    if (!svg) return;
+    const medir = () => {
+      const r = svg.getBoundingClientRect();
+      if (r.width && r.height) setEscalaTela(Math.min(r.width / MAPA_W, r.height / MAPA_H));
+    };
+    medir();
+    const ro = new ResizeObserver(medir);
+    ro.observe(svg);
+    return () => ro.disconnect();
+  }, []);
   const vistaRef = useRef(vista);
   vistaRef.current = vista;
   const ponteiros = useRef(new Map<number, { x: number; y: number }>());
@@ -193,7 +212,8 @@ export const MapaMercado = memo(function MapaMercado({
   };
 
   const transform = `translate(${vista.x.toFixed(2)}px, ${vista.y.toFixed(2)}px) scale(${vista.s.toFixed(3)})`;
-  const tamanhoRotulo = 9 / Math.sqrt(vista.s);
+  /** Desfaz a escala do quadro e do zoom em pontos e nomes: eles ficam com tamanho fixo na tela, em pixels. */
+  const inverso = (1 / (escalaTela * Math.pow(vista.s, 0.92))).toFixed(4);
   const botao = "grid h-8 w-8 place-items-center rounded-lg border backdrop-blur-md transition-colors hover:bg-[var(--hover)] disabled:opacity-40";
   const estiloBotao = { borderColor: "var(--glass-border)", background: "var(--bg-modal)", color: "var(--text-title)" };
   const centro = { x: MAPA_W / 2, y: MAPA_H / 2 };
@@ -243,29 +263,31 @@ export const MapaMercado = memo(function MapaMercado({
             ><title>{`${b.nome}: ${v?.texto ?? "sem dado"}`}</title></path>
           );
         })}
+        {/* Pontos e nomes ficam do mesmo tamanho na tela em qualquer zoom: cada um é desenhado
+            na origem e reduzido pelo inverso da escala do mapa. */}
         {PONTOS_CABEDELO.map((p) => {
           const v = valores.get(p.id);
           const ativo = p.id === selecionado || p.id === hover;
           const cor = corCalor(v?.t) ?? "var(--text-subtitle)";
           return (
-            <g key={p.id} style={{ cursor: "pointer" }} opacity={apagaCab ? 0.3 : 1} onClick={() => onSelect(p.id)} onMouseEnter={() => onHover(p.id)}>
-              <circle cx={p.x} cy={p.y} r={6} fill="none" stroke={cor} strokeWidth={1.5} className="inteligencia-pulso" />
-              <circle cx={p.x} cy={p.y} r={ativo ? 8 : 6} fill={cor} stroke="var(--background)" strokeWidth={1.5} style={{ transition: "r .2s" }}><title>{`${p.nome}: ${v?.texto ?? "sem dado"}`}</title></circle>
-              <text x={p.id === "jacare" ? p.x - 44 : p.x + 10} y={p.y + 4} fontSize={10} fontWeight={600} fill="var(--text-title)" stroke="var(--background)" strokeWidth={3} paintOrder="stroke" style={{ pointerEvents: "none" }}>{p.nome}</text>
+            <g key={p.id} transform={`translate(${p.x} ${p.y}) scale(${inverso})`} style={{ cursor: "pointer" }} opacity={apagaCab ? 0.3 : 1} onClick={() => onSelect(p.id)} onMouseEnter={() => onHover(p.id)}>
+              <circle r={5} fill="none" stroke={cor} strokeWidth={1.5} className="inteligencia-pulso-tela" />
+              <circle r={ativo ? 6.5 : 5} fill={cor} stroke="var(--background)" strokeWidth={1.5} style={{ transition: "r .2s" }}><title>{`${p.nome}: ${v?.texto ?? "sem dado"}`}</title></circle>
+              <text x={p.id === "jacare" ? -9 : 9} y={4} textAnchor={p.id === "jacare" ? "end" : "start"} fontSize={11} fontWeight={600} fill="var(--text-title)" stroke="var(--background)" strokeWidth={3} paintOrder="stroke" style={{ pointerEvents: "none" }}>{p.nome}</text>
             </g>
           );
         })}
         {BAIRROS_JP.filter((b) => mostrar.has(b.id)).map((b) => (
-          <text key={`r-${b.id}`} x={b.lx} y={b.ly + 3} textAnchor="middle" fontSize={tamanhoRotulo} fontWeight={600} fill="var(--text-title)" stroke="var(--background)" strokeWidth={3} paintOrder="stroke" style={{ pointerEvents: "none" }}>{b.nome}</text>
+          <text key={`r-${b.id}`} transform={`translate(${b.lx} ${b.ly}) scale(${inverso})`} y={4} textAnchor="middle" fontSize={11} fontWeight={600} fill="var(--text-title)" stroke="var(--background)" strokeWidth={3} paintOrder="stroke" style={{ pointerEvents: "none" }}>{b.nome}</text>
         ))}
-        <text x={405} y={70} textAnchor="middle" fontSize={11} fontWeight={700} letterSpacing={2} fill="color-mix(in srgb, var(--text-title) 55%, transparent)" style={{ pointerEvents: "none" }}>CABEDELO</text>
-        <text x={190} y={640} textAnchor="middle" fontSize={11} fontWeight={700} letterSpacing={2} fill="color-mix(in srgb, var(--text-title) 40%, transparent)" style={{ pointerEvents: "none" }}>JOÃO PESSOA</text>
+        <text transform={`translate(405 70) scale(${inverso})`} textAnchor="middle" fontSize={11} fontWeight={700} letterSpacing={3} fill="color-mix(in srgb, var(--text-title) 55%, transparent)" style={{ pointerEvents: "none" }}>CABEDELO</text>
+        <text transform={`translate(190 640) scale(${inverso})`} textAnchor="middle" fontSize={11} fontWeight={700} letterSpacing={2} fill="color-mix(in srgb, var(--text-title) 40%, transparent)" style={{ pointerEvents: "none" }}>JOÃO PESSOA</text>
       </g>
     </svg>
     <div className="absolute bottom-3 right-3 flex flex-col gap-1.5" onPointerDown={(e) => e.stopPropagation()}>
       <button type="button" aria-label="Aproximar" title="Aproximar" className={botao} style={estiloBotao} disabled={vista.s >= ESCALA_MAX} onClick={() => zoomEm(centro, 1.6, vistaRef.current, true)}><Plus size={14} /></button>
       <button type="button" aria-label="Afastar" title="Afastar" className={botao} style={estiloBotao} disabled={vista.s <= ESCALA_MIN} onClick={() => zoomEm(centro, 1 / 1.6, vistaRef.current, true)}><Minus size={14} /></button>
-      <button type="button" aria-label="Ver a cidade inteira" title="Ver a cidade inteira" className={botao} style={estiloBotao} disabled={vista.s <= ESCALA_MIN && vista.x === 0 && vista.y === 0} onClick={() => mudar(VISTA_INICIAL, true)}><RotateCcw size={13} /></button>
+      <button type="button" aria-label="Voltar ao enquadramento inicial" title="Voltar ao enquadramento inicial" className={botao} style={estiloBotao} disabled={vista.s === VISTA_INICIAL.s && vista.x === VISTA_INICIAL.x && vista.y === VISTA_INICIAL.y} onClick={() => mudar(VISTA_INICIAL, true)}><RotateCcw size={13} /></button>
     </div>
     </div>
   );

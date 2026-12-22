@@ -35,7 +35,7 @@ export function nomeTemperatura(t: number | null | undefined) {
 export function Card({ children, className, style, destaque, as: Tag = "section", ...rest }: { children: ReactNode; className?: string; style?: CSSProperties; destaque?: string; as?: "section" | "div" | "aside" | "article"; "aria-label"?: string }) {
   return (
     <Tag
-      className={cn("relative flex min-w-0 flex-col gap-4 overflow-hidden rounded-2xl border p-4 sm:p-5", className)}
+      className={cn("relative flex min-w-0 flex-col gap-3 overflow-hidden rounded-2xl border p-4", className)}
       style={{
         borderColor: destaque ? `color-mix(in srgb, ${destaque} 45%, var(--glass-border))` : "var(--glass-border)",
         background: destaque ? `radial-gradient(120% 80% at 0% 0%, color-mix(in srgb, ${destaque} 13%, transparent), transparent 60%), var(--glass-bg-soft)` : "var(--glass-bg-soft)",
@@ -77,13 +77,13 @@ export function Kpi({ rotulo, valor, nota, tom, cor }: { rotulo: string; valor: 
   const alerta = tom === "alerta";
   const acento = alerta ? "#fe7b4a" : cor;
   return (
-    <div className="relative flex min-w-0 flex-col gap-1 overflow-hidden rounded-2xl border p-4"
+    <div className="relative flex min-w-0 flex-col gap-0.5 overflow-hidden rounded-2xl border px-4 py-3"
       style={{
         borderColor: acento ? `color-mix(in srgb, ${acento} 40%, var(--glass-border))` : "var(--glass-border)",
         background: acento ? `linear-gradient(160deg, color-mix(in srgb, ${acento} 12%, transparent), transparent 70%), var(--glass-bg-soft)` : "var(--glass-bg-soft)",
       }}>
       <span className="text-xs" style={{ color: alerta ? "#fe7b4a" : "var(--muted-foreground)" }}>{rotulo}</span>
-      <span className="truncate text-2xl font-bold tabular-nums sm:text-[26px]" style={{ color: "var(--text-title)" }}>{valor}</span>
+      <span className="truncate text-xl font-bold tabular-nums sm:text-2xl" style={{ color: "var(--text-title)" }}>{valor}</span>
       {nota && <span className="text-xs leading-snug" style={{ color: tom === "positivo" ? "#22c55e" : "var(--text-body)" }}>{nota}</span>}
     </div>
   );
@@ -107,7 +107,7 @@ export function Barra({ rotulo, valor, largura, cor = "#27a3ff", nota, delay = 0
 
 export function Porque({ titulo = "Por quê", children, cor = "#27a3ff" }: { titulo?: string; children: ReactNode; cor?: string }) {
   return (
-    <div className="flex flex-col gap-1 rounded-xl border p-3.5" style={{ borderColor: `${cor}59`, background: `linear-gradient(135deg, ${cor}1f, ${cor}08)` }}>
+    <div className="flex flex-col gap-1 rounded-xl border px-3 py-2.5" style={{ borderColor: `${cor}59`, background: `linear-gradient(135deg, ${cor}1f, ${cor}08)` }}>
       <span className="text-[11px] font-semibold uppercase tracking-[.08em]" style={{ color: cor }}>{titulo}</span>
       <span className="text-[13px] leading-relaxed" style={{ color: "var(--text-title)" }}>{children}</span>
     </div>
@@ -127,20 +127,20 @@ export function Resposta({ cor, pergunta, resposta, numeros, acao, rodape }: {
   rodape?: ReactNode;
 }) {
   return (
-    <section aria-label={pergunta} className="relative overflow-hidden rounded-2xl border p-5 sm:p-6"
+    <section aria-label={pergunta} className="relative overflow-hidden rounded-2xl border px-4 py-4 sm:px-5"
       style={{ borderColor: `color-mix(in srgb, ${cor} 45%, var(--glass-border))`, background: `radial-gradient(90% 140% at 0% 0%, color-mix(in srgb, ${cor} 20%, transparent), transparent 55%), radial-gradient(60% 120% at 100% 100%, color-mix(in srgb, ${cor} 8%, transparent), transparent 60%), var(--glass-bg-soft)` }}>
       <span aria-hidden className="absolute inset-y-0 left-0 w-1" style={{ background: `linear-gradient(180deg, ${cor}, transparent)` }} />
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)] lg:items-center lg:gap-8">
-        <div className="flex min-w-0 flex-col gap-2">
+      <div className="grid gap-3 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)] lg:items-center lg:gap-6">
+        <div className="flex min-w-0 flex-col gap-1.5">
           <span className="text-[11px] font-semibold uppercase tracking-[.14em]" style={{ color: cor }}>{pergunta}</span>
-          <p className="text-lg font-semibold leading-snug sm:text-xl" style={{ color: "var(--text-title)" }}>{resposta}</p>
+          <p className="text-base font-semibold leading-snug sm:text-[17px]" style={{ color: "var(--text-title)" }}>{resposta}</p>
           {acao && <p className="text-[13px] leading-relaxed" style={{ color: "var(--text-subtitle)" }}><b style={{ color: cor }}>O que fazer: </b>{acao}</p>}
         </div>
         {numeros.length > 0 && (
           <dl className="grid min-w-0 grid-cols-3 gap-2 sm:gap-3">
             {numeros.map((n, i) => (
-              <div key={i} className="flex min-w-0 flex-col gap-0.5 rounded-xl border px-3 py-2.5" style={{ borderColor: "var(--glass-border)", background: "color-mix(in srgb, var(--background) 35%, transparent)" }}>
-                <dd className="text-lg font-bold tabular-nums sm:text-xl" style={{ color: "var(--text-title)" }}>{n.valor}</dd>
+              <div key={i} className="flex min-w-0 flex-col gap-0.5 rounded-xl border px-3 py-2" style={{ borderColor: "var(--glass-border)", background: "color-mix(in srgb, var(--background) 35%, transparent)" }}>
+                <dd className="text-base font-bold tabular-nums sm:text-lg" style={{ color: "var(--text-title)" }}>{n.valor}</dd>
                 <dt className="text-[11px] leading-snug" style={{ color: "var(--muted-foreground)" }}>{n.rotulo}</dt>
               </div>
             ))}
