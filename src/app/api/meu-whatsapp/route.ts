@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import {
-  apresentacaoDe, astraAdmin, carregarConexao, contextoCorretor, erro, formulariosDoCorretor, listarModelos, resumoDaEquipe, ultimosEnvios,
+  apresentacaoDe, astraAdmin, carregarConexao, contextoCorretor, erro, formulariosDoCorretor, listarModelos, resumoDaEquipe, ultimosEnvios, vincularSessaoDoDono,
 } from "@/lib/whatsapp-corretor/server";
 
 export const dynamic = "force-dynamic";
@@ -10,6 +10,7 @@ export async function GET(req: NextRequest) {
   const ctx = await contextoCorretor(req.nextUrl.searchParams.get("corretor"));
   if ("response" in ctx) return ctx.response;
   try {
+    await vincularSessaoDoDono(ctx.db, ctx.ownerId, ctx.alvo);
     const [conexao, modelos, formularios, envios, equipe] = await Promise.all([
       carregarConexao(ctx.db, ctx.alvo.id),
       listarModelos(ctx.db, ctx.alvo.id),

@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import QRCode from "qrcode";
 import { AstraCallsError } from "@/lib/whatsapp-nurture/astracalls";
-import { astraAdmin, carregarConexao, contextoCorretor, erro, garantirSessao } from "@/lib/whatsapp-corretor/server";
+import { astraAdmin, carregarConexao, contextoCorretor, erro, garantirSessao, sessaoPrincipal, vincularSessaoDoDono } from "@/lib/whatsapp-corretor/server";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -17,6 +17,7 @@ export async function GET(req: NextRequest) {
   const ctx = await contextoCorretor(req.nextUrl.searchParams.get("corretor"));
   if ("response" in ctx) return ctx.response;
   const astra = astraAdmin();
+  await vincularSessaoDoDono(ctx.db, ctx.ownerId, ctx.alvo);
   const atual = await carregarConexao(ctx.db, ctx.alvo.id);
   if (!astra || !atual.sessao_id) return NextResponse.json({ conexao: publica(atual) });
   try {
@@ -71,6 +72,10 @@ export async function DELETE(req: NextRequest) {
   const astra = astraAdmin();
   const atual = await carregarConexao(ctx.db, ctx.alvo.id);
   try {
+    // Desconectar a conta principal derruba também o grupo e as rotinas: avisa em vez de desconectar.
+    if (atual.sessao_id && atual.sessao_id === sessaoPrincipal() && req.nextUrl.searchParams.get("confirmar") !== "principal") {
+      return erro("Este é o número principal da conta: ele também posta no grupo e manda as rotinas. Para desconectar mesmo assim, use o painel do AstraCalls.", 400);
+    }
     if (astra && atual.sessao_id) await astra.desconectar(atual.sessao_id).catch(() => undefined);
     await ctx.db.from("wa_corretor_conexoes").update({ estado: "desconectado", ativo: false, numero: null, updated_at: new Date().toISOString() }).eq("profile_id", ctx.alvo.id);
     return NextResponse.json({ conexao: publica(await carregarConexao(ctx.db, ctx.alvo.id)) });
