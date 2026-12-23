@@ -158,7 +158,7 @@ export function CustoPorLead({ dados, carregando, ordem, className }: { dados: A
         <div key={conta.id} className="grid h-10 grid-cols-[138px_minmax(0,1fr)_64px] items-center gap-2.5">
           <span className="min-w-0 leading-tight">
             <span className="block truncate text-[12.5px] font-semibold" title={conta.nome}>{conta.nome}</span>
-            <span className="block text-[11.5px] leading-tight" style={{ color: "var(--ini-texto-2)" }}>{conta.noAr ? "no ar" : "tudo pausado"}</span>
+            <span className="block text-[11.5px] leading-tight" style={{ color: "var(--ini-texto-2)" }}>{conta.noAr ? "no ar" : "sem veicular"}</span>
           </span>
           <Barra fracao={conta.cpl / maior} atraso={0.45 + i * 0.09} fundo={conta.caro ? "var(--ini-vermelho)" : undefined} />
           <strong className="text-right text-[13px] font-semibold">{custo(conta.cpl)}</strong>

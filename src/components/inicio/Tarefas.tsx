@@ -72,7 +72,7 @@ export function Tarefas({ hook, sinais, hoje, abrir, podeDisparar, ordem, classN
 
   return (
     <Cartao ordem={ordem} rotulo="Tarefas" className={`flex flex-col p-4 sm:p-5 sm:px-6 ${className ?? ""}`}>
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+      <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1 sm:gap-x-3">
         <Titulo>Tarefas</Titulo>
         <div role="tablist" aria-label="Grupos de tarefas" className="flex gap-0.5">
           {abas.map(a => (

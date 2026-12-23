@@ -104,6 +104,7 @@
 
 @media (max-width: 767px) {
   .ini-botao, .ini-aba { height: 44px; border-radius: 22px; }
+  .ini-aba { padding: 0 10px; font-size: 13px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .ini-esqueleto { animation: none; }
