@@ -380,8 +380,11 @@ export function resumirTrafego(input: { campanhas: CampanhaTrafego[]; anuncios: 
   for (const m of input.metricasCampanha) {
     const c = porCampanha.get(m.campaign_id) ?? { gasto: 0, leads: 0, conversas: 0 };
     c.gasto += Number(m.spend) || 0;
-    c.leads += m.leads ?? 0;
-    c.conversas += m.messaging_results?.total ?? 0;
+    // `leads` no banco já inclui as conversas iniciadas (extractLeads em meta-api):
+    // aqui ficam separados, para "leads + conversas" não contar a conversa duas vezes.
+    const conversasDoDia = m.messaging_results?.total ?? 0;
+    c.leads += Math.max(0, (m.leads ?? 0) - conversasDoDia);
+    c.conversas += conversasDoDia;
     porCampanha.set(m.campaign_id, c);
   }
   let investimento = 0, leads = 0, conversas = 0;

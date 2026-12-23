@@ -68,7 +68,6 @@ export interface MetricRow {
   spend: number | string | null;
   leads: number | null;
   conversions: number | null;
-  messaging_results: unknown;
 }
 export interface RevenueRow { id: string; amount: number | string; due_date: string | null; description: string | null }
 
@@ -129,11 +128,6 @@ export function shiftDate(iso: string, days: number): string {
   const d = new Date(`${iso}T12:00:00Z`);
   d.setUTCDate(d.getUTCDate() + days);
   return d.toISOString().slice(0, 10);
-}
-
-export function messagingTotal(value: unknown): number {
-  if (value && typeof value === "object" && "total" in value) return num((value as { total: unknown }).total);
-  return 0;
 }
 
 // Muitos pipelines têm etapas finais que não estão marcadas como perda no CRM
@@ -326,7 +320,8 @@ function campaignWindows(dados: GideonDados, fromIso: string, toIso: string): Ma
     if (row.date < fromIso || row.date > toIso) continue;
     const entry = result.get(row.campaign_id) ?? { spend: 0, results: 0 };
     entry.spend += num(row.spend);
-    entry.results += num(row.leads) + messagingTotal(row.messaging_results);
+    // `leads` já inclui as conversas iniciadas (extractLeads em meta-api).
+    entry.results += num(row.leads);
     result.set(row.campaign_id, entry);
   }
   return result;

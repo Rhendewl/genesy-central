@@ -146,7 +146,7 @@ async function carregarDados(db: Db, ownerId: string, now: Date) {
     const [campaigns, metrics] = await Promise.all([
       fetchAll((from, to) => db.from("campaigns").select("id,name,objective,platform_account_id").in("platform_account_id", accountIds).order("id").range(from, to)),
       fetchAll((from, to) => db.from("campaign_metrics")
-        .select("campaign_id,date,spend,leads,conversions,messaging_results")
+        .select("campaign_id,date,spend,leads,conversions")
         .in("platform_account_id", accountIds)
         .gte("date", shiftDate(today, -27))
         .order("date", { ascending: true })
