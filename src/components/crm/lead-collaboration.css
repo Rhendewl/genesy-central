@@ -35,6 +35,6 @@
 
 /* Keep new-lead creation below the floating mobile header, with internal scrolling. */
 @media(max-width:767px){
-  .crm-lead-create-position{top:calc(env(safe-area-inset-top,0px) + 5rem);padding-bottom:calc(env(safe-area-inset-bottom,0px) + 1rem)}
-  .crm-lead-create-scroll{max-height:calc(100dvh - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px) - 7rem)}
+  .crm-lead-create-position{top:calc(env(safe-area-inset-top,0px) + 1rem);padding-bottom:calc(env(safe-area-inset-bottom,0px) + 1rem)}
+  .crm-lead-create-scroll{max-height:calc(100dvh - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px) - 3rem)}
 }

@@ -185,8 +185,6 @@
     --choice-active-border: rgba(255, 255, 255, 0.28);
     --segment-active-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.10), 0 1px 8px rgba(0, 0, 0, 0.30);
 
-    /* Mobile shell */
-    --mobile-overlay-bg: rgba(0, 0, 0, 0.52);
   }
 
   /* ── Lancaster Light Theme ── */
@@ -322,8 +320,6 @@
     --choice-active-border: rgba(0, 0, 0, 0.22);
     --segment-active-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.8), 0 1px 6px rgba(0, 0, 0, 0.10);
 
-    /* Mobile shell */
-    --mobile-overlay-bg: rgba(248, 248, 248, 0.62);
   }
 
   * {
@@ -557,14 +553,19 @@
     filter: saturate(1.5) contrast(1.06) drop-shadow(0 8px 9px color-mix(in srgb, var(--folder-icon-color) 28%, transparent));
   }
 
-  .crm-kanban-page {
-    height: calc(100dvh - 6rem - env(safe-area-inset-top, 0px));
+  /* Dock do celular: distância até a base da tela e espaço que ele ocupa no fim do conteúdo. */
+  :root {
+    --dock-fim: max(14px, calc(env(safe-area-inset-bottom, 0px) - 10px));
+    --dock-espaco: calc(78px + var(--dock-fim));
+    /* Altura do painel de um módulo (com 12 px de margem em volta) sem rolagem à toa. */
+    --modulo-altura: calc(100dvh - 2rem - env(safe-area-inset-top, 0px) - var(--dock-espaco));
+  }
+  @media (min-width: 768px) {
+    :root { --modulo-altura: calc(100dvh - 24px); }
   }
 
-  @media (min-width: 768px) {
-    .crm-kanban-page {
-      height: calc(100dvh - 24px);
-    }
+  .crm-kanban-page {
+    height: var(--modulo-altura);
   }
 
   /* Painel de vidro atrás de um módulo inteiro: desfoca o desenho de fundo
@@ -599,14 +600,6 @@
     background: transparent;
   }
 
-  .mobile-brand-logo {
-    transition: filter 0.2s ease, opacity 0.2s ease;
-  }
-
-  .light .mobile-brand-logo {
-    filter: brightness(0) saturate(0);
-    opacity: 0.72 !important;
-  }
 
   @media (max-width: 767px) {
     .light {
@@ -622,7 +615,6 @@
       --bg-tooltip: rgba(248, 248, 248, 0.88);
       --border-tooltip: rgba(124, 135, 141, 0.24);
       --bg-modal: rgba(248, 248, 248, 0.94);
-      --mobile-overlay-bg: rgba(248, 248, 248, 0.56);
       --bg-lead-card: rgba(248, 248, 248, 0.66);
     }
 
