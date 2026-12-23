@@ -10,13 +10,14 @@ export function CrmMobileNavigation({ tabs, value, onChange }: {
   const tabSeg = useSegmentIndicator({ background: "var(--segment-active-bg)", boxShadow: "var(--segment-active-shadow)" }, { activeSelector: ".is-active" });
   return <nav aria-label="Navegação do CRM" className="crm-mobile-navigation md:hidden">
     <h1 className="sr-only">CRM</h1>
-    <div ref={tabSeg.trackRef} className="crm-mobile-tabs scrollbar-none">
+    {/* A moldura fica parada; só as abas rolam dentro dela. */}
+    <div className="crm-mobile-tabs-moldura lc-capsula"><div ref={tabSeg.trackRef} className="crm-mobile-tabs scrollbar-none">
       {tabSeg.indicator}
       {tabs.map(tab=><button type="button" key={tab.id} onClick={()=>onChange(tab.id)} aria-current={value===tab.id?"page":undefined}
         className={`crm-mobile-tab ${value===tab.id?"is-active":""}`}>
         {tab.icon}<span>{tab.label}</span>
       </button>)}
-    </div>
+    </div></div>
     <FinancialPrivacyButton compact className="crm-mobile-privacy"/>
   </nav>;
 }

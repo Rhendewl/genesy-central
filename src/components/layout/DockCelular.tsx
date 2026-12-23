@@ -6,6 +6,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { CheckSquare, Plus, Search, X } from "lucide-react";
 import { useGlobalStore } from "@/store";
 import { useGideonDockStore } from "@/store/gideon-dock";
+import { useCelular } from "@/hooks/useCelular";
 import { useCurrentMember } from "@/context/CurrentMemberContext";
 import { canSeeModule, moduleForLocation, visibleAreas, type NavArea, type NavAreaId } from "@/lib/navigation/areas";
 import { contornoDoDock, ladosDoDock } from "@/lib/navigation/dock-celular";
@@ -13,6 +14,7 @@ import { GideonOrb } from "@/components/gideon/GideonOrb";
 import { openCommandMenu } from "@/components/layout/CommandMenu";
 import { ATALHOS_DE_CRIACAO, MODULOS, pedirNovaTarefa } from "@/components/inicio/atalhos";
 import { LenteDeVidro } from "./LenteDeVidro";
+import "@/components/gideon/gideon.css";
 import "./dock-celular.css";
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -38,6 +40,7 @@ type Aberto = NavAreaId | "criar" | null;
 export function DockCelular() {
   const pathname = usePathname() ?? "/";
   const router = useRouter();
+  const celular = useCelular();
   const canvasMode = useGlobalStore(s => s.canvasMode);
   const comJanela = useGlobalStore(s => s.modalCount > 0);
   const gideon = useGideonDockStore(s => s.gideon);
@@ -81,7 +84,7 @@ export function DockCelular() {
     return () => document.removeEventListener("keydown", tecla);
   }, [aberto, fechar]);
 
-  if (canvasMode || isLoading || areas.length === 0) return null;
+  if (!celular || canvasMode || isLoading || areas.length === 0) return null;
 
   const ir = (href: string) => { fechar(); router.push(href); };
   const tocar = (area: NavArea) => {
@@ -160,7 +163,7 @@ export function DockCelular() {
               <>
                 {gideon?.aceso && <span className="gideon-pulso dk-pulso" aria-hidden="true" />}
                 <LenteDeVidro tamanho={ORBE} />
-                <motion.button type="button" className="dk-orbe" whileTap={{ scale: 0.93 }} aria-label={gideon && gideon.avisos > 0 ? `Gideon: ${gideon.avisos} notificações novas` : "Abrir Gideon"} onClick={() => { fechar(); gideon?.alternar(); }}>
+                <motion.button type="button" className="dk-orbe gideon-vidro" whileTap={{ scale: 0.93 }} aria-label={gideon && gideon.avisos > 0 ? `Gideon: ${gideon.avisos} notificações novas` : "Abrir Gideon"} onClick={() => { fechar(); gideon?.alternar(); }}>
                   <GideonOrb variante="botao" size={ORBE} pensando={gideon?.pensando} />
                 </motion.button>
                 {gideon && gideon.avisos > 0 && <span className="dk-selo" style={{ background: gideon.urgente ? "#ef4444" : "#f59e0b" }} aria-hidden="true">{gideon.avisos > 9 ? "9+" : gideon.avisos}</span>}

@@ -2065,6 +2065,9 @@
 /* Cápsula que abriga as abas: sem fundo, com um contorno que aparece embaixo e some para
    cima, de onde vem a luz da aba selecionada. O contorno é um pseudo-elemento mascarado,
    então o interior continua transparente sobre o vidro do módulo. */
+.scrollbar-none { scrollbar-width: none; }
+.scrollbar-none::-webkit-scrollbar { display: none; }
+
 .lc-capsula {
   position: relative;
   background: transparent !important;

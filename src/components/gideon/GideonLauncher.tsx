@@ -12,6 +12,7 @@ import { toast } from "sonner";
 import { useCurrentMember } from "@/context/CurrentMemberContext";
 import { useGideonSinais, type GideonModulo, type GideonSeveridade, type GideonSinal } from "@/hooks/useGideonSinais";
 import { GideonOrb } from "./GideonOrb";
+import { LenteDeVidro } from "@/components/layout/LenteDeVidro";
 import { GideonEtapasReview } from "./GideonEtapasReview";
 import { GideonChat } from "./GideonChat";
 import { useGideonChat } from "@/hooks/useGideonChat";
@@ -257,7 +258,10 @@ function GideonLauncherInner() {
           transition={{ type: "spring", stiffness: 380, damping: 22 }}
         >
           {aceso && <span className="gideon-pulso" aria-hidden="true" />}
-          <GideonOrb variante="botao" size={67} pensando={chat.enviando} />
+          <LenteDeVidro tamanho={67} />
+          <span className="gideon-vidro relative block rounded-full">
+            <GideonOrb variante="botao" size={67} pensando={chat.enviando} style={{ display: "block" }} />
+          </span>
         </motion.span>
         {balaoConvite}
         {naoVistos > 0 && (

@@ -36,12 +36,12 @@ export function LenteDeVidro({ tamanho }: { tamanho: number }) {
         <svg width="0" height="0" className="absolute" aria-hidden="true">
           <filter id={id} x="0" y="0" width={tamanho} height={tamanho} filterUnits="userSpaceOnUse" primitiveUnits="userSpaceOnUse" colorInterpolationFilters="sRGB">
             <feImage href={mapa} x="0" y="0" width={tamanho} height={tamanho} preserveAspectRatio="none" result="mapa" />
-            <feGaussianBlur in="SourceGraphic" stdDeviation="1.1" result="desfocado" />
-            <feDisplacementMap in="desfocado" in2="mapa" scale="36" xChannelSelector="R" yChannelSelector="G" />
+            <feGaussianBlur in="SourceGraphic" stdDeviation="1.6" result="desfocado" />
+            <feDisplacementMap in="desfocado" in2="mapa" scale={tamanho * 0.58} xChannelSelector="R" yChannelSelector="G" />
           </filter>
         </svg>
       )}
-      <span className="dk-lente" aria-hidden="true" style={mapa ? { backdropFilter: `url(#${id}) saturate(150%) brightness(1.15)` } : undefined} />
+      <span className="gideon-lente" aria-hidden="true" style={mapa ? { backdropFilter: `url(#${id}) saturate(150%) brightness(1.2)` } : undefined} />
     </>
   );
 }
