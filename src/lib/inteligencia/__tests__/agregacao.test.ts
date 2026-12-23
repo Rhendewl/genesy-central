@@ -142,11 +142,13 @@ describe("tráfego", () => {
       metricasCampanha: [
         { campaign_id: "c1", spend: 100, leads: 10, messaging_results: null },
         { campaign_id: "c2", spend: 300, leads: 10, messaging_results: null },
-        { campaign_id: "c3", spend: 50, leads: 0, messaging_results: { total: 25 } },
+        { campaign_id: "c3", spend: 50, leads: 25, messaging_results: { total: 25 } },
         { campaign_id: "c4", spend: 80, leads: 0, messaging_results: null },
       ],
     });
     expect(r.investimento).toBe(530);
+    // As 25 conversas já vêm dentro de leads: 20 formulários + 25 conversas = 45, não 70.
+    expect([r.leads, r.conversas, r.custoPorLead]).toEqual([20, 25, 11.78]);
     expect(r.porFormato.map((f) => [f.rotulo, f.custo])).toEqual([["Estático", 10], ["Vídeo e reels", 30]]);
     expect(r.direct).toMatchObject({ gasto: 50, resultados: 25, custo: 2 });
     expect(r.porPublico.map((p) => [p.chave, p.custo])).toEqual([["exterior", 30], ["brasil", 10]]);
