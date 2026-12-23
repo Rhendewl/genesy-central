@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { GideonSinal } from "@/hooks/useGideonSinais";
 import type { WorkspaceTask } from "@/types/workspace";
-import { alertaSemTarefa, cplPorConta, leadsPorDia, linkDaTarefa, metaVigente, ocultarReais, partesDoAlerta, rotuloPrazo, separarTarefas } from "../resumo";
+import { alertaSemTarefa, cplPorConta, leadsPorDia, linkDaTarefa, metaVigente, ocultarReais, partesDoAlerta, rotuloPrazo, separarTarefas, taxaDePassagem } from "../resumo";
 
 const HOJE = "2026-12-23";
 const tarefa = (id: string, extra: Partial<WorkspaceTask> = {}) =>
@@ -60,6 +60,13 @@ describe("Início", () => {
     const contas = ["a", "b", "c"].map(id => ({ id, account_name: id }));
     const r = cplPorConta([linha("a", 100, 10), linha("a", 100, 10, "2026-12-22"), linha("b", 300, 3), linha("c", 5, 0)], contas, HOJE);
     expect(r.map(c => [c.id, c.cpl, c.noAr, c.caro])).toEqual([["b", 100, false, true], ["a", 10, true, false]]);
+  });
+
+  it("calcula a passagem entre etapas do funil", () => {
+    expect(taxaDePassagem(258, 8)?.texto).toBe("3%");
+    expect(taxaDePassagem(900, 2)?.texto).toBe("<1%");
+    expect(taxaDePassagem(2, 0)?.texto).toBe("0%");
+    expect(taxaDePassagem(0, 0)).toBeNull();
   });
 
   it("usa a última meta definida até o mês atual", () => {

@@ -6,14 +6,19 @@
   --ini-vermelho: linear-gradient(90deg, #5b1613 0%, #ff6b5e 100%);
   --ini-verde-a: #0c6b41;
   --ini-verde-b: #4ade96;
+  --ini-fluxo-a: #0d3a68;
   --ini-trilho: rgba(255, 255, 255, 0.07);
   --ini-suave: rgba(255, 255, 255, 0.055);
   --ini-texto-2: #a3abb5;
   --ini-atraso: #ff8a7d;
   --ini-atencao: #f5bd55;
-  --ini-atencao-fundo: rgba(245, 189, 85, 0.12);
   --ini-ganho: #54cf94;
   --ini-link: #62b8ff;
+  --ini-luz-azul: 39, 163, 255;
+  --ini-luz-verde: 52, 211, 140;
+  --ini-luz-fio: rgba(255, 255, 255, 0.08);
+  --ini-alerta: 255, 98, 80;
+  --ini-hoje: 245, 180, 70;
   font-variant-numeric: tabular-nums;
 }
 .light .inicio {
@@ -23,14 +28,19 @@
   --ini-vermelho: linear-gradient(90deg, #ffc9c2 0%, #e0402f 100%);
   --ini-verde-a: #a7ebc8;
   --ini-verde-b: #12a562;
+  --ini-fluxo-a: #b9defc;
   --ini-trilho: rgba(15, 23, 42, 0.07);
   --ini-suave: rgba(15, 23, 42, 0.045);
   --ini-texto-2: #525d69;
   --ini-atraso: #bf3325;
   --ini-atencao: #875800;
-  --ini-atencao-fundo: rgba(214, 150, 20, 0.14);
   --ini-ganho: #0f7a47;
   --ini-link: #0b6fbd;
+  --ini-luz-azul: 39, 145, 240;
+  --ini-luz-verde: 24, 178, 106;
+  --ini-luz-fio: rgba(124, 135, 141, 0.24);
+  --ini-alerta: 232, 76, 58;
+  --ini-hoje: 222, 150, 20;
 }
 
 /* Vidro da plataforma (mesmos valores do .lc-card) com contorno em gradiente */
@@ -57,6 +67,26 @@
   pointer-events: none;
 }
 .light .ini-cartao::before { background: linear-gradient(155deg, rgba(255, 255, 255, 0.95), rgba(124, 135, 141, 0.26) 45%); }
+
+/* Luz por dentro do vidro: a cor nasce num canto e vem do próprio dado */
+.ini-luz-azul { background: radial-gradient(95% 150% at 100% 100%, rgba(var(--ini-luz-azul), 0.4), rgba(var(--ini-luz-azul), 0.08) 55%, transparent 75%), var(--glass-bg); }
+.ini-luz-azul::before { background: linear-gradient(330deg, rgba(var(--ini-luz-azul), 0.75), var(--ini-luz-fio) 50%) !important; }
+/* --forca vai de 0 a 1: o verde cresce conforme a receita chega na meta */
+.ini-luz-verde { background: radial-gradient(90% 150% at 0% 100%, rgba(var(--ini-luz-verde), calc(0.1 + var(--forca, 0) * 0.34)), rgba(var(--ini-luz-verde), 0.06) 58%, transparent 78%), var(--glass-bg); }
+.ini-luz-verde::before { background: linear-gradient(30deg, rgba(var(--ini-luz-verde), calc(0.2 + var(--forca, 0) * 0.6)), var(--ini-luz-fio) 50%) !important; }
+
+/* A tarefa mais urgente */
+.ini-destaque {
+  --tom: var(--ini-alerta);
+  border-radius: 18px;
+  background: radial-gradient(120% 180% at 0% 0%, rgba(var(--tom), 0.28), rgba(var(--tom), 0.07) 60%);
+  box-shadow: inset 0 0 0 1px rgba(var(--tom), 0.26);
+}
+.ini-destaque[data-tom="hoje"] { --tom: var(--ini-hoje); }
+.ini-botao.ini-prata { background: linear-gradient(135deg, #f3f5f7, #a9b1ba); color: #0b0d10; font-weight: 600; box-shadow: none; }
+.ini-botao.ini-prata:hover { background: linear-gradient(135deg, #fff, #bcc3cb); }
+.ini-botao.ini-texto { background: transparent; box-shadow: none; color: var(--ini-texto-2); }
+.ini-botao.ini-texto:hover, .ini-linha:hover .ini-botao.ini-texto { background: var(--ini-suave); color: var(--text-title); }
 
 /* Menu que abre por cima dos cartões: vidro mais fechado, para o texto não misturar */
 .ini-menu { background: rgba(8, 9, 11, 0.82); }
