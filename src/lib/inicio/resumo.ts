@@ -1,0 +1,148 @@
+// ─────────────────────────────────────────────────────────────────────────────
+// Início — cálculos da tela inicial
+//
+// Funções puras: recebem o que os hooks leram e devolvem o que os cartões
+// mostram. Datas sempre como "AAAA-MM-DD" no fuso do CRM (America/Fortaleza).
+// ─────────────────────────────────────────────────────────────────────────────
+
+import { crmDate } from "@/lib/crm/operation-analytics";
+import type { GideonSinal } from "@/hooks/useGideonSinais";
+import type { Lead } from "@/types";
+import type { WorkspaceTask, WorkspaceTaskPriority } from "@/types/workspace";
+
+const DIA_MS = 86_400_000;
+const paraUtc = (dia: string) => Date.parse(`${dia}T00:00:00Z`);
+
+export const somarDias = (dia: string, dias: number) =>
+  new Date(paraUtc(dia) + dias * DIA_MS).toISOString().slice(0, 10);
+
+export const diferencaDias = (de: string, ate: string) => Math.round((paraUtc(ate) - paraUtc(de)) / DIA_MS);
+
+/** Dia em que o lead chegou (o instante real quando existe, senão a data de entrada). */
+export const diaDoLead = (lead: Pick<Lead, "received_at" | "entered_at">) =>
+  lead.received_at ? crmDate(lead.received_at) : (lead.entered_at ?? "").slice(0, 10);
+
+// ── Leads por dia ────────────────────────────────────────────────────────────
+
+export interface PontoDiario { dia: string; leads: number }
+
+export function leadsPorDia(leads: Array<Pick<Lead, "received_at" | "entered_at">>, hoje: string, dias = 14): PontoDiario[] {
+  const contagem = new Map<string, number>();
+  for (const lead of leads) {
+    const dia = diaDoLead(lead);
+    contagem.set(dia, (contagem.get(dia) ?? 0) + 1);
+  }
+  return Array.from({ length: dias }, (_, i) => {
+    const dia = somarDias(hoje, i - dias + 1);
+    return { dia, leads: contagem.get(dia) ?? 0 };
+  });
+}
+
+// ── Tarefas ──────────────────────────────────────────────────────────────────
+
+/** Prazo vencido há mais que isto sai do foco e vai para "Antigas". */
+export const DIAS_EM_FOCO = 7;
+
+const ORDEM: Record<WorkspaceTaskPriority, number> = { urgente: 0, alta: 1, media: 2, baixa: 3 };
+
+export interface TarefasSeparadas { foco: WorkspaceTask[]; antigas: WorkspaceTask[]; depois: WorkspaceTask[] }
+
+/**
+ * Em foco: atrasos recentes, hoje e a próxima semana, além de tudo que é urgente.
+ * Antigas: vencidas há mais de uma semana. Depois: prazo distante ou sem prazo.
+ */
+export function separarTarefas(tarefas: WorkspaceTask[], hoje: string): TarefasSeparadas {
+  const grupos: TarefasSeparadas = { foco: [], antigas: [], depois: [] };
+  for (const tarefa of tarefas) {
+    if (tarefa.status === "concluido") continue;
+    const faltam = tarefa.due_date ? diferencaDias(hoje, tarefa.due_date) : null;
+    if (tarefa.priority === "urgente" || (faltam !== null && Math.abs(faltam) <= DIAS_EM_FOCO)) grupos.foco.push(tarefa);
+    else if (faltam !== null && faltam < 0) grupos.antigas.push(tarefa);
+    else grupos.depois.push(tarefa);
+  }
+  const porPrazo = (a: WorkspaceTask, b: WorkspaceTask) =>
+    (a.due_date ?? "9999").localeCompare(b.due_date ?? "9999") || ORDEM[a.priority] - ORDEM[b.priority];
+  grupos.foco.sort(porPrazo);
+  grupos.depois.sort(porPrazo);
+  grupos.antigas.sort((a, b) => ORDEM[a.priority] - ORDEM[b.priority] || (b.due_date ?? "").localeCompare(a.due_date ?? ""));
+  return grupos;
+}
+
+export type TomPrazo = "atrasado" | "hoje" | "normal";
+
+const SEMANA = ["Domingo", "Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado"];
+const MESES = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
+
+export const diaCurto = (dia: string) => `${Number(dia.slice(8, 10))} ${MESES[Number(dia.slice(5, 7)) - 1]}`;
+export const diaDaSemana = (dia: string) => SEMANA[new Date(paraUtc(dia)).getUTCDay()];
+
+export function rotuloPrazo(dia: string | null, hoje: string): { texto: string; tom: TomPrazo } {
+  if (!dia) return { texto: "Sem prazo", tom: "normal" };
+  const faltam = diferencaDias(hoje, dia);
+  if (faltam === 0) return { texto: "Hoje", tom: "hoje" };
+  if (faltam === 1) return { texto: "Amanhã", tom: "normal" };
+  if (faltam < 0 && faltam >= -DIAS_EM_FOCO) return { texto: faltam === -1 ? "1 dia de atraso" : `${-faltam} dias de atraso`, tom: "atrasado" };
+  if (faltam > 1 && faltam <= DIAS_EM_FOCO) return { texto: `${diaDaSemana(dia)}, ${Number(dia.slice(8, 10))}`, tom: "normal" };
+  return { texto: diaCurto(dia), tom: "normal" };
+}
+
+/** Link "Abrir: /rota" que o Gideon deixa na descrição das tarefas que cria. */
+export const linkDaTarefa = (descricao: string | null) => descricao?.match(/^Abrir: (\/\S*)$/m)?.[1] ?? null;
+
+/** "9 leads sem atendimento em Fulano" → título curto e onde está o problema. */
+export function partesDoAlerta(titulo: string): { titulo: string; onde: string | null } {
+  const partes = titulo.match(/^(.+?) em (.+)$/);
+  return partes ? { titulo: partes[1], onde: partes[2] } : { titulo, onde: null };
+}
+
+/** Primeiro alerta vivo que não está representado por uma tarefa aberta e que leva a uma tela. */
+export function alertaSemTarefa(sinais: GideonSinal[], tarefasAbertas: Set<string>): GideonSinal | null {
+  return sinais.find(s => !!s.action_url?.startsWith("/") && !(s.tarefa?.id && tarefasAbertas.has(s.tarefa.id))) ?? null;
+}
+
+/** Tira os valores em reais de um texto livre quando os valores estão ocultos. */
+export const ocultarReais = (texto: string, mascara: string) =>
+  texto.replace(/R\$\s?\d[\d.,]*(\s?(mil|mi|milhões|bi)\b)?/gi, `R$ ${mascara}`);
+
+// ── Anúncios ─────────────────────────────────────────────────────────────────
+
+export interface LinhaMetrica { date: string; spend: number | string; leads: number; platform_account_id: string | null }
+export interface ContaCpl { id: string; nome: string; gasto: number; leads: number; cpl: number; noAr: boolean; caro: boolean }
+
+/** As contas que mais investiram no período, da mais cara para a mais barata por lead. */
+export function cplPorConta(
+  linhas: LinhaMetrica[],
+  contas: Array<{ id: string; account_name: string }>,
+  contasNoAr: Set<string>,
+  limite = 4,
+): ContaCpl[] {
+  const soma = new Map<string, { gasto: number; leads: number }>();
+  for (const linha of linhas) {
+    if (!linha.platform_account_id) continue;
+    const atual = soma.get(linha.platform_account_id) ?? { gasto: 0, leads: 0 };
+    atual.gasto += Number(linha.spend) || 0;
+    atual.leads += linha.leads || 0;
+    soma.set(linha.platform_account_id, atual);
+  }
+  const totais = Array.from(soma.values()).reduce((t, s) => ({ gasto: t.gasto + s.gasto, leads: t.leads + s.leads }), { gasto: 0, leads: 0 });
+  const media = totais.leads ? totais.gasto / totais.leads : 0;
+  return contas
+    .flatMap(conta => {
+      const s = soma.get(conta.id);
+      if (!s || s.leads === 0 || s.gasto === 0) return [];
+      const cpl = s.gasto / s.leads;
+      return [{ id: conta.id, nome: conta.account_name, gasto: s.gasto, leads: s.leads, cpl, noAr: contasNoAr.has(conta.id), caro: cpl >= media * 2 }];
+    })
+    .sort((a, b) => b.gasto - a.gasto)
+    .slice(0, limite)
+    .sort((a, b) => b.cpl - a.cpl);
+}
+
+/** Meta de receita fixa que vale no mês: a do próprio mês ou a última definida antes dele. */
+export function metaVigente(metas: Array<{ year: number; month: number; mrr_goal: number | string }>, hoje: string): number | null {
+  const mes = Number(hoje.slice(0, 4)) * 12 + Number(hoje.slice(5, 7));
+  const validas = metas
+    .filter(m => Number(m.mrr_goal) > 0 && m.year * 12 + m.month <= mes)
+    .sort((a, b) => b.year * 12 + b.month - (a.year * 12 + a.month));
+  return validas[0] ? Number(validas[0].mrr_goal) : null;
+}

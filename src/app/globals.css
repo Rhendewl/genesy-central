@@ -651,7 +651,6 @@
   }
 
   /* Teste de avaliação: bem mais transparente, só no tema claro */
-  .light .myday-card,
   .light .notes-card {
     background: rgba(176, 184, 193, 0.008) !important;
   }

@@ -6,122 +6,8 @@ import Link from "next/link";
 import { motion, AnimatePresence } from "framer-motion";
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale/pt-BR";
-import { CalendarDays, ClipboardCheck, Bell, BellRing, CheckCheck, Inbox, Loader2, Smartphone, Trash2 } from "lucide-react";
-import type { useWorkspaceTasks } from "@/hooks/useWorkspaceTasks";
-import { Button } from "@/components/ui/button";
-import { FinancialPrivacyButton } from "@/components/ui/FinancialPrivacyButton";
+import { Bell, BellRing, CheckCheck, Inbox, Loader2, Smartphone, Trash2 } from "lucide-react";
 import { ensurePushSubscription } from "@/lib/notifications/push-client";
-
-function capitalize(s: string) {
-  return s.charAt(0).toUpperCase() + s.slice(1);
-}
-
-// ── Data escrita: "Domingo | 05 de Julho" ───────────────────────────────────
-
-function DateBadge() {
-  const now = new Date();
-  const weekday = capitalize(format(now, "EEEE", { locale: ptBR }));
-  const dayMonth = format(now, "d 'de' MMMM", { locale: ptBR });
-
-  return (
-    <div
-      className="lc-card hidden items-center gap-2 px-3.5 py-2 text-sm sm:flex"
-      style={{ background: "var(--glass-bg-soft)" }}
-    >
-      <CalendarDays size={14} style={{ color: "var(--muted-foreground)" }} />
-      <span style={{ color: "var(--text-title)" }}>{weekday} | {dayMonth}</span>
-    </div>
-  );
-}
-
-// ── + Nova Tarefa (quick add) ───────────────────────────────────────────────
-
-interface QuickAddTaskButtonProps {
-  tasksHook: ReturnType<typeof useWorkspaceTasks>;
-}
-
-function QuickAddTaskButton({ tasksHook }: QuickAddTaskButtonProps) {
-  const [open, setOpen] = useState(false);
-  const [title, setTitle] = useState("");
-  const [pos, setPos] = useState({ top: 0, left: 0 });
-  const [mounted, setMounted] = useState(false);
-  const btnRef = useRef<HTMLButtonElement>(null);
-  const inputRef = useRef<HTMLInputElement>(null);
-
-  useEffect(() => { setMounted(true); }, []);
-
-  useEffect(() => {
-    if (open) setTimeout(() => inputRef.current?.focus(), 30);
-  }, [open]);
-
-  const handleToggle = () => {
-    if (!open && btnRef.current) {
-      const r = btnRef.current.getBoundingClientRect();
-      setPos({ top: r.bottom + 6, left: r.right - 260 });
-    }
-    setOpen((o) => !o);
-  };
-
-  async function handleAdd() {
-    const trimmed = title.trim();
-    if (!trimmed) return;
-    setTitle("");
-    setOpen(false);
-    await tasksHook.createTask({ title: trimmed });
-  }
-
-  return (
-    <div className="relative">
-      <Button
-        ref={btnRef}
-        onClick={handleToggle}
-        icon={<ClipboardCheck />}
-        signature
-        size="medium"
-      >
-        Nova Tarefa
-      </Button>
-
-      {mounted && createPortal(
-        <AnimatePresence>
-          {open && (
-            <>
-              <div className="fixed inset-0" style={{ zIndex: 9998 }} onClick={() => setOpen(false)} />
-              <motion.div
-                initial={{ opacity: 0, y: -4, scale: 0.98 }}
-                animate={{ opacity: 1, y: 0, scale: 1 }}
-                exit={{ opacity: 0, y: -4, scale: 0.98 }}
-                transition={{ duration: 0.12 }}
-                style={{ position: "fixed", top: pos.top, left: pos.left, zIndex: 9999, width: 260 }}
-              >
-                <div
-                  className="rounded-xl p-2 shadow-2xl"
-                  style={{
-                    background: "var(--glass-bg)",
-                    border: "1px solid var(--glass-border)",
-                    backdropFilter: "blur(24px)",
-                    WebkitBackdropFilter: "blur(24px)",
-                  }}
-                >
-                  <input
-                    ref={inputRef}
-                    value={title}
-                    onChange={(e) => setTitle(e.target.value)}
-                    onKeyDown={(e) => { if (e.key === "Enter") void handleAdd(); if (e.key === "Escape") setOpen(false); }}
-                    placeholder="Título da tarefa..."
-                    className="w-full rounded-lg bg-[var(--input)] px-3 py-2 text-sm outline-none placeholder:text-[var(--muted-foreground)]"
-                    style={{ color: "var(--text-title)" }}
-                  />
-                </div>
-              </motion.div>
-            </>
-          )}
-        </AnimatePresence>,
-        document.body
-      )}
-    </div>
-  );
-}
 
 // ── Sino de notificações ────────────────────────────────────────────────────
 
@@ -174,7 +60,7 @@ function formatNotificationDate(date: string) {
   }
 }
 
-function NotificationBell() {
+export function NotificationBell() {
   const [open, setOpen] = useState(false);
   const [mounted, setMounted] = useState(false);
   const [notifications, setNotifications] = useState<PlatformNotification[]>([]);
@@ -350,14 +236,15 @@ function NotificationBell() {
       <button
         ref={btnRef}
         onClick={handleToggle}
-        className="relative flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-full transition-colors hover:bg-[var(--hover)]"
+        className="relative flex h-[38px] w-[38px] flex-shrink-0 items-center justify-center rounded-full transition-colors hover:bg-[var(--hover)]"
+        style={{ border: "1px solid var(--glass-border)", background: "var(--glass-bg-soft)" }}
         aria-label="Notificações"
         aria-expanded={open}
       >
-        <Bell size={16} style={{ color: "var(--muted-foreground)" }} />
+        <Bell size={17} style={{ color: "var(--text-body)" }} />
         {unreadCount > 0 && (
           <span
-            className="absolute right-1.5 top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[10px] font-bold"
+            className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[10px] font-bold"
             style={{ background: "#ef4444", color: "#ffffff" }}
           >
             {unreadCount > 9 ? "9+" : unreadCount}
@@ -514,13 +401,13 @@ interface UserAvatarLinkProps {
   avatarUrl: string | null;
 }
 
-function UserAvatarLink({ name, avatarUrl }: UserAvatarLinkProps) {
+export function UserAvatarLink({ name, avatarUrl }: UserAvatarLinkProps) {
   const initial = (name ?? "?").trim().slice(0, 1).toUpperCase();
 
   return (
     <Link
       href="/configuracoes/meu-perfil"
-      className="flex h-9 w-9 flex-shrink-0 items-center justify-center overflow-hidden rounded-full text-xs font-semibold transition-transform hover:scale-105"
+      className="flex h-[38px] w-[38px] flex-shrink-0 items-center justify-center overflow-hidden rounded-full text-xs font-semibold transition-transform hover:scale-105"
       style={{ background: "var(--primary)", color: "#ffffff" }}
       aria-label="Meu Perfil"
     >
@@ -531,25 +418,5 @@ function UserAvatarLink({ name, avatarUrl }: UserAvatarLinkProps) {
         initial
       )}
     </Link>
-  );
-}
-
-// ── Composição ───────────────────────────────────────────────────────────────
-
-interface DashboardHeaderActionsProps {
-  tasksHook: ReturnType<typeof useWorkspaceTasks>;
-  name:      string | null;
-  avatarUrl: string | null;
-}
-
-export function DashboardHeaderActions({ tasksHook, name, avatarUrl }: DashboardHeaderActionsProps) {
-  return (
-    <>
-      <DateBadge />
-      <FinancialPrivacyButton compact />
-      <QuickAddTaskButton tasksHook={tasksHook} />
-      <NotificationBell />
-      <UserAvatarLink name={name} avatarUrl={avatarUrl} />
-    </>
   );
 }

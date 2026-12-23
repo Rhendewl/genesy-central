@@ -11,6 +11,8 @@ const CRYSTAL = "M253.02,226.65h243.82c6.92,0,13.55-2.75,18.45-7.64l173.93-173.9
 const PUBLIC_PATH_PREFIXES = ["/simular/", "/form/", "/agendar/", "/analise-comercial/", "/coleta/"];
 const LOADER_EXIT_AT_MS = 3000;
 const LOADER_REMOVE_AT_MS = 3600;
+/** Disparado quando a abertura começa a sair: a tela pode fazer a própria entrada. */
+const EVENTO_ABERTURA_SAIU = "genesy:abertura-saiu";
 
 export function PlatformLoaderVisual() {
   const pathname = usePathname();
@@ -36,7 +38,10 @@ export function PlatformLoaderVisual() {
       if (elapsed >= LOADER_REMOVE_AT_MS) setVisible(false);
       else if (elapsed >= LOADER_EXIT_AT_MS) setExiting(true);
     };
-    const t1 = window.setTimeout(() => setExiting(true), LOADER_EXIT_AT_MS);
+    const t1 = window.setTimeout(() => {
+      setExiting(true);
+      window.dispatchEvent(new Event(EVENTO_ABERTURA_SAIU));
+    }, LOADER_EXIT_AT_MS);
     const t2 = window.setTimeout(() => setVisible(false), LOADER_REMOVE_AT_MS);
     document.addEventListener("visibilitychange", finishIfExpired);
     window.addEventListener("focus", finishIfExpired);

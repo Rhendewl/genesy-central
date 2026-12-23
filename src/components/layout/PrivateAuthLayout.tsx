@@ -57,6 +57,8 @@ export function PrivateAuthLayout({ children }: { children: React.ReactNode }) {
   const isVgvFormPage = pathname?.startsWith("/venda/") ?? false;
   // Palco das apresentações ocupa a tela toda (a lista em /apresentacoes mantém o Dock).
   const isApresentacaoPalco = pathname?.startsWith("/apresentacoes/") ?? false;
+  // O Início usa fundo liso: a imagem disputava atenção com os números.
+  const fundoLiso = pathname === "/";
   const showDock = isAuthenticated && !isPortalPage && !isConvitePage && !isFormPage && !isAgendarPage && !isCommercialCollectionPage && !isVgvFormPage && !isApresentacaoPalco;
 
   // Mobile: top padding for the fixed header (safe-area-top + 8px gap + 56px header = ~4.5rem)
@@ -79,7 +81,8 @@ export function PrivateAuthLayout({ children }: { children: React.ReactNode }) {
             // esta camada quando um card aplica backdrop-filter.
             zIndex:             0,
             pointerEvents:      "none",
-            backgroundImage:    theme === "light" ? "url('/bg-genesy-light.png')" : "url('/bg-genesy-dark.png')",
+            backgroundColor:    fundoLiso ? (theme === "light" ? "#eceff3" : "#050607") : undefined,
+            backgroundImage:    fundoLiso ? "none" : theme === "light" ? "url('/bg-genesy-light.png')" : "url('/bg-genesy-dark.png')",
             backgroundSize:     "cover",
             backgroundPosition: "center",
             backgroundRepeat:   "no-repeat",

@@ -85,7 +85,7 @@ export const NAV_AREAS: NavArea[] = [
     tagline: "O resumo do dia",
     icon: LayoutDashboard,
     modules: [
-      { id: "dashboard", label: "Dashboard geral", description: "Funil, financeiro, pódio da equipe e alertas", href: "/", icon: LayoutDashboard, permKey: "dashboard", keywords: ["inicio", "resumo", "home"] },
+      { id: "dashboard", label: "Dashboard geral", description: "Tarefas, leads, funil, receita e agenda do dia", href: "/", icon: LayoutDashboard, permKey: "dashboard", keywords: ["inicio", "resumo", "home"] },
     ],
   },
   {
