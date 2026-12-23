@@ -36,23 +36,31 @@
   opacity: 1;
 }
 
-/* Brilho pulsante atrás do orbe: nas cores dele, respirando devagar. */
+/* Brilho pulsante em volta do orbe, respirando devagar. É um anel: o miolo fica vazado
+   para não tingir o fundo que a lente mostra. */
 .gideon-pulso {
+  --folga: 15px;
   position: absolute;
-  inset: -10px;
+  inset: calc(-1 * var(--folga));
   border-radius: 9999px;
   pointer-events: none;
-  background: radial-gradient(circle, rgba(37, 187, 255, 0.55) 0%, rgba(107, 175, 255, 0.28) 42%, rgba(79, 127, 255, 0) 70%);
-  filter: blur(8px);
+  background: radial-gradient(circle closest-side, rgba(37, 187, 255, 0.6) calc(100% - var(--folga)), rgba(79, 127, 255, 0.22) calc(100% - var(--folga) * 0.5), rgba(79, 127, 255, 0) 100%);
+  -webkit-mask: radial-gradient(circle closest-side, transparent calc(100% - var(--folga)), #000 calc(100% - var(--folga) + 1px));
+  mask: radial-gradient(circle closest-side, transparent calc(100% - var(--folga)), #000 calc(100% - var(--folga) + 1px));
   animation: gideon-pulso 2.6s ease-in-out infinite;
   z-index: -1;
 }
 
 @keyframes gideon-pulso {
-  0%, 100% { opacity: 0.35; transform: scale(0.88); }
-  50%      { opacity: 0.95; transform: scale(1.12); }
+  0%, 100% { opacity: 0.3; transform: scale(1); }
+  50%      { opacity: 0.9; transform: scale(1.05); }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .gideon-pulso { animation: none; opacity: 0.6; }
 }
+
+/* Vidro do orbe (botão no computador e dock no celular): a lente desfoca e curva o
+   fundo; por cima só o aro e um fio de luz, sem preenchimento, para o fundo aparecer. */
+.gideon-lente{position:absolute;inset:0;border-radius:50%;overflow:hidden;-webkit-backdrop-filter:blur(4px) saturate(150%) brightness(1.2);backdrop-filter:blur(4px) saturate(150%) brightness(1.2)}
+.gideon-vidro{background:radial-gradient(circle,transparent 58%,rgba(37,150,255,.13) 100%);box-shadow:inset 0 0 0 1px rgba(150,215,255,.32),inset 0 2px 5px rgba(255,255,255,.2)}
