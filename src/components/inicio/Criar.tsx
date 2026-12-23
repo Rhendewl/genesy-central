@@ -68,7 +68,7 @@ export function Criar({ acesso, novaTarefa }: { acesso: NavAccess; novaTarefa: (
                 animate={{ opacity: 1, y: 0, scale: 1 }}
                 exit={{ opacity: 0, y: -6, scale: 0.97 }}
                 transition={{ duration: 0.16, ease: "easeOut" }}
-                className="inicio ini-cartao fixed p-1.5"
+                className="inicio ini-cartao ini-menu fixed p-1.5"
                 style={{ position: "fixed", top: pos.top, left: pos.left, width: LARGURA, zIndex: 9999, transformOrigin: "top right" }}
               >
                 <button type="button" role="menuitem" className={item} onClick={() => { setAberto(false); novaTarefa(); }}><CheckSquare size={16} style={{ color: "var(--ini-link)" }} />Tarefa</button>
