@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
@@ -15,6 +15,8 @@ import { GideonOrb } from "./GideonOrb";
 import { GideonEtapasReview } from "./GideonEtapasReview";
 import { GideonChat } from "./GideonChat";
 import { useGideonChat } from "@/hooks/useGideonChat";
+import { useCelular } from "@/hooks/useCelular";
+import { useGideonDockStore } from "@/store/gideon-dock";
 import { chaveConvite, useGideonContextoStore } from "@/store/gideon-contexto";
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -175,14 +177,66 @@ function GideonLauncherInner() {
     }
   }
 
-  if (!mounted) return null;
+  // No celular o orbe fica no dock: aqui só vão o estado dele e a ação de abrir.
+  const celular = useCelular();
+  const definirNoDock = useGideonDockStore(s => s.definir);
+  const alternar = useCallback(() => {
+    setOpen(v => !v);
+    if (convite) { setAba("chat"); setConvite(false); }
+  }, [convite]);
+  const aceso = !open && (novidade || naoVistos > 0 || convite);
+  useEffect(() => {
+    definirNoDock({ avisos: naoVistos, urgente: urgentes > 0, aceso, pensando: chat.enviando, alternar });
+  }, [definirNoDock, naoVistos, urgentes, aceso, chat.enviando, alternar]);
+  useEffect(() => () => definirNoDock(null), [definirNoDock]);
+
+  if (!mounted || celular === null) return null;
   const now = Date.now();
+
+  const balaoConvite = (
+    <AnimatePresence>
+      {convite && !open && contexto && (
+        <motion.span
+          key="gideon-convite"
+          initial={{ opacity: 0, x: 8, scale: 0.96 }}
+          animate={{ opacity: 1, x: 0, scale: 1 }}
+          exit={{ opacity: 0, x: 8, scale: 0.96 }}
+          transition={{ duration: 0.2 }}
+          className={`${celular ? "dk-convite fixed inset-x-0 z-[93] mx-auto rounded-2xl" : "absolute bottom-2 right-[78px] rounded-2xl rounded-br-md"} flex w-max max-w-[260px] items-center gap-2 py-2.5 pl-3 pr-2 text-left text-[13px] font-medium leading-snug`}
+          onClick={celular ? alternar : undefined}
+          role={celular ? "button" : undefined}
+          style={{
+            background: escuro ? "rgba(0,0,0,0.72)" : "rgba(255,255,255,0.97)",
+            color: escuro ? "#ffffff" : "var(--text-title)",
+            boxShadow: escuro ? "0 10px 30px rgba(0,0,0,0.45), 0 0 24px rgba(37,187,255,0.22)" : "0 10px 30px rgba(0,0,0,0.18)",
+            backdropFilter: "blur(16px)",
+          }}
+        >
+          <span className="gideon-borda" style={{ ["--gideon-borda" as string]: "linear-gradient(135deg, rgba(37,187,255,0.75), rgba(255,255,255,0.25) 50%, rgba(107,175,255,0.6))" }} />
+          <Sparkles size={15} className="flex-none" style={{ color: "#25bbff" }} />
+          <span>Posso ler esses dados para você{primeiroNome ? `, ${primeiroNome}` : ""}.</span>
+          <span
+            role="button"
+            tabIndex={0}
+            aria-label="Dispensar"
+            onClick={e => { e.stopPropagation(); setConvite(false); if (chaveAtual) dispensarConvite(chaveAtual); }}
+            onKeyDown={e => { if (e.key === "Enter") { e.stopPropagation(); setConvite(false); if (chaveAtual) dispensarConvite(chaveAtual); } }}
+            className="flex h-5 w-5 flex-none items-center justify-center rounded-full"
+            style={{ color: "var(--muted-foreground)" }}
+          >
+            <X size={12} />
+          </span>
+        </motion.span>
+      )}
+    </AnimatePresence>
+  );
 
   return createPortal(
     <>
-      <motion.button
+      {celular && balaoConvite}
+      {!celular && <motion.button
         type="button"
-        onClick={() => { setOpen(v => !v); if (convite) { setAba("chat"); setConvite(false); } }}
+        onClick={alternar}
         aria-label={naoVistos > 0 ? `Gideon: ${naoVistos} notificações novas` : "Abrir Gideon"}
         aria-expanded={open}
         whileHover="hover"
@@ -202,42 +256,10 @@ function GideonLauncherInner() {
           variants={{ hover: { scale: 1.12 }, tap: { scale: 0.95 } }}
           transition={{ type: "spring", stiffness: 380, damping: 22 }}
         >
-          {!open && (novidade || naoVistos > 0 || convite) && <span className="gideon-pulso" aria-hidden="true" />}
+          {aceso && <span className="gideon-pulso" aria-hidden="true" />}
           <GideonOrb variante="botao" size={67} pensando={chat.enviando} />
         </motion.span>
-        <AnimatePresence>
-          {convite && !open && contexto && (
-            <motion.span
-              key="gideon-convite"
-              initial={{ opacity: 0, x: 8, scale: 0.96 }}
-              animate={{ opacity: 1, x: 0, scale: 1 }}
-              exit={{ opacity: 0, x: 8, scale: 0.96 }}
-              transition={{ duration: 0.2 }}
-              className="absolute bottom-2 right-[78px] flex w-max max-w-[260px] items-center gap-2 rounded-2xl rounded-br-md py-2.5 pl-3 pr-2 text-left text-[13px] font-medium leading-snug"
-              style={{
-                background: escuro ? "rgba(0,0,0,0.72)" : "rgba(255,255,255,0.97)",
-                color: escuro ? "#ffffff" : "var(--text-title)",
-                boxShadow: escuro ? "0 10px 30px rgba(0,0,0,0.45), 0 0 24px rgba(37,187,255,0.22)" : "0 10px 30px rgba(0,0,0,0.18)",
-                backdropFilter: "blur(16px)",
-              }}
-            >
-              <span className="gideon-borda" style={{ ["--gideon-borda" as string]: "linear-gradient(135deg, rgba(37,187,255,0.75), rgba(255,255,255,0.25) 50%, rgba(107,175,255,0.6))" }} />
-              <Sparkles size={15} className="flex-none" style={{ color: "#25bbff" }} />
-              <span>Posso ler esses dados para você{primeiroNome ? `, ${primeiroNome}` : ""}.</span>
-              <span
-                role="button"
-                tabIndex={0}
-                aria-label="Dispensar"
-                onClick={e => { e.stopPropagation(); setConvite(false); if (chaveAtual) dispensarConvite(chaveAtual); }}
-                onKeyDown={e => { if (e.key === "Enter") { e.stopPropagation(); setConvite(false); if (chaveAtual) dispensarConvite(chaveAtual); } }}
-                className="flex h-5 w-5 flex-none items-center justify-center rounded-full"
-                style={{ color: "var(--muted-foreground)" }}
-              >
-                <X size={12} />
-              </span>
-            </motion.span>
-          )}
-        </AnimatePresence>
+        {balaoConvite}
         {naoVistos > 0 && (
           <span
             className="absolute -right-0.5 -top-0.5 flex h-5 min-w-5 items-center justify-center rounded-full px-1 text-[11px] font-semibold text-white"
@@ -246,7 +268,7 @@ function GideonLauncherInner() {
             {naoVistos > 9 ? "9+" : naoVistos}
           </span>
         )}
-      </motion.button>
+      </motion.button>}
 
       <AnimatePresence>
         {open && (

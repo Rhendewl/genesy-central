@@ -149,3 +149,8 @@
 @media (prefers-reduced-motion: reduce) {
   .ini-esqueleto { animation: none; }
 }
+
+/* No celular o "Criar" fica só com o sinal de mais, para a foto do perfil caber. */
+@media (max-width: 639px) {
+  .ini-criar button { width: 38px !important; height: 38px !important; min-height: 0 !important; padding: 0 !important; gap: 0 !important; font-size: 0 !important; }
+}

@@ -1,0 +1,52 @@
+/* Dock do celular (abaixo de 768 px). Medidas compartilhadas em globals.css: --dock-fim. */
+.dk{--dk-fundo:rgba(14,15,18,.58);--dk-fio:rgba(255,255,255,.17);--dk-ativo:rgba(255,255,255,.11);--dk-sombra:0 14px 40px rgba(0,0,0,.5);position:relative;z-index:94}
+.light .dk{--dk-fundo:rgba(250,251,252,.78);--dk-fio:rgba(120,130,140,.3);--dk-ativo:rgba(20,30,45,.08);--dk-sombra:0 14px 36px rgba(30,40,60,.18)}
+.dk button{color:var(--text-body);-webkit-tap-highlight-color:transparent}
+.dk button:focus-visible{outline:2px solid #38bdf8;outline-offset:2px}
+.dk-fundo{position:fixed;inset:0;background:rgba(0,0,0,.5);-webkit-backdrop-filter:blur(5px);backdrop-filter:blur(5px)}
+.light .dk-fundo{background:rgba(225,230,236,.55)}
+.dk-esmaece{position:fixed;inset:auto 0 0;height:110px;pointer-events:none;background:linear-gradient(transparent,rgba(0,0,0,.5));transition:opacity .2s}
+.light .dk-esmaece{background:linear-gradient(transparent,rgba(240,242,245,.6))}
+.dk-base{position:fixed;left:12px;right:12px;bottom:var(--dock-fim);max-width:460px;margin:0 auto;transition:transform .28s cubic-bezier(.32,.72,0,1),opacity .2s}
+
+/* Some com janela ou teclado, e quando a tela tem barra, painel ou aviso fixo próprio. */
+.dk[data-escondido=true] .dk-base,
+body:has(main :is([class*="fixed inset-0"],[class*="fixed inset-x-"],[class*="fixed bottom-"])) .dk-base{transform:translateY(calc(100% + 60px));opacity:0;pointer-events:none;visibility:hidden;transition:transform .28s cubic-bezier(.32,.72,0,1),opacity .2s,visibility 0s .28s}
+.dk[data-escondido=true] .dk-esmaece,
+body:has(main :is([class*="fixed inset-0"],[class*="fixed inset-x-"],[class*="fixed bottom-"])) .dk-esmaece{opacity:0}
+
+.dk-vidro{background:var(--dk-fundo);-webkit-backdrop-filter:blur(30px) saturate(170%);backdrop-filter:blur(30px) saturate(170%);border:1px solid var(--dk-fio);box-shadow:var(--dk-sombra),inset 0 1px 0 rgba(255,255,255,.08)}
+.dk-bandeja{position:absolute;left:0;right:0;bottom:80px;max-height:calc(100dvh - 130px - var(--dock-fim));overflow-y:auto;border-radius:28px;padding:16px 12px 18px;transform-origin:50% 100%}
+.dk-topo{display:flex;align-items:center;gap:8px;padding:0 4px 14px 8px}
+.dk-topo b{flex:1;font-size:16px;font-weight:600;color:var(--text-title)}
+.dk-topo button{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;background:var(--dk-ativo)}
+.dk-grade{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px 4px}
+.dk-mod{display:flex;flex-direction:column;align-items:center;gap:7px;font-size:11px;font-weight:500;line-height:1.2;text-align:center}
+.dk-mod span{width:50px;height:50px;border-radius:17px;display:grid;place-items:center;background:var(--dk-ativo);border:1px solid var(--dk-fio);color:var(--text-title)}
+.dk-mod[data-ativo=true]{color:var(--text-title)}
+.dk-mod[data-ativo=true] span{background:linear-gradient(160deg,#25bbff,#1458b8);color:#fff}
+
+.dk-barra{position:relative}
+.dk-barra-vidro{position:absolute;inset:0;background:rgba(13,14,17,.74);-webkit-backdrop-filter:blur(16px) saturate(170%);backdrop-filter:blur(16px) saturate(170%)}
+.light .dk-barra-vidro{background:rgba(249,250,252,.8)}
+.dk-fio{position:absolute;inset:0;overflow:visible;pointer-events:none}
+.dk-itens{position:absolute;inset:0;display:grid;grid-template-columns:1fr 1fr;gap:84px;padding:0 9px}
+.dk-itens>div{display:flex;align-items:center;justify-content:space-around}
+.dk-item{position:relative;z-index:0;flex:1;max-width:64px;height:56px;display:grid;place-items:center;color:var(--text-muted)!important}
+.dk-item[data-ativo=true]{color:var(--text-title)!important}
+.dk-item[data-ativo=true]::before{content:"";position:absolute;z-index:-1;left:50%;top:50%;width:42px;height:42px;margin:-21px 0 0 -21px;border-radius:50%;background:var(--dk-ativo);box-shadow:inset 0 0 0 1px var(--dk-fio)}
+
+.dk-centro{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%)}
+.dk-pulso{inset:-6px}
+.dk-lente{position:absolute;inset:0;border-radius:50%;overflow:hidden;-webkit-backdrop-filter:blur(4px) saturate(160%) brightness(1.12);backdrop-filter:blur(4px) saturate(160%) brightness(1.12)}
+.dk-orbe{position:relative;display:block;width:100%;height:100%;padding:0;border-radius:50%;background:radial-gradient(circle,rgba(20,90,190,.28),rgba(10,60,140,.16) 55%,rgba(37,150,255,.34) 100%);box-shadow:inset 0 0 0 1px rgba(150,215,255,.4),inset 0 2px 6px rgba(255,255,255,.28),0 0 10px rgba(37,150,255,.18)}
+.dk-selo{position:absolute;top:-3px;right:-3px;min-width:19px;height:19px;padding:0 4px;border-radius:10px;color:#fff;font-size:10.5px;font-weight:700;display:grid;place-items:center;border:2px solid #101114;pointer-events:none}
+.light .dk-selo{border-color:#fff}
+.dk-criar{width:100%;height:100%;border-radius:50%;display:grid;place-items:center;background:linear-gradient(160deg,#f4f6f8,#aeb7c0);color:#111!important;box-shadow:inset 0 1px 0 #fff,0 4px 14px rgba(0,0,0,.3)}
+
+/* Convite do Gideon no celular: acima do dock e com as mesmas regras para sumir. */
+.dk-convite{bottom:calc(var(--dock-fim) + 78px)}
+.dk-convite::after{content:"";position:absolute;left:50%;bottom:-5px;width:11px;height:11px;margin-left:-5.5px;transform:rotate(45deg);border-radius:0 0 3px;background:inherit}
+body:has(.dk[data-escondido=true]) .dk-convite,
+body:has(main :is([class*="fixed inset-0"],[class*="fixed inset-x-"],[class*="fixed bottom-"])) .dk-convite{display:none}
+@media (prefers-reduced-motion:reduce){.dk-base,.dk-esmaece{transition:none}}

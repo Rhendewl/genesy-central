@@ -10,7 +10,7 @@ export default function WorkspaceLayout({ children }: { children: React.ReactNod
       className="module-shell-bg workspace-module"
       style={{
         margin:       12,
-        minHeight:    "calc(100dvh - 24px)",
+        minHeight:    "var(--modulo-altura)",
         borderRadius: 20,
         overflow:     "hidden",
         background: "rgba(10,10,10,.10)",

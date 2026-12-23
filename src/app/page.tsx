@@ -2,6 +2,8 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import { FotoMenu } from "@/components/inicio/FotoMenu";
+import { EVENTO_NOVA_TAREFA } from "@/components/inicio/atalhos";
 import { NotificationBell, UserAvatarLink } from "@/components/dashboard-geral/DashboardHeaderActions";
 import { Agenda } from "@/components/inicio/Agenda";
 import { SUAVE } from "@/components/inicio/base";
@@ -70,19 +72,31 @@ export default function InicioPage() {
 
   const [painel, setPainel] = useState<{ tarefa: string | null } | null>(null);
   const abrirTarefa = (tarefa: string | null) => setPainel({ tarefa });
+
+  // "Criar tarefa" do dock do celular: evento quando já está aqui, ?nova=tarefa vindo de outra tela.
+  useEffect(() => {
+    const nova = () => setPainel({ tarefa: null });
+    if (new URLSearchParams(window.location.search).get("nova") === "tarefa") {
+      window.history.replaceState(null, "", "/");
+      nova();
+    }
+    window.addEventListener(EVENTO_NOVA_TAREFA, nova);
+    return () => window.removeEventListener(EVENTO_NOVA_TAREFA, nova);
+  }, []);
   const mes = MESES[Number(hoje.slice(5, 7)) - 1];
   const recebimentos = useMemo(() => financeiro.dados?.recebimentos ?? [], [financeiro.dados]);
 
   if (!entrada) return <div className="min-h-dvh" />;
 
   return (
-    <div className="inicio mx-auto max-w-[1360px] px-4 pb-20 pt-2 sm:px-6 md:pb-6 md:pt-5">
+    <div className="inicio mx-auto max-w-[1360px] px-4 pb-4 pt-2 sm:px-6 md:pb-6 md:pt-5">
       <motion.header
         initial={parado ? false : { opacity: 0, y: -12 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.5, ease: SUAVE }}
-        className="mb-3.5 flex items-center gap-2 sm:gap-2.5"
+        className="relative z-30 mb-3.5 flex items-center gap-2 sm:gap-2.5"
       >
+        <FotoMenu name={name} avatarUrl={member?.avatar_url ?? null} verConfiguracoes={admin || pode("configuracoes")} />
         <div className="min-w-0 flex-1">
           <h1 className="truncate text-[15px] font-semibold tracking-tight min-[390px]:text-[17px] sm:text-2xl" style={{ color: "var(--text-title)" }}>
             {carregandoNome ? "Olá" : name ? `${greeting}, ${name}` : greeting}
@@ -95,7 +109,7 @@ export default function InicioPage() {
         <FinancialPrivacyButton compact className="h-[38px] min-h-0 w-[38px] rounded-full px-0" />
         <NotificationBell />
         <Criar acesso={{ isOwner, member }} novaTarefa={() => abrirTarefa(null)} />
-        <span className="hidden sm:block"><UserAvatarLink name={name} avatarUrl={member?.avatar_url ?? null} /></span>
+        <span className="hidden md:block"><UserAvatarLink name={name} avatarUrl={member?.avatar_url ?? null} /></span>
       </motion.header>
 
       <div className="grid gap-3 sm:gap-4">

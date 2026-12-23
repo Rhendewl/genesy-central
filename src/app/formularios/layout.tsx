@@ -4,7 +4,7 @@ export default function FormulariosLayout({ children }: { children: React.ReactN
       className="module-shell-bg"
       style={{
         margin:               12,
-        minHeight:            "calc(100dvh - 24px)",
+        minHeight:            "var(--modulo-altura)",
         borderRadius:         20,
         overflow:             "hidden",
         background: "rgba(10,10,10,.10)",
