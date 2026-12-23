@@ -130,7 +130,7 @@ function TrafegoPageInner() {
     <div className="mx-auto max-w-7xl px-4 sm:px-6">
       <Header title="Tráfego Pago" subtitle={tabSubtitle} actions={<FinancialPrivacyButton compact />} />
 
-      <div className="sticky top-[env(safe-area-inset-top,0px)] md:top-0 z-30">
+      <div className="sticky top-[var(--topo-celular)] md:top-0 z-30">
 
         {/* ── Mobile: pílula glassmorphism ───────────────────────── */}
         <div className="md:hidden pt-2 pb-3">

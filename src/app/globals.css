@@ -555,10 +555,11 @@
 
   /* Dock do celular: distância até a base da tela e espaço que ele ocupa no fim do conteúdo. */
   :root {
+    --topo-celular: calc(56px + env(safe-area-inset-top, 0px));
     --dock-fim: max(14px, calc(env(safe-area-inset-bottom, 0px) - 10px));
     --dock-espaco: calc(78px + var(--dock-fim));
     /* Altura do painel de um módulo (com 12 px de margem em volta) sem rolagem à toa. */
-    --modulo-altura: calc(100dvh - 2rem - env(safe-area-inset-top, 0px) - var(--dock-espaco));
+    --modulo-altura: calc(100dvh - 2rem - var(--topo-celular) - var(--dock-espaco));
   }
   @media (min-width: 768px) {
     :root { --modulo-altura: calc(100dvh - 24px); }

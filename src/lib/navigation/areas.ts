@@ -226,6 +226,17 @@ export function moduleForLocation(pathname: string, search = "", areas: NavArea[
   return null;
 }
 
+/**
+ * Nome na barra do topo do celular; null no Início, que tem cabeçalho próprio. Módulos que são
+ * abas da mesma página (Clientes) usam o nome da área, porque a aba troca sem mudar o endereço.
+ */
+export function tituloDaTela(pathname: string): string | null {
+  if (pathname === "/") return null;
+  const atual = moduleForLocation(pathname);
+  if (!atual) return "Genesy";
+  return atual.mod.tab ? atual.area.label : atual.mod.label;
+}
+
 /** Área que deve aparecer ativa no Dock para a rota atual. */
 export function areaForLocation(pathname: string, search = "", areas: NavArea[] = NAV_AREAS): NavAreaId | null {
   return moduleForLocation(pathname, search, areas)?.area.id ?? null;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { NAV_AREAS } from "../areas";
+import { NAV_AREAS, tituloDaTela } from "../areas";
 import { contornoDoDock, ladosDoDock } from "../dock-celular";
 
 const ids = (lados: ReturnType<typeof ladosDoDock>) => lados.map(l => l.map(a => a.id));
@@ -22,5 +22,18 @@ describe("contornoDoDock", () => {
     const d = contornoDoDock(366, 66, 38);
     expect(d.match(/M/g)).toHaveLength(2);
     expect(d).not.toContain("NaN");
+  });
+});
+
+describe("tituloDaTela", () => {
+  it("usa o nome do módulo, inclusive em telas internas", () => {
+    expect(tituloDaTela("/")).toBeNull();
+    expect(tituloDaTela("/crm")).toBe("CRM");
+    expect(tituloDaTela("/trafego")).toBe("Tráfego pago");
+    expect(tituloDaTela("/formularios/abc/editor")).toBe("Formulários");
+    expect(tituloDaTela("/configuracoes/meu-perfil")).toBe("Configurações");
+  });
+  it("usa o nome da área quando os módulos são abas da mesma página", () => {
+    expect(tituloDaTela("/clientes")).toBe("Clientes");
   });
 });

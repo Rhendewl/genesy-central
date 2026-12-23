@@ -225,7 +225,7 @@ function SectionNav() {
     SECTIONS.forEach(s => { const el = document.getElementById(s.id); if (el) observer.observe(el); });
     return () => observer.disconnect();
   }, []);
-  return <nav aria-label="Seções dos insights" className="sticky top-0 z-20 -mx-4 overflow-x-auto px-4 py-2 backdrop-blur-xl sm:-mx-6 sm:px-6" style={{ background: "color-mix(in srgb, var(--background) 78%, transparent)" }}>
+  return <nav aria-label="Seções dos insights" className="sticky top-[var(--topo-celular)] z-20 md:top-0 -mx-4 overflow-x-auto px-4 py-2 backdrop-blur-xl sm:-mx-6 sm:px-6" style={{ background: "color-mix(in srgb, var(--background) 78%, transparent)" }}>
     <div className="flex w-max gap-1.5">
       {SECTIONS.map(s => <a key={s.id} href={`#${s.id}`} onClick={() => setActive(s.id)} aria-current={active === s.id ? "true" : undefined}
         className={`flex h-9 items-center gap-1.5 whitespace-nowrap rounded-xl border px-3 text-xs font-semibold transition ${active === s.id ? "border-emerald-500/50 bg-emerald-500/10 text-emerald-400" : "hover:bg-white/5"}`}

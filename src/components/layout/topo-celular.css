@@ -1,0 +1,18 @@
+/* Barra do topo no celular (abaixo de 768 px): vidro de ponta a ponta, por trás da hora e da
+   bateria do aparelho. Vale para a do Início (perfil e botões) e a dos módulos (G e nome).
+   O vidro fica no ::before para não prender o desfoque dos menus que abrem dentro dela. */
+@media (max-width: 767px) {
+  .topo-celular {
+    position: fixed; z-index: 35; top: 0; left: 0; right: 0;
+    display: flex; align-items: center; gap: 10px;
+    height: var(--topo-celular); margin: 0 !important;
+    padding: env(safe-area-inset-top, 0px) 16px 0;
+  }
+  .topo-celular::before {
+    content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+    background: rgba(14, 15, 18, 0.62);
+    -webkit-backdrop-filter: blur(24px) saturate(170%); backdrop-filter: blur(24px) saturate(170%);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  }
+  .light .topo-celular::before { background: rgba(250, 251, 252, 0.74); border-bottom-color: rgba(120, 130, 140, 0.24); }
+}
