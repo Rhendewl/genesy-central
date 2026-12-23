@@ -73,7 +73,7 @@ export default function CrmPage() {
       <div className="hidden md:block"><Header title="CRM" subtitle={SUBTITLES[activeTab]} actions={<FinancialPrivacyButton />} /></div>
 
       {/* Tab bar */}
-      <div className={cn("z-30 flex-none md:sticky md:top-0", isKanban ? "relative" : "sticky top-[env(safe-area-inset-top,0px)]")}>
+      <div className={cn("z-30 flex-none md:sticky md:top-0", isKanban ? "relative" : "sticky top-[var(--topo-celular)]")}>
 
         <CrmMobileNavigation tabs={visibleTabs} value={activeTab} onChange={value => setActiveTab(value as TabId)} />
 

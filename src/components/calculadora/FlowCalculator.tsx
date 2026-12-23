@@ -380,7 +380,7 @@ const Calculadora = ({ publicMode = false }: { publicMode?: boolean }) => {
             >
               <ArrowLeft className="h-5 w-5" />
             </button>}
-            <h1 className="gradient-silver text-2xl font-normal uppercase tracking-wider">Calculadora de fluxo</h1>
+            <h1 className="gradient-silver max-md:sr-only text-2xl font-normal uppercase tracking-wider">Calculadora de fluxo</h1>
           </div>
           <Button
             type="button"

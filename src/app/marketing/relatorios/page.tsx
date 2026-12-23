@@ -178,7 +178,7 @@ export default function MarketingReportsPage() {
     <div className="pb-10">
       <header className="px-4 pb-5 pt-8 sm:px-6 sm:pt-10">
         <span className="text-[11px] font-semibold tracking-[.22em] text-[var(--muted-foreground)]">MARKETING · CONTEÚDO E CONVERSAS</span>
-        <h1 className="mt-3 text-3xl font-semibold tracking-[-.045em] text-[var(--text-title)] sm:text-[42px]">Central do Instagram</h1>
+        <h1 className="mt-3 max-md:sr-only text-3xl font-semibold tracking-[-.045em] text-[var(--text-title)] sm:text-[42px]">Central do Instagram</h1>
         <p className="mt-3 text-sm text-[var(--muted-foreground)] sm:text-base">Planeje, publique e transforme interações em oportunidades.</p>
       </header>
       <div className="px-4 sm:px-6">

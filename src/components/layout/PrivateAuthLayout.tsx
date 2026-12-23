@@ -7,6 +7,7 @@ import { getSupabaseClient } from "@/lib/supabase";
 import { useGlobalStore } from "@/store";
 import { Dock }             from "./Dock";
 import { DockCelular }      from "./DockCelular";
+import { TopoCelular }      from "./TopoCelular";
 import { CommandMenu } from "./CommandMenu";
 import { GideonLauncher } from "@/components/gideon/GideonLauncher";
 
@@ -59,10 +60,10 @@ export function PrivateAuthLayout({ children }: { children: React.ReactNode }) {
   const isApresentacaoPalco = pathname?.startsWith("/apresentacoes/") ?? false;
   const showDock = isAuthenticated && !isPortalPage && !isConvitePage && !isFormPage && !isAgendarPage && !isCommercialCollectionPage && !isVgvFormPage && !isApresentacaoPalco;
 
-  // Mobile: folga da área segura em cima e do dock embaixo (--dock-espaco em globals.css)
+  // Mobile: folga da barra do topo e do dock (--topo-celular e --dock-espaco em globals.css)
   // Desktop: left padding for the dock sidebar; no top padding needed
   const mainClass = showDock && !canvasMode
-    ? "min-h-dvh pt-[calc(env(safe-area-inset-top,0px)+0.5rem)] pb-[var(--dock-espaco)] md:pb-0 md:pt-0 md:pl-[80px]"
+    ? "min-h-dvh pt-[calc(var(--topo-celular)+0.5rem)] pb-[var(--dock-espaco)] md:pb-0 md:pt-0 md:pl-[80px]"
     : "min-h-dvh";
 
   return (
@@ -89,6 +90,7 @@ export function PrivateAuthLayout({ children }: { children: React.ReactNode }) {
       )}
 
       <main className={`${mainClass} relative z-10`}>
+        {showDock && !canvasMode && <TopoCelular />}
         {children}
       </main>
 

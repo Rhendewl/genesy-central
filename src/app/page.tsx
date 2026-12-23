@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import "@/components/layout/topo-celular.css";
 import { FotoMenu } from "@/components/inicio/FotoMenu";
 import { EVENTO_NOVA_TAREFA } from "@/components/inicio/atalhos";
 import { NotificationBell, UserAvatarLink } from "@/components/dashboard-geral/DashboardHeaderActions";
@@ -94,16 +95,15 @@ export default function InicioPage() {
         initial={parado ? false : { opacity: 0, y: -12 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.5, ease: SUAVE }}
-        className="relative z-30 mb-3.5 flex items-center gap-2 sm:gap-2.5"
+        className="topo-celular relative z-30 mb-3.5 flex items-center gap-2 sm:gap-2.5"
       >
         <FotoMenu name={name} avatarUrl={member?.avatar_url ?? null} verConfiguracoes={admin || pode("configuracoes")} />
         <div className="min-w-0 flex-1">
-          <h1 className="truncate text-[15px] font-semibold tracking-tight min-[390px]:text-[17px] sm:text-2xl" style={{ color: "var(--text-title)" }}>
+          <h1 className="truncate text-[16px] font-semibold tracking-tight min-[390px]:text-[17px] md:text-2xl" style={{ color: "var(--text-title)" }}>
             {carregandoNome ? "Olá" : name ? `${greeting}, ${name}` : greeting}
           </h1>
-          <p className="truncate text-[12.5px] sm:text-[13.5px]" style={{ color: "var(--ini-texto-2)" }}>
-            <span className="sm:hidden">{diaDaSemana(hoje).slice(0, 3)}</span>
-            <span className="hidden sm:inline">{diaDaSemana(hoje)}{["Domingo", "Sábado"].includes(diaDaSemana(hoje)) ? "" : "-feira"}</span>, {Number(hoje.slice(8, 10))} de {mes}
+          <p className="hidden truncate text-[13.5px] md:block" style={{ color: "var(--ini-texto-2)" }}>
+            {diaDaSemana(hoje)}{["Domingo", "Sábado"].includes(diaDaSemana(hoje)) ? "" : "-feira"}, {Number(hoje.slice(8, 10))} de {mes}
           </p>
         </div>
         <FinancialPrivacyButton compact className="h-[38px] min-h-0 w-[38px] rounded-full px-0" />

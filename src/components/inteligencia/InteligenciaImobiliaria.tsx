@@ -119,7 +119,7 @@ export function InteligenciaImobiliaria() {
         {/* Faixa dos pilares: navegação principal do módulo, fixa no topo ao rolar.
             O vidro fica no invólucro; a <nav> segue sem fundo para a luz da seleção. Sem respiro
             em cima: a luz da aba ativa nasce na linha superior da cápsula. */}
-        <div className="sticky top-2 z-30 overflow-hidden rounded-[20px] border px-1.5 pb-1.5 pt-0 shadow-[0_18px_40px_-24px_rgba(0,0,0,.7)] backdrop-blur-xl"
+        <div className="sticky top-[calc(var(--topo-celular)+0.5rem)] z-30 md:top-2 overflow-hidden rounded-[20px] border px-1.5 pb-1.5 pt-0 shadow-[0_18px_40px_-24px_rgba(0,0,0,.7)] backdrop-blur-xl"
           style={{ borderColor: "color-mix(in srgb, var(--text-title) 14%, transparent)", background: "linear-gradient(180deg, color-mix(in srgb, var(--text-title) 6%, transparent), color-mix(in srgb, var(--text-title) 2%, transparent)), var(--bg-modal)" }}>
           <nav ref={abas.trackRef} aria-label="Pilares da inteligência" className="relative grid grid-cols-2 gap-1 md:grid-cols-4">
             {abas.indicator}
