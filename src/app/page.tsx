@@ -84,7 +84,7 @@ export default function InicioPage() {
         className="mb-3.5 flex items-center gap-2 sm:gap-2.5"
       >
         <div className="min-w-0 flex-1">
-          <h1 className="truncate text-[17px] font-semibold tracking-tight sm:text-2xl" style={{ color: "var(--text-title)" }}>
+          <h1 className="truncate text-[15px] font-semibold tracking-tight min-[390px]:text-[17px] sm:text-2xl" style={{ color: "var(--text-title)" }}>
             {carregandoNome ? "Olá" : name ? `${greeting}, ${name}` : greeting}
           </h1>
           <p className="truncate text-[12.5px] sm:text-[13.5px]" style={{ color: "var(--ini-texto-2)" }}>
