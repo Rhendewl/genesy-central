@@ -65,17 +65,15 @@ export function useAnunciosDoInicio(enabled: boolean, hoje: string) {
     const inicio30 = somarDias(hoje, -29);
     const inicioMes = `${hoje.slice(0, 7)}-01`;
     const desde = inicio30 < inicioMes ? inicio30 : inicioMes;
-    const [linhas, contas, campanhas] = await Promise.all([
+    const [linhas, contas] = await Promise.all([
       lerTudo<LinhaMetrica>((de, ate) => db.from("campaign_metrics").select("id,date,spend,leads,platform_account_id")
         .not("platform_account_id", "is", null).gte("date", desde).lte("date", hoje).order("id").range(de, ate)),
       lerTudo<{ id: string; account_name: string; status: string }>((de, ate) => db.from("ad_platform_accounts")
         .select("id,account_name,status").eq("platform", "meta").order("id").range(de, ate)),
-      lerTudo<{ platform_account_id: string }>((de, ate) => db.from("campaigns").select("id,platform_account_id")
-        .eq("platform", "meta").eq("status", "ativa").not("platform_account_id", "is", null).order("id").range(de, ate)),
     ]);
     const conectadas = contas.filter(c => c.status !== "disconnected");
     return {
-      contas: cplPorConta(linhas.filter(l => l.date >= inicio30), conectadas, new Set(campanhas.map(c => c.platform_account_id))),
+      contas: cplPorConta(linhas.filter(l => l.date >= inicio30), conectadas, hoje),
       totalContas: conectadas.length,
       investidoNoMes: linhas.filter(l => l.date >= inicioMes).reduce((t, l) => t + (Number(l.spend) || 0), 0),
     };

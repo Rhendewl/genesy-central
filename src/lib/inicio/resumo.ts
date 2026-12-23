@@ -83,7 +83,8 @@ export function rotuloPrazo(dia: string | null, hoje: string): { texto: string; 
   if (faltam === 1) return { texto: "Amanhã", tom: "normal" };
   if (faltam < 0 && faltam >= -DIAS_EM_FOCO) return { texto: faltam === -1 ? "1 dia de atraso" : `${-faltam} dias de atraso`, tom: "atrasado" };
   if (faltam > 1 && faltam <= DIAS_EM_FOCO) return { texto: `${diaDaSemana(dia)}, ${Number(dia.slice(8, 10))}`, tom: "normal" };
-  return { texto: diaCurto(dia), tom: "normal" };
+  const ano = dia.slice(0, 4);
+  return { texto: ano === hoje.slice(0, 4) ? diaCurto(dia) : `${diaCurto(dia)} ${ano}`, tom: "normal" };
 }
 
 /** Link "Abrir: /rota" que o Gideon deixa na descrição das tarefas que cria. */
@@ -109,13 +110,19 @@ export const ocultarReais = (texto: string, mascara: string) =>
 export interface LinhaMetrica { date: string; spend: number | string; leads: number; platform_account_id: string | null }
 export interface ContaCpl { id: string; nome: string; gasto: number; leads: number; cpl: number; noAr: boolean; caro: boolean }
 
-/** As contas que mais investiram no período, da mais cara para a mais barata por lead. */
+/**
+ * As contas que mais investiram no período, da mais cara para a mais barata por lead.
+ * "No ar" é ter gasto ontem ou hoje: uma campanha pode seguir ativa na Meta sem veicular.
+ * `leads` já inclui as conversas iniciadas (ver extractLeads); não somar de novo.
+ */
 export function cplPorConta(
   linhas: LinhaMetrica[],
   contas: Array<{ id: string; account_name: string }>,
-  contasNoAr: Set<string>,
+  hoje: string,
   limite = 4,
 ): ContaCpl[] {
+  const ontem = somarDias(hoje, -1);
+  const noAr = new Set(linhas.filter(l => l.date >= ontem && Number(l.spend) > 0).map(l => l.platform_account_id));
   const soma = new Map<string, { gasto: number; leads: number }>();
   for (const linha of linhas) {
     if (!linha.platform_account_id) continue;
@@ -131,7 +138,7 @@ export function cplPorConta(
       const s = soma.get(conta.id);
       if (!s || s.leads === 0 || s.gasto === 0) return [];
       const cpl = s.gasto / s.leads;
-      return [{ id: conta.id, nome: conta.account_name, gasto: s.gasto, leads: s.leads, cpl, noAr: contasNoAr.has(conta.id), caro: cpl >= media * 2 }];
+      return [{ id: conta.id, nome: conta.account_name, gasto: s.gasto, leads: s.leads, cpl, noAr: noAr.has(conta.id), caro: cpl >= media * 2 }];
     })
     .sort((a, b) => b.gasto - a.gasto)
     .slice(0, limite)

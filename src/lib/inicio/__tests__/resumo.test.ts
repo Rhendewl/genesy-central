@@ -34,6 +34,7 @@ describe("Início", () => {
     expect(rotuloPrazo("2026-12-24", HOJE).texto).toBe("Amanhã");
     expect(rotuloPrazo("2026-12-28", HOJE).texto).toBe("Segunda, 28");
     expect(rotuloPrazo("2026-10-23", HOJE)).toEqual({ texto: "23 out", tom: "normal" });
+    expect(rotuloPrazo("2029-10-23", HOJE).texto).toBe("23 out 2029");
   });
 
   it("lê o alerta e o link que o Gideon deixa na tarefa", () => {
@@ -55,9 +56,9 @@ describe("Início", () => {
   });
 
   it("mostra as contas que mais investem, da mais cara para a mais barata", () => {
-    const linha = (conta: string, spend: number, leads: number) => ({ date: HOJE, spend, leads, platform_account_id: conta });
+    const linha = (conta: string, spend: number, leads: number, date = "2026-12-10") => ({ date, spend, leads, platform_account_id: conta });
     const contas = ["a", "b", "c"].map(id => ({ id, account_name: id }));
-    const r = cplPorConta([linha("a", 100, 10), linha("a", 100, 10), linha("b", 300, 3), linha("c", 5, 0)], contas, new Set(["a"]));
+    const r = cplPorConta([linha("a", 100, 10), linha("a", 100, 10, "2026-12-22"), linha("b", 300, 3), linha("c", 5, 0)], contas, HOJE);
     expect(r.map(c => [c.id, c.cpl, c.noAr, c.caro])).toEqual([["b", 100, false, true], ["a", 10, true, false]]);
   });
 

@@ -84,11 +84,12 @@ export default function InicioPage() {
         className="mb-3.5 flex items-center gap-2 sm:gap-2.5"
       >
         <div className="min-w-0 flex-1">
-          <h1 className="truncate text-[19px] font-semibold tracking-tight sm:text-2xl" style={{ color: "var(--text-title)" }}>
+          <h1 className="truncate text-[17px] font-semibold tracking-tight sm:text-2xl" style={{ color: "var(--text-title)" }}>
             {carregandoNome ? "Olá" : name ? `${greeting}, ${name}` : greeting}
           </h1>
           <p className="truncate text-[12.5px] sm:text-[13.5px]" style={{ color: "var(--ini-texto-2)" }}>
-            {diaDaSemana(hoje)}{["Domingo", "Sábado"].includes(diaDaSemana(hoje)) ? "" : "-feira"}, {Number(hoje.slice(8, 10))} de {mes}
+            <span className="sm:hidden">{diaDaSemana(hoje).slice(0, 3)}</span>
+            <span className="hidden sm:inline">{diaDaSemana(hoje)}{["Domingo", "Sábado"].includes(diaDaSemana(hoje)) ? "" : "-feira"}</span>, {Number(hoje.slice(8, 10))} de {mes}
           </p>
         </div>
         <FinancialPrivacyButton compact className="h-[38px] min-h-0 w-[38px] rounded-full px-0" />
