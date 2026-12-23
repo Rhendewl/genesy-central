@@ -3,7 +3,7 @@
 import { useId, useState } from "react";
 import Link from "next/link";
 import { motion, useReducedMotion } from "framer-motion";
-import { diaCurto, type PontoDiario } from "@/lib/inicio/resumo";
+import { diaCurto, taxaDePassagem, type PontoDiario } from "@/lib/inicio/resumo";
 import type { AnunciosDoInicio, FinanceiroDoInicio } from "@/hooks/useInicio";
 import { Barra, Cartao, Contador, custo, Rotulo, SUAVE, Titulo, useReais, Vazio } from "./base";
 
@@ -21,7 +21,7 @@ export function LeadsPorDia({ total, serie, mes, carregando, ordem, className }:
   const legenda = ativo === null ? `${soma} em ${serie.length} dias` : `${quando(ativo)}: ${plural(serie[ativo].leads)}`;
 
   return (
-    <Cartao ordem={ordem} rotulo="Leads por dia" className={`flex flex-col gap-3 p-5 sm:flex-row sm:gap-7 ${className ?? ""}`}>
+    <Cartao ordem={ordem} rotulo="Leads por dia" className={`ini-luz-azul flex flex-col gap-3 p-5 sm:flex-row sm:gap-7 ${className ?? ""}`}>
       <div className="flex flex-none items-baseline justify-between gap-3 sm:block sm:w-[136px]">
         <Rotulo>Leads em {mes}</Rotulo>
         <p className="order-first text-[30px] font-semibold leading-none tracking-tighter sm:mt-1.5 sm:text-[42px]">
@@ -60,28 +60,95 @@ export function LeadsPorDia({ total, serie, mes, carregando, ordem, className }:
 
 export interface Funil { leads: number; marcadas: number; feitas: number; vendas: number }
 
+// Desenho do fluxo em 400 x 56: cada etapa ocupa 100 de largura e a espessura é
+// proporcional ao total de leads (com um mínimo, para a etapa pequena não sumir).
+const ALTURA = 56;
+function desenharFluxo(valores: number[]) {
+  const topo = Math.max(1, valores[0]);
+  const meia = valores.map(v => (v > 0 ? Math.max(2.5, (Math.min(1, v / topo) * ALTURA) / 2) : 0));
+  const etapas = meia.findIndex(m => m === 0) === -1 ? meia.length : meia.findIndex(m => m === 0);
+  if (etapas === 0) return { fluxo: "", fim: 0 };
+  const meio = ALTURA / 2;
+  const lado = (sinal: 1 | -1) => {
+    const pontos: string[] = [];
+    for (let i = 0; i < etapas; i++) {
+      const y = meio + sinal * meia[i];
+      const fimPlano = i * 100 + (i === etapas - 1 ? 86 : 52);
+      pontos.push(`L${fimPlano} ${y}`);
+      if (i < etapas - 1) {
+        const y2 = meio + sinal * meia[i + 1];
+        pontos.push(`C${i * 100 + 80} ${y} ${i * 100 + 74} ${y2} ${(i + 1) * 100} ${y2}`);
+      }
+    }
+    return pontos;
+  };
+  const cima = lado(-1);
+  // A volta por baixo é o espelho da ida: os mesmos trechos, de trás para a frente.
+  const baixo: string[] = [];
+  for (let i = etapas - 1; i >= 0; i--) {
+    const y = meio + meia[i];
+    if (i === etapas - 1) baixo.push(`L${i * 100 + 86} ${y}`);
+    baixo.push(`L${i * 100} ${y}`);
+    if (i > 0) {
+      const y0 = meio + meia[i - 1];
+      baixo.push(`C${(i - 1) * 100 + 74} ${y} ${(i - 1) * 100 + 80} ${y0} ${(i - 1) * 100 + 52} ${y0}`);
+    }
+  }
+  return { fluxo: `M0 ${meio - meia[0]} ${cima.join(" ")} ${baixo.join(" ")} Z`, fim: (etapas - 1) * 100 + 86 };
+}
+
 export function FunilDoMes({ funil, ordem, className }: { funil: Funil | null; ordem: number; className?: string }) {
-  const taxa = funil && funil.leads > 0 ? (funil.marcadas / funil.leads) * 100 : null;
-  const etapas: Array<[string, number]> = funil
-    ? [["Leads", funil.leads], ["Marcadas", funil.marcadas], ["Feitas", funil.feitas], ["Vendas", funil.vendas]]
-    : [["Leads", 0], ["Marcadas", 0], ["Feitas", 0], ["Vendas", 0]];
+  const id = useId().replace(/:/g, "");
+  const parado = useReducedMotion();
+  const f = funil ?? { leads: 0, marcadas: 0, feitas: 0, vendas: 0 };
+  const etapas = [
+    { nome: "Leads", valor: f.leads, taxa: null, verbo: "" },
+    { nome: "Marcadas", valor: f.marcadas, taxa: taxaDePassagem(f.leads, f.marcadas), verbo: "marcam" },
+    { nome: "Feitas", valor: f.feitas, taxa: taxaDePassagem(f.marcadas, f.feitas), verbo: "vão" },
+    { nome: "Vendas", valor: f.vendas, taxa: taxaDePassagem(f.feitas, f.vendas), verbo: "fecham" },
+  ];
+  const { fluxo, fim } = desenharFluxo(etapas.map(e => e.valor));
+  // Só a entrada do funil ganha cor de atenção: é onde a perda pesa de verdade.
+  const cor = (i: number) => (i === 1 && (etapas[1].taxa?.pct ?? 100) < 10 ? "var(--ini-atencao)" : "var(--ini-texto-2)");
+
   return (
-    <Cartao ordem={ordem} rotulo="Funil do mês" className={`p-4 sm:p-5 ${className ?? ""}`}>
-      <div className="mb-1.5 flex flex-wrap items-baseline justify-between gap-x-2">
-        <Rotulo>Funil do mês</Rotulo>
-        {taxa !== null && (
-          <span className="hidden text-[12.5px] font-semibold sm:inline" style={{ color: taxa < 10 ? "var(--ini-atencao)" : "var(--ini-texto-2)" }}>
-            {taxa > 0 && taxa < 1 ? "menos de 1%" : `${Math.round(taxa)}%`} vira reunião
-          </span>
-        )}
+    <Cartao ordem={ordem} rotulo="Funil do mês" className={`flex flex-col p-4 sm:p-5 ${className ?? ""}`}>
+      <Rotulo>Funil do mês</Rotulo>
+
+      {/* Celular: meia largura, então as etapas viram linhas */}
+      <div className="mt-1.5 sm:hidden">
+        {etapas.map((e, i) => (
+          <div key={e.nome} className="grid h-[26px] grid-cols-[minmax(0,1fr)_auto_34px] items-center gap-2 text-[12.5px]">
+            <span style={{ color: "var(--ini-texto-2)" }}>{e.nome}</span>
+            <span className="text-[11.5px] font-semibold" style={{ color: cor(i) }}>{funil ? e.taxa?.texto : ""}</span>
+            <strong className="text-right text-[14px] font-semibold">{funil ? <Contador valor={e.valor} atraso={0.3 + i * 0.09} /> : <span className="ini-esqueleto inline-block h-3 w-6" />}</strong>
+          </div>
+        ))}
       </div>
-      {etapas.map(([nome, valor], i) => (
-        <div key={nome} className="grid h-[26px] grid-cols-[60px_minmax(0,1fr)_30px] items-center gap-2 text-[12.5px] sm:grid-cols-[66px_minmax(0,1fr)_36px]">
-          <span style={{ color: "var(--ini-texto-2)" }}>{nome}</span>
-          {funil ? <Barra key={`${nome}-${valor}`} fracao={valor / Math.max(1, funil.leads)} atraso={0.3 + i * 0.09} /> : <span className="ini-esqueleto h-3" />}
-          <strong className="text-right font-semibold">{funil ? <Contador valor={valor} atraso={0.3 + i * 0.09} /> : ""}</strong>
+
+      <div className="mt-1.5 hidden flex-1 flex-col justify-between sm:flex">
+        <div className="grid grid-cols-4">
+          {etapas.map((e, i) => (
+            <div key={e.nome} className="min-w-0">
+              <p className="text-[24px] font-semibold leading-none tracking-tight">{funil ? <Contador valor={e.valor} atraso={0.3 + i * 0.12} /> : <span className="ini-esqueleto inline-block h-6 w-9" />}</p>
+              <p className="mt-1 truncate text-[11px] xl:text-[12px]" style={{ color: "var(--ini-texto-2)" }}>{e.nome}</p>
+            </div>
+          ))}
         </div>
-      ))}
+        <svg viewBox={`0 0 400 ${ALTURA}`} preserveAspectRatio="none" className="my-1.5 block h-[32px] w-full" role="img" aria-label={etapas.map(e => `${e.nome}: ${e.valor}`).join("; ")}>
+          <defs>
+            <linearGradient id={`${id}-f`} gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="400" y2="0"><stop offset="0%" stopColor="var(--ini-fluxo-a)" /><stop offset="38%" stopColor="#27a3ff" /><stop offset="100%" stopColor="#27a3ff" /></linearGradient>
+            <clipPath id={`${id}-c`}>
+              <motion.rect x="0" y="0" height={ALTURA} initial={parado ? false : { width: 0 }} animate={{ width: funil ? 400 : 0 }} transition={{ duration: 1.1, delay: 0.3, ease: SUAVE }} />
+            </clipPath>
+          </defs>
+          <line x1={fim} x2="400" y1={ALTURA / 2} y2={ALTURA / 2} stroke="var(--ini-texto-2)" strokeOpacity="0.45" strokeWidth="1.5" strokeDasharray="3 5" vectorEffect="non-scaling-stroke" />
+          {fluxo && <path d={fluxo} fill={`url(#${id}-f)`} clipPath={`url(#${id}-c)`} />}
+        </svg>
+        <div className="grid grid-cols-4 text-[12px] font-medium">
+          {etapas.map((e, i) => <span key={e.nome} className="truncate" style={{ color: cor(i) }}>{i === 0 ? "entraram" : funil && e.taxa ? <>{e.taxa.texto}<span className="hidden xl:inline"> {e.verbo}</span></> : "—"}</span>)}
+        </div>
+      </div>
     </Cartao>
   );
 }
@@ -101,7 +168,7 @@ export function ReceitaFixa({ dados, erro, ordem, className }: { dados: Financei
   const visivel = !ocultos && fracao > 0;
 
   return (
-    <Cartao ordem={ordem} rotulo="Receita fixa mensal" className={`flex flex-col justify-center gap-2 p-4 sm:flex-row sm:items-center sm:justify-start sm:gap-5 sm:p-5 ${className ?? ""}`}>
+    <Cartao ordem={ordem} rotulo="Receita fixa mensal" estilo={{ "--forca": ocultos ? 0.4 : Math.min(1, fracao) }} className={`ini-luz-verde flex flex-col justify-center gap-2 p-4 sm:flex-row sm:items-center sm:justify-start sm:gap-5 sm:p-5 ${className ?? ""}`}>
       <span className="sm:hidden"><Rotulo>Receita fixa</Rotulo></span>
       <div className="flex items-center gap-2.5 sm:gap-3.5 xl:gap-5">
         <svg viewBox="0 0 100 100" className="h-[58px] w-[58px] flex-none sm:h-[84px] sm:w-[84px] xl:h-[108px] xl:w-[108px]" role="img" aria-label={ocultos ? "Valores ocultos" : meta ? `${Math.round(fracao * 100)}% da meta` : "Sem meta definida"}>

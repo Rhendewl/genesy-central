@@ -1,18 +1,19 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { animate, motion, useReducedMotion } from "framer-motion";
 import { FINANCIAL_VALUE_MASK, useFinancialPrivacyStore } from "@/store/financial-privacy";
 
 export const SUAVE = [0.22, 1, 0.36, 1] as const;
 
 /** Cartão com a entrada da tela: sobe e aparece, um depois do outro. */
-export function Cartao({ ordem, className = "", rotulo, children }: { ordem: number; className?: string; rotulo: string; children: ReactNode }) {
+export function Cartao({ ordem, className = "", rotulo, estilo, children }: { ordem: number; className?: string; rotulo: string; estilo?: Record<`--${string}`, string | number>; children: ReactNode }) {
   const parado = useReducedMotion();
   return (
     <motion.section
       aria-label={rotulo}
       className={`ini-cartao ${className}`}
+      style={estilo as CSSProperties | undefined}
       initial={parado ? false : { opacity: 0, y: 26, scale: 0.975 }}
       animate={{ opacity: 1, y: 0, scale: 1 }}
       transition={{ duration: 0.65, delay: 0.06 + ordem * 0.075, ease: SUAVE }}

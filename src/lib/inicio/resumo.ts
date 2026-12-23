@@ -38,6 +38,15 @@ export function leadsPorDia(leads: Array<Pick<Lead, "received_at" | "entered_at"
   });
 }
 
+// ── Funil ────────────────────────────────────────────────────────────────────
+
+/** Quantos passaram de uma etapa para a seguinte, em texto. Sem ninguém na anterior, não há taxa. */
+export function taxaDePassagem(de: number, para: number): { texto: string; pct: number } | null {
+  if (de <= 0) return null;
+  const pct = Math.min(100, (para / de) * 100);
+  return { pct, texto: pct > 0 && pct < 1 ? "<1%" : `${Math.round(pct)}%` };
+}
+
 // ── Tarefas ──────────────────────────────────────────────────────────────────
 
 /** Prazo vencido há mais que isto sai do foco e vai para "Antigas". */

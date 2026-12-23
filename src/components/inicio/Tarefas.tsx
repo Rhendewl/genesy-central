@@ -89,7 +89,7 @@ export function Tarefas({ hook, sinais, hoje, abrir, podeDisparar, ordem, classN
         <span className="whitespace-nowrap">{completed} de {total} concluídas</span>
       </div>
 
-      <div role="tabpanel" className="ini-lista flex h-[300px] flex-col sm:h-[310px] xl:h-auto xl:min-h-[310px] xl:flex-[1_1_0]">
+      <div role="tabpanel" className="ini-lista flex h-[330px] flex-col sm:h-[346px] xl:h-auto xl:min-h-[346px] xl:flex-[1_1_0]">
         {hook.isLoading && [0, 1, 2, 3, 4].map(i => <span key={i} className="ini-esqueleto my-3 h-9 flex-none" />)}
         {!hook.isLoading && hook.error && grupos[aba].length === 0 && <Vazio>Não foi possível carregar as tarefas.</Vazio>}
         {!hook.isLoading && !hook.error && grupos[aba].length === 0 && <Vazio>{VAZIO[aba]}</Vazio>}
@@ -97,6 +97,9 @@ export function Tarefas({ hook, sinais, hoje, abrir, podeDisparar, ordem, classN
           {!hook.isLoading && grupos[aba].map((tarefa, i) => {
             const { titulo, apoio, link } = texto(tarefa);
             const prazo = rotuloPrazo(tarefa.due_date, hoje);
+            // Só a primeira do foco, e só se já venceu ou vence hoje. Em dia, a lista fica neutra.
+            const destaque = aba === "foco" && i === 0 && prazo.tom !== "normal";
+            const acao = `ini-botao ${destaque ? "ini-prata" : "ini-texto"} !hidden w-[92px] flex-none sm:!inline-flex`;
             return (
               <motion.div
                 key={`${aba}-${tarefa.id}`}
@@ -105,20 +108,21 @@ export function Tarefas({ hook, sinais, hoje, abrir, podeDisparar, ordem, classN
                 animate={{ opacity: 1, x: 0 }}
                 exit={parado ? undefined : { opacity: 0, x: 24, transition: { duration: 0.22 } }}
                 transition={{ duration: 0.45, delay: 0.05 + Math.min(i, 7) * 0.045, ease: SUAVE }}
-                className="flex h-[60px] flex-none items-center gap-3 border-b sm:h-[62px] sm:gap-3.5"
-                style={{ borderColor: "var(--ini-trilho)" }}
+                data-tom={prazo.tom}
+                className={`ini-linha flex flex-none items-center gap-3 sm:gap-3.5 ${destaque ? "ini-destaque my-1.5 h-[76px] px-3 sm:h-[84px] sm:px-4" : "h-[60px] border-b sm:h-[62px]"}`}
+                style={destaque ? undefined : { borderColor: "var(--ini-trilho)" }}
               >
                 <button type="button" className="-m-3 grid flex-none place-items-center p-3" disabled={!hook.canExecuteTask(tarefa)} onClick={() => void concluir(tarefa.id)} aria-label={`Concluir: ${titulo}`}>
                   <span className="ini-caixa"><Check size={13} strokeWidth={3} /></span>
                 </button>
                 <button type="button" onClick={() => abrir(tarefa.id)} className="ini-titulo min-w-0 flex-1 rounded-md text-left">
-                  <span className="block truncate text-[14px] font-semibold leading-snug" title={titulo}>{titulo}</span>
+                  <span className={`block truncate font-semibold leading-snug ${destaque ? "text-[14.5px] sm:text-[18px]" : "text-[14px]"}`} title={titulo}>{titulo}</span>
                   <span className="block truncate text-[12.5px]" style={{ color: "var(--ini-texto-2)" }}>{apoio}</span>
                 </button>
                 <span className="max-w-[66px] flex-none text-right text-[12px] font-semibold leading-tight sm:max-w-none sm:text-[12.5px]" style={{ color: COR[prazo.tom] }}>{prazo.texto}</span>
                 {link
-                  ? <Link href={link} className="ini-botao !hidden w-[92px] flex-none sm:!inline-flex">{link.startsWith("/crm") ? "Ver leads" : "Resolver"}</Link>
-                  : <button type="button" onClick={() => abrir(tarefa.id)} className="ini-botao !hidden w-[92px] flex-none sm:!inline-flex">Abrir</button>}
+                  ? <Link href={link} className={acao}>{link.startsWith("/crm") ? "Ver leads" : "Resolver"}</Link>
+                  : <button type="button" onClick={() => abrir(tarefa.id)} className={acao}>Abrir</button>}
               </motion.div>
             );
           })}
@@ -126,7 +130,8 @@ export function Tarefas({ hook, sinais, hoje, abrir, podeDisparar, ordem, classN
       </div>
 
       {aviso && alerta && (
-        <div className="mt-3 flex items-center gap-3 rounded-2xl py-2.5 pl-4 pr-2.5" style={{ background: "var(--ini-atencao-fundo)" }}>
+        <div className="mt-3 flex items-center gap-3 rounded-2xl py-2.5 pl-4 pr-2.5" style={{ background: "var(--ini-suave)" }}>
+          <span aria-hidden className="h-2 w-2 flex-none rounded-full" style={{ background: "var(--ini-atencao)", boxShadow: "0 0 10px var(--ini-atencao)" }} />
           <p className="min-w-0 flex-1 text-[13px] leading-snug sm:text-[13.5px]" title={aviso.detail}>
             <strong className="font-semibold">{alerta.titulo}</strong>{alerta.onde ? ` em ${alerta.onde}` : ""}
           </p>
