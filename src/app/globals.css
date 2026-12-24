@@ -568,6 +568,9 @@
   /* Fundo da plataforma: o claro se funde sobre o escuro na troca de tema (lib/troca-de-tema.ts). */
   :root { --tema-claro: 0; --selo-fio: #101114; --topo-fundo: rgba(14, 15, 18, 0.62); --topo-fio: rgba(255, 255, 255, 0.1); --vidro-modulo: rgba(0, 0, 0, 0.46); --vidro-modulo-fio: rgba(255, 255, 255, 0.07); }
   .light { --tema-claro: 1; --selo-fio: #fff; --topo-fundo: rgba(250, 251, 252, 0.74); --topo-fio: rgba(120, 130, 140, 0.24); --vidro-modulo: rgba(255, 255, 255, 0.58); --vidro-modulo-fio: rgba(15, 23, 42, 0.06); }
+  /* Papel de parede escolhido (lib/papel-de-parede.ts); sem escolha, a camada usa a imagem padrão. */
+  :root { --papel-escuro: var(--papel-escuro-computador); --papel-claro: var(--papel-claro-computador); }
+  @media (max-width: 767px) { :root { --papel-escuro: var(--papel-escuro-celular); --papel-claro: var(--papel-claro-celular); } }
   .app-background-layer { position: fixed; inset: 0; z-index: 0; pointer-events: none; }
   .app-background-layer > div,
   .app-background-copia > div { position: absolute; inset: 0; background: center / cover no-repeat; }

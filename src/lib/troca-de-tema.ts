@@ -9,14 +9,15 @@
  * View Transitions foi testado e descartado: no WebKit o vidro perde o desfoque durante a passagem
  * e o orbe pisca no fim.
  */
+import { fundoEmUso } from "./papel-de-parede";
+
 type Tema = "dark" | "light";
 export const TROCA_DE_TEMA_MS = 700;
-export const FUNDO_DO_TEMA: Record<Tema, string> = { dark: "/bg-genesy-dark.png", light: "/bg-genesy-light.png" };
 
 const prontos = new Map<string, Promise<void>>();
 /** Baixa e decodifica a imagem de fundo do tema, para a troca não engasgar nela. */
 export function prepararFundo(tema: Tema): Promise<void> {
-  const url = FUNDO_DO_TEMA[tema];
+  const url = fundoEmUso(tema === "light" ? "claro" : "escuro");
   let pronto = prontos.get(url);
   if (!pronto) {
     const img = new Image();
