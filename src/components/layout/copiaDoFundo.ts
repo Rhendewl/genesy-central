@@ -1,6 +1,6 @@
 /**
- * Mantém, dentro da lente do Gideon, uma cópia do trecho da tela que está atrás dela.
- * Só é usada no Safari (ver LenteDeVidro).
+ * Mantém, dentro de um vidro do dock (o orbe do Gideon ou a barra), uma cópia do trecho da tela que
+ * está atrás dele. Só é usada no Safari (ver LenteDeVidro).
  *
  * Para ser leve, copia por inteiro apenas o que está perto da lente; o resto vira caixa vazia
  * do mesmo tamanho, só para manter o alinhamento. Ao rolar, a cópia é deslocada; ela é refeita
@@ -10,17 +10,19 @@
  * backdrop-filter): com uma delas, o WebKit deixa de desenhar o filtro da lente.
  */
 const MARGEM = 420;
+/** Folga dos lados: o conteúdo rola na vertical. */
+const AO_LADO = 60;
 const MAX_NOS = 1100;
 const LENTO_MS = 70;
 const IGNORAR = /^(SCRIPT|STYLE|IFRAME|VIDEO|CANVAS|NOSCRIPT|TEMPLATE)$/;
 
-export function manterCopiaDoFundo(alvo: HTMLElement, desistir: () => void): () => void {
+export function manterCopiaDoFundo(alvo: HTMLElement, desistir: () => void, { vigiarRolagem = false } = {}): () => void {
   const origem = document.querySelector<HTMLElement>("body main");
   if (!origem) return () => {};
   let copia: HTMLElement | null = null, papel: HTMLElement | null = null;
   let rolagemBase = 0, topoBase = 0, quadro = 0, espera = 0, lentas = 0, ultima = 0, vivo = true;
 
-  function clonar(no: Node, faixa: { topo: number; base: number }, conta: { n: number }, rolados: Array<[Element, HTMLElement]>): Node | null {
+  function clonar(no: Node, faixa: { topo: number; base: number; esquerda: number; direita: number }, conta: { n: number }, rolados: Array<[Element, HTMLElement]>): Node | null {
     if (no.nodeType === Node.TEXT_NODE) return no.cloneNode();
     if (!(no instanceof HTMLElement || no instanceof SVGElement) || IGNORAR.test(no.tagName)) return null;
     if (no instanceof SVGElement) { conta.n++; const svg = no.cloneNode(true) as SVGElement; return svg; }
@@ -29,8 +31,8 @@ export function manterCopiaDoFundo(alvo: HTMLElement, desistir: () => void): () 
     const c = no.cloneNode(false) as HTMLElement;
     c.removeAttribute("id");
     const r = no.getBoundingClientRect();
-    if (++conta.n > MAX_NOS || r.bottom < faixa.topo || r.top > faixa.base) {
-      c.style.cssText += `;box-sizing:border-box;width:${r.width}px;height:${r.height}px;min-height:0;padding:0;overflow:hidden;visibility:hidden`;
+    if (++conta.n > MAX_NOS || r.bottom < faixa.topo || r.top > faixa.base || r.right < faixa.esquerda || r.left > faixa.direita) {
+      c.style.cssText += `;box-sizing:border-box;width:${r.width}px;height:${r.height}px;min-width:0;min-height:0;flex:none;padding:0;overflow:hidden;visibility:hidden`;
       return c;
     }
     if (no.scrollTop || no.scrollLeft) rolados.push([no, c]);
@@ -40,8 +42,35 @@ export function manterCopiaDoFundo(alvo: HTMLElement, desistir: () => void): () 
     return c;
   }
 
-  function posicionar() {
+  // Barra larga: o filtro pode pesar. Se os quadros da rolagem saem bem mais lentos que os da tela
+  // parada (que no modo de pouca energia já são lentos), desiste e volta ao desfoque simples.
+  let normal = 0, anterior = 0, pulos: number[] = [];
+  const mediana = (v: number[]) => v.sort((a, b) => a - b)[v.length >> 1];
+  function medirParado() {
+    const v: number[] = [];
+    let antes = 0;
+    const q = (t: number) => {
+      if (!vivo) return;
+      if (antes) v.push(t - antes);
+      antes = t;
+      if (v.length < 20) requestAnimationFrame(q); else normal = mediana(v);
+    };
+    requestAnimationFrame(q);
+  }
+  function vigiar(t: number) {
+    const passou = t - anterior;
+    anterior = t;
+    if (!normal || passou > 120) return;
+    pulos.push(passou);
+    if (pulos.length < 50) return;
+    const lento = mediana(pulos) > Math.max(26, normal * 1.8);
+    pulos = [];
+    if (lento) { parar(); desistir(); }
+  }
+
+  function posicionar(t: number) {
     quadro = 0;
+    if (vigiarRolagem) vigiar(t);
     if (copia) copia.style.top = `${topoBase + rolagemBase - window.scrollY}px`;
   }
 
@@ -54,7 +83,7 @@ export function manterCopiaDoFundo(alvo: HTMLElement, desistir: () => void): () 
     if (!lente.width || lente.top > window.innerHeight) return;
     const m = origem!.getBoundingClientRect();
     const rolados: Array<[Element, HTMLElement]> = [];
-    const corpo = clonar(origem!, { topo: lente.top - MARGEM, base: lente.bottom + MARGEM }, { n: 0 }, rolados) as HTMLElement | null;
+    const corpo = clonar(origem!, { topo: lente.top - MARGEM, base: lente.bottom + MARGEM, esquerda: lente.left - AO_LADO, direita: lente.right + AO_LADO }, { n: 0 }, rolados) as HTMLElement | null;
     if (!corpo) return;
     // Vira <div>: regras e buscas por "main" continuam valendo só para o conteúdo de verdade.
     const caixa = document.createElement("div");
@@ -104,6 +133,7 @@ export function manterCopiaDoFundo(alvo: HTMLElement, desistir: () => void): () 
   refazer();
   // Uma segunda passada pega o fim das animações de entrada da tela.
   const segunda = window.setTimeout(() => agendar(0), 1400);
+  const terceira = vigiarRolagem ? window.setTimeout(medirParado, 2500) : 0;
 
   function parar() {
     vivo = false;
@@ -111,7 +141,7 @@ export function manterCopiaDoFundo(alvo: HTMLElement, desistir: () => void): () 
     document.removeEventListener("scroll", rolou, { capture: true });
     document.removeEventListener("visibilitychange", voltou);
     window.removeEventListener("resize", voltou);
-    window.clearTimeout(espera); window.clearTimeout(depois); window.clearTimeout(segunda);
+    window.clearTimeout(espera); window.clearTimeout(depois); window.clearTimeout(segunda); window.clearTimeout(terceira);
     cancelAnimationFrame(quadro);
     alvo.replaceChildren();
   }

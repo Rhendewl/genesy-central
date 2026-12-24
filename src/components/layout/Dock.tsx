@@ -7,8 +7,9 @@ import { animate, motion, AnimatePresence, useMotionValue, useMotionValueEvent, 
 import { useCelular } from "@/hooks/useCelular";
 import { useGideonDockStore } from "@/store/gideon-dock";
 import { GideonNoDock } from "@/components/gideon/GideonNoDock";
-import { contornoLateral } from "@/lib/navigation/dock-contorno";
+import { contornoDaCapsula, contornoLateral } from "@/lib/navigation/dock-contorno";
 import { FioDoDock } from "./FioDoDock";
+import { VidroDoDock } from "./VidroDoDock";
 import "./dock-celular.css";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import { createPortal } from "react-dom";
@@ -315,7 +316,8 @@ export function Dock() {
     >
       {contorno && (
         <>
-          <div className="dk-vidro-lateral" style={{ width: LARGURA + ate + 2, height: medidas.altura, clipPath: `path("${contorno}")` }} />
+          <VidroDoDock largura={LARGURA} altura={medidas.altura} canto={22} recorteX={recorte && LARGURA / 2} recorteY={recorte?.y ?? 0} raio={RECORTE} contorno={ate ? contornoLateral(LARGURA, medidas.altura, recorte, null) : contorno} />
+          {ate > 1 && <div className="dk-vidro" style={{ left: LARGURA, top: y - 44, width: ate, height: 88, clipPath: `path("${contornoDaCapsula(ate, 44)}")` }} />}
           <FioDoDock id="dock" d={contorno} w={LARGURA} h={medidas.altura} gideon={recorte && { x: LARGURA / 2, y: recorte.y }} oferta={oferta}
             realce={ate > 4 ? { de: [LARGURA, 0], ate: [LARGURA + ate, 0], area: `inset(-10px ${-ate - 10}px -10px ${LARGURA + 1}px)` } : null} />
         </>

@@ -10,11 +10,13 @@ import { useCelular } from "@/hooks/useCelular";
 import { useCurrentMember } from "@/context/CurrentMemberContext";
 import { canSeeModule, moduleForLocation, visibleAreas, type NavArea, type NavAreaId } from "@/lib/navigation/areas";
 import { ladosDoDock } from "@/lib/navigation/dock-celular";
-import { contornoDoDock, VAO_DO_PAINEL } from "@/lib/navigation/dock-contorno";
+import { contornoDoDock, contornoRecolhendo, VAO_DO_PAINEL } from "@/lib/navigation/dock-contorno";
+import { useRecolherAoRolar } from "@/hooks/useRecolherAoRolar";
 import { GideonNoDock } from "@/components/gideon/GideonNoDock";
 import { openCommandMenu } from "@/components/layout/CommandMenu";
 import { ATALHOS_DE_CRIACAO, MODULOS, pedirNovaTarefa } from "@/components/inicio/atalhos";
 import { FioDoDock } from "./FioDoDock";
+import { VidroDoDock } from "./VidroDoDock";
 import "./dock-celular.css";
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -25,6 +27,9 @@ import "./dock-celular.css";
 // ícone, numa forma só com o dock (fusão), com os itens em cascata.
 // Quem não vê o Gideon tem o "Criar" no centro. Configurações, tema e sair ficam
 // na foto do perfil (FotoMenu, no Início).
+//
+// Rolar para baixo recolhe a barra dentro do orbe; rolar para cima abre de novo. O toque no orbe
+// é sempre do Gideon.
 //
 // Some com janela aberta, com o teclado e quando a tela tem barra fixa embaixo
 // (regra :has em dock-celular.css).
@@ -110,6 +115,18 @@ export function DockCelular() {
   }, [aberto, abertura]);
   useLayoutEffect(() => { if (corpo.current) setAlto(corpo.current.offsetHeight); }, [mostrado, largura]);
 
+  // ── Recolher ao rolar: `r` vai de 0 (aberto) a 1 (só o orbe) ──
+  const [recolhido, setRecolhido] = useRecolherAoRolar(celular === true && !canvasMode && !aberto, pathname);
+  const [r, setR] = useState(0);
+  const recolher = useMotionValue(0);
+  useMotionValueEvent(recolher, "change", v => setR(Math.max(0, Math.min(1, v))));
+  useEffect(() => {
+    const alvo = recolhido ? 1 : 0;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) { recolher.jump(alvo); setR(alvo); return; }
+    const anima = animate(recolher, alvo, recolhido ? { type: "spring", stiffness: 190, damping: 27 } : { type: "spring", stiffness: 210, damping: 23 });
+    return () => anima.stop();
+  }, [recolhido, recolher]);
+
   if (!celular || canvasMode || isLoading || areas.length === 0) return null;
 
   const ir = (href: string) => { fechar(); router.push(href); };
@@ -124,30 +141,47 @@ export function DockCelular() {
   const temGideon = isOwner === true || member?.role === "admin";
   const escondido = comJanela || digitando;
   const painel = mostrado && alto ? { icone, alto, abertura: k } : null;
-  // O vidro cobre a barra e o painel: o recorte é o mesmo contorno, deslocado para dentro dele.
+  // O vidro do painel fica acima da barra: o recorte é o mesmo contorno, deslocado para dentro dele.
   const acima = painel ? Math.ceil(alto * Math.max(1, k)) + VAO_DO_PAINEL + 2 : 0;
-  const contorno = largura ? contornoDoDock(largura, ALTURA, RECORTE, painel) : "";
+  const contorno = !largura ? "" : painel ? contornoDoDock(largura, ALTURA, RECORTE, painel) : contornoRecolhendo(largura, ALTURA, RECORTE, r);
+  // O orbe estufa de leve ao receber a barra.
+  const estufa = recolhido && r < 0.999 ? 1 + 0.055 * Math.exp(-(((r - 0.88) / 0.13) ** 2)) : 1;
 
-  const iconeDaArea = (area: NavArea) => {
+  /** Cada ícone é puxado para o orbe; o de fora sai primeiro e volta por último. */
+  const recolhendo = (naEsquerda: boolean, i: number, total: number): React.CSSProperties | undefined => {
+    if (!r || !largura) return undefined;
+    const doOrbe = naEsquerda ? total - 1 - i : i;
+    const c = Math.max(0, Math.min(1, (r - 0.04 - (total - 1 - doOrbe) * 0.1) / 0.46)), t = c * c * (3 - 2 * c);
+    const vao = (largura / 2 - 51) / total, dist = 42 + vao * (doOrbe + 0.5);
+    return {
+      transform: `translateX(${(naEsquerda ? 1 : -1) * (dist - 14) * t * 0.8}px) scale(${1 - 0.6 * t})`,
+      opacity: 1 - Math.min(1, t * 1.35),
+      filter: t > 0.01 && t < 0.99 ? `blur(${4 * t}px)` : undefined,
+      pointerEvents: t > 0.4 ? "none" : undefined,
+    };
+  };
+
+  const iconeDaArea = (area: NavArea, estilo?: React.CSSProperties) => {
     const ativo = aberto ? aberto === area.id : atual?.area.id === area.id;
     return (
-      <button key={area.id} data-area={area.id} type="button" className="dk-item" data-ativo={ativo} aria-label={area.label} aria-current={atual?.area.id === area.id ? "page" : undefined} aria-expanded={area.modules.length > 1 ? aberto === area.id : undefined} onClick={() => tocar(area)}>
+      <button key={area.id} data-area={area.id} type="button" className="dk-item" data-ativo={ativo} style={estilo} onFocus={() => setRecolhido(false)} aria-label={area.label} aria-current={atual?.area.id === area.id ? "page" : undefined} aria-expanded={area.modules.length > 1 ? aberto === area.id : undefined} onClick={() => tocar(area)}>
         <area.icon size={22} strokeWidth={ativo ? 2 : 1.7} />
       </button>
     );
   };
 
   return (
-    <div className="dk dk-cores md:hidden" data-escondido={escondido}>
+    <div className="dk dk-cores md:hidden" data-escondido={escondido} style={{ "--dk-recolhido": r } as React.CSSProperties}>
       <AnimatePresence>
         {aberto && <motion.div key="fundo" className="dk-fundo" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.18 }} onClick={fechar} aria-hidden="true" />}
       </AnimatePresence>
       <div className="dk-esmaece" aria-hidden="true" />
       <nav className="dk-base" aria-label="Navegação principal">
         <div ref={medir} className="dk-barra" style={{ height: ALTURA }}>
-          {contorno && (
+          {largura > 0 && (
             <>
-              <div className="dk-barra-vidro" style={{ top: -acima, clipPath: `path("${acima ? contornoDoDock(largura, ALTURA, RECORTE, painel, acima) : contorno}")` }} />
+              <VidroDoDock largura={largura} altura={ALTURA} canto={ALTURA / 2} recorteX={largura / 2} recorteY={ALTURA / 2} raio={RECORTE} contorno={painel ? contornoDoDock(largura, ALTURA, RECORTE, null) : contorno} />
+              {painel && <div className="dk-vidro" style={{ inset: `${-acima}px 0 ${ALTURA}px`, clipPath: `path("${contornoDoDock(largura, ALTURA, RECORTE, painel, acima)}")` }} />}
               <FioDoDock id="dock-celular" d={contorno} w={largura} h={ALTURA} gideon={{ x: largura / 2, y: ALTURA / 2 }} oferta={oferta}
                 realce={painel && k > 0.05 ? { de: [0, 0], ate: [0, -VAO_DO_PAINEL - alto * k], area: `inset(${-acima - 10}px -10px ${ALTURA}px -10px)` } : null} />
             </>
@@ -173,10 +207,10 @@ export function DockCelular() {
           )}
 
           <div className="dk-itens">
-            <div>{esquerda.map(iconeDaArea)}</div>
-            <div>{direita.map(iconeDaArea)}</div>
+            <div>{esquerda.map((a, i) => iconeDaArea(a, recolhendo(true, i, esquerda.length)))}</div>
+            <div>{direita.map((a, i) => iconeDaArea(a, recolhendo(false, i, direita.length)))}</div>
           </div>
-          <div className="dk-centro" style={{ width: ORBE, height: ORBE }}>
+          <div className="dk-centro" style={{ width: ORBE, height: ORBE, scale: estufa }}>
             {temGideon ? <GideonNoDock tamanho={ORBE} antes={fechar} /> : (
               <motion.button type="button" className="dk-criar" whileTap={{ scale: 0.93 }} aria-label="Criar" aria-expanded={aberto === "criar"} onClick={() => setAberto(v => (v === "criar" ? null : "criar"))}>
                 {aberto === "criar" ? <X size={24} /> : <Plus size={26} />}
