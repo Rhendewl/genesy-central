@@ -1,12 +1,12 @@
 /* Docks. O do celular vale abaixo de 768 px; o do computador usa as cores e o vidro daqui.
    Medidas compartilhadas em globals.css: --dock-fim. */
-.dk-cores{--dk-vidro:rgba(18,20,24,.26);--dk-fio:rgba(255,255,255,.15);--dk-ativo:rgba(255,255,255,.12);--dk-luz:#fff;--dk-fundo-cor:rgba(0,0,0,.22);--dk-sombra:rgba(0,0,0,.5)}
-.light .dk-cores{--dk-vidro:rgba(250,251,252,.42);--dk-fio:rgba(120,130,140,.3);--dk-ativo:rgba(20,30,45,.08);--dk-luz:#5b6675;--dk-fundo-cor:rgba(225,230,236,.3);--dk-sombra:rgba(240,242,245,.6)}
+.dk-cores{--dk-brilho:1.18;--dk-vidro:rgba(18,20,24,.26);--dk-fio:rgba(255,255,255,.15);--dk-ativo:rgba(255,255,255,.12);--dk-luz:#fff;--dk-fundo-cor:rgba(0,0,0,.22);--dk-sombra:rgba(0,0,0,.5)}
+.light .dk-cores{--dk-brilho:1;--dk-vidro:rgba(250,251,252,.42);--dk-fio:rgba(120,130,140,.3);--dk-ativo:rgba(20,30,45,.08);--dk-luz:#5b6675;--dk-fundo-cor:rgba(225,230,236,.3);--dk-sombra:rgba(240,242,245,.6)}
 .dk{position:relative;z-index:94}
 .dk button{color:var(--text-body);-webkit-tap-highlight-color:transparent}
 .dk button:focus-visible{outline:2px solid #38bdf8;outline-offset:2px}
 .dk-fundo{position:fixed;inset:0;background:var(--dk-fundo-cor)}
-.dk-esmaece{position:fixed;inset:auto 0 0;height:110px;pointer-events:none;background:linear-gradient(transparent,var(--dk-sombra));transition:opacity .2s}
+.dk-esmaece{position:fixed;inset:auto 0 0;height:110px;pointer-events:none;background:linear-gradient(transparent,var(--dk-sombra));opacity:calc(1 - .55*var(--dk-recolhido,0));transition:opacity .2s}
 .dk-base{position:fixed;left:12px;right:12px;bottom:var(--dock-fim);max-width:460px;margin:0 auto;transition:transform .28s cubic-bezier(.32,.72,0,1),opacity .2s}
 
 /* Some com janela ou teclado, e quando a tela tem barra, painel ou aviso fixo próprio. */
@@ -23,9 +23,13 @@ body:has(main :is([class*="fixed inset-0"],[class*="fixed inset-x-"],[class*="fi
 .dk-mod[data-ativo=true] span{background:linear-gradient(160deg,#25bbff,#1458b8);color:#fff}
 
 .dk-barra{position:relative}
-.dk-barra-vidro,.dk-vidro-lateral{position:absolute;inset:0;pointer-events:none;background:var(--dk-vidro);-webkit-backdrop-filter:blur(20px) saturate(180%) brightness(1.18);backdrop-filter:blur(20px) saturate(180%) brightness(1.18)}
-.light :is(.dk-barra-vidro,.dk-vidro-lateral){-webkit-backdrop-filter:blur(20px) saturate(170%);backdrop-filter:blur(20px) saturate(170%)}
-.dk-vidro-lateral{inset:0 auto auto 0}
+/* .dk-vidro: vidro liso do painel e da cápsula de módulos, e da barra onde não há distorção. */
+.dk-vidro{position:absolute;pointer-events:none;background:var(--dk-vidro);-webkit-backdrop-filter:blur(20px) saturate(180%) brightness(1.18);backdrop-filter:blur(20px) saturate(180%) brightness(1.18)}
+.light .dk-vidro{-webkit-backdrop-filter:blur(20px) saturate(170%);backdrop-filter:blur(20px) saturate(170%)}
+.dk-vidro-barra{left:0;top:0}
+/* Safari: a cópia já traz o fundo; o preenchimento vai por cima dela. */
+.dk-vidro-barra[data-modo=copia]{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;background:none}
+.dk-vidro-barra[data-modo=copia]::after{content:"";position:absolute;inset:0;background:var(--dk-vidro)}
 .dk-fio{position:absolute;inset:0;overflow:visible;pointer-events:none}
 .dk-itens{position:absolute;inset:0;display:grid;grid-template-columns:1fr 1fr;gap:84px;padding:0 9px}
 .dk-itens>div{display:flex;align-items:center;justify-content:space-around}
