@@ -8,7 +8,8 @@ import { useGlobalStore } from "@/store";
 import { Dock }             from "./Dock";
 import { DockCelular }      from "./DockCelular";
 import { TopoCelular }      from "./TopoCelular";
-import { FUNDO_DO_TEMA, prepararCores, prepararFundo } from "@/lib/troca-de-tema";
+import { prepararCores, prepararFundo } from "@/lib/troca-de-tema";
+import { aplicarPapel, lerPapel, PADRAO, papelGuardado } from "@/lib/papel-de-parede";
 import { CommandMenu } from "./CommandMenu";
 import { GideonLauncher } from "@/components/gideon/GideonLauncher";
 
@@ -53,6 +54,13 @@ export function PrivateAuthLayout({ children }: { children: React.ReactNode }) {
   const isAuthenticated = !isChecking && !!session;
   const isPortalPage   = pathname?.startsWith("/portal/")  ?? false;
   const isConvitePage  = pathname?.startsWith("/convite/") ?? false;
+  // Papel de parede escolhido em Configurações: na hora, o guardado no aparelho; depois, o atual.
+  useEffect(() => {
+    aplicarPapel(papelGuardado());
+    if (!isAuthenticated) return;
+    fetch("/api/papel-de-parede").then(r => (r.ok ? r.json() : null)).then(d => { if (d?.papel) aplicarPapel(lerPapel(d.papel)); }).catch(() => {});
+  }, [isAuthenticated]);
+
   // Com a tela já calma, deixa pronto o que a troca de tema usa, para ela não engasgar.
   const [outroFundo, setOutroFundo] = useState(false);
   useEffect(() => {
@@ -85,8 +93,8 @@ export function PrivateAuthLayout({ children }: { children: React.ReactNode }) {
         // negativo faz o Chromium do PWA ignorar esta camada quando um card aplica backdrop-filter.
         <div className="app-background-layer" aria-hidden="true">
           {/* O claro fica por cima e aparece conforme --tema-claro (troca-de-tema.ts). */}
-          <div style={{ backgroundImage: outroFundo || theme !== "light" ? `url('${FUNDO_DO_TEMA.dark}')` : undefined }} />
-          <div className="claro" style={{ backgroundImage: outroFundo || theme === "light" ? `url('${FUNDO_DO_TEMA.light}')` : undefined }} />
+          <div style={{ backgroundImage: outroFundo || theme !== "light" ? `var(--papel-escuro, url('${PADRAO.escuro}'))` : undefined }} />
+          <div className="claro" style={{ backgroundImage: outroFundo || theme === "light" ? `var(--papel-claro, url('${PADRAO.claro}'))` : undefined }} />
         </div>
       )}
 

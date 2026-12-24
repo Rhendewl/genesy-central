@@ -166,7 +166,7 @@ export const NAV_AREAS: NavArea[] = [
     tagline: "Conta, time e permissões",
     icon: Settings,
     modules: [
-      { id: "configuracoes", label: "Configurações", description: "Perfil, empresa, usuários e segurança", href: "/configuracoes", icon: Settings, permKey: "configuracoes", keywords: ["usuários", "permissões", "perfil", "segurança"] },
+      { id: "configuracoes", label: "Configurações", description: "Perfil, empresa, usuários e segurança", href: "/configuracoes", icon: Settings, permKey: "configuracoes", keywords: ["usuários", "permissões", "perfil", "segurança", "papel de parede", "plano de fundo"] },
     ],
   },
 ];
