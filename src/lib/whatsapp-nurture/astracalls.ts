@@ -108,6 +108,13 @@ export class AstraCallsClient {
     return { id: body.id ?? messageId };
   }
 
+  async sendVideo(to: string, input: { url: string; caption?: string }, messageId: string): Promise<SentMessage> {
+    const body = await this.request<{ id?: string }>(this.session("/messages/video"), {
+      method: "POST", headers: { "X-Message-ID": messageId }, body: JSON.stringify({ to, url: input.url, caption: input.caption || undefined }),
+    }, 90_000);
+    return { id: body.id ?? messageId };
+  }
+
   async sendPoll(to: string, input: { name: string; options: string[]; multipleAnswers: boolean }, messageId: string): Promise<SentMessage> {
     const body = await this.request<{ id?: string }>(this.session("/messages/poll"), {
       method: "POST", headers: { "X-Message-ID": messageId }, body: JSON.stringify({ to, ...input }),

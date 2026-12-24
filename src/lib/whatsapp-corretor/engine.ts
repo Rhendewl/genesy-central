@@ -14,6 +14,7 @@ import {
   JANELA_LEAD_MIN, MAX_POR_HORA, MAX_TENTATIVAS, MODELO_COLUNAS, REPETIDO_DIAS, VALIDADE_FILA_MIN,
   aplicarNome, escolherModelo, linhaParaModelo, type LeadDoCorretor, type Modelo,
 } from "./rules";
+import { runDisparosDoCorretor } from "./disparos-engine";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export type CorretorDb = SupabaseClient<any, any, any>;
@@ -82,7 +83,7 @@ async function sincronizarEstados(db: CorretorDb, astra: AstraFila, conexoes: Co
         updated_at: agora.toISOString(),
       }).eq("profile_id", c.profile_id);
     }
-    if (conectado && c.ativo) prontas.push({ ...c, estado });
+    if (conectado) prontas.push({ ...c, estado });
   }
   return prontas;
 }
@@ -233,7 +234,7 @@ export async function runCorretores(db: CorretorDb, astra: AstraFila | null, opc
   const agora = opcoes.agora ?? new Date();
   const esperar = opcoes.esperar ?? esperarPadrao;
   const prazo = Date.now() + (opcoes.orcamentoMs ?? 30_000);
-  const resumo = { corretores: 0, enfileirados: 0, enviadas: 0, puladas: 0, falhas: 0 };
+  const resumo = { corretores: 0, enfileirados: 0, enviadas: 0, puladas: 0, falhas: 0, disparos: { enviados: 0, pulados: 0, falhas: 0 } };
   if (!astra) return resumo;
   const { data } = await db.from("wa_corretor_conexoes").select("profile_id, owner_id, sessao_id, estado, ativo").not("sessao_id", "is", null);
   const conexoes = (data ?? []) as Conexao[];
@@ -242,17 +243,27 @@ export async function runCorretores(db: CorretorDb, astra: AstraFila | null, opc
   if (!prontas.length) return resumo;
   const { data: perfis } = await db.from("user_profiles").select("id, owner_id, auth_user_id, is_active").in("id", prontas.map((c) => c.profile_id));
   const perfilPorId = new Map(((perfis ?? []) as { id: string; owner_id: string; auth_user_id: string | null; is_active: boolean }[]).map((p) => [p.id, p]));
-  const ativos = prontas.filter((c) => perfilPorId.get(c.profile_id)?.is_active !== false);
-  resumo.corretores = ativos.length;
-  // Corretores em paralelo (números diferentes); dentro de cada um, um lead por vez.
-  const parciais = await Promise.all(ativos.map(async (c) => {
+  const conectados = prontas.filter((c) => perfilPorId.get(c.profile_id)?.is_active !== false);
+  resumo.corretores = conectados.length;
+  // Números em paralelo (são aparelhos diferentes); dentro de cada um, uma mensagem por vez:
+  // primeiro a resposta rápida (lead quente), depois a fila de disparos.
+  const parciais = await Promise.all(conectados.map(async (c) => {
+    const vazio = { enfileirados: 0, enviadas: 0, puladas: 0, falhas: 0, disparos: { enviados: 0, pulados: 0, falhas: 0 } };
     try {
       const perfil = perfilPorId.get(c.profile_id);
-      const enfileirados = await enfileirar(db, c, Boolean(perfil && perfil.auth_user_id === c.owner_id), agora);
-      return { enfileirados, ...(await processarCorretor(db, astra, c, agora, prazo, esperar)) };
+      let rapida = { enfileirados: 0, enviadas: 0, puladas: 0, falhas: 0 };
+      if (c.ativo) {
+        const enfileirados = await enfileirar(db, c, Boolean(perfil && perfil.auth_user_id === c.owner_id), agora);
+        rapida = { enfileirados, ...(await processarCorretor(db, astra, c, agora, prazo, esperar)) };
+      }
+      const d = await runDisparosDoCorretor(db, astra, { profile_id: c.profile_id, sessao_id: String(c.sessao_id) }, { agora, esperar, prazo });
+      if (d.parou) {
+        await db.from("wa_corretor_conexoes").update({ estado: "desconectado", ultimo_erro: "O WhatsApp desconectou. Conecte de novo em Meu WhatsApp.", ultimo_erro_em: agora.toISOString() }).eq("profile_id", c.profile_id);
+      }
+      return { ...rapida, disparos: { enviados: d.enviados, pulados: d.pulados, falhas: d.falhas } };
     } catch (e) {
       console.error("[meu-whatsapp] rodada do corretor falhou", c.profile_id, e);
-      return { enfileirados: 0, enviadas: 0, puladas: 0, falhas: 1 };
+      return { ...vazio, falhas: 1 };
     }
   }));
   for (const p of parciais) {
@@ -260,6 +271,9 @@ export async function runCorretores(db: CorretorDb, astra: AstraFila | null, opc
     resumo.enviadas += p.enviadas;
     resumo.puladas += p.puladas;
     resumo.falhas += p.falhas;
+    resumo.disparos.enviados += p.disparos.enviados;
+    resumo.disparos.pulados += p.disparos.pulados;
+    resumo.disparos.falhas += p.disparos.falhas;
   }
   return resumo;
 }

@@ -1,6 +1,8 @@
 "use client";
 
 import type { DadosModelo, Modelo } from "@/lib/whatsapp-corretor/rules";
+import type { WaMidia } from "@/lib/whatsapp-central/types";
+import { getSupabaseClient } from "@/lib/supabase";
 
 export async function mwApi<T = Record<string, unknown>>(path: string, method = "GET", body?: unknown): Promise<T> {
   const response = await fetch(`/api/meu-whatsapp${path}`, {
@@ -51,7 +53,15 @@ export function telefoneBonito(numero: string | null | undefined): string {
   return `+55 ${ddd} ${resto.slice(0, resto.length - 4)}-${resto.slice(-4)}`;
 }
 
-export function quando(iso: string | null | undefined): string {
+export function quando(iso: string | null | undefined, comDia = true): string {
   if (!iso) return "";
-  return new Date(iso).toLocaleString("pt-BR", { timeZone: "America/Fortaleza", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+  return new Date(iso).toLocaleString("pt-BR", { timeZone: "America/Fortaleza", ...(comDia ? { day: "2-digit", month: "2-digit" } : {}), hour: "2-digit", minute: "2-digit" });
+}
+
+/** Sobe foto ou arquivo do disparo para o Storage, pela rota do Meu WhatsApp (vale para corretor). */
+export async function enviarArquivoCorretor(file: File, corretor: string | null): Promise<WaMidia> {
+  const p = await mwApi<{ bucket: string; path: string; token: string; publicUrl: string; midia_tipo: "imagem" | "video" | "documento"; midia_nome: string }>("/upload", "POST", { nome: file.name, tamanho: file.size, corretor });
+  const { error } = await getSupabaseClient().storage.from(p.bucket).uploadToSignedUrl(p.path, p.token, file, { contentType: file.type || undefined, upsert: false });
+  if (error) throw new Error(/exceed|too large|payload|413|maximum/i.test(error.message) ? "Arquivo maior que o limite do servidor de arquivos." : error.message);
+  return { midia_tipo: p.midia_tipo, midia_url: p.publicUrl, midia_nome: p.midia_nome };
 }
