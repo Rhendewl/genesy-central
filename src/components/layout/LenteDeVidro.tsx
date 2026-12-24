@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { manterCopiaDoFundo } from "./copiaDoFundo";
 
 /** Mapa de deslocamento de uma esfera: quase nada no centro, puxa mais na borda. */
@@ -31,14 +31,13 @@ function mapaDaLente(lado: number) {
  * está atrás dela, com o mesmo filtro. Nos demais (null) fica só o desfoque do CSS.
  */
 export type ModoDaLente = "fundo" | "copia";
-export function useModoDaLente(): [ModoDaLente | null, () => void] {
+export function useModoDaLente(): ModoDaLente | null {
   const [modo, setModo] = useState<ModoDaLente | null>(null);
   useEffect(() => {
     const ua = navigator.userAgent;
     setModo(/Chrome\//.test(ua) ? "fundo" : /AppleWebKit\//.test(ua) ? "copia" : null);
   }, []);
-  const desistir = useCallback(() => setModo(null), []);
-  return [modo, desistir];
+  return modo;
 }
 
 export function FiltroDaLente({ id, modo, mapa, largura, altura, forca, desfoque }: { id: string; modo: ModoDaLente; mapa: string; largura: number; altura: number; forca: number; desfoque: number }) {
@@ -66,16 +65,15 @@ export function FiltroDaLente({ id, modo, mapa, largura, altura, forca, desfoque
 export function LenteDeVidro({ tamanho }: { tamanho: number }) {
   const id = `lente${useId().replace(/[^a-z0-9]/gi, "")}`;
   const [mapa, setMapa] = useState("");
-  const [modo, desistir] = useModoDaLente();
+  const modo = useModoDaLente();
   const copia = useRef<HTMLDivElement>(null);
 
   useEffect(() => { if (modo) setMapa(mapaDaLente(tamanho * 2)); }, [modo, tamanho]);
 
   useEffect(() => {
     if (modo !== "copia" || !copia.current) return;
-    // Aparelho lento demais para manter a cópia: volta ao desfoque simples.
-    return manterCopiaDoFundo(copia.current, desistir);
-  }, [modo, desistir]);
+    return manterCopiaDoFundo(copia.current);
+  }, [modo]);
 
   const noFundo = modo === "fundo";
   return (

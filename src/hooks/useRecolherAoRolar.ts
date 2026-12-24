@@ -21,34 +21,26 @@ export function lerRolagem(antes: Rolagem, y: number): { depois: Rolagem; recolh
 }
 
 /**
- * Diz se o dock deve ficar recolhido: rolar para baixo recolhe, para cima abre.
- * Vale para a página e para áreas grandes que rolam dentro de um módulo (colunas do CRM, conversas).
+ * Diz se o dock deve ficar recolhido: rolar a página para baixo recolhe, para cima abre.
+ * Só a página conta. Lista, coluna ou cartão que rola por dentro não mexe no dock.
  */
 export function useRecolherAoRolar(ligado: boolean, tela: string): [boolean, (v: boolean) => void] {
   const [recolhido, setRecolhido] = useState(false);
   useEffect(() => { setRecolhido(false); }, [tela, ligado]);
   useEffect(() => {
     if (!ligado) return;
-    const estados = new WeakMap<Element, Rolagem>();
-    const rolou = (e: Event) => {
-      const pagina = document.scrollingElement;
-      const el = e.target === document ? pagina : (e.target as Element);
-      if (!el) return;
-      // Listas pequenas, janelas e o próprio dock não contam.
-      if (el !== pagina && (!el.closest("main") || el.clientHeight < window.innerHeight * 0.45)) return;
-      const alcance = el.scrollHeight - el.clientHeight;
+    let estado: Rolagem = { y: window.scrollY, soma: 0 };
+    const rolou = () => {
+      const alcance = document.documentElement.scrollHeight - window.innerHeight;
       if (alcance < 160) return;
       // Limita ao conteúdo: o elástico do iPhone passa das pontas e volta sozinho.
-      const y = Math.max(0, Math.min(alcance, el.scrollTop));
-      const antes = estados.get(el);
-      if (!antes) { estados.set(el, { y, soma: 0 }); return; }
-      const { depois, recolher } = lerRolagem(antes, y);
-      estados.set(el, depois);
+      const { depois, recolher } = lerRolagem(estado, Math.max(0, Math.min(alcance, window.scrollY)));
+      estado = depois;
       if (recolher !== null) setRecolhido(recolher);
     };
-    if (document.scrollingElement) estados.set(document.scrollingElement, { y: window.scrollY, soma: 0 });
-    document.addEventListener("scroll", rolou, { capture: true, passive: true });
-    return () => document.removeEventListener("scroll", rolou, { capture: true });
+    // Sem captura: a rolagem de áreas internas não chega aqui.
+    window.addEventListener("scroll", rolou, { passive: true });
+    return () => window.removeEventListener("scroll", rolou);
   }, [ligado, tela]);
   return [recolhido, setRecolhido];
 }

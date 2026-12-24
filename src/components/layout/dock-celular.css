@@ -27,8 +27,9 @@ body:has(main :is([class*="fixed inset-0"],[class*="fixed inset-x-"],[class*="fi
 .dk-vidro{position:absolute;pointer-events:none;background:var(--dk-vidro);-webkit-backdrop-filter:blur(20px) saturate(180%) brightness(1.18);backdrop-filter:blur(20px) saturate(180%) brightness(1.18)}
 .light .dk-vidro{-webkit-backdrop-filter:blur(20px) saturate(170%);backdrop-filter:blur(20px) saturate(170%)}
 .dk-vidro-barra{left:0;top:0}
-/* Safari: a cópia já traz o fundo; o preenchimento vai por cima dela. */
-.dk-vidro-barra[data-modo=copia]{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;background:none}
+/* Safari: a cópia já traz o fundo; o preenchimento vai por cima dela. A camada própria evita refazer
+   o filtro a cada quadro enquanto só o recorte muda (barra recolhendo). */
+.dk-vidro-barra[data-modo=copia]{will-change:transform;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;background:none}
 .dk-vidro-barra[data-modo=copia]::after{content:"";position:absolute;inset:0;background:var(--dk-vidro)}
 .dk-fio{position:absolute;inset:0;overflow:visible;pointer-events:none}
 .dk-itens{position:absolute;inset:0;display:grid;grid-template-columns:1fr 1fr;gap:84px;padding:0 9px}
