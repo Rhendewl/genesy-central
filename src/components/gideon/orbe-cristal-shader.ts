@@ -15,7 +15,7 @@ uniform vec2 uRes;
 uniform float uTempo;     // relógio real (s)
 uniform float uEnergia;   // 0..1 hover
 uniform float uPensa;     // 0..1 pensando
-uniform float uClaro;     // 1 = tema claro
+uniform float uClaro;     // 0 = tema escuro, 1 = claro; no meio, os dois desenhos se fundem
 uniform float uRaio;      // raio do vidro em relação à metade do quadro
 uniform mat3 uM[5];       // orientação de cada anel
 uniform float uR[5];      // raio de cada anel
@@ -56,8 +56,8 @@ float cenaAneis(vec3 p){
   for(int k=0;k<5;k++){ vec3 l=uM[k]*p; vec2 w=vec2(length(l.xz)-uR[k], l.y); d=min(d, length(w)-uT[k]); }
   return d;
 }
-vec3 ambiente(vec3 dir){
-  if (uClaro > 0.5) {
+vec3 ambiente(vec3 dir, bool claro){
+  if (claro) {
     // estúdio branco: prata clara, com uma linha fina mais escura que desenha o metal
     vec3 c = mix(vec3(0.58,0.62,0.70), vec3(0.98,0.99,1.0), smoothstep(-0.55,0.75,dir.y));
     c -= vec3(0.30,0.28,0.24)*exp(-pow((dir.y+0.08)*9.0,2.0));
@@ -71,8 +71,10 @@ vec3 ambiente(vec3 dir){
   c += vec3(0.55,0.75,1.0)*pow(max(dot(dir, normalize(vec3(0.7,-0.2,0.6))),0.0), 30.0)*0.8;
   return c;
 }
-vec4 aneis(vec2 q, float pxw){
-  if (length(q) > 0.95) return vec4(0.0);
+// Um só cálculo de forma; a cor sai para cada tema pedido (rgb pré-multiplicado).
+void aneis(vec2 q, float pxw, out vec4 escuro, out vec4 claro){
+  escuro = vec4(0.0); claro = vec4(0.0);
+  if (length(q) > 0.95) return;
   vec3 ro = vec3(q, 2.0), rd = vec3(0.0,0.0,-1.0);
   float tt=0.0, dmin=1e9; vec3 pmin=ro;
   for(int i=0;i<64;i++){
@@ -83,23 +85,26 @@ vec4 aneis(vec2 q, float pxw){
     tt += d;
   }
   float cob = smoothstep(pxw, 0.0, dmin);
-  if (cob <= 0.0) return vec4(0.0);
+  if (cob <= 0.0) return;
   const vec2 e = vec2(0.0015,-0.0015);
   vec3 nn = normalize(e.xyy*cenaAneis(pmin+e.xyy) + e.yyx*cenaAneis(pmin+e.yyx) + e.yxy*cenaAneis(pmin+e.yxy) + e.xxx*cenaAneis(pmin+e.xxx));
   vec3 rf = reflect(rd, nn);
   float fres = 0.62 + 0.38*pow(1.0 - max(dot(nn,-rd),0.0), 5.0);
-  vec3 col = ambiente(rf) * fres * vec3(0.94,0.96,1.0);
+  vec3 tom = fres * vec3(0.94,0.96,1.0);
+  vec3 col = vec3(0.0);
   // luz da estrela refletida nas faces internas
   float paraCentro = max(dot(nn, -normalize(pmin+1e-4)), 0.0);
   col += vec3(0.30,0.55,1.0) * paraCentro * exp(-length(pmin)/0.35) * 0.9;
-  col *= 1.0 - 0.25*smoothstep(0.0,-0.8,pmin.z);   // anéis mais ao fundo um pouco mais escuros
+  float fundo = 1.0 - 0.25*smoothstep(0.0,-0.8,pmin.z);
+  col *= fundo; tom *= fundo;   // anéis mais ao fundo um pouco mais escuros
   col += vec3(0.75,0.88,1.0) * paraCentro * exp(-length(pmin)/0.22) * 0.6;
   // Pensando: a onda de luz acende cada anel quando passa pelo raio dele
   float ph = pulsoFase();
   float onda = exp(-pow((length(pmin)-ph*0.95)/0.07, 2.0)) * (1.0-ph) * uPensa;
   col += vec3(0.65,0.85,1.0) * onda * 3.6;
   col += vec3(0.35,0.60,1.0) * uPensa * 0.18;
-  return vec4(col*cob, cob);
+  if (uClaro < 1.0) escuro = vec4((ambiente(rf,false)*tom + col)*cob, cob);
+  if (uClaro > 0.0) claro = vec4((ambiente(rf,true)*tom + col)*cob, cob);
 }
 
 // ── Estrela ──
@@ -178,12 +183,14 @@ void main(){
   q += vec2(cos(gb), sin(gb)) * pow(rr,3.0) * 0.025;
 
   vec3 col = estrela(q);
-  vec4 an = aneis(q, px*0.9);
+  vec4 anE, anC;
+  aneis(q, px*0.9, anE, anC);
   vec3 vidro = vidroCristal(u, r, n, px);
   float dentro = clamp((1.0+px-r)/(2.0*px),0.0,1.0);
-  vec3 c; float al;
+  vec4 temaClaro = vec4(0.0), temaEscuro = vec4(0.0);
 
-  if (uClaro > 0.5) {
+  if (uClaro > 0.0) {
+    vec3 c; float al; vec4 an = anC;
     // Tema claro: luz em degradê azul suave, cristal só em fios finos
     vec3 ch = 1.0-exp(-col*(1.5-0.55*uPensa)); float Lc = max(ch.r,max(ch.g,ch.b));
     float aG = smoothstep(0.06+0.10*uPensa, 0.97, Lc);
@@ -209,15 +216,18 @@ void main(){
     c = corH*aH + c*(1.0-aH); al = aH + al*(1.0-aH);
     float sombraArco = exp(-pow((r-0.83)/0.035,2.0)) * smoothstep(0.80,0.985,dot(n, normalize(vec2(-0.55,0.83)))) * 0.10;
     c = c*(1.0-sombraArco) + vec3(0.55,0.62,0.75)*sombraArco*(1.0-al); al = al + sombraArco*(1.0-al);
-  } else {
+    temaClaro = vec4(min(c, vec3(1.0)), clamp(al, 0.0, 1.0));
+  }
+  if (uClaro < 1.0) {
+    vec3 c; float al; vec4 an = anE;
     // Tema escuro: só luz, metal e vidro; o resto é transparente
     c = 1.0-exp(-col); al = max(c.r,max(c.g,c.b));
     vec3 anel = an.rgb*1.25;
     c = anel + c*(1.0-an.a); al = an.a + al*(1.0-an.a);
     vec3 g = 1.0-exp(-vidro); float Lg = max(g.r,max(g.g,g.b));
     c = c*(1.0-Lg) + g*Lg; al = al + (1.0-al)*Lg;
+    temaEscuro = vec4(min(c, vec3(1.0)), clamp(al, 0.0, 1.0));
   }
-  c = min(c, vec3(1.0)); al = clamp(al, 0.0, 1.0);
-  fragColor = vec4(c*dentro, al*dentro);
+  fragColor = mix(temaEscuro, temaClaro, uClaro) * dentro;
 }
 `;
