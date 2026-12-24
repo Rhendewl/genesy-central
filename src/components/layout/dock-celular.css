@@ -53,4 +53,9 @@ body:has(main :is([class*="fixed inset-0"],[class*="fixed inset-x-"],[class*="fi
 @media (min-width:768px){.dk-convite{z-index:60;left:94px;right:auto;margin:0;bottom:auto;top:var(--gideon-y,60vh);translate:0 -50%}}
 body:has(.dk[data-escondido=true]) .dk-convite,
 body:has(main :is([class*="fixed inset-0"],[class*="fixed inset-x-"],[class*="fixed bottom-"])) .dk-convite{display:none}
-@media (prefers-reduced-motion:reduce){.dk-base,.dk-esmaece{transition:none}.dk-cascata{animation:none}.dk-reflexo{animation:none;opacity:.7}}
+/* Troca de tema: contorno e ícones passam junto com o orbe (TROCA_DE_TEMA_S). O vidro troca na
+   hora, com a página: esmaecido, ficaria cinza no meio do caminho. */
+.dk-fio path{transition:stroke .7s ease}
+.dk-fio stop{transition:stop-color .7s ease}
+.dk-cores :is(.dk-item,.lucide){transition:color .7s ease}
+@media (prefers-reduced-motion:reduce){.dk-base,.dk-esmaece{transition:none}.dk-fio *,.dk-cores :is(.dk-item,.lucide){transition:none}.dk-cascata{animation:none}.dk-reflexo{animation:none;opacity:.7}}
