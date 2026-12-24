@@ -1,7 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Loader2, Pencil, Plus, Power, QrCode, RefreshCw, Send, Smartphone, Trash2, Users } from "lucide-react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { Disparos } from "./Disparos";
+import { Loader2, Megaphone, Pencil, Plus, Power, QrCode, RefreshCw, Send, Smartphone, Trash2, Users, Zap } from "lucide-react";
 import { toast } from "sonner";
 import { Header } from "@/components/layout/Header";
 import { Botao } from "@/components/lp/admin/ui";
@@ -191,7 +193,16 @@ function Testar({ modelo, numero, corretor, onFechar }: { modelo: Modelo | null;
 
 // ── Página ────────────────────────────────────────────────────────────────────
 
+const ABAS = [
+  { id: "resposta", rotulo: "Resposta automática", icone: Zap },
+  { id: "disparos", rotulo: "Disparos", icone: Megaphone },
+] as const;
+
 export function MeuWhatsapp() {
+  const router = useRouter();
+  const params = useSearchParams();
+  const aba = params.get("aba") === "disparos" ? "disparos" : "resposta";
+  const trocarAba = (id: string) => router.replace(id === "resposta" ? "/meu-whatsapp" : `/meu-whatsapp?aba=${id}`, { scroll: false });
   const [painel, setPainel] = useState<Painel | null>(null);
   const [corretor, setCorretor] = useState<string | null>(null);
   const [carregando, setCarregando] = useState(true);
@@ -270,7 +281,16 @@ export function MeuWhatsapp() {
       <div className="relative isolate mx-auto mb-24 max-w-6xl space-y-5 px-4 pb-10 sm:px-6">
         <div aria-hidden className="modulo-vidro" />
         <div className="-mx-4 sm:-mx-6">
-          <Header title="Meu WhatsApp" subtitle="O lead novo recebe sua mensagem na hora, pelo seu WhatsApp" />
+          <Header title="Meu WhatsApp" subtitle={aba === "disparos" ? "Mensagens para vários leads, pelo seu WhatsApp, em ritmo de gente" : "O lead novo recebe sua mensagem na hora, pelo seu WhatsApp"} />
+        </div>
+
+        <div className="lc-capsula inline-flex w-full gap-1 rounded-full p-1 sm:w-auto">
+          {ABAS.map((a) => (
+            <button key={a.id} type="button" onClick={() => trocarAba(a.id)} aria-pressed={aba === a.id}
+              className={`inline-flex h-9 flex-1 items-center justify-center gap-2 rounded-full px-4 text-xs font-semibold sm:flex-none ${aba === a.id ? "lc-selecao text-[var(--text-title)]" : "text-[var(--muted-foreground)]"}`}>
+              <a.icone size={14} /> {a.rotulo}
+            </button>
+          ))}
         </div>
 
         {equipe && (
@@ -293,6 +313,10 @@ export function MeuWhatsapp() {
           </Cartao>
         )}
 
+        {aba === "disparos" ? (
+          <Disparos corretor={alvo} />
+        ) : (
+          <>
         {!painel.astracalls && (
           <Cartao cor="#f59e0b" className="p-4 text-sm text-[var(--text-title)]">O WhatsApp (AstraCalls) não está configurado no servidor. Fale com o administrador.</Cartao>
         )}
@@ -393,6 +417,8 @@ export function MeuWhatsapp() {
             </div>
           )}
         </Cartao>
+          </>
+        )}
       </div>
 
       <Conectar aberto={conectando} corretor={alvo} onFechar={() => { setConectando(false); void carregar(); }} onConectou={onConectou} />

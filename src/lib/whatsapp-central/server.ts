@@ -110,6 +110,7 @@ export interface LeadDoPublico {
   campaign_name: string | null;
   assigned_to: string | null;
   created_at: string;
+  updated_at?: string | null;
 }
 
 export interface Destinatario {
@@ -122,7 +123,7 @@ export interface Destinatario {
   criado_em: string;
 }
 
-const LEAD_COLUNAS = "id, name, contact, pipeline_id, stage_id, perfil, tags, source, origin_id, campaign_name, assigned_to, created_at";
+const LEAD_COLUNAS = "id, name, contact, pipeline_id, stage_id, perfil, tags, source, origin_id, campaign_name, assigned_to, created_at, updated_at";
 const PAGINA = 1000;
 export const MAX_LEADS_PUBLICO = 20000;
 
