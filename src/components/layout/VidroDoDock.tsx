@@ -52,7 +52,7 @@ export const VidroDoDock = memo(function VidroDoDock({ largura, altura, canto, r
   largura: number; altura: number; canto: number; recorteX: number | null; recorteY: number; raio: number; contorno: string;
 }) {
   const id = `vidro${useId().replace(/[^a-z0-9]/gi, "")}`;
-  const [modo, desistir] = useModoDaLente();
+  const modo = useModoDaLente();
   const [mapa, setMapa] = useState("");
   const copia = useRef<HTMLDivElement>(null);
   const w = Math.round(largura), h = Math.round(altura);
@@ -64,8 +64,8 @@ export const VidroDoDock = memo(function VidroDoDock({ largura, altura, canto, r
 
   useEffect(() => {
     if (modo !== "copia" || !copia.current) return;
-    return manterCopiaDoFundo(copia.current, desistir, { vigiarRolagem: true });
-  }, [modo, desistir, w, h]);
+    return manterCopiaDoFundo(copia.current);
+  }, [modo, w, h]);
 
   const estilo = { width: w, height: h, clipPath: contorno ? `path("${contorno}")` : undefined, visibility: contorno ? undefined : "hidden" as const };
   return (
@@ -76,7 +76,7 @@ export const VidroDoDock = memo(function VidroDoDock({ largura, altura, canto, r
         data-modo={mapa && modo ? modo : undefined}
         style={mapa && modo === "fundo" ? { ...estilo, backdropFilter: `url(#${id}) saturate(160%) brightness(var(--dk-brilho))` } : estilo}
       >
-        {modo === "copia" && <div ref={copia} className="gideon-copia" style={{ filter: mapa ? `url(#${id})` : undefined }} />}
+        {modo === "copia" && <div ref={copia} className="gideon-copia" style={{ filter: mapa && contorno ? `url(#${id})` : undefined }} />}
       </div>
     </>
   );

@@ -1,10 +1,13 @@
 /**
- * Mantém, dentro de um vidro do dock (o orbe do Gideon ou a barra), uma cópia do trecho da tela que
- * está atrás dele. Só é usada no Safari (ver LenteDeVidro).
+ * Mantém, dentro dos vidros do dock (o orbe do Gideon e a barra), uma cópia do trecho da tela que
+ * está atrás deles. Só é usada no Safari (ver LenteDeVidro).
  *
- * Para ser leve, copia por inteiro apenas o que está perto da lente; o resto vira caixa vazia
- * do mesmo tamanho, só para manter o alinhamento. Ao rolar, a cópia é deslocada; ela é refeita
- * quando o conteúdo muda ou quando a rolagem sai do trecho copiado.
+ * Uma leitura da tela serve a todos os vidros. Para ser leve, copia por inteiro apenas o que está
+ * perto deles; o resto vira caixa vazia do mesmo tamanho, só para manter o alinhamento. Ao rolar, a
+ * cópia é deslocada; ela é refeita quando o conteúdo muda ou quando a rolagem sai do trecho copiado.
+ *
+ * Em aparelho lento a cópia é refeita menos vezes, mas o efeito nunca se desliga: trocar de vidro no
+ * meio do uso parece defeito.
  *
  * Nada aqui dentro pode virar camada acelerada (translate3d, will-change, rolagem própria,
  * backdrop-filter): com uma delas, o WebKit deixa de desenhar o filtro da lente.
@@ -13,65 +16,43 @@ const MARGEM = 420;
 /** Folga dos lados: o conteúdo rola na vertical. */
 const AO_LADO = 60;
 const MAX_NOS = 1100;
-const LENTO_MS = 70;
+const INTERVALO = 320;
 const IGNORAR = /^(SCRIPT|STYLE|IFRAME|VIDEO|CANVAS|NOSCRIPT|TEMPLATE)$/;
 
-export function manterCopiaDoFundo(alvo: HTMLElement, desistir: () => void, { vigiarRolagem = false } = {}): () => void {
-  const origem = document.querySelector<HTMLElement>("body main");
-  if (!origem) return () => {};
-  let copia: HTMLElement | null = null, papel: HTMLElement | null = null;
-  let rolagemBase = 0, topoBase = 0, quadro = 0, espera = 0, lentas = 0, ultima = 0, vivo = true;
+interface Faixa { topo: number; base: number; esquerda: number; direita: number }
+interface Vidro { alvo: HTMLElement; copia: HTMLElement | null; topo: number }
 
-  function clonar(no: Node, faixa: { topo: number; base: number; esquerda: number; direita: number }, conta: { n: number }, rolados: Array<[Element, HTMLElement]>): Node | null {
-    if (no.nodeType === Node.TEXT_NODE) return no.cloneNode();
-    if (!(no instanceof HTMLElement || no instanceof SVGElement) || IGNORAR.test(no.tagName)) return null;
-    if (no instanceof SVGElement) { conta.n++; const svg = no.cloneNode(true) as SVGElement; return svg; }
-    // Fora do fluxo e por cima da tela (barras, janelas): não faz parte do fundo.
-    if (no.classList.contains("fixed") || no.classList.contains("topo-celular")) return null;
-    const c = no.cloneNode(false) as HTMLElement;
-    c.removeAttribute("id");
-    const r = no.getBoundingClientRect();
-    if (++conta.n > MAX_NOS || r.bottom < faixa.topo || r.top > faixa.base || r.right < faixa.esquerda || r.left > faixa.direita) {
-      c.style.cssText += `;box-sizing:border-box;width:${r.width}px;height:${r.height}px;min-width:0;min-height:0;flex:none;padding:0;overflow:hidden;visibility:hidden`;
-      return c;
-    }
-    if (no.scrollTop || no.scrollLeft) rolados.push([no, c]);
-    const { overflowX, overflowY } = getComputedStyle(no);
-    if (/auto|scroll/.test(overflowX + overflowY)) c.style.overflow = "hidden";
-    no.childNodes.forEach(f => { const k = clonar(f, faixa, conta, rolados); if (k) c.appendChild(k); });
+const vidros = new Set<Vidro>();
+let desligar: (() => void) | null = null;
+let agendarTodos: ((atraso?: number) => void) | null = null;
+
+/** Copia um trecho da tela. `rolados` guarda as áreas com rolagem própria, marcadas em data-rolado. */
+function clonar(no: Node, faixa: Faixa, conta: { n: number }, rolados: Element[]): Node | null {
+  if (no.nodeType === Node.TEXT_NODE) return no.cloneNode();
+  if (!(no instanceof HTMLElement || no instanceof SVGElement) || IGNORAR.test(no.tagName)) return null;
+  if (no instanceof SVGElement) { conta.n++; return no.cloneNode(true); }
+  // Fora do fluxo e por cima da tela (barras, janelas): não faz parte do fundo.
+  if (no.classList.contains("fixed") || no.classList.contains("topo-celular")) return null;
+  const c = no.cloneNode(false) as HTMLElement;
+  c.removeAttribute("id");
+  const r = no.getBoundingClientRect();
+  if (++conta.n > MAX_NOS || r.bottom < faixa.topo || r.top > faixa.base || r.right < faixa.esquerda || r.left > faixa.direita) {
+    c.style.cssText += `;box-sizing:border-box;width:${r.width}px;height:${r.height}px;min-width:0;min-height:0;flex:none;padding:0;overflow:hidden;visibility:hidden`;
     return c;
   }
+  if (no.scrollTop || no.scrollLeft) { c.dataset.rolado = String(rolados.length); rolados.push(no); }
+  const { overflowX, overflowY } = getComputedStyle(no);
+  if (/auto|scroll/.test(overflowX + overflowY)) c.style.overflow = "hidden";
+  no.childNodes.forEach(f => { const k = clonar(f, faixa, conta, rolados); if (k) c.appendChild(k); });
+  return c;
+}
 
-  // Barra larga: o filtro pode pesar. Se os quadros da rolagem saem bem mais lentos que os da tela
-  // parada (que no modo de pouca energia já são lentos), desiste e volta ao desfoque simples.
-  let normal = 0, anterior = 0, pulos: number[] = [];
-  const mediana = (v: number[]) => v.sort((a, b) => a - b)[v.length >> 1];
-  function medirParado() {
-    const v: number[] = [];
-    let antes = 0;
-    const q = (t: number) => {
-      if (!vivo) return;
-      if (antes) v.push(t - antes);
-      antes = t;
-      if (v.length < 20) requestAnimationFrame(q); else normal = mediana(v);
-    };
-    requestAnimationFrame(q);
-  }
-  function vigiar(t: number) {
-    const passou = t - anterior;
-    anterior = t;
-    if (!normal || passou > 120) return;
-    pulos.push(passou);
-    if (pulos.length < 50) return;
-    const lento = mediana(pulos) > Math.max(26, normal * 1.8);
-    pulos = [];
-    if (lento) { parar(); desistir(); }
-  }
+function ligar(origem: HTMLElement): () => void {
+  let rolagemBase = 0, quadro = 0, espera = 0, ultima = 0, intervalo = INTERVALO, vivo = true;
 
-  function posicionar(t: number) {
+  function posicionar() {
     quadro = 0;
-    if (vigiarRolagem) vigiar(t);
-    if (copia) copia.style.top = `${topoBase + rolagemBase - window.scrollY}px`;
+    vidros.forEach(v => { if (v.copia) v.copia.style.top = `${v.topo + rolagemBase - window.scrollY}px`; });
   }
 
   function refazer() {
@@ -79,39 +60,51 @@ export function manterCopiaDoFundo(alvo: HTMLElement, desistir: () => void, { vi
     if (!vivo || document.hidden) return;
     const inicio = performance.now();
     ultima = inicio;
-    const lente = alvo.getBoundingClientRect();
-    if (!lente.width || lente.top > window.innerHeight) return;
-    const m = origem!.getBoundingClientRect();
-    const rolados: Array<[Element, HTMLElement]> = [];
-    const corpo = clonar(origem!, { topo: lente.top - MARGEM, base: lente.bottom + MARGEM, esquerda: lente.left - AO_LADO, direita: lente.right + AO_LADO }, { n: 0 }, rolados) as HTMLElement | null;
+    const lidos = Array.from(vidros, v => ({ v, r: v.alvo.getBoundingClientRect() })).filter(({ r }) => r.width > 0 && r.top <= window.innerHeight);
+    if (!lidos.length) return;
+    const m = origem.getBoundingClientRect(), rs = lidos.map(l => l.r);
+    const rolados: Element[] = [];
+    const corpo = clonar(origem, {
+      topo: Math.min(...rs.map(r => r.top)) - MARGEM, base: Math.max(...rs.map(r => r.bottom)) + MARGEM,
+      esquerda: Math.min(...rs.map(r => r.left)) - AO_LADO, direita: Math.max(...rs.map(r => r.right)) + AO_LADO,
+    }, { n: 0 }, rolados) as HTMLElement | null;
     if (!corpo) return;
     // Vira <div>: regras e buscas por "main" continuam valendo só para o conteúdo de verdade.
-    const caixa = document.createElement("div");
-    caixa.className = corpo.className;
-    caixa.append(...Array.from(corpo.childNodes));
-    caixa.style.cssText = `position:absolute;box-sizing:border-box;left:${m.left - lente.left}px;top:${m.top - lente.top}px;width:${m.width}px;height:${m.height}px`;
-    papel = document.createElement("div");
-    papel.style.cssText = `position:absolute;left:${-lente.left}px;top:${-lente.top}px;width:${window.innerWidth}px;height:${window.innerHeight}px;background:var(--background)`;
-    papel.className = "app-background-copia";
-    document.querySelectorAll(".app-background-layer > div").forEach(f => papel!.append(f.cloneNode()));
+    const modelo = document.createElement("div");
+    modelo.className = corpo.className;
+    modelo.append(...Array.from(corpo.childNodes));
+    const fundos = Array.from(document.querySelectorAll(".app-background-layer > div"));
+    const posicoes = rolados.map(e => [e.scrollTop, e.scrollLeft]);
     rolagemBase = window.scrollY;
-    topoBase = m.top - lente.top;
-    copia = caixa;
-    alvo.replaceChildren(papel, caixa);
-    rolados.forEach(([de, para]) => { para.scrollTop = de.scrollTop; para.scrollLeft = de.scrollLeft; });
-    if (performance.now() - inicio > LENTO_MS && ++lentas >= 4) { parar(); desistir(); }
+    lidos.forEach(({ v, r }, i) => {
+      const caixa = (i === lidos.length - 1 ? modelo : modelo.cloneNode(true)) as HTMLElement;
+      caixa.style.cssText = `position:absolute;box-sizing:border-box;left:${m.left - r.left}px;top:${m.top - r.top}px;width:${m.width}px;height:${m.height}px`;
+      const papel = document.createElement("div");
+      papel.style.cssText = `position:absolute;left:${-r.left}px;top:${-r.top}px;width:${window.innerWidth}px;height:${window.innerHeight}px;background:var(--background)`;
+      papel.className = "app-background-copia";
+      fundos.forEach(f => papel.append(f.cloneNode()));
+      v.topo = m.top - r.top;
+      v.copia = caixa;
+      v.alvo.replaceChildren(papel, caixa);
+    });
+    if (posicoes.length) lidos.forEach(({ v }) => v.copia!.querySelectorAll<HTMLElement>("[data-rolado]").forEach(e => {
+      const [y, x] = posicoes[Number(e.dataset.rolado)];
+      e.scrollTop = y; e.scrollLeft = x;
+    }));
+    // Quanto mais custa refazer, mais espaçado: no máximo ~10% do tempo.
+    intervalo = Math.min(1500, Math.max(INTERVALO, (performance.now() - inicio) * 10));
   }
 
-  /** Junta mudanças seguidas e nunca refaz mais de ~3 vezes por segundo. */
+  /** Junta mudanças seguidas e respeita o intervalo entre uma cópia e outra. */
   function agendar(atraso = 160) {
     if (espera || !vivo) return;
-    espera = window.setTimeout(refazer, Math.max(atraso, 320 - (performance.now() - ultima)));
+    espera = window.setTimeout(refazer, Math.max(atraso, intervalo - (performance.now() - ultima)));
   }
 
   function rolou(e: Event) {
-    const alvoDaRolagem = e.target;
-    if (alvoDaRolagem !== document && alvoDaRolagem !== window) {
-      if (alvoDaRolagem instanceof Node && origem!.contains(alvoDaRolagem)) agendar(40);
+    const alvo = e.target;
+    if (alvo !== document && alvo !== window) {
+      if (alvo instanceof Node && origem.contains(alvo)) agendar(40);
       return;
     }
     if (!quadro) quadro = requestAnimationFrame(posicionar);
@@ -130,20 +123,32 @@ export function manterCopiaDoFundo(alvo: HTMLElement, desistir: () => void, { vi
   document.addEventListener("scroll", rolou, { capture: true, passive: true });
   document.addEventListener("visibilitychange", voltou);
   window.addEventListener("resize", voltou);
-  refazer();
   // Uma segunda passada pega o fim das animações de entrada da tela.
   const segunda = window.setTimeout(() => agendar(0), 1400);
-  const terceira = vigiarRolagem ? window.setTimeout(medirParado, 2500) : 0;
+  agendarTodos = agendar;
 
-  function parar() {
+  return () => {
     vivo = false;
+    agendarTodos = null;
     mudou.disconnect(); tamanho.disconnect(); tema.disconnect();
     document.removeEventListener("scroll", rolou, { capture: true });
     document.removeEventListener("visibilitychange", voltou);
     window.removeEventListener("resize", voltou);
-    window.clearTimeout(espera); window.clearTimeout(depois); window.clearTimeout(segunda); window.clearTimeout(terceira);
+    window.clearTimeout(espera); window.clearTimeout(depois); window.clearTimeout(segunda);
     cancelAnimationFrame(quadro);
+  };
+}
+
+export function manterCopiaDoFundo(alvo: HTMLElement): () => void {
+  const origem = document.querySelector<HTMLElement>("body main");
+  if (!origem) return () => {};
+  const vidro: Vidro = { alvo, copia: null, topo: 0 };
+  vidros.add(vidro);
+  if (!desligar) desligar = ligar(origem);
+  agendarTodos?.(0);
+  return () => {
+    vidros.delete(vidro);
     alvo.replaceChildren();
-  }
-  return parar;
+    if (!vidros.size) { desligar?.(); desligar = null; }
+  };
 }

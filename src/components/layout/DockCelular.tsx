@@ -28,7 +28,7 @@ import "./dock-celular.css";
 // Quem não vê o Gideon tem o "Criar" no centro. Configurações, tema e sair ficam
 // na foto do perfil (FotoMenu, no Início).
 //
-// Rolar para baixo recolhe a barra dentro do orbe; rolar para cima abre de novo. O toque no orbe
+// Rolar a página para baixo recolhe a barra dentro do orbe; para cima, abre de novo. O toque no orbe
 // é sempre do Gideon.
 //
 // Some com janela aberta, com o teclado e quando a tela tem barra fixa embaixo
@@ -171,11 +171,11 @@ export function DockCelular() {
   };
 
   return (
-    <div className="dk dk-cores md:hidden" data-escondido={escondido} style={{ "--dk-recolhido": r } as React.CSSProperties}>
+    <div className="dk dk-cores md:hidden" data-escondido={escondido}>
       <AnimatePresence>
         {aberto && <motion.div key="fundo" className="dk-fundo" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.18 }} onClick={fechar} aria-hidden="true" />}
       </AnimatePresence>
-      <div className="dk-esmaece" aria-hidden="true" />
+      <div className="dk-esmaece" aria-hidden="true" style={{ "--dk-recolhido": r } as React.CSSProperties} />
       <nav className="dk-base" aria-label="Navegação principal">
         <div ref={medir} className="dk-barra" style={{ height: ALTURA }}>
           {largura > 0 && (
