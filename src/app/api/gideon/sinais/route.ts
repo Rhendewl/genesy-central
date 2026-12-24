@@ -29,7 +29,8 @@ export async function GET() {
   if (taskIds.length > 0) {
     const admin = createAdminSupabaseClient();
     const [{ data: tasks }, { data: assignees }] = await Promise.all([
-      admin.from("workspace_tasks").select("id,status,due_date").eq("user_id", acesso.ownerId).in("id", taskIds),
+      // Os ids vêm dos sinais desta conta; a tarefa pode estar no Workspace do responsável do pipeline.
+      admin.from("workspace_tasks").select("id,status,due_date").in("id", taskIds),
       admin.from("workspace_task_assignees").select("task_id,assignee_id").in("task_id", taskIds),
     ]);
     const perfilIds = Array.from(new Set((assignees ?? []).map(a => a.assignee_id as string)));
