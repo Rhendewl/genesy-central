@@ -12,7 +12,8 @@ export default function WorkspaceLayout({ children }: { children: React.ReactNod
         margin:       12,
         minHeight:    "var(--modulo-altura)",
         borderRadius: 20,
-        overflow:     "hidden",
+        // "clip" recorta igual a "hidden", mas não prende as faixas fixas (sticky) das telas.
+        overflow:     "clip",
         background: "rgba(10,10,10,.10)",
         backdropFilter:       "blur(24px) saturate(160%)",
         WebkitBackdropFilter: "blur(24px) saturate(160%)",

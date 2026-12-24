@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
+import { manterCopiaDoFundo } from "./copiaDoFundo";
 
 /** Mapa de deslocamento de uma esfera: quase nada no centro, puxa mais na borda. */
 function mapaDaLente(lado: number) {
@@ -23,25 +24,56 @@ function mapaDaLente(lado: number) {
 }
 
 /**
- * Vidro redondo que desfoca e curva o que passa atrás. A curvatura usa filtro SVG em
- * backdrop-filter, que só o Chromium desenha; no Safari e no Firefox fica o desfoque do CSS.
+ * Vidro redondo que desfoca e curva o que passa atrás.
+ *
+ * Chromium: filtro SVG direto no fundo (backdrop-filter). O Safari ignora filtro SVG no fundo,
+ * mas aceita em elemento comum: ali a lente mostra uma cópia do trecho da tela que está atrás
+ * dela, com o mesmo filtro. Nos demais navegadores fica só o desfoque do CSS.
  */
 export function LenteDeVidro({ tamanho }: { tamanho: number }) {
   const id = `lente${useId().replace(/[^a-z0-9]/gi, "")}`;
   const [mapa, setMapa] = useState("");
-  useEffect(() => { if (/Chrome\//.test(navigator.userAgent)) setMapa(mapaDaLente(tamanho * 2)); }, [tamanho]);
+  const [modo, setModo] = useState<"fundo" | "copia" | null>(null);
+  const copia = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const ua = navigator.userAgent;
+    const novo = /Chrome\//.test(ua) ? "fundo" : /AppleWebKit\//.test(ua) ? "copia" : null;
+    if (!novo) return;
+    setMapa(mapaDaLente(tamanho * 2));
+    setModo(novo);
+  }, [tamanho]);
+
+  useEffect(() => {
+    if (modo !== "copia" || !copia.current) return;
+    // Aparelho lento demais para manter a cópia: volta ao desfoque simples.
+    return manterCopiaDoFundo(copia.current, () => setModo(null));
+  }, [modo]);
+
+  const noFundo = modo === "fundo";
   return (
     <>
       {mapa && (
         <svg width="0" height="0" className="absolute" aria-hidden="true">
-          <filter id={id} x="0" y="0" width={tamanho} height={tamanho} filterUnits="userSpaceOnUse" primitiveUnits="userSpaceOnUse" colorInterpolationFilters="sRGB">
-            <feImage href={mapa} x="0" y="0" width={tamanho} height={tamanho} preserveAspectRatio="none" result="mapa" />
-            <feGaussianBlur in="SourceGraphic" stdDeviation="1.6" result="desfocado" />
-            <feDisplacementMap in="desfocado" in2="mapa" scale={tamanho * 0.58} xChannelSelector="R" yChannelSelector="G" />
-          </filter>
+          {noFundo ? (
+            <filter id={id} x="0" y="0" width={tamanho} height={tamanho} filterUnits="userSpaceOnUse" primitiveUnits="userSpaceOnUse" colorInterpolationFilters="sRGB">
+              <feImage href={mapa} x="0" y="0" width={tamanho} height={tamanho} preserveAspectRatio="none" result="mapa" />
+              <feGaussianBlur in="SourceGraphic" stdDeviation="1.3" result="desfocado" />
+              <feDisplacementMap in="desfocado" in2="mapa" scale={tamanho * 0.58} xChannelSelector="R" yChannelSelector="G" />
+            </filter>
+          ) : (
+            // No WebKit, userSpaceOnUse conta a partir da página: aqui a região é a da própria caixa.
+            <filter id={id} x="0" y="0" width="1" height="1" colorInterpolationFilters="sRGB">
+              <feImage href={mapa} preserveAspectRatio="none" result="mapa" />
+              <feGaussianBlur in="SourceGraphic" stdDeviation="0.7" result="desfocado" />
+              <feDisplacementMap in="desfocado" in2="mapa" scale={tamanho * 0.58} xChannelSelector="R" yChannelSelector="G" />
+            </filter>
+          )}
         </svg>
       )}
-      <span className="gideon-lente" aria-hidden="true" style={mapa ? { backdropFilter: `url(#${id}) saturate(150%) brightness(1.2)` } : undefined} />
+      <span className="gideon-lente" aria-hidden="true" style={noFundo ? { backdropFilter: `url(#${id}) saturate(150%) brightness(1.25)` } : undefined}>
+        {modo === "copia" && <div ref={copia} className="gideon-copia" style={{ filter: `url(#${id})` }} />}
+      </span>
     </>
   );
 }
