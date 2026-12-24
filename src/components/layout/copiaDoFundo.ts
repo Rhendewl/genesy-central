@@ -61,10 +61,10 @@ export function manterCopiaDoFundo(alvo: HTMLElement, desistir: () => void): () 
     caixa.className = corpo.className;
     caixa.append(...Array.from(corpo.childNodes));
     caixa.style.cssText = `position:absolute;box-sizing:border-box;left:${m.left - lente.left}px;top:${m.top - lente.top}px;width:${m.width}px;height:${m.height}px`;
-    const fundo = document.querySelector<HTMLElement>(".app-background-layer");
     papel = document.createElement("div");
     papel.style.cssText = `position:absolute;left:${-lente.left}px;top:${-lente.top}px;width:${window.innerWidth}px;height:${window.innerHeight}px;background:var(--background)`;
-    if (fundo) { papel.style.backgroundImage = fundo.style.backgroundImage; papel.style.backgroundSize = "cover"; papel.style.backgroundPosition = "center"; }
+    papel.className = "app-background-copia";
+    document.querySelectorAll(".app-background-layer > div").forEach(f => papel!.append(f.cloneNode()));
     rolagemBase = window.scrollY;
     topoBase = m.top - lente.top;
     copia = caixa;
@@ -93,7 +93,9 @@ export function manterCopiaDoFundo(alvo: HTMLElement, desistir: () => void): () 
   mudou.observe(origem, { childList: true, characterData: true, subtree: true });
   const tamanho = new ResizeObserver(() => agendar());
   tamanho.observe(origem);
-  const tema = new MutationObserver(() => agendar());
+  // As cores da cópia mudam junto com as da tela (são as mesmas variáveis): só refaz depois da passagem.
+  let depois = 0;
+  const tema = new MutationObserver(() => { window.clearTimeout(depois); depois = window.setTimeout(() => agendar(0), 900); });
   tema.observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
   const voltou = () => { if (!document.hidden) agendar(); };
   document.addEventListener("scroll", rolou, { capture: true, passive: true });
@@ -109,7 +111,7 @@ export function manterCopiaDoFundo(alvo: HTMLElement, desistir: () => void): () 
     document.removeEventListener("scroll", rolou, { capture: true });
     document.removeEventListener("visibilitychange", voltou);
     window.removeEventListener("resize", voltou);
-    window.clearTimeout(espera); window.clearTimeout(segunda);
+    window.clearTimeout(espera); window.clearTimeout(depois); window.clearTimeout(segunda);
     cancelAnimationFrame(quadro);
     alvo.replaceChildren();
   }

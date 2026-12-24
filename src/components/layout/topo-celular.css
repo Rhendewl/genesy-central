@@ -10,9 +10,8 @@
   }
   .topo-celular::before {
     content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
-    background: rgba(14, 15, 18, 0.62);
+    background: var(--topo-fundo);
     -webkit-backdrop-filter: blur(24px) saturate(170%); backdrop-filter: blur(24px) saturate(170%);
-    border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+    border-bottom: 1px solid var(--topo-fio);
   }
-  .light .topo-celular::before { background: rgba(250, 251, 252, 0.74); border-bottom-color: rgba(120, 130, 140, 0.24); }
 }

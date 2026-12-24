@@ -65,8 +65,7 @@
 .gideon-lente{position:absolute;inset:0;border-radius:50%;overflow:hidden;-webkit-backdrop-filter:blur(4px) saturate(150%) brightness(1.25);backdrop-filter:blur(4px) saturate(150%) brightness(1.25)}
 .gideon-vidro{background:radial-gradient(circle,transparent 72%,rgba(120,190,255,.06) 100%);box-shadow:inset 0 0 0 1px rgba(150,215,255,.32),inset 0 2px 5px rgba(255,255,255,.2)}
 .gideon-botao{position:relative;display:block;width:100%;height:100%;padding:0;border-radius:50%}
-.gideon-selo{position:absolute;top:-3px;right:-3px;min-width:19px;height:19px;padding:0 4px;border-radius:10px;color:#fff;font-size:10.5px;font-weight:700;display:grid;place-items:center;border:2px solid #101114;pointer-events:none}
-.light .gideon-selo{border-color:#fff}
+.gideon-selo{position:absolute;top:-3px;right:-3px;min-width:19px;height:19px;padding:0 4px;border-radius:10px;color:#fff;font-size:10.5px;font-weight:700;display:grid;place-items:center;border:2px solid var(--selo-fio);pointer-events:none}
 /* Cópia do fundo dentro da lente (Safari): parada, sem desfoques próprios e fora do alcance do toque. */
 .gideon-copia{position:absolute;inset:0;overflow:hidden;pointer-events:none;user-select:none}
 .gideon-copia *{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;will-change:auto!important;animation-duration:0s!important;animation-delay:0s!important;transition:none!important}

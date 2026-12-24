@@ -8,6 +8,7 @@ import { useGlobalStore } from "@/store";
 import { Dock }             from "./Dock";
 import { DockCelular }      from "./DockCelular";
 import { TopoCelular }      from "./TopoCelular";
+import { FUNDO_DO_TEMA, prepararCores, prepararFundo } from "@/lib/troca-de-tema";
 import { CommandMenu } from "./CommandMenu";
 import { GideonLauncher } from "@/components/gideon/GideonLauncher";
 
@@ -52,6 +53,17 @@ export function PrivateAuthLayout({ children }: { children: React.ReactNode }) {
   const isAuthenticated = !isChecking && !!session;
   const isPortalPage   = pathname?.startsWith("/portal/")  ?? false;
   const isConvitePage  = pathname?.startsWith("/convite/") ?? false;
+  // Com a tela já calma, deixa pronto o que a troca de tema usa, para ela não engasgar.
+  const [outroFundo, setOutroFundo] = useState(false);
+  useEffect(() => {
+    if (!isAuthenticated || outroFundo) return;
+    const t = window.setTimeout(() => {
+      prepararCores();
+      void prepararFundo(theme === "light" ? "dark" : "light").then(() => setOutroFundo(true));
+    }, 3500);
+    return () => window.clearTimeout(t);
+  }, [isAuthenticated, outroFundo, theme]);
+
   const isFormPage     = pathname?.startsWith("/form/")    ?? false;
   const isAgendarPage  = pathname?.startsWith("/agendar/") ?? false;
   const isCommercialCollectionPage = pathname?.startsWith("/analise-comercial/") || pathname?.startsWith("/coleta/");
@@ -69,24 +81,13 @@ export function PrivateAuthLayout({ children }: { children: React.ReactNode }) {
   return (
     <>
       {isAuthenticated && !isAgendarPage && !isVgvFormPage && (
-        <div
-          className="app-background-layer"
-          aria-hidden="true"
-          style={{
-            position:           "fixed",
-            inset:              0,
-            // Mantém o plano visual atrás do conteúdo no mesmo contexto de
-            // composição. O índice negativo faz o Chromium do PWA ignorar
-            // esta camada quando um card aplica backdrop-filter.
-            zIndex:             0,
-            pointerEvents:      "none",
-            backgroundImage:    theme === "light" ? "url('/bg-genesy-light.png')" : "url('/bg-genesy-dark.png')",
-            backgroundSize:     "cover",
-            backgroundPosition: "center",
-            backgroundRepeat:   "no-repeat",
-            opacity:            1,
-          }}
-        />
+        // Mantém o plano visual atrás do conteúdo no mesmo contexto de composição. O índice
+        // negativo faz o Chromium do PWA ignorar esta camada quando um card aplica backdrop-filter.
+        <div className="app-background-layer" aria-hidden="true">
+          {/* O claro fica por cima e aparece conforme --tema-claro (troca-de-tema.ts). */}
+          <div style={{ backgroundImage: outroFundo || theme !== "light" ? `url('${FUNDO_DO_TEMA.dark}')` : undefined }} />
+          <div className="claro" style={{ backgroundImage: outroFundo || theme === "light" ? `url('${FUNDO_DO_TEMA.light}')` : undefined }} />
+        </div>
       )}
 
       <main className={`${mainClass} relative z-10`}>

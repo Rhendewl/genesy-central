@@ -565,6 +565,15 @@
     :root { --modulo-altura: calc(100dvh - 24px); }
   }
 
+  /* Fundo da plataforma: o claro se funde sobre o escuro na troca de tema (lib/troca-de-tema.ts). */
+  :root { --tema-claro: 0; --selo-fio: #101114; --topo-fundo: rgba(14, 15, 18, 0.62); --topo-fio: rgba(255, 255, 255, 0.1); --vidro-modulo: rgba(0, 0, 0, 0.46); --vidro-modulo-fio: rgba(255, 255, 255, 0.07); }
+  .light { --tema-claro: 1; --selo-fio: #fff; --topo-fundo: rgba(250, 251, 252, 0.74); --topo-fio: rgba(120, 130, 140, 0.24); --vidro-modulo: rgba(255, 255, 255, 0.58); --vidro-modulo-fio: rgba(15, 23, 42, 0.06); }
+  .app-background-layer { position: fixed; inset: 0; z-index: 0; pointer-events: none; }
+  .app-background-layer > div,
+  .app-background-copia > div { position: absolute; inset: 0; background: center / cover no-repeat; }
+  .app-background-layer > .claro,
+  .app-background-copia > .claro { opacity: var(--tema-claro); }
+
   .crm-kanban-page {
     height: var(--modulo-altura);
   }
@@ -578,15 +587,14 @@
     z-index: -1;
     margin: 0 !important;
     border-radius: 28px;
-    background: rgba(0, 0, 0, 0.46);
+    background: var(--vidro-modulo);
     backdrop-filter: blur(26px) saturate(150%);
     -webkit-backdrop-filter: blur(26px) saturate(150%);
-    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.07);
+    box-shadow: inset 0 0 0 1px var(--vidro-modulo-fio);
     pointer-events: none;
   }
   .light .modulo-vidro {
-    background: rgba(255, 255, 255, 0.58);
-    box-shadow: inset 0 0 0 1px rgba(15, 23, 42, 0.06), 0 20px 60px -30px rgba(15, 23, 42, 0.18);
+    box-shadow: inset 0 0 0 1px var(--vidro-modulo-fio), 0 20px 60px -30px rgba(15, 23, 42, 0.18);
   }
 
   .dashboard-geral-bg {
@@ -2147,4 +2155,10 @@
   .wa-tema select,
   .wa-tema textarea { font-size: 16px; }
   .wa-tema input[type="checkbox"] { width: 1.15rem; height: 1.15rem; }
+}
+
+@property --tema-claro {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 0;
 }
