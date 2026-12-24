@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>A Semana do Corretor que Vende | Genesy</title>
-<meta name="description" content="Guia prático gratuito: a rotina de segunda a sábado, os 5 scripts e a cadência de 30 dias pra levar o lead do “oi” até a visita.">
-<meta property="og:title" content="A semana do corretor que vende | Genesy">
-<meta property="og:description" content="Rotina, scripts, cadência e placar pra gerar, atender e vender. Guia prático em PDF, grátis.">
+<title>Rotina comercial para imobiliárias e construtoras | Genesy</title>
+<meta name="description" content="Material gratuito para donos e gestores: regras, scripts, rotina e metas da semana, prontos pra apresentar ao time de corretores.">
+<meta property="og:title" content="A rotina comercial pronta pro seu time de corretores | Genesy">
+<meta property="og:description" content="Para donos e gestores de imobiliárias e construtoras. Regras, scripts, rotina e metas em PDF, grátis.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://genesycompany.com/semana">
 <meta name="twitter:card" content="summary_large_image">
@@ -22,7 +22,7 @@
 @font-face{font-family:Inter;font-style:normal;font-weight:100 900;font-display:swap;src:url(/fonts/inter-latin-wght.woff2) format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
 @font-face{font-family:"Inter Fallback";src:local("Arial"),local("Helvetica Neue"),local("Roboto");ascent-override:90.44%;descent-override:22.52%;line-gap-override:0%;size-adjust:107.12%}
 /*
-VOICE: a mesma das outras LPs: direta e confiante, falando com corretor, imobiliária e construtora.
+VOICE: a mesma das outras LPs, falando com o dono e o gestor de imobiliária e construtora: material pra apresentar ao time.
 IDEA: a capa do ebook no celular, com a semana do corretor sendo marcada dia a dia.
 LAYOUT: hero branco, faixa do +R$ 150 mi, carrossel de prints, bloco "quem escreve", rodapé.
 */
@@ -103,6 +103,16 @@ h2{font-size:clamp(32px,4.4vw,52px);line-height:1.05;margin:0 0 10px;text-wrap:b
 
 .about h2{margin-bottom:18px}
 
+/* COMO USAR NA EMPRESA (branco) */
+.use{background:#fff;padding:clamp(56px,7vw,96px) 0}
+.use h2{max-width:760px}
+.use .intro{margin:0;color:var(--soft);max-width:620px;font-size:clamp(16px,1.6vw,18px)}
+.steps{list-style:none;margin:36px 0 0;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.steps li{border:1px solid var(--line);background:#f6f7f8;border-radius:18px;padding:24px}
+.steps .n{width:34px;height:34px;border-radius:10px;background:var(--ink);color:#fff;display:grid;place-items:center;font-size:15px;font-weight:800}
+.steps b{display:block;margin:18px 0 6px;font-size:19px;line-height:1.25;letter-spacing:-.02em}
+.steps p{margin:0;color:var(--soft)}
+
 /* QUEM ESCREVE (escuro) */
 .about{background:var(--dark);color:#fff;padding:clamp(56px,7vw,104px) 0;position:relative;overflow:hidden;isolation:isolate}
 .about::before{content:"";position:absolute;z-index:-1;width:60vw;aspect-ratio:1;left:-20vw;top:-10%;border-radius:50%;background:radial-gradient(circle,rgba(180,130,70,.16),transparent 65%)}
@@ -169,7 +179,7 @@ footer img{width:112px;height:auto}
 .hp{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
 
 @media(max-width:860px){
-  .hero-grid,.about-grid{grid-template-columns:1fr}
+  .hero-grid,.about-grid,.steps{grid-template-columns:1fr}
   .copy{display:contents}
   .copy-a{order:1}.mock{order:2}.copy-b{order:3}
   .mock img{width:min(68%,300px)}
@@ -200,19 +210,19 @@ footer img{width:112px;height:auto}
     <div class="hero-grid">
       <div class="copy">
         <div class="copy-a">
-          <span class="pill"><i></i>Guia prático do corretor</span>
-          <h1 class="serif">A rotina de segunda a sábado que leva o lead do “oi” <em>até a visita.</em></h1>
-          <p class="lead">Regras, scripts e horários prontos pra você <strong>gerar os próprios leads, atender rápido</strong> e saber, toda segunda, onde a venda travou. Gratuito, pra começar nesta semana.</p>
+          <span class="pill"><i></i>Para donos de imobiliária e construtora</span>
+          <h1 class="serif">A rotina comercial pronta pro seu time de corretores <em>vender mais.</em></h1>
+          <p class="lead">Regras, scripts, horários e metas em um PDF pronto pra você <strong>apresentar aos gestores e corretores da sua empresa</strong>. O time sabe o que fazer de segunda a sábado, e você enxerga onde a venda travou. Gratuito.</p>
         </div>
         <div class="copy-b">
           <ul class="bullets">
-            <li><span class="check"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg></span><span><b>A semana em blocos fixos:</b> o que fazer das 8h30 às 18h e o foco de cada dia, de segunda a sábado.</span></li>
-            <li><span class="check"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg></span><span><b>5 scripts prontos:</b> primeira resposta, ligação de 5 minutos, follow-up, carteira parada e pedido de indicação.</span></li>
-            <li><span class="check"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg></span><span><b>6 toques em 30 dias:</b> o que mandar em cada contato, sem o famoso “e aí, conseguiu ver?”.</span></li>
-            <li><span class="check"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg></span><span><b>4 fontes de lead que só dependem de você:</b> carteira, indicação, captação e o post impulsionado, com passo a passo.</span></li>
-            <li><span class="check"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg></span><span><b>O placar da semana:</b> 8 metas mínimas que mostram onde a venda está travando.</span></li>
+            <li><span class="check"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg></span><span><b>5 padrões pro time inteiro:</b> lead respondido em até 5 minutos, tudo no CRM e ninguém descartado antes da hora.</span></li>
+            <li><span class="check"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg></span><span><b>O placar da semana:</b> 8 metas mínimas pro gestor acompanhar na reunião de segunda.</span></li>
+            <li><span class="check"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg></span><span><b>A semana em blocos fixos:</b> o que cada corretor faz das 8h30 às 18h, com um foco por dia.</span></li>
+            <li><span class="check"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg></span><span><b>5 scripts e a cadência de 30 dias:</b> o mesmo padrão de atendimento, seja qual for o corretor que pegar o lead.</span></li>
+            <li><span class="check"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg></span><span><b>Corretor que gera o próprio lead:</b> carteira, indicação, captação e post impulsionado, com passo a passo.</span></li>
           </ul>
-          <button class="cta" type="button" data-open>Quero o guia gratuito <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14m-6-6l6 6-6 6"/></svg></button>
+          <button class="cta" type="button" data-open>Quero o material pro meu time <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14m-6-6l6 6-6 6"/></svg></button>
           <div class="cta-note"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 018 0v4"/></svg> PDF de 21 páginas. Preencha em 20 segundos e baixe na hora.</div>
         </div>
       </div>
@@ -225,15 +235,27 @@ footer img{width:112px;height:auto}
   <div class="proof">
     <div class="wrap">
       <div class="big serif" id="vgv" role="img" aria-label="Mais de R$ 150.000.000"><span class="cur">+R$</span><span class="odo" data-value="150.000.000">150.000.000</span></div>
-      <p>em VGV já gerado para os clientes da Genesy. Este guia nasceu <strong>dentro dessa operação</strong>, ao lado de quem <strong>atende e vende todos os dias</strong>.</p>
+      <p>em VGV já gerado para <strong>imobiliárias, construtoras e corretores</strong> atendidos pela Genesy. Este material nasceu <strong>dentro dessa operação</strong>.</p>
     </div>
+  </div>
+</section>
+
+<section class="use" id="como-usar">
+  <div class="wrap">
+    <h2 class="serif">Feito pra ser apresentado na sua empresa.</h2>
+    <p class="intro">Serve pra imobiliária e pra construtora com time de vendas. Você baixa, apresenta e começa na mesma semana.</p>
+    <ol class="steps">
+      <li><span class="n" aria-hidden="true">1</span><b>Apresente aos gestores</b><p>São 21 páginas em formato de apresentação. É só abrir na reunião.</p></li>
+      <li><span class="n" aria-hidden="true">2</span><b>Combine a rotina com o time</b><p>Os 5 padrões, os horários e os scripts viram a regra de todos os corretores.</p></li>
+      <li><span class="n" aria-hidden="true">3</span><b>Abra o placar toda segunda</b><p>As 8 metas mostram quem precisa de ajuda e em que ponto a venda parou.</p></li>
+    </ol>
   </div>
 </section>
 
 <section class="results" id="depoimentos">
   <div class="wrap head">
     <div>
-      <h2 class="serif">É assim que termina uma boa semana.</h2>
+      <h2 class="serif">A mensagem que todo dono quer receber do time.</h2>
       <p>Prints reais de clientes da Genesy avisando que venderam. Arraste para o lado para ver o próximo.</p>
     </div>
     <div class="arrows">
@@ -254,8 +276,8 @@ footer img{width:112px;height:auto}
     <figure class="shot"><img src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" data-src="/scripts/prints/10.webp" alt="Print de resultado de cliente Genesy 10" width="945" height="1181" decoding="async"></figure>
   </div>
   <div class="wrap after">
-    <h3 class="serif">Comece a próxima segunda com a semana pronta.</h3>
-    <button class="cta light" type="button" data-open>Baixar o guia gratuito <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14m-6-6l6 6-6 6"/></svg></button>
+    <h3 class="serif">Leve a rotina pronta pra próxima reunião de segunda.</h3>
+    <button class="cta light" type="button" data-open>Baixar o material gratuito <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14m-6-6l6 6-6 6"/></svg></button>
   </div>
 </section>
 
@@ -265,10 +287,10 @@ footer img{width:112px;height:auto}
       <div class="portrait"><img src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" data-src="/impulsionar/lancaster-900.webp" data-srcset="/impulsionar/lancaster-500.webp 500w, /impulsionar/lancaster-900.webp 900w" sizes="(max-width: 860px) min(92vw, 520px), 480px" alt="Lancaster Matos, CEO da Genesy Inteligência Imobiliária" width="900" height="1200" decoding="async"></div>
     </div>
     <div>
-      <div class="kicker"><i></i>Quem escreve este guia</div>
-      <h2 class="serif">Passo o dia ao lado de corretores, vendo onde a venda trava.</h2>
+      <div class="kicker"><i></i>Quem escreve este material</div>
+      <h2 class="serif">Vejo de dentro onde a venda trava no time.</h2>
       <p class="name"><strong>Lancaster Matos</strong><span>CEO da Genesy Inteligência Imobiliária</span></p>
-      <p>E quase sempre ela trava no mesmo lugar: na rotina. Muito do que está no guia veio dessas conversas com corretores e donos de imobiliária, <strong>organizado pra você aplicar já no dia seguinte</strong>.</p>
+      <p>Passo o dia ao lado de donos de imobiliária e corretores, e quase sempre a venda trava no mesmo lugar: na rotina. Por isso o material traz regras, scripts e metas que <strong>o gestor consegue acompanhar e o corretor consegue cumprir</strong>.</p>
       <div class="stats">
         <div class="stat"><b>8 anos</b><span>em marketing</span></div>
         <div class="stat"><b>4 anos</b><span>só no imobiliário</span></div>
@@ -277,9 +299,9 @@ footer img{width:112px;height:auto}
       <div class="place"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-6.2-7-11.5a7 7 0 0114 0C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>Sede em João Pessoa (PB). Atendendo o Brasil inteiro.</div>
       <div class="case">
         <div class="n">R$ 570 → R$ 640 mil<small>investido no botão → VGV vendido</small></div>
-        <p>Um corretor parceiro, um post certo, uma venda. O passo a passo está no guia.</p>
+        <p>Um corretor parceiro, um post certo, uma venda. O passo a passo está no material, pra você passar ao time.</p>
       </div>
-      <button class="cta light" type="button" data-open>Baixar o guia gratuito <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14m-6-6l6 6-6 6"/></svg></button>
+      <button class="cta light" type="button" data-open>Baixar o material gratuito <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14m-6-6l6 6-6 6"/></svg></button>
     </div>
   </div>
 </section>
@@ -299,16 +321,16 @@ footer img{width:112px;height:auto}
     <button class="close" type="button" id="close" aria-label="Fechar"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg></button>
 
     <form id="form" novalidate>
-      <h4 id="mTitle">Receba a semana do corretor que vende</h4>
+      <h4 id="mTitle">Receba a rotina pro seu time</h4>
       <p class="sub">Preencha os dados abaixo para liberar o download.</p>
       <div class="field"><label for="nome">Nome</label><input id="nome" name="nome" autocomplete="name" placeholder="Seu nome" required></div>
       <div class="field"><label for="email">E-mail</label><input id="email" name="email" type="email" autocomplete="email" inputmode="email" placeholder="voce@email.com" required></div>
       <div class="field"><label for="whatsapp">WhatsApp</label><input id="whatsapp" name="whatsapp" type="tel" autocomplete="tel-national" inputmode="numeric" placeholder="(00) 00000-0000" maxlength="15" required></div>
       <div class="legend" id="perfilLabel">Você é</div>
       <div class="chips" role="radiogroup" aria-labelledby="perfilLabel">
-        <label class="chip"><input type="radio" name="perfil" value="Corretor"><span>Corretor</span></label>
         <label class="chip"><input type="radio" name="perfil" value="Imobiliária"><span>Imobiliária</span></label>
         <label class="chip"><input type="radio" name="perfil" value="Construtora"><span>Construtora</span></label>
+        <label class="chip"><input type="radio" name="perfil" value="Corretor"><span>Corretor</span></label>
       </div>
       <div class="hp" aria-hidden="true"><input name="website" tabindex="-1" autocomplete="off"></div>
       <p class="err" id="err" role="alert"></p>
@@ -320,7 +342,7 @@ footer img{width:112px;height:auto}
       <div class="ok"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg></div>
       <h4 class="serif" id="doneTitle">Download liberado!</h4>
       <p class="sub">Seu download já começou. Se não começar, toque no botão abaixo.</p>
-      <a class="cta" id="dl" href="/semana/semana-do-corretor.pdf" download="A-Semana-do-Corretor-que-Vende-Genesy.pdf">Baixar o guia (PDF) <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0l-5-5m5 5l5-5M4 21h16"/></svg></a>
+      <a class="cta" id="dl" href="/semana/semana-do-corretor.pdf" download="A-Semana-do-Corretor-que-Vende-Genesy.pdf">Baixar o material (PDF) <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0l-5-5m5 5l5-5M4 21h16"/></svg></a>
       <p class="privacy">Siga <a href="https://instagram.com/lancastermatos" target="_blank" rel="noopener">@lancastermatos</a> para mais conteúdo.</p>
     </div>
   </div>
@@ -451,7 +473,7 @@ footer img{width:112px;height:auto}
     if (nome.length < 2) { msg = "Informe seu nome."; form.nome.setAttribute("aria-invalid", "true"); }
     else if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) { msg = "Informe um e-mail válido."; form.email.setAttribute("aria-invalid", "true"); }
     else if (zap.length < 10) { msg = "Informe um WhatsApp com DDD."; phone.setAttribute("aria-invalid", "true"); }
-    else if (!perfil) { msg = "Selecione se você é corretor, imobiliária ou construtora."; }
+    else if (!perfil) { msg = "Selecione se você é imobiliária, construtora ou corretor."; }
     err.textContent = msg;
     if (msg) return;
 
