@@ -7,20 +7,22 @@ type Admin = ReturnType<typeof createAdminSupabaseClient>;
 export const OG_BUCKET = "site-assets";
 const pointerPath = (siteKey: string) => `og/${siteKey}/current.json`;
 
-// Páginas que nunca tiveram banner próprio usam o de outra página. Uma escolha feita no painel sempre vale mais.
-const HERDA_BANNER_DE: Record<string, string> = { "semana-do-corretor": "scripts-imobiliarios" };
+// Páginas sem banner próprio usam o de outra página. Uma imagem escolhida no painel sempre vale mais.
+const HERDA_BANNER_DE: Record<string, string> = {
+  "semana-do-corretor": "scripts-imobiliarios",
+  "guia-impulsionar": "scripts-imobiliarios",
+};
 
 export async function readOgImage(admin: Admin, siteKey: string, columnValue?: string | null): Promise<string | null> {
+  const herdado = async () => (HERDA_BANNER_DE[siteKey] ? readOgImage(admin, HERDA_BANNER_DE[siteKey]) : null);
   const { data } = await admin.storage.from(OG_BUCKET).download(pointerPath(siteKey));
   if (data) {
     try {
       const pointer = JSON.parse(await data.text()) as { url?: string | null };
-      return pointer.url ?? null;
+      return pointer.url ?? (await herdado());
     } catch { /* arquivo inválido: cai na coluna */ }
   }
-  if (columnValue) return columnValue;
-  const origem = HERDA_BANNER_DE[siteKey];
-  return origem ? readOgImage(admin, origem) : null;
+  return columnValue ?? herdado();
 }
 
 export async function writeOgImage(admin: Admin, siteId: string, siteKey: string, url: string | null): Promise<string | null> {
