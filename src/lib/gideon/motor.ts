@@ -3,7 +3,7 @@
 //
 // Para cada conta (dono): carrega os dados, roda as regras ligadas e concilia
 // com os sinais vivos em gideon_sinais:
-//   - sinal novo        → abre como "aberto" (push aos admins se for alta)
+//   - sinal novo        → abre como "aberto" (push se for alta: aos admins; leads, só ao responsável do pipeline)
 //   - sinal que segue   → atualiza números e last_seen_at
 //   - sinal que sumiu   → marca "resolvido"
 // Se um bloco de dados falhar ao carregar, as regras que dependem dele não
@@ -13,7 +13,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { persistOperationalAlert } from "@/lib/notifications/operational-alert";
 import { todayInFortaleza } from "@/lib/crm/sale";
-import { sincronizarTarefas, type ResultadoTarefas } from "./tarefas";
+import { destinatarioDeLeads, sincronizarTarefas, soDoResponsavel, type ResultadoTarefas } from "./tarefas";
 import type { GideonModulo } from "./metricas";
 import {
   resolveRegras,
@@ -266,14 +266,26 @@ export async function runGideonForOwner(db: Db, ownerId: string, now = new Date(
 
   for (const { id, sinal } of paraNotificar) {
     try {
+      // Leads de um pipeline: o aviso vai só para o responsável (nunca para o dono ou os admins).
+      // Sem responsável, marca como avisado para não tentar de novo a cada hora.
+      let destino: { recipientAuthUserId: string } | { roles: string[] } = { roles: ["admin"] };
+      if (soDoResponsavel(sinal)) {
+        const responsavel = await destinatarioDeLeads(db, ownerId, sinal.entityId ?? null);
+        if (!responsavel?.authUserId) {
+          await db.from("gideon_sinais").update({ notified_at: new Date().toISOString() }).eq("id", id);
+          continue;
+        }
+        destino = { recipientAuthUserId: responsavel.authUserId };
+      }
       await persistOperationalAlert(db, {
         ownerUserId: ownerId,
-        roles: ["admin"],
+        ...destino,
         eventId: `gideon:${id}`,
         source: "gideon",
         title: `Gideon · ${sinal.title}`,
         body: sinal.detail,
-        actionUrl: `${sinal.actionUrl}${sinal.actionUrl.includes("?") ? "&" : "?"}gideon=${id}`,
+        // O painel do Gideon é só dos admins: para o responsável, o link vai direto ao CRM.
+        actionUrl: "recipientAuthUserId" in destino ? sinal.actionUrl : `${sinal.actionUrl}${sinal.actionUrl.includes("?") ? "&" : "?"}gideon=${id}`,
       });
       await db.from("gideon_sinais").update({ notified_at: new Date().toISOString() }).eq("id", id);
       result.notificados++;
