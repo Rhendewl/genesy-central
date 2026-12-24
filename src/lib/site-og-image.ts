@@ -7,6 +7,9 @@ type Admin = ReturnType<typeof createAdminSupabaseClient>;
 export const OG_BUCKET = "site-assets";
 const pointerPath = (siteKey: string) => `og/${siteKey}/current.json`;
 
+// Páginas que nunca tiveram banner próprio usam o de outra página. Uma escolha feita no painel sempre vale mais.
+const HERDA_BANNER_DE: Record<string, string> = { "semana-do-corretor": "scripts-imobiliarios" };
+
 export async function readOgImage(admin: Admin, siteKey: string, columnValue?: string | null): Promise<string | null> {
   const { data } = await admin.storage.from(OG_BUCKET).download(pointerPath(siteKey));
   if (data) {
@@ -15,7 +18,9 @@ export async function readOgImage(admin: Admin, siteKey: string, columnValue?: s
       return pointer.url ?? null;
     } catch { /* arquivo inválido: cai na coluna */ }
   }
-  return columnValue ?? null;
+  if (columnValue) return columnValue;
+  const origem = HERDA_BANNER_DE[siteKey];
+  return origem ? readOgImage(admin, origem) : null;
 }
 
 export async function writeOgImage(admin: Admin, siteId: string, siteKey: string, url: string | null): Promise<string | null> {
