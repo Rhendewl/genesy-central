@@ -7,7 +7,7 @@ export default function MarketingLayout({ children }: { children: React.ReactNod
   return (
     <ModuleAccessGate module="marketing">
       <div
-        className="marketing-shell module-shell-bg m-0 min-h-[100dvh] overflow-hidden border-y sm:m-3 sm:min-h-[calc(100dvh-24px)] sm:rounded-[20px] sm:border"
+        className="marketing-shell module-shell-bg m-0 min-h-[100dvh] overflow-clip border-y sm:m-3 sm:min-h-[calc(100dvh-24px)] sm:rounded-[20px] sm:border"
         style={{
           background: "rgba(10,10,10,.10)",
           backdropFilter: "blur(24px) saturate(160%)",

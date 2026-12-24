@@ -39,7 +39,7 @@
 /* Brilho pulsante em volta do orbe, respirando devagar. É um anel: o miolo fica vazado
    para não tingir o fundo que a lente mostra. */
 .gideon-pulso {
-  --folga: 15px;
+  --folga: 10px;
   position: absolute;
   inset: calc(-1 * var(--folga));
   border-radius: 9999px;
@@ -52,15 +52,33 @@
 }
 
 @keyframes gideon-pulso {
-  0%, 100% { opacity: 0.3; transform: scale(1); }
-  50%      { opacity: 0.9; transform: scale(1.05); }
+  0%, 100% { opacity: 0.06; transform: scale(1); }
+  50%      { opacity: 1; transform: scale(1.05); }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .gideon-pulso { animation: none; opacity: 0.6; }
 }
 
-/* Vidro do orbe (botão no computador e dock no celular): a lente desfoca e curva o
+/* Vidro do orbe no dock: a lente desfoca e curva o
    fundo; por cima só o aro e um fio de luz, sem preenchimento, para o fundo aparecer. */
-.gideon-lente{position:absolute;inset:0;border-radius:50%;overflow:hidden;-webkit-backdrop-filter:blur(4px) saturate(150%) brightness(1.2);backdrop-filter:blur(4px) saturate(150%) brightness(1.2)}
-.gideon-vidro{background:radial-gradient(circle,transparent 58%,rgba(37,150,255,.13) 100%);box-shadow:inset 0 0 0 1px rgba(150,215,255,.32),inset 0 2px 5px rgba(255,255,255,.2)}
+.gideon-lente{position:absolute;inset:0;border-radius:50%;overflow:hidden;-webkit-backdrop-filter:blur(4px) saturate(150%) brightness(1.25);backdrop-filter:blur(4px) saturate(150%) brightness(1.25)}
+.gideon-vidro{background:radial-gradient(circle,transparent 72%,rgba(120,190,255,.06) 100%);box-shadow:inset 0 0 0 1px rgba(150,215,255,.32),inset 0 2px 5px rgba(255,255,255,.2)}
+.gideon-botao{position:relative;display:block;width:100%;height:100%;padding:0;border-radius:50%}
+.gideon-selo{position:absolute;top:-3px;right:-3px;min-width:19px;height:19px;padding:0 4px;border-radius:10px;color:#fff;font-size:10.5px;font-weight:700;display:grid;place-items:center;border:2px solid #101114;pointer-events:none}
+.light .gideon-selo{border-color:#fff}
+/* Cópia do fundo dentro da lente (Safari): parada, sem desfoques próprios e fora do alcance do toque. */
+.gideon-copia{position:absolute;inset:0;overflow:hidden;pointer-events:none;user-select:none}
+.gideon-copia *{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;will-change:auto!important;animation-duration:0s!important;animation-delay:0s!important;transition:none!important}
+
+/* Convite: a borda recebe a luz do orbe. O azul fica no lado voltado para ele (embaixo no
+   celular, à esquerda no computador) e pulsa junto. */
+.gideon-convite{--lado:to top;box-shadow:0 10px 30px rgba(0,0,0,.45)}
+.gideon-convite .gideon-borda{--gideon-borda:linear-gradient(var(--lado),rgba(255,255,255,.3),rgba(255,255,255,.12) 45%,rgba(255,255,255,.2))}
+.light .gideon-convite .gideon-borda{--gideon-borda:linear-gradient(var(--lado),rgba(37,120,220,.3),rgba(0,0,0,.08) 45%,rgba(0,0,0,.14))}
+.gideon-convite .gideon-borda.azul{--gideon-borda:linear-gradient(var(--lado),#4cc8ff,rgba(37,165,255,.55) 28%,transparent 62%);padding:1.4px}
+.gideon-convite .luz{position:absolute;inset:0;border-radius:inherit;pointer-events:none;box-shadow:0 9px 20px -7px rgba(37,165,255,.75);clip-path:inset(55% -30px -40px -30px)}
+@media (min-width:768px){
+  .gideon-convite{--lado:to right}
+  .gideon-convite .luz{box-shadow:-9px 0 20px -7px rgba(37,165,255,.75);clip-path:inset(-30px 65% -30px -40px)}
+}

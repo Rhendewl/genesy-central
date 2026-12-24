@@ -3,8 +3,14 @@
 import Link from "next/link";
 import Image from "next/image";
 import { usePathname, useRouter } from "next/navigation";
-import { motion, AnimatePresence } from "framer-motion";
-import { useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
+import { animate, motion, AnimatePresence, useMotionValue, useMotionValueEvent, useSpring } from "framer-motion";
+import { useCelular } from "@/hooks/useCelular";
+import { useGideonDockStore } from "@/store/gideon-dock";
+import { GideonNoDock } from "@/components/gideon/GideonNoDock";
+import { contornoLateral } from "@/lib/navigation/dock-contorno";
+import { FioDoDock } from "./FioDoDock";
+import "./dock-celular.css";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import { LogOut, Search, Sun, Moon, User } from "lucide-react";
 import { useGlobalStore } from "@/store";
@@ -14,15 +20,13 @@ import { areaForLocation, moduleForLocation, visibleAreas, type NavArea, type Na
 import { openCommandMenu } from "@/components/layout/CommandMenu";
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Dock por áreas
+// Dock do computador
 //
-// Só ícones. A área da rota atual fica aberta e mostra, logo abaixo do ícone,
-// os ícones dos módulos dela (com o nome ao passar o mouse). Clicar em outra
-// área leva ao primeiro módulo dela e a abre; clicar de novo na área aberta a
-// recolhe. Áreas de um módulo só (Início, Financeiro, Config) abrem direto.
+// Só ícones. Clicar numa área abre os módulos dela numa cápsula que nasce do próprio
+// dock, para a direita, numa forma só (fusão); o nome aparece no módulo sob o mouse.
+// Fecha ao escolher, ao clicar fora ou com Esc. Áreas de um módulo só abrem direto.
+// O Gideon (administradores) fica num recorte da barra, igual ao dock do celular.
 // ─────────────────────────────────────────────────────────────────────────────
-
-const SPRING = { type: "spring" as const, stiffness: 420, damping: 32, mass: 0.8 };
 
 // ─── Tooltip (fora do Dock, para não ser cortado pela rolagem) ────────────────
 
@@ -85,98 +89,42 @@ function DockIcon({ label, active, size = 38, children }: { label: string; activ
   );
 }
 
-// ─── Área (ícone + módulos que expandem) ──────────────────────────────────────
+// ─── Área e módulos da cápsula ────────────────────────────────────────────────
 
-function DockArea({ area, active, expanded, currentModuleId, onAreaClick }: {
-  area: NavArea;
-  active: boolean;
-  expanded: boolean;
-  currentModuleId: string | null;
-  onAreaClick: (area: NavArea) => void;
-}) {
+function DockArea({ area, active, expanded, onAreaClick }: { area: NavArea; active: boolean; expanded: boolean; onAreaClick: (area: NavArea) => void }) {
   const Icon = area.icon;
   const hover = useHover<HTMLElement>();
   const single = area.modules.length === 1;
-  const highlighted = active || expanded;
+  const on = active || expanded;
   const icon = (
-    <DockIcon label={area.label} active={highlighted}>
-      <Icon size={17} strokeWidth={highlighted ? 2.1 : 1.7} style={{ color: highlighted ? "var(--text-title)" : "var(--icon)", transition: "color 0.2s" }} />
+    <DockIcon label={area.label} active={on && !expanded}>
+      <Icon size={17} strokeWidth={on ? 2.1 : 1.7} style={{ color: on ? "var(--text-title)" : "var(--icon)", transition: "color 0.2s" }} />
     </DockIcon>
   );
-
+  const foco = "block rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/30";
   return (
-    <div className="flex flex-col items-center">
-      <div className="relative flex items-center justify-center" {...hover.bind}>
-        {single ? (
-          <Link ref={hover.ref as RefObject<HTMLAnchorElement>} href={area.modules[0].href} aria-label={area.label} aria-current={active ? "page" : undefined} className="block rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/30">
-            {icon}
-          </Link>
-        ) : (
-          <button
-            ref={hover.ref as RefObject<HTMLButtonElement>}
-            type="button"
-            onClick={() => onAreaClick(area)}
-            aria-label={area.label}
-            aria-expanded={expanded}
-            className="block rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/30"
-          >
-            {icon}
-          </button>
-        )}
-        <DockTooltip label={area.label} anchorRef={hover.ref} visible={hover.hovered && !expanded} />
-      </div>
-
-      <AnimatePresence initial={false}>
-        {expanded && !single && (
-          <motion.div
-            key="modules"
-            initial={{ height: 0, opacity: 0 }}
-            animate={{ height: "auto", opacity: 1, transition: { height: SPRING, opacity: { duration: 0.2 } } }}
-            exit={{ height: 0, opacity: 0, transition: { height: { duration: 0.22, ease: [0.4, 0, 0.2, 1] }, opacity: { duration: 0.12 } } }}
-            className="overflow-hidden"
-          >
-            <motion.ul
-              aria-label={`Módulos de ${area.label}`}
-              initial="hidden"
-              animate="visible"
-              exit="hidden"
-              variants={{ visible: { transition: { staggerChildren: 0.035, delayChildren: 0.05 } }, hidden: { transition: { staggerChildren: 0.02, staggerDirection: -1 } } }}
-              className="relative mx-auto my-1.5 flex w-[44px] flex-col items-center gap-0.5 rounded-[14px] py-1.5"
-              style={{ background: "var(--hover)", border: "1px solid var(--glass-border)", boxShadow: "inset 0 1px 0 rgba(255,255,255,0.05)" }}
-            >
-              {area.modules.map((mod) => (
-                <DockModule key={mod.id} mod={mod} current={currentModuleId === mod.id} />
-              ))}
-            </motion.ul>
-          </motion.div>
-        )}
-      </AnimatePresence>
+    <div className="relative flex items-center justify-center" {...hover.bind}>
+      {single
+        ? <Link ref={hover.ref as RefObject<HTMLAnchorElement>} href={area.modules[0].href} aria-label={area.label} aria-current={active ? "page" : undefined} className={foco}>{icon}</Link>
+        : <button ref={hover.ref as RefObject<HTMLButtonElement>} type="button" onClick={() => onAreaClick(area)} aria-label={area.label} aria-expanded={expanded} className={foco}>{icon}</button>}
+      <DockTooltip label={area.label} anchorRef={hover.ref} visible={hover.hovered && !expanded} />
     </div>
   );
 }
 
-function DockModule({ mod, current }: { mod: NavModule; current: boolean }) {
+function DockModule({ mod, current, aceso, ordem, onHover, onIr }: { mod: NavModule; current: boolean; aceso: boolean; ordem: number; onHover: (id: string) => void; onIr: () => void }) {
   const Icon = mod.icon;
-  const hover = useHover<HTMLAnchorElement>();
   return (
-    <motion.li
-      variants={{
-        hidden: { opacity: 0, y: -8, scale: 0.6, filter: "blur(4px)" },
-        visible: { opacity: 1, y: 0, scale: 1, filter: "blur(0px)", transition: { type: "spring", stiffness: 520, damping: 26 } },
-      }}
-      className="relative"
-      {...hover.bind}
-    >
-      <Link ref={hover.ref} href={mod.href} aria-label={mod.label} aria-current={current ? "page" : undefined} className="block rounded-[10px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/30">
-        <DockIcon label={mod.label} active={current} size={32}>
-          {current && (
-            <motion.span layoutId="dock-module-current" className="absolute inset-0 rounded-[10px]" style={{ background: "var(--choice-active-bg)" }} transition={SPRING} />
-          )}
-          <Icon size={15} strokeWidth={current ? 2.1 : 1.8} style={{ color: current ? "var(--text-title)" : "var(--icon)", position: "relative", zIndex: 1 }} />
-        </DockIcon>
+    <li className="dk-cascata" data-eixo="x" style={{ animationDelay: `${0.05 + ordem * 0.04}s` }}>
+      <Link href={mod.href} aria-label={mod.label} aria-current={current ? "page" : undefined} onClick={onIr} onMouseEnter={() => onHover(mod.id)} onFocus={() => onHover(mod.id)}
+        className="flex h-[34px] items-center rounded-full px-[9px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/30"
+        style={{ background: aceso ? "var(--dk-ativo)" : "transparent", color: aceso ? "var(--text-title)" : "var(--icon)", transition: "background .2s, color .2s" }}>
+        <Icon size={16} strokeWidth={aceso ? 2.1 : 1.8} className="flex-none" />
+        <span className="grid" style={{ gridTemplateColumns: aceso ? "1fr" : "0fr", transition: "grid-template-columns .26s cubic-bezier(.32,.72,0,1)" }}>
+          <span className="overflow-hidden whitespace-nowrap text-[12.5px] font-medium"><span className="pl-2 pr-0.5">{mod.label}</span></span>
+        </span>
       </Link>
-      <DockTooltip label={mod.label} anchorRef={hover.ref} visible={hover.hovered} />
-    </motion.li>
+    </li>
   );
 }
 
@@ -249,28 +197,97 @@ function DockLogoutItem({ onSignOut, isSigningOut }: { onSignOut: () => void; is
 
 // ─── Dock ─────────────────────────────────────────────────────────────────────
 
+const LARGURA = 58;
+const PASSO = 42;
+const ORBE = 62;
+const RECORTE = 38;
+
 export function Dock() {
   const pathname = usePathname();
   const router = useRouter();
   const isModalOpen = useGlobalStore((s) => s.modalCount > 0);
+  const canvasMode = useGlobalStore((s) => s.canvasMode);
+  const oferta = useGideonDockStore((s) => !!s.gideon?.aceso);
+  const celular = useCelular();
+  const { member, isOwner } = useCurrentMember();
   const [isSigningOut, setIsSigningOut] = useState(false);
   const [search, setSearch] = useState("");
-
-  const { member, isOwner } = useCurrentMember();
-  const canvasMode = useGlobalStore((s) => s.canvasMode);
-
-  // useMemo deve ficar ANTES de qualquer early return para não violar a regra dos hooks
   const areas = useMemo(() => visibleAreas({ isOwner, member }), [member, isOwner]);
   const activeAreaId = areaForLocation(pathname, search, areas);
   const currentModuleId = moduleForLocation(pathname, search, areas)?.mod.id ?? null;
-  const [expanded, setExpanded] = useState<NavAreaId | null>(activeAreaId);
+  const temGideon = isOwner === true || member?.role === "admin";
 
-  // A aba (?tab=) não muda o pathname: relê a busca a cada rota. A área da rota abre sozinha.
-  useEffect(() => { setSearch(window.location.search); }, [pathname]);
-  useEffect(() => { setExpanded(activeAreaId); }, [activeAreaId]);
+  // ── Cápsula: `aberta` é a escolhida; `mostrada` continua na tela enquanto ela se recolhe ──
+  const [aberta, setAberta] = useState<NavAreaId | null>(null);
+  const [mostrada, setMostrada] = useState<NavAreaId | null>(null);
+  const [sobre, setSobre] = useState<string | null>(null);
+  const abertura = useMotionValue(0);
+  const largura = useSpring(0, { stiffness: 420, damping: 36 });
+  const [k, setK] = useState(0);
+  const [conteudo, setConteudo] = useState(0);
+  useMotionValueEvent(abertura, "change", setK);
+  useMotionValueEvent(largura, "change", setConteudo);
 
-  // Não renderiza nada no modo canvas (editor full-screen)
-  if (canvasMode) return null;
+  const raiz = useRef<HTMLElement>(null);
+  const lista = useRef<HTMLDivElement>(null);
+  const orbe = useRef<HTMLDivElement>(null);
+  const itens = useRef<HTMLUListElement>(null);
+  const [medidas, setMedidas] = useState({ altura: 0, primeira: 0, gideon: 0 });
+  // Tela baixa (notebook com zoom): tira logo e tema para o Gideon não encostar nos ícones.
+  const baixa = medidas.altura > 0 && medidas.altura < 610;
+  const montado = !canvasMode && celular === false;
+
+  // A aba (?tab=) não muda o pathname: relê a busca a cada rota.
+  useEffect(() => { setSearch(window.location.search); setAberta(null); }, [pathname]);
+
+  useLayoutEffect(() => {
+    if (!montado) return;
+    const medir = () => {
+      const r = raiz.current, l = lista.current;
+      if (!r || !l) return;
+      const topo = r.getBoundingClientRect().top, g = orbe.current?.getBoundingClientRect();
+      const meio = g ? g.top - topo + g.height / 2 : 0;
+      setMedidas({ altura: r.offsetHeight, primeira: l.getBoundingClientRect().top - topo + 19, gideon: meio });
+      document.documentElement.style.setProperty("--gideon-y", `${topo + (meio || r.offsetHeight * 0.65)}px`);
+    };
+    medir();
+    window.addEventListener("resize", medir);
+    return () => window.removeEventListener("resize", medir);
+  }, [montado, areas, temGideon, baixa]);
+
+  useEffect(() => {
+    if (aberta) {
+      abertura.jump(0);
+      setMostrada(aberta);
+      setSobre(null);
+      const anima = animate(abertura, 1, { type: "spring", stiffness: 300, damping: 27 });
+      return () => anima.stop();
+    }
+    const anima = animate(abertura, 0, { duration: 0.2, ease: [0.4, 0, 0.2, 1], onComplete: () => setMostrada(null) });
+    return () => anima.stop();
+  }, [aberta, abertura]);
+
+  // A cápsula acompanha o conteúdo, que cresce quando o nome de um módulo aparece.
+  useLayoutEffect(() => {
+    const el = itens.current;
+    if (!el) return;
+    largura.jump(el.offsetWidth);
+    const tamanho = new ResizeObserver(() => largura.set(el.offsetWidth));
+    tamanho.observe(el);
+    return () => tamanho.disconnect();
+  }, [mostrada, largura]);
+
+  useEffect(() => {
+    if (!aberta) return;
+    const fora = (e: PointerEvent) => { if (!raiz.current?.contains(e.target as Node)) setAberta(null); };
+    const tecla = (e: KeyboardEvent) => { if (e.key === "Escape") setAberta(null); };
+    document.addEventListener("pointerdown", fora);
+    document.addEventListener("keydown", tecla);
+    return () => { document.removeEventListener("pointerdown", fora); document.removeEventListener("keydown", tecla); };
+  }, [aberta]);
+
+  // Não renderiza no modo canvas (editor em tela cheia) nem no celular, que tem o próprio dock
+  if (!montado) return null;
 
   async function handleSignOut() {
     setIsSigningOut(true);
@@ -280,70 +297,75 @@ export function Dock() {
     router.refresh();
   }
 
-  function handleAreaClick(area: NavArea) {
-    if (expanded === area.id) { setExpanded(null); return; }
-    setExpanded(area.id);
-    if (activeAreaId !== area.id) router.push(area.modules[0].href);
-  }
+  const indice = areas.findIndex((a) => a.id === mostrada);
+  const area = indice < 0 ? null : areas[indice];
+  const y = medidas.primeira + Math.max(0, indice) * PASSO;
+  const ate = area ? Math.max(0, k) * (conteudo + 10) : 0;
+  const recorte = temGideon && medidas.gideon ? { y: medidas.gideon, raio: RECORTE } : null;
+  const contorno = medidas.altura ? contornoLateral(LARGURA, medidas.altura, recorte, area ? { y, ate } : null) : "";
 
   return (
     <motion.aside
+      ref={raiz}
       initial={{ x: 0, opacity: 1 }}
       animate={isModalOpen ? { x: -12, opacity: 0, pointerEvents: "none" as const } : { x: 0, opacity: 1, pointerEvents: "auto" as const }}
       transition={{ duration: isModalOpen ? 0.24 : 0.4, ease: isModalOpen ? "easeIn" : "easeOut" }}
       aria-label="Navegação principal"
-      className="hidden md:flex fixed left-3 top-3 bottom-3 z-50 w-[58px] flex-col items-center rounded-[22px]"
-      style={{
-        background: "var(--dock-bg)",
-        backdropFilter: "blur(24px) saturate(160%)",
-        WebkitBackdropFilter: "blur(24px) saturate(160%)",
-        border: "1px solid var(--glass-border)",
-        boxShadow: "var(--dock-shadow)",
-      }}
+      className="dk-cores fixed bottom-3 left-3 top-3 z-50 hidden w-[58px] flex-col items-center md:flex"
     >
-      <div className="flex shrink-0 items-center justify-center pb-3 pt-5">
-        <Link href="/" aria-label="Ir para o dashboard geral" className="group flex h-9 w-9 items-center justify-center focus-visible:outline-none">
-          <Image
-            src="/g-cinza.svg"
-            alt="Genesy"
-            width={26}
-            height={26}
-            priority
-            className="transition-[transform,filter,opacity] duration-200 ease-out group-hover:scale-110 group-hover:opacity-100 group-focus-visible:scale-110 group-focus-visible:opacity-100"
-            style={{ height: "auto", opacity: 0.75 }}
-            draggable={false}
-          />
-        </Link>
-      </div>
+      {contorno && (
+        <>
+          <div className="dk-vidro-lateral" style={{ width: LARGURA + ate + 2, height: medidas.altura, clipPath: `path("${contorno}")` }} />
+          <FioDoDock id="dock" d={contorno} w={LARGURA} h={medidas.altura} gideon={recorte && { x: LARGURA / 2, y: recorte.y }} oferta={oferta}
+            realce={ate > 4 ? { de: [LARGURA, 0], ate: [LARGURA + ate, 0], area: `inset(-10px ${-ate - 10}px -10px ${LARGURA + 1}px)` } : null} />
+        </>
+      )}
 
-      <DockSearchButton />
-
-      <div style={{ width: 28, height: 1, background: "var(--glass-border)", flexShrink: 0, marginTop: 10 }} />
-
-      <nav className="flex min-h-0 w-full flex-1 flex-col items-center overflow-y-auto overflow-x-hidden py-3 [scrollbar-width:none]">
-        <motion.div layout transition={SPRING} className="flex flex-col items-center gap-1">
-          {areas.map((area) => (
-            <DockArea
-              key={area.id}
-              area={area}
-              active={activeAreaId === area.id}
-              expanded={expanded === area.id}
-              currentModuleId={currentModuleId}
-              onAreaClick={handleAreaClick}
+      {!baixa && (
+        <div className="relative flex shrink-0 items-center justify-center pb-3 pt-5">
+          <Link href="/" aria-label="Ir para o dashboard geral" className="group flex h-9 w-9 items-center justify-center focus-visible:outline-none">
+            <Image
+              src="/g-cinza.svg"
+              alt="Genesy"
+              width={26}
+              height={26}
+              priority
+              className="transition-[transform,filter,opacity] duration-200 ease-out group-hover:scale-110 group-hover:opacity-100 group-focus-visible:scale-110 group-focus-visible:opacity-100"
+              style={{ height: "auto", opacity: 0.75 }}
+              draggable={false}
             />
+          </Link>
+        </div>
+      )}
+
+      <div className={`relative ${baixa ? "pt-2" : ""}`}><DockSearchButton /></div>
+      <div className="relative" style={{ width: 28, height: 1, background: "var(--glass-border)", flexShrink: 0, marginTop: 10 }} />
+
+      <nav className="relative flex w-full shrink-0 flex-col items-center py-3">
+        <div ref={lista} className="flex flex-col items-center gap-1">
+          {areas.map((a) => (
+            <DockArea key={a.id} area={a} active={activeAreaId === a.id} expanded={mostrada === a.id} onAreaClick={(v) => setAberta((atual) => (atual === v.id ? null : v.id))} />
           ))}
-        </motion.div>
+        </div>
       </nav>
 
-      <div style={{ width: 28, height: 1, background: "var(--glass-border)", flexShrink: 0 }} />
+      {area && (
+        <div className="absolute overflow-hidden" style={{ left: LARGURA, top: y - 23, width: ate, height: 46, borderRadius: "0 23px 23px 0", opacity: aberta ? 1 : Math.max(0, k), pointerEvents: aberta ? "auto" : "none" }}>
+          <ul ref={itens} key={area.id} aria-label={`Módulos de ${area.label}`} onMouseLeave={() => setSobre(null)} className="flex h-[46px] w-max items-center gap-0.5">
+            {area.modules.map((mod, i) => (
+              <DockModule key={mod.id} mod={mod} ordem={i} current={currentModuleId === mod.id} aceso={sobre ? sobre === mod.id : currentModuleId === mod.id} onHover={setSobre} onIr={() => setAberta(null)} />
+            ))}
+          </ul>
+        </div>
+      )}
 
-      <div className="flex shrink-0 items-center justify-center pb-1.5 pt-1.5">
-        <DockThemeToggle />
-      </div>
+      <div className="min-h-[14px] flex-1" />
+      {temGideon && <div ref={orbe} className="relative flex-none" style={{ width: ORBE, height: ORBE }}><GideonNoDock tamanho={ORBE} antes={() => setAberta(null)} /></div>}
+      <div className="min-h-[14px] flex-[1.5]" />
 
-      <div className="flex shrink-0 items-center justify-center pb-5 pt-1.5">
-        <DockLogoutItem onSignOut={handleSignOut} isSigningOut={isSigningOut} />
-      </div>
+      <div className="relative" style={{ width: 28, height: 1, background: "var(--glass-border)", flexShrink: 0 }} />
+      {!baixa && <div className="relative flex shrink-0 items-center justify-center pt-1.5"><DockThemeToggle /></div>}
+      <div className={`relative flex shrink-0 items-center justify-center pt-2 ${baixa ? "pb-2" : "pb-5"}`}><DockLogoutItem onSignOut={handleSignOut} isSigningOut={isSigningOut} /></div>
     </motion.aside>
   );
 }
