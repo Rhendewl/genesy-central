@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import type { Theme, PeriodFilter } from "@/types";
+import { trocarTemaComPassagem } from "@/lib/troca-de-tema";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Lancaster Global Store (Zustand)
@@ -72,7 +73,7 @@ interface GlobalStore {
   releaseState: () => void;
 }
 
-export const useGlobalStore = create<GlobalStore>((set) => ({
+export const useGlobalStore = create<GlobalStore>((set, get) => ({
   // ── Canvas mode ──
   canvasMode: false,
   setCanvasMode: (v) => set({ canvasMode: v }),
@@ -84,13 +85,14 @@ export const useGlobalStore = create<GlobalStore>((set) => ({
     applyTheme(theme);
     persistThemeToProfile(theme);
   },
-  toggleTheme: () =>
-    set((state) => {
-      const next = state.theme === "dark" ? "light" : "dark";
+  toggleTheme: () => {
+    const next = get().theme === "dark" ? "light" : "dark";
+    persistThemeToProfile(next);
+    void trocarTemaComPassagem(next, () => {
       applyTheme(next);
-      persistThemeToProfile(next);
-      return { theme: next };
-    }),
+      set({ theme: next });
+    });
+  },
   hydrateThemeFromProfile: (theme) => {
     set({ theme });
     applyTheme(theme);
