@@ -13,7 +13,7 @@ const nextConfig: NextConfig = {
     return [
       // A fonte nunca muda de conteúdo sem mudar de nome.
       { source: "/fonts/:file+", headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }] },
-      ...["scripts", "impulsionar", "testimonials", "webp"].map(folder => ({
+      ...["scripts", "impulsionar", "semana", "testimonials", "webp"].map(folder => ({
         source: `/${folder}/:file+`,
         headers: [{ key: "Cache-Control", value: week }],
       })),
