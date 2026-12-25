@@ -317,9 +317,9 @@ export function Dock() {
       {contorno && (
         <>
           <VidroDoDock largura={LARGURA} altura={medidas.altura} canto={22} recorteX={recorte && LARGURA / 2} recorteY={recorte?.y ?? 0} raio={RECORTE} contorno={ate ? contornoLateral(LARGURA, medidas.altura, recorte, null) : contorno} />
-          {ate > 1 && <div className="dk-vidro" style={{ left: LARGURA, top: y - 44, width: ate, height: 88, clipPath: `path("${contornoDaCapsula(ate, 44)}")` }} />}
+          {ate > 1 && <div className="dk-vidro dk-vidro-liso" style={{ left: LARGURA, top: y - 44, width: ate, height: 88, clipPath: `path("${contornoDaCapsula(ate, 44)}")` }} />}
           <FioDoDock id="dock" d={contorno} w={LARGURA} h={medidas.altura} gideon={recorte && { x: LARGURA / 2, y: recorte.y }} oferta={oferta}
-            realce={ate > 4 ? { de: [LARGURA, 0], ate: [LARGURA + ate, 0], area: `inset(-10px ${-ate - 10}px -10px ${LARGURA + 1}px)` } : null} />
+            realce={ate > 4 ? { topo: y - 23, base: y + 23, area: `inset(-10px ${-ate - 10}px -10px ${LARGURA + 1}px)`, forca: Math.min(1, ate / 60) } : null} />
         </>
       )}
 

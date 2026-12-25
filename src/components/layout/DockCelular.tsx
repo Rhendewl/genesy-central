@@ -180,10 +180,10 @@ export function DockCelular() {
         <div ref={medir} className="dk-barra" style={{ height: ALTURA }}>
           {largura > 0 && (
             <>
-              <VidroDoDock largura={largura} altura={ALTURA} canto={ALTURA / 2} recorteX={largura / 2} recorteY={ALTURA / 2} raio={RECORTE} contorno={painel ? contornoDoDock(largura, ALTURA, RECORTE, null) : contorno} />
-              {painel && <div className="dk-vidro" style={{ inset: `${-acima}px 0 ${ALTURA}px`, clipPath: `path("${contornoDoDock(largura, ALTURA, RECORTE, painel, acima)}")` }} />}
+              <VidroDoDock largura={largura} altura={ALTURA} canto={ALTURA / 2} recorteX={largura / 2} recorteY={ALTURA / 2} raio={RECORTE} contorno={painel ? contornoDoDock(largura, ALTURA, RECORTE, null) : contorno} juncao={painel ? icone : null} />
+              {painel && <div className="dk-vidro dk-vidro-liso" style={{ inset: `${-acima}px 0 ${ALTURA}px`, clipPath: `path("${contornoDoDock(largura, ALTURA, RECORTE, painel, acima)}")` }} />}
               <FioDoDock id="dock-celular" d={contorno} w={largura} h={ALTURA} gideon={{ x: largura / 2, y: ALTURA / 2 }} oferta={oferta}
-                realce={painel && k > 0.05 ? { de: [0, 0], ate: [0, -VAO_DO_PAINEL - alto * k], area: `inset(${-acima - 10}px -10px ${ALTURA}px -10px)` } : null} />
+                realce={painel && k > 0.05 ? { topo: -VAO_DO_PAINEL - alto * k, base: -VAO_DO_PAINEL, area: `inset(${-acima - 10}px -10px ${ALTURA + 1}px -10px)`, forca: Math.min(1, k) } : null} />
             </>
           )}
 
