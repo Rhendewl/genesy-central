@@ -4,23 +4,30 @@ import { memo, useEffect, useId, useRef, useState } from "react";
 import { manterCopiaDoFundo } from "./copiaDoFundo";
 import { FiltroDaLente, useModoDaLente } from "./LenteDeVidro";
 
-/** Até onde a curva entra na barra, quanto ela puxa na borda e o desfoque, em px. */
-const BORDA = 32;
-const FORCA = 22;
-const DESFOQUE = 2.2;
+/**
+ * Quanto a imagem é puxada para dentro, em px, a `s` px da borda. São duas curvas somadas:
+ * o corpo, que ondula o fundo pela barra toda, e a aba, uma faixa estreita que dobra a imagem na
+ * beirada, como vidro abaulado. A aba precisa ser estreita e forte: larga, o texto vira listras.
+ */
+const curva = (s: number) => 15 * Math.max(0, 1 - s / 33) ** 1.5 + 32 * Math.max(0, 1 - s / 11) ** 1.5;
+const FORCA = curva(0) * 2;
+const DESFOQUE = 1.7;
+/** Pontos do mapa por px: a aba é fina demais para 1. */
+const DETALHE = 2;
 /** Raio que arredonda o encontro entre a curva da borda e a do recorte. */
 const EMENDA = 22;
 
 /**
- * Mapa de deslocamento da barra: plana no meio e curva perto das bordas (inclusive no recorte do
- * Gideon), como uma placa de vidro grossa. Sempre puxa para dentro: do lado de fora não há imagem.
+ * Mapa de deslocamento da barra, conforme a distância até a borda (inclusive a do recorte do Gideon).
+ * Sempre puxa para dentro: do lado de fora não há imagem.
  */
 function mapaDaBarra(w: number, h: number, canto: number, recorte: { x: number; y: number; raio: number } | null) {
   const canvas = document.createElement("canvas");
-  canvas.width = w; canvas.height = h;
+  const W = w * DETALHE, H = h * DETALHE;
+  canvas.width = W; canvas.height = H;
   const ctx = canvas.getContext("2d");
   if (!ctx) return "";
-  const img = ctx.createImageData(w, h);
+  const img = ctx.createImageData(W, H);
   // Distância até a borda mais próxima; negativa dentro da barra.
   const dist = (x: number, y: number) => {
     const qx = Math.abs(x - w / 2) - w / 2 + canto, qy = Math.abs(y - h / 2) - h / 2 + canto;
@@ -30,11 +37,14 @@ function mapaDaBarra(w: number, h: number, canto: number, recorte: { x: number; 
     const m = Math.max(0, EMENDA - Math.abs(caixa - furo)) / EMENDA;
     return Math.max(caixa, furo) + (m * m * EMENDA) / 4;
   };
-  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
-    const x = i + 0.5, y = j + 0.5, d = dist(x, y);
-    const forca = Math.min(1, Math.max(0, 1 + d / BORDA)) ** 1.9;
-    const gx = dist(x + 0.5, y) - dist(x - 0.5, y), gy = dist(x, y + 0.5) - dist(x, y - 0.5), g = Math.hypot(gx, gy) || 1;
-    const k = (j * w + i) * 4;
+  // Uma margem de 1 ponto em volta, para medir a direção da borda pelos vizinhos.
+  const L = W + 2, campo = new Float32Array(L * (H + 2));
+  for (let j = 0; j < H + 2; j++) for (let i = 0; i < L; i++) campo[j * L + i] = dist((i - 0.5) / DETALHE, (j - 0.5) / DETALHE);
+  for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
+    const c = (j + 1) * L + i + 1;
+    const forca = curva(Math.max(0, -campo[c])) / curva(0);
+    const gx = campo[c + 1] - campo[c - 1], gy = campo[c + L] - campo[c - L], g = Math.hypot(gx, gy) || 1;
+    const k = (j * W + i) * 4;
     img.data[k] = 128 - 127 * (gx / g) * forca;
     img.data[k + 1] = 128 - 127 * (gy / g) * forca;
     img.data[k + 2] = 128;

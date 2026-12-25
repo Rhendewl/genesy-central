@@ -16,6 +16,7 @@ export function FioDoDock({ id, d, w, h, gideon, oferta = false, realce }: {
   return (
     <svg className="dk-fio" width={w} height={h} aria-hidden="true">
       <defs>
+        <clipPath id={`${id}-dentro`}><path d={d} /></clipPath>
         {gideon && <>
           <radialGradient id={`${id}-branco`} gradientUnits="userSpaceOnUse" cx={gideon.x} cy={gideon.y} r="82">
             <stop offset=".42" stopColor={luz} stopOpacity=".7" />
@@ -37,6 +38,12 @@ export function FioDoDock({ id, d, w, h, gideon, oferta = false, realce }: {
           </linearGradient>
         )}
       </defs>
+      {/* Volume: a luz se acumula na beirada, como em vidro abaulado. */}
+      <g clipPath={`url(#${id}-dentro)`} fill="none" stroke={luz}>
+        <path d={d} strokeWidth="18" strokeOpacity=".03" />
+        <path d={d} strokeWidth="11" strokeOpacity=".04" />
+        <path d={d} strokeWidth="5" strokeOpacity=".07" />
+      </g>
       <path d={d} fill="none" stroke="var(--dk-fio)" />
       {realce && <path d={d} fill="none" stroke={`url(#${id}-realce)`} strokeWidth="1.1" style={{ clipPath: realce.area }} />}
       {gideon && <path d={d} fill="none" stroke={`url(#${id}-branco)`} strokeWidth="1.1" />}
