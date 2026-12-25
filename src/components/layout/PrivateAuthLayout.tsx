@@ -10,6 +10,7 @@ import { DockCelular }      from "./DockCelular";
 import { TopoCelular }      from "./TopoCelular";
 import { prepararCores, prepararFundo } from "@/lib/troca-de-tema";
 import { aplicarPapel, lerPapel, PADRAO, papelGuardado } from "@/lib/papel-de-parede";
+import { LentesDaTela } from "./LentesDaTela";
 import { CommandMenu } from "./CommandMenu";
 import { GideonLauncher } from "@/components/gideon/GideonLauncher";
 
@@ -103,6 +104,7 @@ export function PrivateAuthLayout({ children }: { children: React.ReactNode }) {
         {children}
       </main>
 
+      {showDock && <LentesDaTela />}
       {showDock && <Dock />}
       {showDock && <DockCelular />}
       {showDock && <CommandMenu />}

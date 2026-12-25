@@ -42,7 +42,7 @@
     --background: #0a0a0a;
     --foreground: #ffffff;
 
-    --card: rgba(0, 0, 0, 0.52);
+    --card: rgba(38, 39, 42, 0.5);
     --card-foreground: #ffffff;
 
     --popover: #0c0c0d;
@@ -77,7 +77,7 @@
 
     /* Lancaster custom tokens */
     --bg-base: #000000;
-    --bg-card: rgba(0, 0, 0, 0.52);
+    --bg-card: rgba(38, 39, 42, 0.5);
     --border-color: rgba(255, 255, 255, 0.07);
     --text-title: #ffffff;
     --text-subtitle: #d1d5db;
@@ -109,10 +109,12 @@
     --gold-border: rgba(39, 163, 255, 0.35);
 
     /* Glassmorphism */
-    --glass-bg: rgba(0, 0, 0, 0.52);
-    --glass-bg-soft: rgba(0, 0, 0, 0.31);
-    --glass-border: rgba(255, 255, 255, 0.09);
-    --glass-shadow: 0 4px 32px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+    /* Vidro: cinza claro uniforme, com a luz vindo de cima e de baixo (--luz-vidro). */
+    --luz-vidro: inset 0 1px 0 rgba(255, 255, 255, 0.17), inset 0 -1px 0 rgba(255, 255, 255, 0.1), inset 0 9px 10px -9px rgba(255, 255, 255, 0.12), inset 0 -9px 10px -9px rgba(255, 255, 255, 0.09);
+    --glass-bg: rgba(38, 39, 42, 0.5);
+    --glass-bg-soft: rgba(38, 39, 42, 0.34);
+    --glass-border: rgba(255, 255, 255, 0.07);
+    --glass-shadow: 0 10px 34px rgba(0, 0, 0, 0.3), var(--luz-vidro);
 
     /* Dock/nav flutuante — bem mais sutil que o glass de card */
     --dock-bg: rgba(12, 12, 12, 0.03);
@@ -155,7 +157,7 @@
     --chart-dot-stroke: rgba(255, 255, 255, 0.70);
 
     /* Modal */
-    --bg-modal: rgba(0, 0, 0, 0.55);
+    --bg-modal: rgba(30, 31, 34, 0.72);
     --border-modal: rgba(255, 255, 255, 0.09);
     --shadow-modal: rgba(0, 0, 0, 0.70);
 
@@ -247,10 +249,11 @@
     --gold-border: rgba(39, 163, 255, 0.35);
 
     /* Glassmorphism — novo padrão claro */
-    --glass-bg: rgba(176, 184, 193, 0.06);
-    --glass-bg-soft: rgba(176, 184, 193, 0.04);
-    --glass-border: rgba(176, 184, 193, 0.25);
-    --glass-shadow: 0 4px 24px rgba(0, 0, 0, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.4);
+    --luz-vidro: inset 0 1px 0 rgba(255, 255, 255, 0.7), inset 0 -1px 0 rgba(84, 96, 112, 0.14), inset 0 9px 10px -9px rgba(70, 82, 98, 0.08), inset 0 -9px 10px -9px rgba(70, 82, 98, 0.1);
+    --glass-bg: rgba(255, 255, 255, 0.52);
+    --glass-bg-soft: rgba(255, 255, 255, 0.36);
+    --glass-border: rgba(110, 122, 138, 0.2);
+    --glass-shadow: 0 10px 30px rgba(30, 40, 60, 0.08), var(--luz-vidro);
 
     /* Dock/nav flutuante — bem mais sutil que o glass de card */
     --dock-bg: rgba(176, 184, 193, 0.02);
@@ -566,8 +569,8 @@
   }
 
   /* Fundo da plataforma: o claro se funde sobre o escuro na troca de tema (lib/troca-de-tema.ts). */
-  :root { --tema-claro: 0; --selo-fio: #101114; --topo-fundo: rgba(14, 15, 18, 0.62); --topo-fio: rgba(255, 255, 255, 0.1); --vidro-modulo: rgba(0, 0, 0, 0.46); --vidro-modulo-fio: rgba(255, 255, 255, 0.07); }
-  .light { --tema-claro: 1; --selo-fio: #fff; --topo-fundo: rgba(250, 251, 252, 0.74); --topo-fio: rgba(120, 130, 140, 0.24); --vidro-modulo: rgba(255, 255, 255, 0.58); --vidro-modulo-fio: rgba(15, 23, 42, 0.06); }
+  :root { --tema-claro: 0; --selo-fio: #101114; --topo-fundo: rgba(14, 15, 18, 0.62); --topo-fio: rgba(255, 255, 255, 0.1); --vidro-modulo: rgba(24, 25, 28, 0.5); --vidro-modulo-fio: rgba(255, 255, 255, 0.07); }
+  .light { --tema-claro: 1; --selo-fio: #fff; --topo-fundo: rgba(250, 251, 252, 0.74); --topo-fio: rgba(120, 130, 140, 0.24); --vidro-modulo: rgba(255, 255, 255, 0.5); --vidro-modulo-fio: rgba(15, 23, 42, 0.06); }
   /* Papel de parede escolhido (lib/papel-de-parede.ts); sem escolha, a camada usa a imagem padrão. */
   :root { --papel-escuro: var(--papel-escuro-computador); --papel-claro: var(--papel-claro-computador); }
   @media (max-width: 767px) { :root { --papel-escuro: var(--papel-escuro-celular); --papel-claro: var(--papel-claro-celular); } }
@@ -588,16 +591,32 @@
     position: absolute;
     inset: 0;
     z-index: -1;
-    margin: 0 !important;
-    border-radius: 28px;
-    background: var(--vidro-modulo);
-    backdrop-filter: blur(26px) saturate(150%);
-    -webkit-backdrop-filter: blur(26px) saturate(150%);
-    box-shadow: inset 0 0 0 1px var(--vidro-modulo-fio);
+    border-radius: inherit;
     pointer-events: none;
   }
-  .light .modulo-vidro {
-    box-shadow: inset 0 0 0 1px var(--vidro-modulo-fio), 0 20px 60px -30px rgba(15, 23, 42, 0.18);
+  /* Todo módulo mora num painel. .module-shell-bg é o painel que também é pai do conteúdo;
+     .painel-modulo (PainelDoModulo) usa a camada irmã, para telas com janelas position: fixed. */
+  .modulo-vidro,
+  .module-shell-bg {
+    background: var(--vidro-modulo) !important;
+    backdrop-filter: blur(26px) saturate(150%) !important;
+    -webkit-backdrop-filter: blur(26px) saturate(150%) !important;
+    border: 1px solid var(--vidro-modulo-fio) !important;
+    box-shadow: var(--glass-shadow) !important;
+  }
+  .painel-modulo {
+    position: relative;
+    isolation: isolate;
+    margin: 12px;
+    min-height: var(--modulo-altura);
+    border-radius: 20px;
+    /* "clip" recorta igual a "hidden", mas não prende as faixas fixas (sticky) das telas. */
+    overflow: clip;
+  }
+  @media (max-width: 767px) { .painel-modulo { margin: 8px; } }
+  /* Borda que curva o papel de parede, no computador. O filtro vem de LentesDaTela. */
+  [data-lente] {
+    backdrop-filter: var(--lente) saturate(140%) !important;
   }
 
   .dashboard-geral-bg {
@@ -621,7 +640,7 @@
       --glass-bg: rgba(248, 248, 248, 0.74);
       --glass-bg-soft: rgba(248, 248, 248, 0.58);
       --glass-border: rgba(124, 135, 141, 0.24);
-      --glass-shadow: 0 10px 34px rgba(0, 0, 0, 0.10), inset 0 1px 0 rgba(255, 255, 255, 0.72);
+      --glass-shadow: 0 10px 34px rgba(30, 40, 60, 0.1), var(--luz-vidro);
       --dock-bg: rgba(248, 248, 248, 0.72);
       --dock-shadow: 0 12px 34px rgba(0, 0, 0, 0.10), inset 0 1px 0 rgba(255, 255, 255, 0.72);
       --bg-tooltip: rgba(248, 248, 248, 0.88);
@@ -641,10 +660,6 @@
       box-shadow: var(--glass-shadow) !important;
     }
 
-    .light .module-shell-bg {
-      background: rgba(248, 248, 248, 0.54) !important;
-    }
-
     .light .lc-scrim,
     .light .bg-black\/60,
     .light .bg-black\/50 {
@@ -657,16 +672,6 @@
   /* Teste de avaliação: bem mais transparente, só no tema claro */
   .light .notes-card {
     background: rgba(176, 184, 193, 0.008) !important;
-  }
-
-  /* Retângulo de fundo dos módulos (Agendamentos/Formulários) — mesma cor e
-     blur do card "Minha atenção hoje", só no tema claro */
-  .light .module-shell-bg {
-    background: rgba(176, 184, 193, 0.008) !important;
-    backdrop-filter: blur(20px) saturate(160%) !important;
-    -webkit-backdrop-filter: blur(20px) saturate(160%) !important;
-    border-color: var(--glass-border) !important;
-    box-shadow: var(--glass-shadow) !important;
   }
 
   /* Scrim de drawers/modais (abrir dia da agenda, tarefa, objetivo, etc.) —
@@ -696,23 +701,19 @@
 
   /* ── Lancaster Card — glassmorphism com massa visual ── */
   .lc-card {
-    background: rgba(0, 0, 0, 0.52);
+    background: var(--glass-bg);
     backdrop-filter: blur(20px) saturate(160%);
     -webkit-backdrop-filter: blur(20px) saturate(160%);
-    border: 1px solid rgba(255, 255, 255, 0.09);
+    border: 1px solid var(--glass-border);
     border-radius: 20px;
-    box-shadow:
-      0 4px 32px rgba(0, 0, 0, 0.45),
-      inset 0 1px 0 rgba(255, 255, 255, 0.06);
+    box-shadow: var(--glass-shadow);
     transition: box-shadow 0.28s ease, transform 0.28s ease, background 0.28s ease, border-color 0.28s ease;
   }
   .lc-card:hover {
     transform: translateY(-2px);
-    background: rgba(0, 0, 0, 0.62);
-    border-color: rgba(255, 255, 255, 0.13);
-    box-shadow:
-      0 8px 40px rgba(0, 0, 0, 0.55),
-      inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    background: rgba(48, 49, 53, 0.55);
+    border-color: rgba(255, 255, 255, 0.11);
+    box-shadow: 0 14px 40px rgba(0, 0, 0, 0.36), var(--luz-vidro);
   }
 
   .light .lc-card {
@@ -721,24 +722,20 @@
     box-shadow: var(--glass-shadow);
   }
   .light .lc-card:hover {
-    background: rgba(176, 184, 193, 0.09);
-    border-color: rgba(176, 184, 193, 0.35);
-    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.10), inset 0 1px 0 rgba(255, 255, 255, 0.5);
+    background: rgba(255, 255, 255, 0.68);
+    border-color: rgba(110, 122, 138, 0.28);
+    box-shadow: 0 14px 34px rgba(30, 40, 60, 0.11), var(--luz-vidro);
   }
 
   .financial-alert-card {
     backdrop-filter: blur(28px) saturate(170%);
     -webkit-backdrop-filter: blur(28px) saturate(170%);
-    box-shadow:
-      0 12px 36px rgba(0, 0, 0, 0.32),
-      inset 0 1px 0 rgba(255, 255, 255, 0.06);
+    box-shadow: 0 12px 36px rgba(0, 0, 0, 0.32), var(--luz-vidro);
     transform: translateZ(0);
   }
 
   .light .financial-alert-card {
-    box-shadow:
-      0 16px 42px rgba(0, 0, 0, 0.10),
-      inset 0 1px 0 rgba(255, 255, 255, 0.65);
+    box-shadow: 0 16px 42px rgba(30, 40, 60, 0.1), var(--luz-vidro);
   }
 
   .crm-form-select {
@@ -782,14 +779,12 @@
 
   /* ── Shadcn Card override ── */
   .lc-card-base {
-    background: rgba(0, 0, 0, 0.52);
+    background: var(--glass-bg);
     backdrop-filter: blur(20px) saturate(160%);
     -webkit-backdrop-filter: blur(20px) saturate(160%);
-    border: 1px solid rgba(255, 255, 255, 0.08) !important;
+    border: 1px solid var(--glass-border) !important;
     border-radius: 16px;
-    box-shadow:
-      0 4px 24px rgba(0, 0, 0, 0.42),
-      inset 0 1px 0 rgba(255, 255, 255, 0.05);
+    box-shadow: var(--glass-shadow);
     transition: box-shadow 0.25s ease, transform 0.25s ease, background 0.25s ease;
   }
   .light .lc-card-base {
@@ -800,11 +795,9 @@
 
   @media (hover: hover) and (pointer: fine) {
     .lc-card-base:hover {
-      background: rgba(0, 0, 0, 0.62);
-      border-color: rgba(255, 255, 255, 0.12) !important;
-      box-shadow:
-        0 6px 32px rgba(0, 0, 0, 0.52),
-        inset 0 1px 0 rgba(255, 255, 255, 0.07);
+      background: rgba(48, 49, 53, 0.55);
+      border-color: rgba(255, 255, 255, 0.11) !important;
+      box-shadow: 0 14px 38px rgba(0, 0, 0, 0.36), var(--luz-vidro);
       transform: translateY(-1px);
     }
 
@@ -815,8 +808,8 @@
     }
 
     .light .lc-card-base:hover {
-      background: rgba(176, 184, 193, 0.09);
-      border-color: rgba(176, 184, 193, 0.35) !important;
+      background: rgba(255, 255, 255, 0.68);
+      border-color: rgba(110, 122, 138, 0.28) !important;
     }
   }
 
@@ -824,11 +817,9 @@
   .lc-glass {
     backdrop-filter: blur(40px) saturate(180%);
     -webkit-backdrop-filter: blur(40px) saturate(180%);
-    background: rgba(0, 0, 0, 0.65);
-    border: 1px solid rgba(255, 255, 255, 0.10);
-    box-shadow:
-      0 8px 48px rgba(0, 0, 0, 0.50),
-      inset 0 1px 0 rgba(255, 255, 255, 0.07);
+    background: rgba(30, 31, 34, 0.66);
+    border: 1px solid var(--glass-border);
+    box-shadow: 0 12px 48px rgba(0, 0, 0, 0.4), var(--luz-vidro);
   }
 
   .light .lc-glass {
@@ -977,13 +968,13 @@
 
   /* ── Lista suspensa (seletores) — preto translúcido com blur ── */
   .lc-glass-popover {
-    background: rgba(0, 0, 0, 0.66);
+    background: rgba(28, 29, 32, 0.78);
     backdrop-filter: blur(28px) saturate(160%);
     -webkit-backdrop-filter: blur(28px) saturate(160%);
     border: 1px solid rgba(255, 255, 255, 0.1);
     box-shadow:
-      0 24px 64px rgba(0, 0, 0, 0.6),
-      inset 0 1px 0 rgba(255, 255, 255, 0.06);
+      0 24px 64px rgba(0, 0, 0, 0.5),
+      var(--luz-vidro);
   }
 
   .light .lc-glass-popover {
@@ -994,19 +985,19 @@
 
   /* ── Modal panel — glass escuro com blur ── */
   .lc-modal-panel {
-    background: rgba(0, 0, 0, 0.78);
+    background: rgba(30, 31, 34, 0.82);
     backdrop-filter: blur(28px) saturate(160%);
     -webkit-backdrop-filter: blur(28px) saturate(160%);
     border: 1px solid rgba(255, 255, 255, 0.09) !important;
     box-shadow:
-      0 24px 64px rgba(0, 0, 0, 0.65),
-      inset 0 1px 0 rgba(255, 255, 255, 0.06);
+      0 24px 64px rgba(0, 0, 0, 0.5),
+      var(--luz-vidro);
   }
 
   .light .lc-modal-panel {
     background: var(--bg-modal);
     border-color: var(--border-modal) !important;
-    box-shadow: 0 24px 56px var(--shadow-modal), inset 0 1px 0 rgba(255, 255, 255, 0.6);
+    box-shadow: 0 24px 56px var(--shadow-modal), var(--luz-vidro);
   }
 
   .nps-module {
@@ -1394,20 +1385,14 @@
 
   /* ── Lead Card (Kanban) — glassmorphism real ── */
   .lc-lead-card {
-    background: rgba(0, 0, 0, 0.48);
-    backdrop-filter: blur(18px) saturate(150%);
-    -webkit-backdrop-filter: blur(18px) saturate(150%);
-    border: 1px solid rgba(255, 255, 255, 0.08) !important;
-    box-shadow:
-      0 2px 16px rgba(0, 0, 0, 0.38),
-      inset 0 1px 0 rgba(255, 255, 255, 0.05);
+    background: rgba(255, 255, 255, 0.055);
+    border: 1px solid rgba(255, 255, 255, 0.06) !important;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.13), inset 0 -1px 0 rgba(255, 255, 255, 0.06);
   }
   .lc-lead-card:not(.is-dragging):hover {
-    background: rgba(0, 0, 0, 0.60);
-    border-color: rgba(255, 255, 255, 0.13) !important;
-    box-shadow:
-      0 6px 24px rgba(0, 0, 0, 0.50),
-      inset 0 1px 0 rgba(255, 255, 255, 0.07);
+    background: rgba(255, 255, 255, 0.085);
+    border-color: rgba(255, 255, 255, 0.11) !important;
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.17), inset 0 -1px 0 rgba(255, 255, 255, 0.08);
   }
 
   .light .lc-lead-card {

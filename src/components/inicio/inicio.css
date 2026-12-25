@@ -60,20 +60,20 @@
   inset: 0;
   padding: 1px;
   border-radius: inherit;
-  background: linear-gradient(155deg, rgba(255, 255, 255, 0.26), rgba(255, 255, 255, 0.07) 45%);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.26), rgba(255, 255, 255, 0.055) 26px, rgba(255, 255, 255, 0.055) calc(100% - 26px), rgba(255, 255, 255, 0.24));
   -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
   -webkit-mask-composite: xor;
   mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
   pointer-events: none;
 }
-.light .ini-cartao::before { background: linear-gradient(155deg, rgba(255, 255, 255, 0.95), rgba(124, 135, 141, 0.26) 45%); }
+.light .ini-cartao::before { background: linear-gradient(180deg, rgba(84, 96, 112, 0.32), rgba(96, 108, 124, 0.13) 26px, rgba(96, 108, 124, 0.13) calc(100% - 26px), rgba(84, 96, 112, 0.3)); }
 
 /* Luz por dentro do vidro: a cor nasce num canto e vem do próprio dado */
-.ini-luz-azul { background: radial-gradient(95% 150% at 100% 100%, rgba(var(--ini-luz-azul), 0.4), rgba(var(--ini-luz-azul), 0.08) 55%, transparent 75%), var(--glass-bg); }
-.ini-luz-azul::before { background: linear-gradient(330deg, rgba(var(--ini-luz-azul), 0.75), var(--ini-luz-fio) 50%) !important; }
+.ini-luz-azul { background: radial-gradient(95% 150% at 100% 100%, rgba(var(--ini-luz-azul), 0.23), rgba(var(--ini-luz-azul), 0.045) 55%, transparent 75%), var(--glass-bg); }
+.ini-luz-azul::before { background: linear-gradient(330deg, rgba(var(--ini-luz-azul), 0.5), var(--ini-luz-fio) 50%) !important; }
 /* --forca vai de 0 a 1: o verde cresce conforme a receita chega na meta */
-.ini-luz-verde { background: radial-gradient(90% 150% at 0% 100%, rgba(var(--ini-luz-verde), calc(0.1 + var(--forca, 0) * 0.34)), rgba(var(--ini-luz-verde), 0.06) 58%, transparent 78%), var(--glass-bg); }
-.ini-luz-verde::before { background: linear-gradient(30deg, rgba(var(--ini-luz-verde), calc(0.2 + var(--forca, 0) * 0.6)), var(--ini-luz-fio) 50%) !important; }
+.ini-luz-verde { background: radial-gradient(90% 150% at 0% 100%, rgba(var(--ini-luz-verde), calc(0.06 + var(--forca, 0) * 0.19)), rgba(var(--ini-luz-verde), 0.035) 58%, transparent 78%), var(--glass-bg); }
+.ini-luz-verde::before { background: linear-gradient(30deg, rgba(var(--ini-luz-verde), calc(0.14 + var(--forca, 0) * 0.4)), var(--ini-luz-fio) 50%) !important; }
 
 /* A tarefa mais urgente */
 .ini-destaque {
@@ -89,7 +89,7 @@
 .ini-botao.ini-texto:hover, .ini-linha:hover .ini-botao.ini-texto { background: var(--ini-suave); color: var(--text-title); }
 
 /* Menu que abre por cima dos cartões: vidro mais fechado, para o texto não misturar */
-.ini-menu { background: rgba(8, 9, 11, 0.82); }
+.ini-menu { background: rgba(28, 29, 32, 0.86); }
 .light .ini-menu { background: rgba(250, 250, 251, 0.9); }
 
 .ini-botao {

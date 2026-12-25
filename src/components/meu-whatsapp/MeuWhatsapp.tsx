@@ -278,8 +278,7 @@ export function MeuWhatsapp() {
 
   return (
     <div className="dashboard-geral-bg wa-tema">
-      <div className="relative isolate mx-auto mb-24 max-w-6xl space-y-5 px-4 pb-10 sm:px-6">
-        <div aria-hidden className="modulo-vidro" />
+      <div className="mx-auto max-w-6xl space-y-5 px-4 pb-10 sm:px-6">
         <div className="-mx-4 sm:-mx-6">
           <Header title="Meu WhatsApp" subtitle={aba === "disparos" ? "Mensagens para vários leads, pelo seu WhatsApp, em ritmo de gente" : "O lead novo recebe sua mensagem na hora, pelo seu WhatsApp"} />
         </div>
