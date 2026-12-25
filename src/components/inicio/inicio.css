@@ -49,8 +49,8 @@
   min-width: 0;
   border-radius: 22px;
   background: var(--glass-bg);
-  -webkit-backdrop-filter: blur(20px) saturate(160%);
-  backdrop-filter: blur(20px) saturate(160%);
+  -webkit-backdrop-filter: blur(var(--desfoque-vidro)) saturate(160%);
+  backdrop-filter: blur(var(--desfoque-vidro)) saturate(160%);
   box-shadow: var(--glass-shadow);
   color: var(--text-title);
 }

@@ -431,8 +431,8 @@
 
 /* Marketing — glass com maior legibilidade e hierarquia operacional. */
 .marketing-shell {
-  backdrop-filter: blur(24px) saturate(160%);
-  -webkit-backdrop-filter: blur(24px) saturate(160%);
+  backdrop-filter: blur(var(--desfoque-painel)) saturate(160%);
+  -webkit-backdrop-filter: blur(var(--desfoque-painel)) saturate(160%);
 }
 
 .marketing-shell .border,
@@ -451,8 +451,8 @@
 .marketing-shell article,
 .marketing-shell a.rounded-2xl,
 .marketing-shell div.rounded-2xl.border {
-  backdrop-filter: blur(18px) saturate(145%);
-  -webkit-backdrop-filter: blur(18px) saturate(145%);
+  backdrop-filter: blur(var(--desfoque-vidro)) saturate(145%);
+  -webkit-backdrop-filter: blur(var(--desfoque-vidro)) saturate(145%);
   box-shadow: inset 0 1px 0 color-mix(in srgb, var(--text-title) 7%, transparent), 0 10px 30px rgba(0, 0, 0, 0.12);
 }
 
@@ -574,6 +574,18 @@
   /* Papel de parede escolhido (lib/papel-de-parede.ts); sem escolha, a camada usa a imagem padrão. */
   :root { --papel-escuro: var(--papel-escuro-computador); --papel-claro: var(--papel-claro-computador); }
   @media (max-width: 767px) { :root { --papel-escuro: var(--papel-escuro-celular); --papel-claro: var(--papel-claro-celular); } }
+  /* No computador o vidro é mais transparente: pouco preenchimento e pouco desfoque, para o papel de
+     parede e a curva da borda aparecerem. No celular segue mais fechado, por leitura. */
+  :root { --desfoque-vidro: 20px; --desfoque-painel: 26px; }
+  @media (min-width: 768px) {
+    :root {
+      --desfoque-vidro: 8px; --desfoque-painel: 9px;
+      --glass-bg: rgba(30, 31, 34, 0.16); --glass-bg-soft: rgba(30, 31, 34, 0.12);
+      --card: rgba(34, 35, 38, 0.3); --bg-card: rgba(34, 35, 38, 0.3);
+      --vidro-modulo: rgba(18, 19, 22, 0.26);
+    }
+    .light { --card: rgba(176, 184, 193, 0.06); --bg-card: rgba(176, 184, 193, 0.06); --glass-bg: rgba(255, 255, 255, 0.26); --glass-bg-soft: rgba(255, 255, 255, 0.2); --vidro-modulo: rgba(255, 255, 255, 0.28); }
+  }
   .app-background-layer { position: fixed; inset: 0; z-index: 0; pointer-events: none; }
   .app-background-layer > div,
   .app-background-copia > div { position: absolute; inset: 0; background: center / cover no-repeat; }
@@ -599,8 +611,8 @@
   .modulo-vidro,
   .module-shell-bg {
     background: var(--vidro-modulo) !important;
-    backdrop-filter: blur(26px) saturate(150%) !important;
-    -webkit-backdrop-filter: blur(26px) saturate(150%) !important;
+    backdrop-filter: blur(var(--desfoque-painel)) saturate(150%) !important;
+    -webkit-backdrop-filter: blur(var(--desfoque-painel)) saturate(150%) !important;
     border: 1px solid var(--vidro-modulo-fio) !important;
     box-shadow: var(--glass-shadow) !important;
   }
@@ -702,8 +714,8 @@
   /* ── Lancaster Card — glassmorphism com massa visual ── */
   .lc-card {
     background: var(--glass-bg);
-    backdrop-filter: blur(20px) saturate(160%);
-    -webkit-backdrop-filter: blur(20px) saturate(160%);
+    backdrop-filter: blur(var(--desfoque-vidro)) saturate(160%);
+    -webkit-backdrop-filter: blur(var(--desfoque-vidro)) saturate(160%);
     border: 1px solid var(--glass-border);
     border-radius: 20px;
     box-shadow: var(--glass-shadow);
@@ -780,8 +792,8 @@
   /* ── Shadcn Card override ── */
   .lc-card-base {
     background: var(--glass-bg);
-    backdrop-filter: blur(20px) saturate(160%);
-    -webkit-backdrop-filter: blur(20px) saturate(160%);
+    backdrop-filter: blur(var(--desfoque-vidro)) saturate(160%);
+    -webkit-backdrop-filter: blur(var(--desfoque-vidro)) saturate(160%);
     border: 1px solid var(--glass-border) !important;
     border-radius: 16px;
     box-shadow: var(--glass-shadow);
