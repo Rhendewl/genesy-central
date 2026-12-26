@@ -589,6 +589,12 @@
   .app-background-layer { position: fixed; inset: 0; z-index: 0; pointer-events: none; }
   .app-background-layer > div,
   .app-background-copia > div { position: absolute; inset: 0; background: center / cover no-repeat; }
+  /* Fundo em vídeo (FundoEmVideo): cobre a capa quando começa a tocar. */
+  .fundo-em-video { position: absolute; inset: 0; opacity: 0; transition: opacity 0.5s ease; }
+  .fundo-em-video[data-tocando] { opacity: 1; }
+  .fundo-em-video > video { width: 100%; height: 100%; object-fit: cover; }
+  .fundo-em-video > video::-webkit-media-controls { display: none !important; }
+  .fundo-em-video > span { position: absolute; inset: 0; }
   .app-background-layer > .claro,
   .app-background-copia > .claro { opacity: var(--tema-claro); }
 

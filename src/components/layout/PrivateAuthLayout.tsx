@@ -10,6 +10,7 @@ import { DockCelular }      from "./DockCelular";
 import { TopoCelular }      from "./TopoCelular";
 import { prepararCores, prepararFundo } from "@/lib/troca-de-tema";
 import { aplicarPapel, lerPapel, PADRAO, papelGuardado } from "@/lib/papel-de-parede";
+import { FundoEmVideo } from "./FundoEmVideo";
 import { LentesDaTela } from "./LentesDaTela";
 import { CommandMenu } from "./CommandMenu";
 import { GideonLauncher } from "@/components/gideon/GideonLauncher";
@@ -94,8 +95,12 @@ export function PrivateAuthLayout({ children }: { children: React.ReactNode }) {
         // negativo faz o Chromium do PWA ignorar esta camada quando um card aplica backdrop-filter.
         <div className="app-background-layer" aria-hidden="true">
           {/* O claro fica por cima e aparece conforme --tema-claro (troca-de-tema.ts). */}
-          <div style={{ backgroundImage: outroFundo || theme !== "light" ? `var(--papel-escuro, url('${PADRAO.escuro}'))` : undefined }} />
-          <div className="claro" style={{ backgroundImage: outroFundo || theme === "light" ? `var(--papel-claro, url('${PADRAO.claro}'))` : undefined }} />
+          <div style={{ backgroundImage: outroFundo || theme !== "light" ? `var(--papel-escuro, url('${PADRAO.escuro}'))` : undefined }}>
+            {showDock && !canvasMode && <FundoEmVideo tema="escuro" />}
+          </div>
+          <div className="claro" style={{ backgroundImage: outroFundo || theme === "light" ? `var(--papel-claro, url('${PADRAO.claro}'))` : undefined }}>
+            {showDock && !canvasMode && <FundoEmVideo tema="claro" />}
+          </div>
         </div>
       )}
 
