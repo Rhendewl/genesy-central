@@ -574,17 +574,17 @@
   /* Papel de parede escolhido (lib/papel-de-parede.ts); sem escolha, a camada usa a imagem padrão. */
   :root { --papel-escuro: var(--papel-escuro-computador); --papel-claro: var(--papel-claro-computador); }
   @media (max-width: 767px) { :root { --papel-escuro: var(--papel-escuro-celular); --papel-claro: var(--papel-claro-celular); } }
-  /* No computador o vidro é mais transparente: pouco preenchimento e pouco desfoque, para o papel de
+  /* No computador o vidro é um pouco mais transparente (meio-termo escolhido em 25/12/2026), para o papel de
      parede e a curva da borda aparecerem. No celular segue mais fechado, por leitura. */
   :root { --desfoque-vidro: 20px; --desfoque-painel: 26px; }
   @media (min-width: 768px) {
     :root {
-      --desfoque-vidro: 8px; --desfoque-painel: 9px;
-      --glass-bg: rgba(30, 31, 34, 0.16); --glass-bg-soft: rgba(30, 31, 34, 0.12);
-      --card: rgba(34, 35, 38, 0.3); --bg-card: rgba(34, 35, 38, 0.3);
-      --vidro-modulo: rgba(18, 19, 22, 0.26);
+      --desfoque-vidro: 13px; --desfoque-painel: 16px;
+      --glass-bg: rgba(34, 35, 38, 0.34); --glass-bg-soft: rgba(34, 35, 38, 0.23);
+      --card: rgba(36, 37, 40, 0.4); --bg-card: rgba(36, 37, 40, 0.4);
+      --vidro-modulo: rgba(21, 22, 25, 0.38);
     }
-    .light { --card: rgba(176, 184, 193, 0.06); --bg-card: rgba(176, 184, 193, 0.06); --glass-bg: rgba(255, 255, 255, 0.26); --glass-bg-soft: rgba(255, 255, 255, 0.2); --vidro-modulo: rgba(255, 255, 255, 0.28); }
+    .light { --card: rgba(176, 184, 193, 0.06); --bg-card: rgba(176, 184, 193, 0.06); --glass-bg: rgba(255, 255, 255, 0.39); --glass-bg-soft: rgba(255, 255, 255, 0.28); --vidro-modulo: rgba(255, 255, 255, 0.39); }
   }
   .app-background-layer { position: fixed; inset: 0; z-index: 0; pointer-events: none; }
   .app-background-layer > div,

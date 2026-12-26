@@ -15,8 +15,8 @@ const ALVOS = ".modulo-vidro, .module-shell-bg, .ini-cartao:not(.ini-menu)";
 const BORDA = 32;
 const CURVA = curvaDaBorda(BORDA, 60);
 /** Desfoque da borda (nítido, para a curva aparecer) e do meio (o bastante para o texto ficar legível, sem apagar o desenho do fundo). */
-const NITIDO = 1;
-const FORTE = 7;
+const NITIDO = 1.6;
+const FORTE = 12;
 /** Raio da curva nas quinas: menor que a força, tudo se concentra num ponto só e vira uma mancha. */
 const CANTO = 62;
 const SVG = "http://www.w3.org/2000/svg";
