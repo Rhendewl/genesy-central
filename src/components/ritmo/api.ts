@@ -1,8 +1,8 @@
 "use client";
 
-import type { ConfigAvisos, Contagem, Pauta } from "@/lib/ritmo/regras";
+import type { ConfigAvisos, Contagem, Pauta, Rodada } from "@/lib/ritmo/regras";
 
-export interface Dados { pautas: Pauta[]; config: ConfigAvisos; contagem: Contagem; contas: string[] }
+export interface Dados { pautas: Pauta[]; config: ConfigAvisos; contagem: Contagem; contas: string[]; rodada: Rodada | null }
 
 export async function ritmoApi<T>(path = "", method = "GET", body?: unknown): Promise<T> {
   const r = await fetch(`/api/ritmo${path}`, {

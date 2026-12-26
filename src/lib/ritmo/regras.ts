@@ -2,7 +2,7 @@
 // Tudo no horário de Fortaleza, que não tem horário de verão (UTC-3).
 
 export type TipoPauta = "reel" | "carrossel" | "stories";
-export type StatusPauta = "pronta" | "gravada" | "publicada" | "descartada";
+export type StatusPauta = "sugerida" | "pronta" | "gravada" | "publicada" | "descartada";
 export type Tom = "leve" | "direto" | "firme";
 
 export interface Fonte { nome: string; url: string }
@@ -24,8 +24,13 @@ export interface Pauta {
   ig_media_id: string | null;
   ig_permalink: string | null;
   ig_ignorar: string[];
+  /** "manual" ou quem escreveu (bruce, claude). */
+  origem?: string;
+  original?: { aberturas: string[]; roteiro: string } | null;
+  motivo_descarte?: string | null;
 }
-export interface ConfigAvisos { ativo: boolean; hora: string; tom: Tom; relembrar: boolean; domingo: boolean; instagram: string | null }
+export interface Rodada { id: string; origem: "agenda" | "pedido"; tema: string | null; pedida_em: string; entregue_em: string | null; quantidade: number; resumo: string | null; descartes: Array<{ assunto: string; motivo: string }> }
+export interface ConfigAvisos { ativo: boolean; hora: string; tom: Tom; relembrar: boolean; domingo: boolean; ideias: boolean; instagram: string | null }
 export interface PostInstagram { id: string; tipo: "reel" | "carrossel"; publicado_em: string; permalink: string | null }
 export interface Contagem { reel: number; carrossel: number; stories: number }
 
@@ -35,7 +40,7 @@ export const TIPOS: Record<TipoPauta, { nome: string; um: string; varios: string
   stories: { nome: "Stories", um: "dia de stories", varios: "dias de stories" },
 };
 export const META: Contagem = { reel: 2, carrossel: 1, stories: 3 };
-export const CONFIG_PADRAO: ConfigAvisos = { ativo: true, hora: "09:00", tom: "direto", relembrar: true, domingo: true, instagram: null };
+export const CONFIG_PADRAO: ConfigAvisos = { ativo: true, hora: "09:00", tom: "direto", relembrar: true, domingo: true, ideias: true, instagram: null };
 export const MAX_POR_DIA = 3;
 
 const HORA = 3_600_000, DIA = 24 * HORA, FUSO = 3 * HORA;
@@ -82,7 +87,7 @@ export function ligarPosts(pautas: Pauta[], posts: PostInstagram[]): Array<{ pau
   const usados = new Set(pautas.map((p) => p.ig_media_id).filter(Boolean));
   const pares: Array<{ pauta: Pauta; post: PostInstagram }> = [];
   const candidatas = pautas
-    .filter((p) => !p.ig_media_id && p.status !== "descartada" && p.tipo !== "stories")
+    .filter((p) => !p.ig_media_id && p.status !== "descartada" && p.status !== "sugerida" && p.tipo !== "stories")
     .map((p) => ({ p, ref: p.status === "publicada" ? p.publicada_em : p.publicar_em }))
     .filter((x): x is { p: Pauta; ref: string } => Boolean(x.ref))
     .sort((a, b) => Number(b.p.status === "publicada") - Number(a.p.status === "publicada") || Number(b.p.status === "gravada") - Number(a.p.status === "gravada"));
@@ -94,6 +99,33 @@ export function ligarPosts(pautas: Pauta[], posts: PostInstagram[]): Array<{ pau
     if (post) { usados.add(post.id); pares.push({ pauta: p, post }); }
   }
   return pares;
+}
+
+// ── Dias de postar e rodada dos agentes ──────────────────────────────────────
+
+/** Dia da semana (0 = domingo) e hora de cada tipo. */
+const VAGAS: Record<TipoPauta, Array<[number, string]>> = { reel: [[2, "20:00"], [5, "20:00"]], carrossel: [[4, "12:00"]], stories: [[1, "10:00"], [3, "10:00"], [6, "10:00"]] };
+
+/** Próximo dia livre para o tipo, com pelo menos 3 horas de folga para gravar. */
+export function proximaVaga(tipo: TipoPauta, pautas: Pauta[], agora: Date): string {
+  const ocupados = new Set(pautas.filter((p) => p.tipo === tipo && p.publicar_em && (p.status === "pronta" || p.status === "gravada")).map((p) => diaDe(p.publicar_em!)));
+  for (let i = 0; i < 180; i++) {
+    const dia = diaDe(new Date(agora.getTime() + i * DIA));
+    const vaga = VAGAS[tipo].find(([d]) => d === new Date(`${dia}T12:00:00Z`).getUTCDay());
+    if (vaga && !ocupados.has(dia) && instante(dia, vaga[1]) >= agora.getTime() + 3 * HORA) return new Date(instante(dia, vaga[1])).toISOString();
+  }
+  return new Date(agora.getTime() + 7 * DIA).toISOString();
+}
+
+/** Segunda e quinta, a partir das 7h30 (com folga até as 10h, se o servidor atrasar). */
+export function horaDaRodada(agora: Date): boolean {
+  const h = horaDe(agora);
+  return [1, 4].includes(local(agora).getUTCDay()) && h >= "07:30" && h < "10:00";
+}
+
+/** Tira do texto do público o que identifica alguém. */
+export function semIdentificacao(t: string): string {
+  return t.replace(/https?:\/\/\S+/gi, "[link]").replace(/[\w.+-]+@[\w-]+\.[\w.]+/g, "[e-mail]").replace(/@[\w.]+/g, "[perfil]").replace(/\+?\(?\d[\d\s().-]{7,}\d/g, "[número]").replace(/\s+/g, " ").trim();
 }
 
 export interface Aviso { chave: string; titulo: string; corpo: string; url: string }
@@ -112,7 +144,7 @@ export function avisoDaPauta(p: Pauta, tom: Tom): Aviso {
 }
 
 /** Avisos que vencem agora. Tolera 90 minutos de atraso, nunca fala entre 21h e 8h e respeita o teto do dia. */
-export function avisosDaHora({ agora, config, pautas, contagem, enviados, enviadosHoje }: { agora: Date; config: ConfigAvisos; pautas: Pauta[]; contagem: Contagem; enviados: Set<string>; enviadosHoje: number }): Aviso[] {
+export function avisosDaHora({ agora, config, pautas, contagem, enviados, enviadosHoje, rodada = null }: { rodada?: Rodada | null; agora: Date; config: ConfigAvisos; pautas: Pauta[]; contagem: Contagem; enviados: Set<string>; enviadosHoje: number }): Aviso[] {
   if (!config.ativo) return [];
   const hoje = diaDe(agora), h = horaDe(agora);
   if (h < "08:00" || h >= "21:00") return [];
@@ -133,6 +165,12 @@ export function avisosDaHora({ agora, config, pautas, contagem, enviados, enviad
     }
     if (p.status === "gravada") agenda.push({ em: post, aviso: { chave: `postar:${p.id}:${hoje}`, titulo: `Hora de postar: ${curto(p.titulo, 60)}`, corpo: "Está pronto. Falta publicar.", url: `/ritmo?pauta=${p.id}` } });
   }
+
+  // Ideias novas: avisa quando chegam; de madrugada, espera as 8h.
+  const novas = pautas.filter((p) => p.status === "sugerida");
+  if (rodada?.entregue_em && diaDe(rodada.entregue_em) === hoje && novas.length) agenda.push({ em: Math.max(instante(hoje, "08:00"), new Date(rodada.entregue_em).getTime()), aviso: {
+    chave: `ideias:${rodada.id}`, titulo: novas.length === 1 ? "1 ideia nova para você" : `${novas.length} ideias novas para você`, corpo: `${novas.slice(0, 2).map((p) => curto(p.titulo, 50)).join(". ")}. Escolha as da semana.`, url: "/ritmo",
+  } });
 
   if (config.domingo && local(agora).getUTCDay() === 0) {
     const depois = semanaDe(agora).fim.getTime();
@@ -182,13 +220,13 @@ export function lerPauta(corpo: unknown, nova: boolean): Record<string, unknown>
 }
 
 /** O que muda no banco quando a pauta troca de situação. */
-export function mudarStatus(p: Pauta, para: unknown, agora: Date): Record<string, unknown> {
+export function mudarStatus(p: Pauta, para: unknown, agora: Date, motivo?: unknown): Record<string, unknown> {
   const iso = agora.toISOString();
   // Voltar atrás solta o post ligado e o guarda, para não ser ligado de novo.
   const soltar = { publicada_em: null, ig_media_id: null, ig_permalink: null, ...(p.ig_media_id ? { ig_ignorar: [...p.ig_ignorar, p.ig_media_id] } : {}) };
   if (para === "pronta") return { status: "pronta", gravada_em: null, ...soltar };
   if (para === "gravada") return { status: "gravada", gravada_em: p.gravada_em ?? iso, ...soltar };
   if (para === "publicada") return { status: "publicada", gravada_em: p.gravada_em ?? iso, publicada_em: iso };
-  if (para === "descartada") return { status: "descartada" };
+  if (para === "descartada") return { status: "descartada", motivo_descarte: texto(motivo, 200) || null };
   throw new EntradaInvalida("Situação inválida");
 }
