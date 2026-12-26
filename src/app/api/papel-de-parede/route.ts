@@ -3,7 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { createServerSupabaseClient } from "@/lib/supabase-server";
 import { createAdminSupabaseClientSemCache } from "@/lib/supabase-admin";
 import { isAdministrativeMember } from "@/lib/user-access";
-import { CAMPOS, lerPapel, MAX_BYTES, type CampoDoPapel } from "@/lib/papel-de-parede";
+import { CAMPOS, imagemDe, lerPapel, MAX_BYTES, MAX_BYTES_VIDEO, type CampoDoPapel } from "@/lib/papel-de-parede";
 
 export const dynamic = "force-dynamic";
 
@@ -28,7 +28,7 @@ async function ler(db: Banco, dono: string) {
   return lerPapel(data);
 }
 
-/** Grava o campo e apaga a imagem anterior, se nenhum outro campo a usa. */
+/** Grava o campo e apaga o fundo anterior (e a capa, se era vídeo), se nenhum outro campo o usa. */
 async function gravar(db: Banco, dono: string, campo: CampoDoPapel, url: string | null) {
   const antes = await ler(db, dono);
   const { error } = await db.from("papel_de_parede").upsert({ owner_id: dono, [campo]: url, updated_at: new Date().toISOString() }, { onConflict: "owner_id" });
@@ -37,7 +37,7 @@ async function gravar(db: Banco, dono: string, campo: CampoDoPapel, url: string 
   const velha = antes[campo];
   if (velha && !CAMPOS.some(c => depois[c] === velha)) {
     const caminho = velha.split(`/${BALDE}/`)[1];
-    if (caminho?.startsWith(`${dono}/`)) await db.storage.from(BALDE).remove([caminho]);
+    if (caminho?.startsWith(`${dono}/`)) await db.storage.from(BALDE).remove(Array.from(new Set([caminho, imagemDe(caminho)])));
   }
   return NextResponse.json({ papel: depois });
 }
@@ -64,12 +64,18 @@ export const POST = (req: NextRequest) => responder(async () => {
   if (!campoValido(campo)) return erro("Campo inválido", 400);
   // Reaproveita a imagem de outro tema.
   if (campoValido(de)) return gravar(a.db, a.dono, campo, (await ler(a.db, a.dono))[de]);
-  if (!(arquivo instanceof File)) return erro("Selecione uma imagem", 400);
-  if (arquivo.type !== "image/jpeg") return erro("Formato de imagem inválido", 400);
-  if (arquivo.size > MAX_BYTES) return erro("A imagem ficou grande demais. Use uma menor.", 400);
-  const caminho = `${a.dono}/${campo}-${randomUUID()}.jpg`;
-  const { error } = await a.db.storage.from(BALDE).upload(caminho, new Uint8Array(await arquivo.arrayBuffer()), { contentType: "image/jpeg", cacheControl: "31536000" });
-  if (error) throw new Error(error.message);
+  if (!(arquivo instanceof File)) return erro("Selecione uma imagem ou um vídeo", 400);
+  const capa = form.get("capa"), video = arquivo.type === "video/mp4";
+  if (!video && arquivo.type !== "image/jpeg") return erro("Formato inválido", 400);
+  if (video && !(capa instanceof File && capa.type === "image/jpeg" && capa.size <= MAX_BYTES)) return erro("Faltou a capa do vídeo", 400);
+  if (arquivo.size > (video ? MAX_BYTES_VIDEO : MAX_BYTES)) return erro(`${video ? "O vídeo" : "A imagem"} ficou grande demais. Use um arquivo menor.`, 400);
+  const nome = `${a.dono}/${campo}-${randomUUID()}`, caminho = `${nome}.${video ? "mp4" : "jpg"}`;
+  const subir = async (destino: string, f: File) => {
+    const { error } = await a.db.storage.from(BALDE).upload(destino, new Uint8Array(await f.arrayBuffer()), { contentType: f.type, cacheControl: "31536000" });
+    if (error) throw new Error(error.message);
+  };
+  if (video) await subir(`${nome}.jpg`, capa as File);
+  await subir(caminho, arquivo);
   return gravar(a.db, a.dono, campo, a.db.storage.from(BALDE).getPublicUrl(caminho).data.publicUrl);
 });
 

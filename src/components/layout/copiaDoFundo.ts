@@ -9,6 +9,8 @@
  * Em aparelho lento a cópia é refeita menos vezes, mas o efeito nunca se desliga: trocar de vidro no
  * meio do uso parece defeito.
  *
+ * Fundo em vídeo: a cópia mostra o trecho dele num canvas, redesenhado enquanto o vídeo toca.
+ *
  * Nada aqui dentro pode virar camada acelerada (translate3d, will-change, rolagem própria,
  * backdrop-filter): com uma delas, o WebKit deixa de desenhar o filtro da lente.
  */
@@ -17,10 +19,13 @@ const MARGEM = 420;
 const AO_LADO = 60;
 const MAX_NOS = 1100;
 const INTERVALO = 320;
+/** Entre um quadro do vídeo de fundo e outro, dentro dos vidros. */
+const INTERVALO_VIDEO = 80;
 const IGNORAR = /^(SCRIPT|STYLE|IFRAME|VIDEO|CANVAS|NOSCRIPT|TEMPLATE)$/;
 
 interface Faixa { topo: number; base: number; esquerda: number; direita: number }
-interface Vidro { alvo: HTMLElement; copia: HTMLElement | null; topo: number }
+interface Quadro { tela: HTMLCanvasElement; video: HTMLVideoElement; veu: string; r: DOMRect; visto: number }
+interface Vidro { alvo: HTMLElement; copia: HTMLElement | null; topo: number; quadros: Quadro[] }
 
 const vidros = new Set<Vidro>();
 let desligar: (() => void) | null = null;
@@ -45,6 +50,32 @@ function clonar(no: Node, faixa: Faixa, conta: { n: number }, rolados: Element[]
   if (/auto|scroll/.test(overflowX + overflowY)) c.style.overflow = "hidden";
   no.childNodes.forEach(f => { const k = clonar(f, faixa, conta, rolados); if (k) c.appendChild(k); });
   return c;
+}
+
+/** Desenha no canvas o trecho do vídeo que está atrás do vidro (mesmo corte de object-fit: cover). */
+function pintar(q: Quadro) {
+  const { video: v, tela, r } = q, ctx = tela.getContext("2d", { willReadFrequently: true });
+  if (!ctx || v.readyState < 2 || !v.videoWidth) return;
+  const W = window.innerWidth, H = window.innerHeight, e = Math.max(W / v.videoWidth, H / v.videoHeight);
+  q.visto = v.currentTime;
+  ctx.drawImage(v, (W - v.videoWidth * e) / 2 - r.left, (H - v.videoHeight * e) / 2 - r.top, v.videoWidth * e, v.videoHeight * e);
+  ctx.fillStyle = q.veu;
+  ctx.fillRect(0, 0, tela.width, tela.height);
+}
+
+/** Canvas do vídeo de um fundo para um vidro. Sem aceleração (willReadFrequently), pelo motivo do topo. */
+function quadroDoVideo(fundo: Element, r: DOMRect, antigos: Quadro[]): Quadro | null {
+  const video = fundo.querySelector<HTMLVideoElement>("[data-tocando] > video"), veu = video?.parentElement?.dataset.veu;
+  if (!video || !veu) return null;
+  const w = Math.ceil(r.width), h = Math.ceil(r.height);
+  const antigo = antigos.find(q => q.video === video && q.tela.width === w && q.tela.height === h);
+  if (antigo) { antigo.r = r; return antigo; }
+  const tela = document.createElement("canvas");
+  tela.width = w; tela.height = h;
+  tela.style.cssText = `position:absolute;left:${r.left}px;top:${r.top}px;width:${w}px;height:${h}px`;
+  const q = { tela, video, veu, r, visto: -1 };
+  pintar(q);
+  return q;
 }
 
 function ligar(origem: HTMLElement): () => void {
@@ -82,7 +113,13 @@ function ligar(origem: HTMLElement): () => void {
       const papel = document.createElement("div");
       papel.style.cssText = `position:absolute;left:${-r.left}px;top:${-r.top}px;width:${window.innerWidth}px;height:${window.innerHeight}px;background:var(--background)`;
       papel.className = "app-background-copia";
-      fundos.forEach(f => papel.append(f.cloneNode()));
+      const quadros: Quadro[] = [];
+      fundos.forEach(f => {
+        const fundo = f.cloneNode() as HTMLElement, q = quadroDoVideo(f, r, v.quadros);
+        if (q) { quadros.push(q); fundo.append(q.tela); }
+        papel.append(fundo);
+      });
+      v.quadros = quadros;
       v.topo = m.top - r.top;
       v.copia = caixa;
       v.alvo.replaceChildren(papel, caixa);
@@ -94,6 +131,15 @@ function ligar(origem: HTMLElement): () => void {
     // Quanto mais custa refazer, mais espaçado: no máximo ~10% do tempo.
     intervalo = Math.min(1500, Math.max(INTERVALO, (performance.now() - inicio) * 10));
   }
+
+  // O vídeo do fundo anda dentro dos vidros; se redesenhar pesa, anda mais devagar, sem parar.
+  let video = 0;
+  function andar() {
+    const inicio = performance.now();
+    if (!document.hidden) vidros.forEach(v => v.quadros.forEach(q => { if (q.video.currentTime !== q.visto) pintar(q); }));
+    video = window.setTimeout(andar, Math.min(250, Math.max(INTERVALO_VIDEO, (performance.now() - inicio) * 10)));
+  }
+  andar();
 
   /** Junta mudanças seguidas e respeita o intervalo entre uma cópia e outra. */
   function agendar(atraso = 160) {
@@ -120,6 +166,8 @@ function ligar(origem: HTMLElement): () => void {
   const tema = new MutationObserver(() => { window.clearTimeout(depois); depois = window.setTimeout(() => agendar(0), 900); });
   tema.observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
   const voltou = () => { if (!document.hidden) agendar(); };
+  const papelMudou = () => agendar(600);
+  document.addEventListener("playing", papelMudou, true);
   document.addEventListener("scroll", rolou, { capture: true, passive: true });
   document.addEventListener("visibilitychange", voltou);
   window.addEventListener("resize", voltou);
@@ -131,6 +179,8 @@ function ligar(origem: HTMLElement): () => void {
     vivo = false;
     agendarTodos = null;
     mudou.disconnect(); tamanho.disconnect(); tema.disconnect();
+    window.clearTimeout(video);
+    document.removeEventListener("playing", papelMudou, true);
     document.removeEventListener("scroll", rolou, { capture: true });
     document.removeEventListener("visibilitychange", voltou);
     window.removeEventListener("resize", voltou);
@@ -142,7 +192,7 @@ function ligar(origem: HTMLElement): () => void {
 export function manterCopiaDoFundo(alvo: HTMLElement): () => void {
   const origem = document.querySelector<HTMLElement>("body main");
   if (!origem) return () => {};
-  const vidro: Vidro = { alvo, copia: null, topo: 0 };
+  const vidro: Vidro = { alvo, copia: null, topo: 0, quadros: [] };
   vidros.add(vidro);
   if (!desligar) desligar = ligar(origem);
   agendarTodos?.(0);

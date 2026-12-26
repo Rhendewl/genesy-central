@@ -4,6 +4,9 @@
  * As imagens escolhidas viram variáveis no <html>; globals.css decide entre computador e celular, e
  * a camada de fundo (PrivateAuthLayout) usa a imagem padrão quando não há escolha. A última escolha
  * fica guardada no aparelho para o fundo certo aparecer já na abertura.
+ *
+ * O fundo também pode ser um vídeo em laço (.mp4). Ao lado dele mora a capa, com o mesmo nome e .jpg:
+ * é ela que vai para as variáveis e aparece até o vídeo tocar (FundoEmVideo).
  */
 export const TELAS = {
   computador: { rotulo: "Computador", largura: 2560, altura: 1440 },
@@ -17,6 +20,9 @@ export type PapelDeParede = Record<CampoDoPapel, string | null>;
 export const CAMPOS: CampoDoPapel[] = ["escuro_computador", "escuro_celular", "claro_computador", "claro_celular"];
 export const PADRAO: Record<TemaDoPapel, string> = { escuro: "/bg-genesy-dark.png", claro: "/bg-genesy-light.png" };
 export const MAX_BYTES = 8 * 1024 * 1024;
+export const MAX_BYTES_VIDEO = 12 * 1024 * 1024;
+/** Avisa a tela que o fundo mudou. */
+export const MUDOU = "papel-de-parede";
 
 const CHAVE = "genesy-papel-de-parede";
 
@@ -25,10 +31,14 @@ export function lerPapel(bruto: unknown): PapelDeParede {
   return Object.fromEntries(CAMPOS.map(c => [c, typeof o[c] === "string" && /^https?:\/\//.test(o[c] as string) ? o[c] : null])) as PapelDeParede;
 }
 
+export const ehVideo = (url: string | null | undefined): url is string => !!url && /\.mp4$/i.test(url);
+/** A imagem que representa o fundo: ele mesmo ou a capa do vídeo. */
+export const imagemDe = (url: string) => (ehVideo(url) ? url.replace(/\.mp4$/i, ".jpg") : url);
+export const VEU: Record<TemaDoPapel, string> = { escuro: "rgba(0,0,0,.25)", claro: "rgba(255,255,255,.3)" };
+
 /** Valor de background-image de uma imagem escolhida, com um véu leve para os textos seguirem legíveis. */
 export function comVeu(url: string, tema: TemaDoPapel) {
-  const veu = tema === "escuro" ? "rgba(0,0,0,.25)" : "rgba(255,255,255,.3)";
-  return `linear-gradient(${veu},${veu}),url("${url.replace(/["\\\n]/g, encodeURIComponent)}")`;
+  return `linear-gradient(${VEU[tema]},${VEU[tema]}),url("${imagemDe(url).replace(/["\\\n]/g, encodeURIComponent)}")`;
 }
 
 export function aplicarPapel(papel: PapelDeParede) {
@@ -39,6 +49,7 @@ export function aplicarPapel(papel: PapelDeParede) {
     else raiz.removeProperty(nome);
   }
   try { localStorage.setItem(CHAVE, JSON.stringify(papel)); } catch { /* sem armazenamento */ }
+  window.dispatchEvent(new CustomEvent<PapelDeParede>(MUDOU, { detail: papel }));
 }
 
 export function papelGuardado(): PapelDeParede {
@@ -48,7 +59,8 @@ export function papelGuardado(): PapelDeParede {
 /** Endereço da imagem em uso no tema, nesta tela. */
 export function fundoEmUso(tema: TemaDoPapel): string {
   const tela: Tela = window.matchMedia("(max-width: 767px)").matches ? "celular" : "computador";
-  return papelGuardado()[`${tema}_${tela}`] ?? PADRAO[tema];
+  const url = papelGuardado()[`${tema}_${tela}`];
+  return url ? imagemDe(url) : PADRAO[tema];
 }
 
 /** Medida para caber no limite da tela sem ampliar nem cortar. */

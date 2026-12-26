@@ -52,6 +52,7 @@
     "jspdf": "^4.2.1",
     "lucide-react": "^1.8.0",
     "mammoth": "^1.13.0",
+    "mediabunny": "1.66.8",
     "next": "14.2.35",
     "ogl": "^1.0.11",
     "openai": "^6.39.0",
