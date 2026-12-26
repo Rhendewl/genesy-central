@@ -12,20 +12,18 @@ import { useModoDaLente } from "./LenteDeVidro";
  * cada quadro da rolagem; lá e no celular fica o desfoque do CSS.
  */
 const ALVOS = ".modulo-vidro, .module-shell-bg, .ini-cartao:not(.ini-menu)";
-const BORDA = 32;
-const CURVA = curvaDaBorda(BORDA, 60);
-/** Desfoque da borda (nítido, para a curva aparecer) e do meio (o bastante para o texto ficar legível, sem apagar o desenho do fundo). */
-const NITIDO = 1.6;
+const BORDA = 26;
+const CURVA = curvaDaBorda(BORDA, 44);
+/** Desfoque da borda (nítido, para a curva aparecer) e do meio (forte, para o texto ficar legível). */
+const NITIDO = 2.6;
 const FORTE = 12;
-/** Raio da curva nas quinas: menor que a força, tudo se concentra num ponto só e vira uma mancha. */
-const CANTO = 62;
 const SVG = "http://www.w3.org/2000/svg";
 
 type Pecas = { quina: number; lados: Record<string, string> };
 
 /** O mapa em nove peças: quinas e lados prontos servem a qualquer tamanho; o meio é neutro. */
 function pecasDoMapa(canto: number): Pecas {
-  const quina = Math.ceil(Math.max(canto, BORDA)) + 1, t = quina * 2 + 2, campo = campoDaForma(t, t, canto, null, 1, 1);
+  const quina = Math.ceil(canto + BORDA), t = quina * 2 + 2, campo = campoDaForma(t, t, canto, null, 1, 1);
   const p = (x: number, y: number, w: number, h: number) => mapaDaBorda(campo, CURVA, { x, y, w, h });
   const f = t - quina, m = quina;
   return { quina, lados: {
@@ -37,7 +35,7 @@ function pecasDoMapa(canto: number): Pecas {
 function filtro(id: string, w: number, h: number, { quina: q, lados }: Pecas): string {
   const img = (n: string, x: number, y: number, lw: number, lh: number) => `<feImage href="${lados[n]}" x="${x}" y="${y}" width="${lw}" height="${lh}" preserveAspectRatio="none" result="${n}"/>`;
   // Do lado da borda até `folga` o fundo passa de nítido a desfocado, sem emenda.
-  const mw = w - 2 * q, mh = h - 2 * q, folga = 36;
+  const mw = w - 2 * q, mh = h - 2 * q, folga = 32;
   return `<filter id="${id}" x="0" y="0" width="${w}" height="${h}" filterUnits="userSpaceOnUse" primitiveUnits="userSpaceOnUse" color-interpolation-filters="sRGB">`
     + `<feFlood flood-color="rgb(128,128,128)" result="neutro"/>`
     + img("ce", 0, 0, q, q) + img("cd", w - q, 0, q, q) + img("be", 0, h - q, q, q) + img("bd", w - q, h - q, q, q)
@@ -76,7 +74,7 @@ export function LentesDaTela() {
       el.style.removeProperty("--lente");
     };
     const vestir = (el: HTMLElement) => {
-      const uso = usados.get(el), w = el.offsetWidth, h = el.offsetHeight, canto = Math.max(CANTO, Math.round(parseFloat(getComputedStyle(el).borderTopLeftRadius) || 0));
+      const uso = usados.get(el), w = el.offsetWidth, h = el.offsetHeight, canto = Math.round(parseFloat(getComputedStyle(el).borderTopLeftRadius) || 0);
       if (!uso) return;
       const peca = pecas.get(canto) ?? pecasDoMapa(canto);
       pecas.set(canto, peca);
