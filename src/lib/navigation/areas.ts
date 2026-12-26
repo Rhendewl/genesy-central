@@ -8,6 +8,7 @@ import {
   Calendar,
   CalendarDays,
   CheckSquare,
+  Clapperboard,
   ClipboardCheck,
   Contact,
   FileSignature,
@@ -124,6 +125,7 @@ export const NAV_AREAS: NavArea[] = [
     icon: Megaphone,
     modules: [
       { id: "instagram", label: "Instagram", description: "Painel, planejamento, publicações e automações", href: "/marketing/relatorios", icon: InstagramIcon, permKey: "marketing.instagram", section: "Conteúdo", paths: ["/marketing/relatorios", "/marketing/automacoes"], keywords: ["central do instagram", "direct", "posts"] },
+      { id: "ritmo", label: "Ritmo", description: "Pautas prontas para gravar, teleprompter e avisos no celular", href: "/ritmo", icon: Clapperboard, adminOnly: true, section: "Conteúdo", keywords: ["pauta", "pautas", "ideias", "reels", "teleprompter", "roteiro", "gravar", "conteúdo", "stories"] },
       { id: "calendario-editorial", label: "Calendário editorial", description: "Tudo que vai ao ar, por data", href: "/marketing/calendario", icon: CalendarDays, permKey: "marketing.calendario", section: "Conteúdo", keywords: ["conteúdo", "posts"] },
       { id: "gerador", label: "Gerador de posts", description: "Criação de posts e carrosséis", href: "/marketing/gerador", icon: PanelsTopLeft, permKey: "marketing.gerador", section: "Conteúdo", keywords: ["carrossel", "criativo"] },
       { id: "ao-vivo", label: "Ao Vivo", description: "Sessões programadas do vídeo, com chat e roteiro", href: "/ao-vivo", icon: Radio, adminOnly: true, section: "Lançamentos", keywords: ["live", "webinar", "lançamento", "aula", "estreia", "sessão"] },

@@ -1,0 +1,167 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { Bell, Check, CircleDashed, GalleryHorizontalEnd, Loader2, Play, Plus } from "lucide-react";
+import { toast } from "sonner";
+import { Header } from "@/components/layout/Header";
+import { ConfirmActionModal } from "@/components/ui/ConfirmActionModal";
+import { aberturaDe, diaDe, META, textoFalado, TIPOS, type Pauta, type StatusPauta, type TipoPauta } from "@/lib/ritmo/regras";
+import { quando, ritmoApi, type Dados } from "./api";
+import { Avisos } from "./Avisos";
+import { EditorPauta } from "./EditorPauta";
+import { Teleprompter } from "./Teleprompter";
+import "./ritmo.css";
+
+const ICONE = { reel: Play, carrossel: GalleryHorizontalEnd, stories: CircleDashed } as const;
+const aberta = (p: Pauta) => p.status === "pronta" || p.status === "gravada";
+
+function Semana({ contagem }: { contagem: Dados["contagem"] }) {
+  return (
+    <section className="rt-cartao rt-semana" aria-label="Sua semana">
+      <b>Esta semana</b>
+      {(Object.keys(META) as TipoPauta[]).map((t) => (
+        <span key={t} className="rt-suave">
+          <span className="rt-pontos" aria-hidden>{Array.from({ length: META[t] }, (_, i) => <i key={i} className={i < contagem[t] ? "on" : ""} />)}</span>
+          {contagem[t]} de {META[t]} {META[t] === 1 ? TIPOS[t].um : TIPOS[t].varios}
+        </span>
+      ))}
+    </section>
+  );
+}
+
+export function Ritmo() {
+  const router = useRouter();
+  const params = useSearchParams();
+  const [dados, setDados] = useState<Dados | null>(null);
+  const [falha, setFalha] = useState(false);
+  const [escolhida, setEscolhida] = useState<string | null>(null);
+  const [lendo, setLendo] = useState(false);
+  const [gravando, setGravando] = useState<Pauta | null>(null);
+  const [editor, setEditor] = useState<{ pauta: Pauta | null } | null>(null);
+  const [avisos, setAvisos] = useState(false);
+  const [apagar, setApagar] = useState<Pauta | null>(null);
+  const [ocupado, setOcupado] = useState(false);
+  const foco = useRef<HTMLElement>(null);
+
+  const carregar = useCallback(async () => {
+    try { setDados(await ritmoApi<Dados>()); setFalha(false); }
+    catch (e) { setFalha(true); toast.error(e instanceof Error ? e.message : "Não foi possível carregar"); }
+  }, []);
+  useEffect(() => {
+    void carregar();
+    const volta = () => { if (document.visibilityState === "visible") void carregar(); };
+    document.addEventListener("visibilitychange", volta);
+    return () => document.removeEventListener("visibilitychange", volta);
+  }, [carregar]);
+
+  // Toque no aviso: abre a pauta certa e, no reel, já o teleprompter.
+  const pedida = params.get("pauta"), gravar = params.get("gravar") === "1";
+  useEffect(() => {
+    if (!dados || !pedida) return;
+    const p = dados.pautas.find((x) => x.id === pedida);
+    router.replace("/ritmo", { scroll: false });
+    if (!p) { toast.error("Essa pauta não existe mais"); return; }
+    setEscolhida(p.id);
+    if (gravar && p.tipo === "reel" && p.status === "pronta") setGravando(p);
+  }, [dados, pedida, gravar, router]);
+
+  const pautas = useMemo(() => dados?.pautas ?? [], [dados]);
+  const fila = useMemo(() => pautas.filter(aberta), [pautas]);
+  // Em destaque: o que já está gravado e vence hoje; senão, a próxima para gravar.
+  const destaque = useMemo(() => fila.find((x) => x.status === "gravada" && x.publicar_em && diaDe(x.publicar_em) <= diaDe(new Date())) ?? fila.find((x) => x.status === "pronta") ?? fila[0] ?? null, [fila]);
+  const passadas = useMemo(() => pautas.filter((p) => !aberta(p)).sort((a, b) => (b.publicada_em ?? "").localeCompare(a.publicada_em ?? "")), [pautas]);
+  const p = pautas.find((x) => x.id === escolhida) ?? destaque;
+
+  const trocar = (nova: Pauta) => setDados((d) => d && { ...d, pautas: d.pautas.some((x) => x.id === nova.id) ? d.pautas.map((x) => (x.id === nova.id ? nova : x)) : [...d.pautas, nova] });
+
+  async function mudar(alvo: Pauta, corpo: Record<string, unknown>, aviso?: string) {
+    setOcupado(true);
+    try {
+      trocar((await ritmoApi<{ pauta: Pauta }>(`/pautas/${alvo.id}`, "PATCH", corpo)).pauta);
+      if (aviso) toast.success(aviso);
+      if ("status" in corpo) void carregar();
+    } catch (e) { toast.error(e instanceof Error ? e.message : "Não foi possível salvar"); }
+    finally { setOcupado(false); }
+  }
+  const status = (alvo: Pauta, para: StatusPauta, aviso: string) => mudar(alvo, { status: para }, aviso);
+
+  async function copiar(alvo: Pauta) {
+    try { await navigator.clipboard.writeText(textoFalado(alvo)); toast.success("Texto copiado"); }
+    catch { setLendo(true); toast.error("Não deu para copiar. O texto está aberto na tela."); }
+  }
+  async function excluir() {
+    if (!apagar) return;
+    setOcupado(true);
+    try {
+      await ritmoApi(`/pautas/${apagar.id}`, "DELETE");
+      setDados((d) => d && { ...d, pautas: d.pautas.filter((x) => x.id !== apagar.id) });
+      setApagar(null); setEscolhida(null);
+      toast.success("Pauta apagada");
+    } catch (e) { toast.error(e instanceof Error ? e.message : "Não foi possível apagar"); }
+    finally { setOcupado(false); }
+  }
+  const escolher = (id: string) => {
+    setEscolhida(id); setLendo(false);
+    if (window.innerWidth < 1024) foco.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+  };
+
+  const item = (x: Pauta) => {
+    const Icone = x.status === "publicada" ? Check : ICONE[x.tipo];
+    const detalhe = x.status === "publicada" ? `postado ${quando(x.publicada_em).toLowerCase()}` : x.status === "descartada" ? "descartada" : `${x.status === "gravada" ? "pronto, " : ""}${quando(x.publicar_em).toLowerCase()}`;
+    return <button key={x.id} type="button" aria-current={x.id === p?.id} onClick={() => escolher(x.id)}><span className={`rt-ic ${x.status === "publicada" ? "feita" : x.tipo}`}><Icone size={18} /></span><span><b>{x.titulo}</b><small>{TIPOS[x.tipo].nome}, {detalhe}</small></span></button>;
+  };
+
+  const cabecalho = <Header title="Ritmo" subtitle="A próxima pauta, pronta para gravar" actions={<div className="rt-cores flex gap-2"><button type="button" className="rt-b" onClick={() => setAvisos(true)} disabled={!dados} aria-label="Avisos no celular"><Bell size={17} /><span className={dados && !dados.config.ativo ? "" : "max-sm:hidden"}>{dados && !dados.config.ativo ? "Ligar avisos" : "Avisos"}</span></button><button type="button" className="rt-b" onClick={() => setEditor({ pauta: null })} disabled={!dados} aria-label="Nova pauta"><Plus size={17} /><span className="max-sm:hidden">Nova pauta</span></button></div>} />;
+
+  if (!dados) return <>{cabecalho}<div className="rt min-h-[50vh] place-items-center">{falha ? <button type="button" className="rt-b" onClick={() => void carregar()}>Tentar de novo</button> : <Loader2 className="animate-spin text-[var(--muted-foreground)]" />}</div></>;
+
+  return (
+    <>
+      {cabecalho}
+      <div className="rt">
+        <Semana contagem={dados.contagem} />
+        <div className="rt-colunas">
+          <section ref={foco} className="rt-cartao rt-foco" aria-label="Pauta em destaque">
+            {!p ? <><h2>Nenhuma pauta na fila</h2><p className="rt-suave">Escreva a primeira e marque o dia. O aviso chega no seu celular.</p><div className="rt-acoes"><button type="button" className="rt-b p" onClick={() => setEditor({ pauta: null })}>Criar pauta</button></div></> : <>
+              <p className="rt-suave text-sm"><b className="font-semibold" style={{ color: "var(--rt-elo)" }}>{TIPOS[p.tipo].nome}{p.segundos ? `, ${p.segundos} segundos` : ""}</b><span className="ml-3">{p.status === "publicada" ? `Postado ${quando(p.publicada_em).toLowerCase()}` : p.status === "descartada" ? "Descartada" : p.publicar_em ? `Postar ${quando(p.publicar_em).toLowerCase()}` : "Sem data"}</span></p>
+              <h2>{aberturaDe(p) || p.titulo}</h2>
+              {p.porque && <p className="rt-suave max-w-[58ch]">{p.porque}</p>}
+              <div className="rt-acoes">
+                {p.status === "pronta" && (p.tipo === "reel"
+                  ? <button type="button" className="rt-b p" onClick={() => setGravando(p)}><Play size={16} />Gravar agora</button>
+                  : <button type="button" className="rt-b p" onClick={() => void copiar(p)}>Copiar texto</button>)}
+                {p.status === "gravada" && <button type="button" className="rt-b p" disabled={ocupado} onClick={() => void status(p, "publicada", "Mais uma no ar")}><Check size={16} />Já postei</button>}
+                {p.status === "descartada" && <button type="button" className="rt-b p" disabled={ocupado} onClick={() => void status(p, "pronta", "Pauta de volta na fila")}>Voltar para a fila</button>}
+                {p.status === "publicada" && p.ig_permalink && <a className="rt-b p" href={p.ig_permalink} target="_blank" rel="noopener noreferrer">Ver no Instagram</a>}
+                <button type="button" className="rt-b" aria-expanded={lendo} onClick={() => setLendo((v) => !v)}>{lendo ? "Fechar texto" : p.tipo === "reel" ? "Ler roteiro" : "Ler texto"}</button>
+                {p.status === "pronta" && p.aberturas.length > 1 && <button type="button" className="rt-b" disabled={ocupado} onClick={() => void mudar(p, { abertura: (p.abertura + 1) % p.aberturas.length })}>Trocar abertura</button>}
+              </div>
+              <div className="rt-extras">
+                {p.status === "pronta" && <button type="button" disabled={ocupado} onClick={() => void status(p, "gravada", p.publicar_em ? "Boa. Aviso você na hora de postar." : "Boa. Falta postar.")}>{p.tipo === "reel" ? "Já gravei" : "Já está pronto"}</button>}
+                {p.status === "gravada" && p.tipo === "reel" && <button type="button" onClick={() => setGravando(p)}>Gravar de novo</button>}
+                {p.status === "publicada" && <button type="button" disabled={ocupado} onClick={() => void status(p, "gravada", "Desfeito")}>{p.ig_media_id ? "Não foi esse post" : "Desfazer"}</button>}
+                <button type="button" onClick={() => setEditor({ pauta: p })}>{aberta(p) && !p.publicar_em ? "Marcar o dia" : "Editar"}</button>
+                {aberta(p) && <button type="button" disabled={ocupado} onClick={() => { void status(p, "descartada", "Pauta descartada"); setEscolhida(null); }}>Descartar</button>}
+                {p.status === "descartada" && <button type="button" onClick={() => setApagar(p)}>Apagar</button>}
+              </div>
+              {lendo && <><div className="rt-roteiro">{textoFalado(p)}</div>
+                {(p.observacao || p.fontes.length > 0) && <div className="rt-notas mt-6">
+                  {p.observacao && <p><b>Antes de gravar</b>{p.observacao}</p>}
+                  {p.fontes.length > 0 && <div><b>Fonte</b>{p.fontes.map((f) => <a key={f.url} className="rt-link block break-words" href={f.url} target="_blank" rel="noopener noreferrer">{f.nome}</a>)}</div>}
+                </div>}</>}
+            </>}
+          </section>
+          <div className="grid gap-3.5">
+            {fila.length > 0 && <section className="rt-cartao rt-fila"><h3>Próximas pautas</h3>{fila.map(item)}</section>}
+            {passadas.length > 0 && <details className="rt-cartao rt-fila"><summary className="cursor-pointer px-2 text-sm font-semibold text-[var(--text-title)]">Postadas e descartadas ({passadas.length})</summary><div className="mt-2">{passadas.slice(0, 40).map(item)}</div></details>}
+          </div>
+        </div>
+      </div>
+      {gravando && <Teleprompter titulo={gravando.titulo} texto={textoFalado(gravando)} onFechar={() => setGravando(null)} onGravei={gravando.status === "pronta" ? () => { void status(gravando, "gravada", gravando.publicar_em ? "Boa. Aviso você na hora de postar." : "Boa. Falta postar."); setGravando(null); setLendo(false); } : undefined} />}
+      {editor && <EditorPauta pauta={editor.pauta} onFechar={() => setEditor(null)} onSalvou={(nova) => { trocar(nova); setEscolhida(nova.id); setLendo(false); setEditor(null); void carregar(); }} />}
+      {avisos && <Avisos config={dados.config} contas={dados.contas} exemplo={fila.find((x) => x.status === "pronta") ?? null} onFechar={() => setAvisos(false)} onMudou={(config) => setDados((d) => d && { ...d, config })} />}
+      <ConfirmActionModal open={Boolean(apagar)} title="Apagar esta pauta?" description="O roteiro some de vez." confirmLabel="Apagar" loading={ocupado} onCancel={() => setApagar(null)} onConfirm={excluir} />
+    </>
+  );
+}
