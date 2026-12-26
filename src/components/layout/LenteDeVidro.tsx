@@ -71,9 +71,9 @@ export function LenteDeVidro({ tamanho }: { tamanho: number }) {
   useEffect(() => { if (modo) setMapa(mapaDaLente(tamanho * 2)); }, [modo, tamanho]);
 
   useEffect(() => {
-    if (modo !== "copia" || !copia.current) return;
-    return manterCopiaDoFundo(copia.current);
-  }, [modo]);
+    if (modo !== "copia" || !copia.current || !mapa) return;
+    return manterCopiaDoFundo(copia.current, { mapa, forca: tamanho * 0.58, desfoque: 0.7 });
+  }, [modo, mapa, tamanho]);
 
   const noFundo = modo === "fundo";
   return (
