@@ -9,7 +9,7 @@ export const PUT = (req: NextRequest) => comAcesso(async ({ db, dono, pessoa }) 
   const c = (await req.json().catch(() => ({}))) as Partial<ConfigAvisos>;
   const atual = await lerConfig(db, pessoa);
   const config: ConfigAvisos = { ...atual };
-  for (const k of ["ativo", "relembrar", "domingo"] as const) if (typeof c[k] === "boolean") config[k] = c[k];
+  for (const k of ["ativo", "relembrar", "domingo", "ideias"] as const) if (typeof c[k] === "boolean") config[k] = c[k];
   if (c.hora !== undefined) { if (!/^(0[89]|1\d|20):[0-5]\d$/.test(c.hora)) return erro("Escolha um horário entre 8h e 20h59", 400); config.hora = c.hora; }
   if (c.tom !== undefined) { if (!["leve", "direto", "firme"].includes(c.tom)) return erro("Tom inválido", 400); config.tom = c.tom; }
   if (c.instagram !== undefined) { if (c.instagram && !(await contasDoInstagram(db, dono)).includes(c.instagram)) return erro("Conta do Instagram não encontrada", 400); config.instagram = c.instagram || null; }

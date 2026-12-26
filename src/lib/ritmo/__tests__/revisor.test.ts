@@ -1,0 +1,54 @@
+import { describe, expect, it } from "vitest";
+import { avisosDaHora, CONFIG_PADRAO, horaDaRodada, mudarStatus, proximaVaga, semIdentificacao, type Pauta, type Rodada } from "../regras";
+import { parecidos, revisar, type PautaDoAgente } from "../revisor";
+
+const falas = Array.from({ length: 8 }, () => "O corretor manda a simulação velha e o cliente some.").join("\n\n");
+const boa = (x: Partial<PautaDoAgente> = {}): PautaDoAgente => ({ tipo: "reel", titulo: "Simulação velha", aberturas: ["Seu cliente sumiu?", "Tem corretor mandando conta velha.", "A parcela mudou."], roteiro: falas, porque: "Assunto da semana.", observacao: "Confira a taxa.", fontes: [], segundos: 40, ...x });
+const p = (x: Partial<Pauta>): Pauta => ({ id: "a", tipo: "reel", titulo: "Selic", aberturas: [], abertura: 0, roteiro: "", porque: null, observacao: null, fontes: [], segundos: 40, publicar_em: null, status: "pronta", gravada_em: null, publicada_em: null, ig_media_id: null, ig_permalink: null, ig_ignorar: [], ...x });
+
+describe("Revisor", () => {
+  it("aprova texto falado simples", () => expect(revisar(boa(), [])).toEqual([]));
+  it.each([
+    ["No cenário atual, o corretor precisa responder.", "época"],
+    ["Responder rápido é fundamental.", "fundamental"],
+    ["Não é sobre vender imóveis, é sobre realizar sonhos.", "não é sobre"],
+    ["Alavanque suas vendas.", "alavancar"],
+    ["O lead chegou — e ninguém viu.", "travessão"],
+  ])("recusa: %s", (frase, parte) => expect(revisar(boa({ aberturas: [frase, "b", "c"] }), []).join(" ")).toContain(parte));
+  it("número pede fonte; hora e numeração de tela não", () => {
+    expect(revisar(boa({ aberturas: ["Distrato subiu 45%.", "b", "c"] }), [])).toEqual(["tem número e nenhuma fonte"]);
+    expect(revisar(boa({ aberturas: ["O lead chegou às 22h.", "b", "c"] }), [])).toEqual([]);
+    expect(revisar(boa({ tipo: "stories", segundos: null, roteiro: "Tela 1. Você chamou?\n\nTela 2. Enquete: sim ou não." }), [])).toEqual([]);
+  });
+  it("recusa tema repetido e tamanho errado", () => {
+    expect(parecidos("Distrato subiu 45%", "Distrato subiu de novo no trimestre")).toBe(true);
+    expect(parecidos("O cliente já perguntou pro ChatGPT", "O cliente que some depois do preço")).toBe(false);
+    expect(revisar(boa(), ["Simulação velha do cliente"])[0]).toContain("repetido");
+    expect(revisar(boa({ roteiro: "Curto.\n\nDemais." }), [])[0]).toContain("palavras");
+  });
+});
+
+describe("rodada", () => {
+  const terca = "2027-01-05T20:00:00-03:00";
+  it("acha a próxima vaga do tipo, pulando a ocupada e a que está em cima da hora", () => {
+    expect(proximaVaga("reel", [p({ publicar_em: terca })], new Date("2027-01-04T10:00:00-03:00"))).toBe(new Date("2027-01-08T20:00:00-03:00").toISOString());
+    expect(proximaVaga("reel", [], new Date("2027-01-05T18:00:00-03:00"))).toBe(new Date("2027-01-08T20:00:00-03:00").toISOString());
+    expect(proximaVaga("carrossel", [], new Date("2027-01-04T10:00:00-03:00"))).toBe(new Date("2027-01-07T12:00:00-03:00").toISOString());
+  });
+  it("roda segunda e quinta de manhã", () => {
+    expect(horaDaRodada(new Date("2027-01-04T07:30:00-03:00"))).toBe(true);
+    expect(horaDaRodada(new Date("2027-01-04T07:25:00-03:00"))).toBe(false);
+    expect(horaDaRodada(new Date("2027-01-05T07:30:00-03:00"))).toBe(false);
+  });
+  it("avisa as ideias a partir das 8h, uma vez", () => {
+    const rodada: Rodada = { id: "r", origem: "agenda", tema: null, pedida_em: "", entregue_em: "2027-01-04T07:45:00-03:00", quantidade: 1, resumo: null, descartes: [] };
+    const pedir = (h: string, enviados = new Set<string>()) => avisosDaHora({ agora: new Date(h), config: CONFIG_PADRAO, pautas: [p({ status: "sugerida" })], contagem: { reel: 0, carrossel: 0, stories: 0 }, enviados, enviadosHoje: 0, rodada });
+    expect(pedir("2027-01-04T07:50:00-03:00")).toEqual([]);
+    expect(pedir("2027-01-04T08:00:00-03:00")[0].titulo).toBe("1 ideia nova para você");
+    expect(pedir("2027-01-04T08:05:00-03:00", new Set(["ideias:r"]))).toEqual([]);
+  });
+  it("tira contato e perfil das frases do público e guarda o motivo do descarte", () => {
+    expect(semIdentificacao("Me chama no (83) 98765-4321 ou @joao.silva, joao@x.com https://a.b/c")).toBe("Me chama no [número] ou [perfil], [e-mail] [link]");
+    expect(mudarStatus(p({}), "descartada", new Date(), "Já falei disso").motivo_descarte).toBe("Já falei disso");
+  });
+});

@@ -18,6 +18,13 @@
 
 .rt-semana { display: flex; flex-wrap: wrap; gap: 8px 22px; align-items: center; padding: 14px 20px; font-size: 14px; }
 .rt-semana b { font-weight: 600; color: var(--text-title); }
+.rt-novas { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 16px; border-radius: 20px; font-weight: 600; color: #fff; background: var(--rt-azul); }
+@media (min-width: 1024px) { .rt-novas { margin: -6px 0 -6px auto; } }
+.rt-motivos { margin-top: 14px; display: grid; gap: 10px; font-size: 14px; }
+.rt-motivos > div { display: flex; flex-wrap: wrap; gap: 8px; }
+.rt-origem { padding: 18px 20px; font-size: 14px; }
+.rt-origem summary { cursor: pointer; font-weight: 600; color: var(--text-title); }
+.rt-origem form { display: grid; gap: 8px; }
 .rt-pontos { display: inline-flex; gap: 4px; margin-right: 8px; vertical-align: middle; }
 .rt-pontos i { width: 20px; height: 8px; border-radius: 4px; background: color-mix(in srgb, var(--text-title) 14%, transparent); }
 .rt-pontos i.on { background: linear-gradient(90deg, #0d5c9c, #27a3ff); }
