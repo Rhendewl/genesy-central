@@ -1,0 +1,194 @@
+// Regras do Ritmo sem banco nem tela: semana, meta, avisos e ligação com o Instagram.
+// Tudo no horário de Fortaleza, que não tem horário de verão (UTC-3).
+
+export type TipoPauta = "reel" | "carrossel" | "stories";
+export type StatusPauta = "pronta" | "gravada" | "publicada" | "descartada";
+export type Tom = "leve" | "direto" | "firme";
+
+export interface Fonte { nome: string; url: string }
+export interface Pauta {
+  id: string;
+  tipo: TipoPauta;
+  titulo: string;
+  aberturas: string[];
+  abertura: number;
+  roteiro: string;
+  porque: string | null;
+  observacao: string | null;
+  fontes: Fonte[];
+  segundos: number | null;
+  publicar_em: string | null;
+  status: StatusPauta;
+  gravada_em: string | null;
+  publicada_em: string | null;
+  ig_media_id: string | null;
+  ig_permalink: string | null;
+  ig_ignorar: string[];
+}
+export interface ConfigAvisos { ativo: boolean; hora: string; tom: Tom; relembrar: boolean; domingo: boolean; instagram: string | null }
+export interface PostInstagram { id: string; tipo: "reel" | "carrossel"; publicado_em: string; permalink: string | null }
+export interface Contagem { reel: number; carrossel: number; stories: number }
+
+export const TIPOS: Record<TipoPauta, { nome: string; um: string; varios: string }> = {
+  reel: { nome: "Reel", um: "reel", varios: "reels" },
+  carrossel: { nome: "Carrossel", um: "carrossel", varios: "carrosséis" },
+  stories: { nome: "Stories", um: "dia de stories", varios: "dias de stories" },
+};
+export const META: Contagem = { reel: 2, carrossel: 1, stories: 3 };
+export const CONFIG_PADRAO: ConfigAvisos = { ativo: true, hora: "09:00", tom: "direto", relembrar: true, domingo: true, instagram: null };
+export const MAX_POR_DIA = 3;
+
+const HORA = 3_600_000, DIA = 24 * HORA, FUSO = 3 * HORA;
+/** Relógio de Fortaleza: a data cujo UTC mostra a hora local. */
+const local = (d: Date | string) => new Date(new Date(d).getTime() - FUSO);
+export const diaDe = (d: Date | string) => local(d).toISOString().slice(0, 10);
+export const horaDe = (d: Date | string) => local(d).toISOString().slice(11, 16);
+const instante = (dia: string, hora: string) => new Date(`${dia}T${hora}:00-03:00`).getTime();
+
+/** Segunda (0h) da semana e segunda seguinte. */
+export function semanaDe(agora: Date): { inicio: Date; fim: Date } {
+  const l = local(agora), recuo = (l.getUTCDay() + 6) % 7;
+  const inicio = new Date(instante(l.toISOString().slice(0, 10), "00:00") - recuo * DIA);
+  return { inicio, fim: new Date(inicio.getTime() + 7 * DIA) };
+}
+
+/** Posts da semana: pautas publicadas mais o que saiu no Instagram sem pauta. Stories conta dias. */
+export function contarSemana(agora: Date, pautas: Pauta[], posts: PostInstagram[]): Contagem {
+  const { inicio, fim } = semanaDe(agora);
+  const dentro = (d: string | null) => Boolean(d) && new Date(d!) >= inicio && new Date(d!) < fim;
+  const feitas = pautas.filter((p) => p.status === "publicada" && dentro(p.publicada_em));
+  const ligados = new Set(pautas.map((p) => p.ig_media_id).filter(Boolean));
+  const soltos = posts.filter((p) => dentro(p.publicado_em) && !ligados.has(p.id));
+  const conta = (t: "reel" | "carrossel") => feitas.filter((p) => p.tipo === t).length + soltos.filter((p) => p.tipo === t).length;
+  return { reel: conta("reel"), carrossel: conta("carrossel"), stories: new Set(feitas.filter((p) => p.tipo === "stories").map((p) => diaDe(p.publicada_em!))).size };
+}
+
+export function faltas(c: Contagem): string[] {
+  return (Object.keys(META) as TipoPauta[]).flatMap((t) => {
+    const n = META[t] - c[t];
+    return n > 0 ? [`${n} ${n === 1 ? TIPOS[t].um : TIPOS[t].varios}`] : [];
+  });
+}
+
+export const aberturaDe = (p: Pauta) => p.aberturas[p.abertura] ?? p.aberturas[0] ?? "";
+/** O texto falado: a abertura escolhida e o roteiro. */
+export const textoFalado = (p: Pauta) => [aberturaDe(p), p.roteiro].map((t) => t.trim()).filter(Boolean).join("\n\n");
+
+/**
+ * Liga posts do Instagram às pautas do mesmo tipo com data até 1 dia antes ou depois.
+ * Pauta já marcada como postada vem primeiro, para não contar duas vezes.
+ */
+export function ligarPosts(pautas: Pauta[], posts: PostInstagram[]): Array<{ pauta: Pauta; post: PostInstagram }> {
+  const usados = new Set(pautas.map((p) => p.ig_media_id).filter(Boolean));
+  const pares: Array<{ pauta: Pauta; post: PostInstagram }> = [];
+  const candidatas = pautas
+    .filter((p) => !p.ig_media_id && p.status !== "descartada" && p.tipo !== "stories")
+    .map((p) => ({ p, ref: p.status === "publicada" ? p.publicada_em : p.publicar_em }))
+    .filter((x): x is { p: Pauta; ref: string } => Boolean(x.ref))
+    .sort((a, b) => Number(b.p.status === "publicada") - Number(a.p.status === "publicada") || Number(b.p.status === "gravada") - Number(a.p.status === "gravada"));
+  for (const { p, ref } of candidatas) {
+    const distancia = (x: PostInstagram) => Math.abs(new Date(x.publicado_em).getTime() - new Date(ref).getTime());
+    const post = posts
+      .filter((x) => x.tipo === p.tipo && !usados.has(x.id) && !p.ig_ignorar.includes(x.id) && distancia(x) <= DIA)
+      .sort((a, b) => distancia(a) - distancia(b))[0];
+    if (post) { usados.add(post.id); pares.push({ pauta: p, post }); }
+  }
+  return pares;
+}
+
+export interface Aviso { chave: string; titulo: string; corpo: string; url: string }
+
+const curto = (t: string, n: number) => (t.length > n ? `${t.slice(0, n - 1).trimEnd()}…` : t);
+const linkDa = (p: Pauta) => `/ritmo?pauta=${p.id}${p.tipo === "reel" ? "&gravar=1" : ""}`;
+const VERBO: Record<TipoPauta, string> = { reel: "Grave hoje", carrossel: "Carrossel de hoje", stories: "Stories de hoje" };
+
+export function avisoDaPauta(p: Pauta, tom: Tom): Aviso {
+  const dura = p.segundos ? `${p.segundos} segundos. ` : "";
+  const fim = p.tipo === "reel"
+    ? { leve: `${dura}O roteiro está pronto.`, direto: `${dura}Toque para gravar.`, firme: `${dura}Só falta você.` }[tom]
+    : { leve: "O texto está pronto.", direto: "Texto pronto. Toque para abrir.", firme: "Está escrito. Monte e poste." }[tom];
+  const frase = aberturaDe(p);
+  return { chave: `pauta:${p.id}:${diaDe(p.publicar_em!)}`, titulo: `${VERBO[p.tipo]}: ${curto(p.titulo, 60)}`, corpo: `${frase ? `“${curto(frase, 110)}” ` : ""}${fim}`, url: linkDa(p) };
+}
+
+/** Avisos que vencem agora. Tolera 90 minutos de atraso, nunca fala entre 21h e 8h e respeita o teto do dia. */
+export function avisosDaHora({ agora, config, pautas, contagem, enviados, enviadosHoje }: { agora: Date; config: ConfigAvisos; pautas: Pauta[]; contagem: Contagem; enviados: Set<string>; enviadosHoje: number }): Aviso[] {
+  if (!config.ativo) return [];
+  const hoje = diaDe(agora), h = horaDe(agora);
+  if (h < "08:00" || h >= "21:00") return [];
+  const agenda: Array<{ em: number; aviso: Aviso }> = [];
+  const { tom } = config;
+
+  for (const p of pautas.filter((x) => x.publicar_em && diaDe(x.publicar_em) === hoje)) {
+    const post = new Date(p.publicar_em!).getTime();
+    // Post marcado cedo: avisa uma hora antes, sem passar das 8h.
+    const primeiro = Math.max(instante(hoje, "08:00"), Math.min(instante(hoje, config.hora), post - HORA));
+    if (p.status === "pronta") {
+      agenda.push({ em: primeiro, aviso: avisoDaPauta(p, tom) });
+      const segundo = primeiro + 3 * HORA;
+      if (config.relembrar && segundo < post) agenda.push({ em: segundo, aviso: {
+        chave: `relembrar:${p.id}:${hoje}`, titulo: `Ainda dá tempo: ${curto(p.titulo, 60)}`,
+        corpo: { leve: `Que tal agora? ${p.segundos ? `São ${p.segundos} segundos.` : "O texto está pronto."}`, direto: p.tipo === "reel" ? "Ainda não foi gravado. Toque para abrir o roteiro." : "Ainda não foi feito. Toque para abrir o texto.", firme: `3 horas e nada. ${p.segundos ? `São ${p.segundos} segundos.` : "Está tudo escrito."}` }[tom], url: linkDa(p),
+      } });
+    }
+    if (p.status === "gravada") agenda.push({ em: post, aviso: { chave: `postar:${p.id}:${hoje}`, titulo: `Hora de postar: ${curto(p.titulo, 60)}`, corpo: "Está pronto. Falta publicar.", url: `/ritmo?pauta=${p.id}` } });
+  }
+
+  if (config.domingo && local(agora).getUTCDay() === 0) {
+    const depois = semanaDe(agora).fim.getTime();
+    const semData = pautas.filter((p) => p.status === "pronta" && !p.publicar_em);
+    const proxima = pautas.filter((p) => (p.status === "pronta" || p.status === "gravada") && p.publicar_em && new Date(p.publicar_em).getTime() >= depois && new Date(p.publicar_em).getTime() < depois + 7 * DIA);
+    if (semData.length) agenda.push({ em: instante(hoje, "11:00"), aviso: { chave: `escolher:${hoje}`, titulo: semData.length === 1 ? "1 pauta esperando data" : `${semData.length} pautas esperando data`, corpo: `${semData.slice(0, 2).map((p) => curto(p.titulo, 50)).join(". ")}. Marque o dia de cada uma.`, url: "/ritmo" } });
+    else if (!proxima.length) agenda.push({ em: instante(hoje, "11:00"), aviso: { chave: `escolher:${hoje}`, titulo: "A próxima semana está sem pauta", corpo: "Toque para criar a primeira.", url: "/ritmo" } });
+    const falta = faltas(contagem), pronta = pautas.find((p) => p.status === "gravada") ?? pautas.find((p) => p.status === "pronta");
+    agenda.push({ em: instante(hoje, "18:00"), aviso: falta.length
+      ? { chave: `fechar:${hoje}`, titulo: `Falta${falta[0].startsWith("1 ") ? "" : "m"} ${falta[0]} para fechar a semana`, corpo: `${falta.length > 1 ? `E mais ${falta.slice(1).join(" e ")}. ` : ""}${pronta ? `Pauta pronta: ${curto(pronta.titulo, 60)}.` : "Acaba hoje, à meia-noite."}`, url: pronta ? `/ritmo?pauta=${pronta.id}` : "/ritmo" }
+      : { chave: `fechar:${hoje}`, titulo: "Semana fechada", corpo: "2 reels, 1 carrossel e 3 dias de stories no ar.", url: "/ritmo" } });
+  }
+
+  const t = agora.getTime();
+  return agenda
+    .filter((a) => a.em <= t && t < a.em + 1.5 * HORA && !enviados.has(a.aviso.chave))
+    .sort((a, b) => a.em - b.em)
+    .map((a) => a.aviso)
+    .slice(0, Math.max(0, MAX_POR_DIA - enviadosHoje));
+}
+
+// ── Entrada da API ───────────────────────────────────────────────────────────
+
+const texto = (v: unknown, max: number) => (typeof v === "string" ? v.trim().slice(0, max) : "");
+const linkSeguro = (v: unknown) => { const s = texto(v, 800); return /^https?:\/\//i.test(s) ? s : ""; };
+export class EntradaInvalida extends Error {}
+
+/** Lê os campos editáveis; só devolve os que vieram. */
+export function lerPauta(corpo: unknown, nova: boolean): Record<string, unknown> {
+  const c = (corpo && typeof corpo === "object" ? corpo : {}) as Record<string, unknown>;
+  const s: Record<string, unknown> = {};
+  if (nova || "tipo" in c) { if (!(String(c.tipo) in TIPOS)) throw new EntradaInvalida("Escolha o tipo da pauta"); s.tipo = c.tipo; }
+  if (nova || "titulo" in c) { s.titulo = texto(c.titulo, 160); if (!s.titulo) throw new EntradaInvalida("Dê um título para a pauta"); }
+  if (nova || "aberturas" in c) s.aberturas = (Array.isArray(c.aberturas) ? c.aberturas : []).map((a) => texto(a, 400)).filter(Boolean).slice(0, 5);
+  if ("abertura" in c) { const n = Number(c.abertura); if (!Number.isInteger(n) || n < 0 || n > 4) throw new EntradaInvalida("Abertura inválida"); s.abertura = n; }
+  if (nova || "roteiro" in c) s.roteiro = texto(c.roteiro, 8000);
+  if ("porque" in c) s.porque = texto(c.porque, 600) || null;
+  if ("observacao" in c) s.observacao = texto(c.observacao, 1000) || null;
+  if ("fontes" in c) s.fontes = (Array.isArray(c.fontes) ? c.fontes : []).map((f) => ({ nome: texto((f as Fonte)?.nome, 200), url: linkSeguro((f as Fonte)?.url) })).filter((f) => f.url).map((f) => ({ ...f, nome: f.nome || f.url })).slice(0, 8);
+  if ("segundos" in c) { const n = Math.round(Number(c.segundos)); s.segundos = n > 0 && n <= 600 ? n : null; }
+  if ("publicar_em" in c) {
+    if (!c.publicar_em) s.publicar_em = null;
+    else { const d = new Date(String(c.publicar_em)); if (Number.isNaN(d.getTime())) throw new EntradaInvalida("Data inválida"); s.publicar_em = d.toISOString(); }
+  }
+  if (nova && !(s.aberturas as string[]).length && !s.roteiro) throw new EntradaInvalida("Escreva a abertura ou o roteiro");
+  return s;
+}
+
+/** O que muda no banco quando a pauta troca de situação. */
+export function mudarStatus(p: Pauta, para: unknown, agora: Date): Record<string, unknown> {
+  const iso = agora.toISOString();
+  // Voltar atrás solta o post ligado e o guarda, para não ser ligado de novo.
+  const soltar = { publicada_em: null, ig_media_id: null, ig_permalink: null, ...(p.ig_media_id ? { ig_ignorar: [...p.ig_ignorar, p.ig_media_id] } : {}) };
+  if (para === "pronta") return { status: "pronta", gravada_em: null, ...soltar };
+  if (para === "gravada") return { status: "gravada", gravada_em: p.gravada_em ?? iso, ...soltar };
+  if (para === "publicada") return { status: "publicada", gravada_em: p.gravada_em ?? iso, publicada_em: iso };
+  if (para === "descartada") return { status: "descartada" };
+  throw new EntradaInvalida("Situação inválida");
+}
