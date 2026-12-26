@@ -10,13 +10,15 @@ export function isAccountBalanceMigrationMissing(error: { code?: string } | null
 }
 
 export const PORTAL_LOW_BALANCE_THRESHOLD_BRL = 200;
-export const PORTAL_LOW_BALANCE_REMINDER_INTERVAL_MS = 20 * 60 * 60 * 1000;
+/** Variação mínima de saldo (R$) para considerar que a conta gastou ou recebeu recarga. */
+export const PORTAL_BALANCE_CHANGE_TOLERANCE = 0.5;
 
 interface BalanceAlertState {
   ad_account_id: string;
   is_below_threshold: boolean;
   alert_sequence: number;
   last_alerted_at: string | null;
+  last_balance: number | string | null;
 }
 
 interface RecipientProfile {
@@ -25,41 +27,36 @@ interface RecipientProfile {
   auth_user_id: string;
 }
 
-export type BalanceAlertTransition = "alert" | "recover" | "unchanged" | "ignore";
-
-export function getBalanceAlertTransition(
-  balance: PortalAccountBalance,
-  wasBelowThreshold: boolean | null,
-  threshold = PORTAL_LOW_BALANCE_THRESHOLD_BRL,
-): BalanceAlertTransition {
-  const isEligible = balance.account_status === 1
+export function isBalanceAlertEligible(balance: PortalAccountBalance) {
+  return balance.account_status === 1
     && balance.currency === "BRL"
     && balance.is_prepay
     && Number.isFinite(balance.balance_net);
-  if (!isEligible) return "ignore";
-
-  const isBelowThreshold = balance.balance_net < threshold;
-  if (isBelowThreshold && wasBelowThreshold !== true) return "alert";
-  if (!isBelowThreshold && wasBelowThreshold === true) return "recover";
-  return "unchanged";
 }
 
-export function isLowBalanceReminderDue(
+/**
+ * Aviso de saldo baixo, uma vez por "período de saldo baixo":
+ * - só avisa se a conta está GASTANDO (o saldo caiu desde a última consulta) — conta parada não avisa;
+ * - depois de avisar, fica em silêncio enquanto o saldo continuar baixo (sem lembrete diário);
+ * - uma recarga (saldo subiu) rearma o aviso.
+ * `alerted` é o que fica gravado em is_below_threshold: "já avisei neste período".
+ */
+export function decideLowBalanceAlert(
   balance: PortalAccountBalance,
-  wasBelowThreshold: boolean | null,
-  lastAlertedAt: string | null,
-  now = new Date(),
+  previous: { alerted: boolean; lastBalance: number | null } | null,
   threshold = PORTAL_LOW_BALANCE_THRESHOLD_BRL,
-  reminderIntervalMs = PORTAL_LOW_BALANCE_REMINDER_INTERVAL_MS,
-): boolean {
-  if (getBalanceAlertTransition(balance, wasBelowThreshold, threshold) !== "unchanged") {
-    return false;
-  }
-  if (!wasBelowThreshold || balance.balance_net >= threshold || !lastAlertedAt) return false;
-
-  const lastAlertedTime = new Date(lastAlertedAt).getTime();
-  return Number.isFinite(lastAlertedTime)
-    && now.getTime() - lastAlertedTime >= reminderIntervalMs;
+): { alert: boolean; alerted: boolean } {
+  if (!isBalanceAlertEligible(balance)) return { alert: false, alerted: previous?.alerted ?? false };
+  const current = balance.balance_net;
+  if (current >= threshold) return { alert: false, alerted: false };
+  const last = previous?.lastBalance;
+  const known = last != null && Number.isFinite(last);
+  const recharged = known && current > last + PORTAL_BALANCE_CHANGE_TOLERANCE;
+  const spending = known && current < last - PORTAL_BALANCE_CHANGE_TOLERANCE;
+  const alreadyAlerted = Boolean(previous?.alerted) && !recharged;
+  if (alreadyAlerted) return { alert: false, alerted: true };
+  if (spending) return { alert: true, alerted: true };
+  return { alert: false, alerted: false };
 }
 
 function formatBRL(value: number): string {
@@ -141,7 +138,7 @@ export async function processPortalBalanceAlerts(
 ): Promise<{ alertsCreated: number }> {
   const threshold = input.threshold ?? PORTAL_LOW_BALANCE_THRESHOLD_BRL;
   const eligibleBalances = input.balances.filter(balance =>
-    getBalanceAlertTransition(balance, null, threshold) !== "ignore",
+    isBalanceAlertEligible(balance),
   );
   if (eligibleBalances.length === 0) return { alertsCreated: 0 };
 
@@ -150,7 +147,7 @@ export async function processPortalBalanceAlerts(
   let scopeColumn = "owner_user_id";
   let scopeId = input.ownerUserId;
   const readStates = () => db.from(stateTable)
-    .select("ad_account_id, is_below_threshold, alert_sequence, last_alerted_at")
+    .select("ad_account_id, is_below_threshold, alert_sequence, last_alerted_at, last_balance")
     .eq(scopeColumn, scopeId).in("ad_account_id", accountIds);
   let stateResult = await readStates();
   if (isAccountBalanceMigrationMissing(stateResult.error) && input.portalId) {
@@ -167,19 +164,13 @@ export async function processPortalBalanceAlerts(
   );
   const transitions = eligibleBalances.map(balance => {
     const previous = stateByAccount.get(balance.account_id);
-    const transition = getBalanceAlertTransition(balance, previous?.is_below_threshold ?? null, threshold);
-    return {
+    const lastBalance = previous?.last_balance == null ? null : Number(previous.last_balance);
+    const decision = decideLowBalanceAlert(
       balance,
-      previous,
-      transition,
-      shouldAlert: transition === "alert" || isLowBalanceReminderDue(
-        balance,
-        previous?.is_below_threshold ?? null,
-        previous?.last_alerted_at ?? null,
-        new Date(),
-        threshold,
-      ),
-    };
+      previous ? { alerted: previous.is_below_threshold, lastBalance } : null,
+      threshold,
+    );
+    return { balance, previous, lastBalance, shouldAlert: decision.alert, alerted: decision.alerted };
   });
   const dueAlerts = transitions.filter(item => item.shouldAlert);
 
@@ -202,7 +193,6 @@ export async function processPortalBalanceAlerts(
     // próxima consulta poderá entregar o aviso depois que o acesso for criado.
     if (item.shouldAlert && recipients.length === 0) continue;
 
-    const isBelow = item.balance.balance_net < threshold;
     const nextSequence = item.shouldAlert
       ? (item.previous?.alert_sequence ?? 0) + 1
       : item.previous?.alert_sequence ?? 0;
@@ -222,8 +212,11 @@ export async function processPortalBalanceAlerts(
     const stateUpdate = {
       [scopeColumn]: scopeId,
       ad_account_id: item.balance.account_id,
-      last_balance: item.balance.balance_net,
-      is_below_threshold: isBelow,
+      // Variações pequenas não sobrescrevem a referência: o gasto lento vai se somando até ser notado.
+      last_balance: item.lastBalance != null && Math.abs(item.balance.balance_net - item.lastBalance) <= PORTAL_BALANCE_CHANGE_TOLERANCE
+        ? item.lastBalance
+        : item.balance.balance_net,
+      is_below_threshold: item.alerted,
       alert_sequence: nextSequence,
       ...(item.shouldAlert ? { last_alerted_at: new Date().toISOString() } : {}),
       updated_at: new Date().toISOString(),

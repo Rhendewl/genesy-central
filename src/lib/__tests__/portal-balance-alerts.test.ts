@@ -1,10 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { computePortalAccountBalance, parseFundingDisplayBalance } from "../portal-account-balances";
-import {
-  getBalanceAlertTransition,
-  isLowBalanceReminderDue,
-  PORTAL_LOW_BALANCE_REMINDER_INTERVAL_MS,
-} from "../portal-balance-alerts";
+import { decideLowBalanceAlert } from "../portal-balance-alerts";
 import type { PortalAccountBalance } from "@/types";
 
 function balance(overrides: Partial<PortalAccountBalance> = {}): PortalAccountBalance {
@@ -24,51 +20,27 @@ function balance(overrides: Partial<PortalAccountBalance> = {}): PortalAccountBa
   };
 }
 
-describe("getBalanceAlertTransition", () => {
-  it("alerta ao entrar abaixo de R$ 200", () => {
-    expect(getBalanceAlertTransition(balance(), false)).toBe("alert");
-    expect(getBalanceAlertTransition(balance(), null)).toBe("alert");
+describe("decideLowBalanceAlert", () => {
+  it("avisa quando a conta está gastando e cai abaixo de R$ 200", () => {
+    expect(decideLowBalanceAlert(balance({ balance_net: 150 }), { alerted: false, lastBalance: 260 })).toEqual({ alert: true, alerted: true });
   });
-
-  it("não repete enquanto o saldo continua baixo", () => {
-    expect(getBalanceAlertTransition(balance({ balance_net: 50 }), true)).toBe("unchanged");
+  it("conta parada abaixo de R$ 200 não avisa", () => {
+    expect(decideLowBalanceAlert(balance({ balance_net: 0 }), { alerted: false, lastBalance: 0 })).toEqual({ alert: false, alerted: false });
+    expect(decideLowBalanceAlert(balance({ balance_net: 80 }), null)).toEqual({ alert: false, alerted: false });
   });
-
-  it("rearma depois que uma recarga leva o saldo a R$ 200 ou mais", () => {
-    expect(getBalanceAlertTransition(balance({ balance_net: 200 }), true)).toBe("recover");
+  it("não repete enquanto o saldo continua baixo, nem quando chega a zero", () => {
+    expect(decideLowBalanceAlert(balance({ balance_net: 40 }), { alerted: true, lastBalance: 150 })).toEqual({ alert: false, alerted: true });
+    expect(decideLowBalanceAlert(balance({ balance_net: 0 }), { alerted: true, lastBalance: 0 })).toEqual({ alert: false, alerted: true });
   });
-
+  it("rearma com recarga: acima de R$ 200 ou recarga pequena que volta a gastar", () => {
+    expect(decideLowBalanceAlert(balance({ balance_net: 500 }), { alerted: true, lastBalance: 0 })).toEqual({ alert: false, alerted: false });
+    expect(decideLowBalanceAlert(balance({ balance_net: 150 }), { alerted: true, lastBalance: 0 })).toEqual({ alert: false, alerted: false });
+    expect(decideLowBalanceAlert(balance({ balance_net: 120 }), { alerted: false, lastBalance: 150 })).toEqual({ alert: true, alerted: true });
+  });
   it("ignora conta com erro, moeda estrangeira ou pós-paga", () => {
-    expect(getBalanceAlertTransition(balance({ account_status: 0 }), false)).toBe("ignore");
-    expect(getBalanceAlertTransition(balance({ currency: "USD" }), false)).toBe("ignore");
-    expect(getBalanceAlertTransition(balance({ is_prepay: false }), false)).toBe("ignore");
-  });
-});
-
-describe("isLowBalanceReminderDue", () => {
-  const now = new Date("2026-09-06T11:30:00.000Z");
-
-  it("lembra novamente quando o saldo permanece baixo por um dia", () => {
-    expect(isLowBalanceReminderDue(
-      balance({ balance_net: 50 }),
-      true,
-      new Date(now.getTime() - PORTAL_LOW_BALANCE_REMINDER_INTERVAL_MS).toISOString(),
-      now,
-    )).toBe(true);
-  });
-
-  it("não repete o alerta durante o intervalo de proteção", () => {
-    expect(isLowBalanceReminderDue(
-      balance({ balance_net: 50 }),
-      true,
-      new Date(now.getTime() - PORTAL_LOW_BALANCE_REMINDER_INTERVAL_MS + 1).toISOString(),
-      now,
-    )).toBe(false);
-  });
-
-  it("não cria lembrete para conta recuperada ou sem alerta anterior", () => {
-    expect(isLowBalanceReminderDue(balance({ balance_net: 250 }), true, "2026-09-05T11:30:00.000Z", now)).toBe(false);
-    expect(isLowBalanceReminderDue(balance({ balance_net: 50 }), true, null, now)).toBe(false);
+    expect(decideLowBalanceAlert(balance({ account_status: 0, balance_net: 10 }), { alerted: false, lastBalance: 300 }).alert).toBe(false);
+    expect(decideLowBalanceAlert(balance({ currency: "USD", balance_net: 10 }), { alerted: false, lastBalance: 300 }).alert).toBe(false);
+    expect(decideLowBalanceAlert(balance({ is_prepay: false, balance_net: 10 }), { alerted: false, lastBalance: 300 }).alert).toBe(false);
   });
 });
 
