@@ -17,7 +17,10 @@ const CARA_DE_IA: Array<[RegExp, string]> = [
   [/o segredo (para|pra|de|do|da)\b|estrategias? poderosas?|dicas? infalive|descubra (como|os?|as?|\d)/, "chamada de curso"],
   [/nao (e|se trata) (so |apenas )?(sobre|de) .{3,60}[,.;] ?(e|mas|se trata) (sim )?(sobre|de)\b/, "\"não é sobre X, é sobre Y\""],
   [/[—–]/, "travessão"],
-  [/mergulh(e|ar) (no|na|em)|vamos explorar|em resumo|em suma|vale ressaltar|e importante destacar/, "frase de texto escrito"],
+  [/\becossistema\b|gerar valor|solucao personalizada|estrategia assertiva|\bassertiv/, "jargão de agência"],
+  [/isso muda tudo|muda tudo quando|quando (eu )?entendi isso|depois que (eu )?percebi/, "frase-gatilho de transformação"],
+  [/me segue (pra|para) mais|curta e compartilhe|gostou\? (curta|segue|comenta)/, "CTA genérico"],
+  [/mergulh(e|ar) (no|na|em)|vamos explorar|em resumo|em suma|vale ressaltar|cabe destacar|e importante destacar|no final do dia|a grande questao e|nesse contexto|diante disso/, "frase de texto escrito"],
 ];
 
 export const palavras = (t: string) => t.trim().split(/\s+/).filter(Boolean).length;

@@ -14,6 +14,9 @@ describe("Revisor", () => {
     ["Não é sobre vender imóveis, é sobre realizar sonhos.", "não é sobre"],
     ["Alavanque suas vendas.", "alavancar"],
     ["O lead chegou — e ninguém viu.", "travessão"],
+    ["A estratégia assertiva vai gerar valor.", "agência"],
+    ["Quando eu entendi isso, tudo mudou.", "transformação"],
+    ["Gostou? Curta e compartilhe.", "CTA genérico"],
   ])("recusa: %s", (frase, parte) => expect(revisar(boa({ aberturas: [frase, "b", "c"] }), []).join(" ")).toContain(parte));
   it("número pede fonte; hora e numeração de tela não", () => {
     expect(revisar(boa({ aberturas: ["Distrato subiu 45%.", "b", "c"] }), [])).toEqual(["tem número e nenhuma fonte"]);
