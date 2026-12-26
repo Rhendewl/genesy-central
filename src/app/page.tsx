@@ -49,10 +49,11 @@ export default function InicioPage() {
 
   // Nenhum cartão condicionado aparece antes do perfil, para não piscar e sumir.
   const pode = (chave: string) => !carregandoPerfil && (member?.permissions.includes(chave) ?? false);
-  const verCrm = pode("crm");
-  const verTrafego = pode("trafego");
-  const verFinanceiro = pode("financeiro");
   const admin = !carregandoPerfil && (isOwner === true || member?.role === "admin");
+  // Números da empresa (leads, funil, receita, custo por lead): só administradores, e ainda conforme o módulo.
+  const verCrm = admin && pode("crm");
+  const verTrafego = admin && pode("trafego");
+  const verFinanceiro = admin && pode("financeiro");
 
   const tarefas = useWorkspaceTasks();
   const { sinais } = useGideonSinais(admin);
@@ -106,7 +107,7 @@ export default function InicioPage() {
             {diaDaSemana(hoje)}{["Domingo", "Sábado"].includes(diaDaSemana(hoje)) ? "" : "-feira"}, {Number(hoje.slice(8, 10))} de {mes}
           </p>
         </div>
-        <FinancialPrivacyButton compact className="h-[38px] min-h-0 w-[38px] rounded-full px-0" />
+        {admin && <FinancialPrivacyButton compact className="h-[38px] min-h-0 w-[38px] rounded-full px-0" />}
         <NotificationBell />
         <Criar acesso={{ isOwner, member }} novaTarefa={() => abrirTarefa(null)} />
         <span className="hidden md:block"><UserAvatarLink name={name} avatarUrl={member?.avatar_url ?? null} /></span>

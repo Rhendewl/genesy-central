@@ -6,6 +6,7 @@ vi.mock('@/lib/supabase',()=>({getSupabaseClient:()=>({from:()=>({
  select:()=>({order:()=>{if(mocks.hold){mocks.hold=false;return new Promise(resolve=>{mocks.release=resolve;});}return Promise.resolve({data:[...mocks.rows],error:null});}}),
  delete:()=>({eq:(_key:string,id:string)=>({select:async()=>{if(mocks.error)return {data:null,error:mocks.error};if(mocks.empty)return{data:[],error:null};mocks.rows=mocks.rows.filter(r=>r.id!==id);return{data:[{id}],error:null};}})}),
 })})}));
+vi.mock('@/context/CurrentMemberContext',()=>({useCurrentMember:()=>({member:{role:'admin',permissions:[]},isOwner:true,isLoading:false})}));
 import {useAgencyClients} from '../useAgencyClients';
 let root:Root,host:HTMLDivElement;
 const apis:ReturnType<typeof useAgencyClients>[]=[];
