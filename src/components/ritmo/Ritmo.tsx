@@ -165,7 +165,7 @@ export function Ritmo() {
                 {p.status === "sugerida" && <button type="button" aria-expanded={descartando} onClick={() => setDescartando((v) => !v)}>Descartar</button>}
                 {p.status === "descartada" && <button type="button" onClick={() => setApagar(p)}>Apagar</button>}
               </div>
-              {p.status === "sugerida" && descartando && <div className="rt-motivos"><p className="rt-suave">Por quê? O Bruce usa isso na próxima rodada.</p><div>{MOTIVOS.map((m) => <button key={m} type="button" className="rt-b" disabled={ocupado} onClick={() => void decidir(p, { status: "descartada", motivo: m })}>{m}</button>)}<button type="button" className="rt-b" disabled={ocupado} onClick={() => void decidir(p, { status: "descartada" })}>Só descartar</button></div></div>}
+              {p.status === "sugerida" && descartando && <div className="rt-motivos"><p className="rt-suave">Por quê? Os agentes usam isso na próxima rodada.</p><div>{MOTIVOS.map((m) => <button key={m} type="button" className="rt-b" disabled={ocupado} onClick={() => void decidir(p, { status: "descartada", motivo: m })}>{m}</button>)}<button type="button" className="rt-b" disabled={ocupado} onClick={() => void decidir(p, { status: "descartada" })}>Só descartar</button></div></div>}
               {lendo && <><div className="rt-roteiro">{textoFalado(p)}</div>
                 {(p.observacao || p.fontes.length > 0) && <div className="rt-notas mt-6">
                   {p.observacao && <p><b>Antes de gravar</b>{p.observacao}</p>}
@@ -177,7 +177,7 @@ export function Ritmo() {
             {ideias.length > 0 && <section className="rt-cartao rt-fila"><h3>Ideias novas</h3>{ideias.map(item)}</section>}
             {fila.length > 0 && <section className="rt-cartao rt-fila"><h3>Próximas pautas</h3>{fila.map(item)}</section>}
             {passadas.length > 0 && <details className="rt-cartao rt-fila"><summary className="cursor-pointer px-2 text-sm font-semibold text-[var(--text-title)]">Postadas e descartadas ({passadas.length})</summary><div className="mt-2">{passadas.slice(0, 40).map(item)}</div></details>}
-            <Ideias rodada={dados.rodada} ligadas={dados.config.ideias} onMudou={(parte) => setDados((d) => d && { ...d, ...parte, config: { ...d.config, ...(parte.config ?? {}) } })} onRecarregar={carregar} />
+            <Ideias rodada={dados.rodada} ligadas={dados.config.ideias} onMudou={(parte) => setDados((d) => d && { ...d, ...parte, config: { ...d.config, ...(parte.config ?? {}) } })} />
           </div>
         </div>
       </div>

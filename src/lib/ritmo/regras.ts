@@ -24,7 +24,7 @@ export interface Pauta {
   ig_media_id: string | null;
   ig_permalink: string | null;
   ig_ignorar: string[];
-  /** "manual" ou quem escreveu (bruce, claude). */
+  /** "manual" ou quem escreveu (claude). */
   origem?: string;
   original?: { aberturas: string[]; roteiro: string } | null;
   motivo_descarte?: string | null;
@@ -117,12 +117,6 @@ export function proximaVaga(tipo: TipoPauta, pautas: Pauta[], agora: Date): stri
   return new Date(agora.getTime() + 7 * DIA).toISOString();
 }
 
-/** Segunda e quinta, a partir das 7h30 (com folga até as 10h, se o servidor atrasar). */
-export function horaDaRodada(agora: Date): boolean {
-  const h = horaDe(agora);
-  return [1, 4].includes(local(agora).getUTCDay()) && h >= "07:30" && h < "10:00";
-}
-
 /** Tira do texto do público o que identifica alguém. */
 export function semIdentificacao(t: string): string {
   return t.replace(/https?:\/\/\S+/gi, "[link]").replace(/[\w.+-]+@[\w-]+\.[\w.]+/g, "[e-mail]").replace(/@[\w.]+/g, "[perfil]").replace(/\+?\(?\d[\d\s().-]{7,}\d/g, "[número]").replace(/\s+/g, " ").trim();
@@ -168,7 +162,7 @@ export function avisosDaHora({ agora, config, pautas, contagem, enviados, enviad
 
   // Ideias novas: avisa quando chegam; de madrugada, espera as 8h.
   const novas = pautas.filter((p) => p.status === "sugerida");
-  if (rodada?.entregue_em && diaDe(rodada.entregue_em) === hoje && novas.length) agenda.push({ em: Math.max(instante(hoje, "08:00"), new Date(rodada.entregue_em).getTime()), aviso: {
+  if (config.ideias && rodada?.entregue_em && diaDe(rodada.entregue_em) === hoje && novas.length) agenda.push({ em: Math.max(instante(hoje, "08:00"), new Date(rodada.entregue_em).getTime()), aviso: {
     chave: `ideias:${rodada.id}`, titulo: novas.length === 1 ? "1 ideia nova para você" : `${novas.length} ideias novas para você`, corpo: `${novas.slice(0, 2).map((p) => curto(p.titulo, 50)).join(". ")}. Escolha as da semana.`, url: "/ritmo",
   } });
 

@@ -3,8 +3,7 @@ import { createServerSupabaseClient } from "@/lib/supabase-server";
 import { createAdminSupabaseClientSemCache } from "@/lib/supabase-admin";
 import { isAdministrativeMember } from "@/lib/user-access";
 import { dispatchPushToUser } from "@/lib/notifications/push-dispatcher";
-import { enviarParaAgente } from "@/lib/agentes/mensagens";
-import { avisosDaHora, CONFIG_PADRAO, contarSemana, diaDe, EntradaInvalida, horaDaRodada, ligarPosts, type Aviso, type ConfigAvisos, type Pauta, type PostInstagram, type Rodada } from "./regras";
+import { avisosDaHora, CONFIG_PADRAO, contarSemana, diaDe, EntradaInvalida, ligarPosts, type Aviso, type ConfigAvisos, type Pauta, type PostInstagram, type Rodada } from "./regras";
 
 export type Banco = ReturnType<typeof createAdminSupabaseClientSemCache>;
 export const erro = (mensagem: string, status: number) => NextResponse.json({ error: mensagem }, { status });
@@ -76,28 +75,6 @@ export async function ultimaRodada(db: Banco, pessoa: string): Promise<Rodada | 
   return data as Rodada | null;
 }
 
-/** Chama o Bruce pela mesma fila da conversa da plataforma. Devolve null se a rodada automática do dia já saiu. */
-export async function pedirRodada(db: Banco, dono: string, pessoa: string, origem: "agenda" | "pedido", tema: string | null, agora = new Date()): Promise<Rodada | null> {
-  const { data, error } = await db.from("ritmo_rodadas").insert({ owner_id: dono, user_id: pessoa, origem, tema, dia: diaDe(agora) }).select(COLUNAS_RODADA).single();
-  if (error) { if (error.code === "23505") return null; throw new Error(error.message); }
-  const rodada = data as Rodada;
-  try {
-    await enviarParaAgente(db, { ownerId: dono, agente: "bruce", origem: "plataforma", autorUserId: null, autorNome: "Ritmo", texto: [
-      `[Ritmo] Rodada de pautas para o Instagram do Lancaster. rodada_id: ${rodada.id}`,
-      tema ? `Ele pediu ideias sobre: ${tema}. Pelo menos 3 das pautas são desse tema.` : "",
-      "Faça sem pedir aprovação: ele escolhe as pautas na plataforma.",
-      "1. Chame a ferramenta ritmo_sinais (conector Genesy). Ela traz o guia, as dores do público, o que rendeu e o que não repetir. Siga o guia passo a passo.",
-      "2. Pesquise as notícias na web e abra cada página que for usar.",
-      "3. Escreva as 6 pautas, revise e mande por ritmo_criar_pautas com o rodada_id acima. Se o Revisor recusar alguma, corrija e mande de novo.",
-      "Não mande as pautas no Telegram: a plataforma avisa. Só responda esta mensagem se não conseguir terminar, dizendo em uma frase o que faltou.",
-    ].filter(Boolean).join("\n") });
-  } catch (e) {
-    await db.from("ritmo_rodadas").delete().eq("id", rodada.id);
-    throw e;
-  }
-  return rodada;
-}
-
 /** Grava antes de enviar: se dois ciclos se cruzarem, só um manda. */
 async function enviar(db: Banco, pessoa: string, aviso: Aviso, agora: Date): Promise<boolean> {
   const { error } = await db.from("ritmo_avisos_enviados").insert({ user_id: pessoa, chave: aviso.chave, dia: diaDe(agora), titulo: aviso.titulo });
@@ -110,12 +87,11 @@ async function enviar(db: Banco, pessoa: string, aviso: Aviso, agora: Date): Pro
 export async function rodarAvisos(db: Banco, agora = new Date()) {
   const { data: pessoas, error } = await db.from("ritmo_avisos").select("user_id, owner_id").eq("ativo", true);
   if (error) throw new Error(error.message);
-  let enviados = 0, rodadas = 0;
+  let enviados = 0;
   const falhas: string[] = [];
   for (const { user_id: pessoa, owner_id: dono } of pessoas ?? []) {
     try {
       const { pautas, config, contagem } = await situacao(db, dono, pessoa, agora);
-      if (config.ideias && horaDaRodada(agora) && await pedirRodada(db, dono, pessoa, "agenda", null, agora)) rodadas++;
       const rodada = await ultimaRodada(db, pessoa);
       const { data: ja, error: e } = await db.from("ritmo_avisos_enviados").select("chave, dia").eq("user_id", pessoa).gte("dia", diaDe(new Date(agora.getTime() - 2 * 86_400_000)));
       if (e) throw new Error(e.message);
@@ -128,5 +104,5 @@ export async function rodarAvisos(db: Banco, agora = new Date()) {
       falhas.push(e instanceof Error ? e.message : "Falha desconhecida");
     }
   }
-  return { pessoas: pessoas?.length ?? 0, enviados, rodadas, falhas };
+  return { pessoas: pessoas?.length ?? 0, enviados, falhas };
 }

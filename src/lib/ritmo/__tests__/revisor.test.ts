@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { avisosDaHora, CONFIG_PADRAO, horaDaRodada, mudarStatus, proximaVaga, semIdentificacao, type Pauta, type Rodada } from "../regras";
+import { avisosDaHora, CONFIG_PADRAO, mudarStatus, proximaVaga, semIdentificacao, type Pauta, type Rodada } from "../regras";
 import { parecidos, revisar, type PautaDoAgente } from "../revisor";
 
 const falas = Array.from({ length: 8 }, () => "O corretor manda a simulação velha e o cliente some.").join("\n\n");
@@ -35,17 +35,13 @@ describe("rodada", () => {
     expect(proximaVaga("reel", [], new Date("2027-01-05T18:00:00-03:00"))).toBe(new Date("2027-01-08T20:00:00-03:00").toISOString());
     expect(proximaVaga("carrossel", [], new Date("2027-01-04T10:00:00-03:00"))).toBe(new Date("2027-01-07T12:00:00-03:00").toISOString());
   });
-  it("roda segunda e quinta de manhã", () => {
-    expect(horaDaRodada(new Date("2027-01-04T07:30:00-03:00"))).toBe(true);
-    expect(horaDaRodada(new Date("2027-01-04T07:25:00-03:00"))).toBe(false);
-    expect(horaDaRodada(new Date("2027-01-05T07:30:00-03:00"))).toBe(false);
-  });
   it("avisa as ideias a partir das 8h, uma vez", () => {
     const rodada: Rodada = { id: "r", origem: "agenda", tema: null, pedida_em: "", entregue_em: "2027-01-04T07:45:00-03:00", quantidade: 1, resumo: null, descartes: [] };
-    const pedir = (h: string, enviados = new Set<string>()) => avisosDaHora({ agora: new Date(h), config: CONFIG_PADRAO, pautas: [p({ status: "sugerida" })], contagem: { reel: 0, carrossel: 0, stories: 0 }, enviados, enviadosHoje: 0, rodada });
+    const pedir = (h: string, enviados = new Set<string>(), ideias = true) => avisosDaHora({ agora: new Date(h), config: { ...CONFIG_PADRAO, ideias }, pautas: [p({ status: "sugerida" })], contagem: { reel: 0, carrossel: 0, stories: 0 }, enviados, enviadosHoje: 0, rodada });
     expect(pedir("2027-01-04T07:50:00-03:00")).toEqual([]);
     expect(pedir("2027-01-04T08:00:00-03:00")[0].titulo).toBe("1 ideia nova para você");
     expect(pedir("2027-01-04T08:05:00-03:00", new Set(["ideias:r"]))).toEqual([]);
+    expect(pedir("2027-01-04T08:00:00-03:00", new Set(), false)).toEqual([]);
   });
   it("tira contato e perfil das frases do público e guarda o motivo do descarte", () => {
     expect(semIdentificacao("Me chama no (83) 98765-4321 ou @joao.silva, joao@x.com https://a.b/c")).toBe("Me chama no [número] ou [perfil], [e-mail] [link]");
