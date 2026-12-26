@@ -1,6 +1,6 @@
 import { createAdminSupabaseClientSemCache } from "@/lib/supabase-admin";
 import { GUIA_DAS_PAUTAS } from "@/lib/ritmo/guia";
-import { faltas, META, semIdentificacao, TIPOS, type Fonte, type Pauta, type TipoPauta } from "@/lib/ritmo/regras";
+import { diaDe, faltas, META, semIdentificacao, TIPOS, type Fonte, type Pauta, type TipoPauta } from "@/lib/ritmo/regras";
 import { nomeDa, revisar, type PautaDoAgente } from "@/lib/ritmo/revisor";
 import { situacao, type Banco } from "@/lib/ritmo/servidor";
 import { ErroFerramenta, type McpFerramenta } from "./protocol";
@@ -122,8 +122,7 @@ export const FERRAMENTAS_RITMO: McpFerramenta[] = [
     inputSchema: {
       type: "object",
       properties: {
-        rodada_id: { type: "string", description: "O id que veio no pedido da rodada, se houver." },
-        origem: { type: "string", enum: ["bruce", "alfred", "claude"], description: "Quem escreveu. Padrão: claude." },
+        rodada_id: { type: "string", description: "Só para reenviar pautas corrigidas: o rodada_id que a primeira entrega devolveu." },
         pautas: {
           type: "array", minItems: 1, maxItems: 8,
           items: {
@@ -157,10 +156,9 @@ export const FERRAMENTAS_RITMO: McpFerramenta[] = [
         if (typeof args.rodada_id !== "string" || !UUID.test(args.rodada_id)) throw new ErroFerramenta("\"rodada_id\" não é um id válido.");
         const { data, error } = await db.from("ritmo_rodadas").select("id, quantidade, descartes").eq("id", args.rodada_id).eq("user_id", ctx.ownerId).maybeSingle();
         if (error) throw new Error(error.message);
-        if (!data) throw new ErroFerramenta("Rodada não encontrada. Confira o rodada_id do pedido.");
+        if (!data) throw new ErroFerramenta("Rodada não encontrada. Use o rodada_id que a primeira entrega devolveu.");
         rodada = data;
       }
-      const origem = ["bruce", "alfred"].includes(String(args.origem)) ? String(args.origem) : rodada ? "bruce" : "claude";
       const pautas = lista.map(lerPautaDoAgente);
       const { data: atuais, error } = await db.from("ritmo_pautas").select("*").eq("user_id", ctx.ownerId).limit(500);
       if (error) throw new Error(error.message);
@@ -172,8 +170,14 @@ export const FERRAMENTAS_RITMO: McpFerramenta[] = [
         for (const r of links[i]) { if (r.falha) falhas.push(r.falha); if (r.aviso) avisos.push(r.aviso); }
         if (falhas.length) recusadas.push({ titulo: nomeDa(p), corrigir: falhas }); else boas.push(p);
       }
+      // Primeira entrega abre a rodada: é ela que dispara o aviso no celular.
+      if (boas.length && !rodada) {
+        const { data, error: e } = await db.from("ritmo_rodadas").insert({ owner_id: ctx.ownerId, user_id: ctx.ownerId, origem: "pedido", dia: diaDe(new Date()) }).select("id, quantidade, descartes").single();
+        if (e) throw new Error(e.message);
+        rodada = data;
+      }
       if (boas.length) {
-        const { error: e } = await db.from("ritmo_pautas").insert(boas.map((p) => ({ ...p, owner_id: ctx.ownerId, user_id: ctx.ownerId, status: "sugerida", origem, rodada_id: rodada?.id ?? null })));
+        const { error: e } = await db.from("ritmo_pautas").insert(boas.map((p) => ({ ...p, owner_id: ctx.ownerId, user_id: ctx.ownerId, status: "sugerida", origem: "claude", rodada_id: rodada?.id ?? null })));
         if (e) throw new Error(e.message);
       }
       const descartes = (Array.isArray(args.descartes) ? args.descartes : []).map((d) => ({ assunto: corta((d as { assunto?: string })?.assunto, 160), motivo: corta((d as { motivo?: string })?.motivo, 200) })).filter((d) => d.assunto && d.motivo).slice(0, 8);
@@ -181,7 +185,7 @@ export const FERRAMENTAS_RITMO: McpFerramenta[] = [
         const { error: e } = await db.from("ritmo_rodadas").update({ entregue_em: new Date().toISOString(), quantidade: rodada.quantidade + boas.length, ...(corta(args.resumo, 400) ? { resumo: corta(args.resumo, 400) } : {}), ...(descartes.length ? { descartes } : {}) }).eq("id", rodada.id);
         if (e) throw new Error(e.message);
       }
-      return { gravadas: boas.map(nomeDa), recusadas, avisos, proximo_passo: recusadas.length ? "Corrija só as recusadas e chame ritmo_criar_pautas de novo, com o mesmo rodada_id." : "Pronto. O dono recebe o aviso e escolhe no Ritmo." };
+      return { rodada_id: rodada?.id ?? null, gravadas: boas.map(nomeDa), recusadas, avisos, proximo_passo: recusadas.length ? "Corrija só as recusadas e chame ritmo_criar_pautas de novo, com o rodada_id acima, se ele veio preenchido." : "Pronto. O dono recebe o aviso e escolhe no Ritmo." };
     },
   },
 ];
