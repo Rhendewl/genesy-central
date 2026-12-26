@@ -3,6 +3,8 @@
 /* --dk-vidro: barra, que curva o fundo. --dk-liso: painel e cápsula de módulos, só desfocados. */
 .dk-cores{--dk-icone:#a3a9b1;--dk-brilho:1.05;--dk-vidro:rgba(255,255,255,.075);--dk-liso:rgba(38,39,42,.5);--dk-fio:rgba(255,255,255,.07);--dk-fio-item:rgba(255,255,255,.12);--dk-ativo:rgba(255,255,255,.1);--dk-luz:#fff;--dk-luz-suave:rgba(255,255,255,.13);--dk-fundo-cor:rgba(0,0,0,.22);--dk-sombra:rgba(0,0,0,.5)}
 .light .dk-cores{--dk-icone:#4c5561;--dk-brilho:1;--dk-vidro:rgba(255,255,255,.42);--dk-liso:rgba(255,255,255,.52);--dk-fio:rgba(96,108,124,.2);--dk-fio-item:rgba(110,122,138,.26);--dk-ativo:rgba(20,30,45,.08);--dk-luz:#5b6675;--dk-luz-suave:rgba(70,82,98,.1);--dk-fundo-cor:rgba(225,230,236,.3);--dk-sombra:rgba(240,242,245,.6)}
+/* No computador o dock tem o mesmo preenchimento dos cards e painéis. */
+@media (min-width:768px){.dk-cores,.light .dk-cores{--dk-brilho:1;--dk-vidro:var(--glass-bg);--dk-liso:var(--glass-bg)}}
 .dk{position:relative;z-index:94}
 .dk button{color:var(--text-body);-webkit-tap-highlight-color:transparent}
 .dk button:focus-visible{outline:2px solid #38bdf8;outline-offset:2px}
