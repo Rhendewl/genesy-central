@@ -594,6 +594,12 @@
   .fundo-em-video[data-tocando] { opacity: 1; }
   .fundo-em-video > video { width: 100%; height: 100%; object-fit: cover; }
   .fundo-em-video > video::-webkit-media-controls { display: none !important; }
+  /* Com vídeo no fundo, o Safari refaz cada desfoque a cada quadro. O que mora num painel já recebe o fundo
+     desfocado: ali o segundo desfoque não aparece, só pesa. Faixas fixas e janelas ficam de fora. */
+  [data-video-leve] :is(.painel-modulo, .module-shell-bg) :is(.lc-card, .lc-card-base, .lc-glass, .lc-capsula, .crm-kanban-column, article, section, nav, button, select, div[class*="rounded-"]):not(.sticky, .fixed, .absolute, .modulo-vidro) {
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+  }
   .fundo-em-video > span { position: absolute; inset: 0; }
   .app-background-layer > .claro,
   .app-background-copia > .claro { opacity: var(--tema-claro); }

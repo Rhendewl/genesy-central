@@ -39,9 +39,9 @@ export const VidroDoDock = memo(function VidroDoDock({ largura, altura, canto, r
   }, [modo, w, h, canto, recorteX, recorteY, raio]);
 
   useEffect(() => {
-    if (modo !== "copia" || !copia.current) return;
-    return manterCopiaDoFundo(copia.current);
-  }, [modo, w, h]);
+    if (modo !== "copia" || !copia.current || !mapa) return;
+    return manterCopiaDoFundo(copia.current, { mapa, forca: FORCA, desfoque: DESFOQUE });
+  }, [modo, mapa]);
 
   const estilo = { width: w, height: h, clipPath: contorno ? `path("${contorno}")` : undefined, visibility: contorno ? undefined : "hidden" as const };
   return (

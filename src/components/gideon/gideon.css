@@ -68,6 +68,7 @@
 .gideon-selo{position:absolute;top:-3px;right:-3px;min-width:19px;height:19px;padding:0 4px;border-radius:10px;color:#fff;font-size:10.5px;font-weight:700;display:grid;place-items:center;border:2px solid var(--selo-fio);pointer-events:none}
 /* Cópia do fundo dentro da lente (Safari): parada, sem desfoques próprios e fora do alcance do toque. */
 .gideon-copia{position:absolute;inset:0;overflow:hidden;pointer-events:none;user-select:none}
+.vidro-em-video{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 .gideon-copia *{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;will-change:auto!important;animation-duration:0s!important;animation-delay:0s!important;transition:none!important}
 
 /* Convite: a borda recebe a luz do orbe. O azul fica no lado voltado para ele (embaixo no
