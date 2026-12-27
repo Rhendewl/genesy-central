@@ -37,6 +37,7 @@ export function fazPraca(fg,mf){const g=new H.Group(),mPiso=new H.MeshStandardMa
  // postes ao longo do caminho circular: haste, luminária que acende à noite e poça de luz no chão
  const PA=[0,1,2,3,4,5,6,7].map(k=>k*TAU/8+.5+TAU/16).filter(a=>an0(a)>1.0),np=PA.length,hast=new H.InstancedMesh(junta([new H.CylinderGeometry(.009,.012,.5,6).translate(0,.25,0),new H.CylinderGeometry(.02,.02,.012,8).translate(0,.5,0)]),new H.MeshStandardMaterial({color:0x2d3136,roughness:.6,metalness:.4}),np),lmp=new H.MeshBasicMaterial({color:0xfff2dc}),lum=new H.InstancedMesh(new H.SphereGeometry(.024,10,8).translate(0,.52,0),lmp,np),pocaM=new H.MeshBasicMaterial({map:luzSuave(),color:0xffc98a,transparent:true,opacity:0,blending:H.AdditiveBlending,depthWrite:false}),poca=new H.InstancedMesh(new H.PlaneGeometry(1.3,1.3).rotateX(-Math.PI/2),pocaM,np);
  PA.forEach((a,k)=>{const rr=raioParque(a)+.17,x=Math.cos(a)*rr,z=-Math.sin(a)*rr;M.makeTranslation(x,-.383,z);hast.setMatrixAt(k,M);lum.setMatrixAt(k,M);M.makeTranslation(x,-.379,z);poca.setMatrixAt(k,M)});hast.castShadow=true;g.add(hast,lum,poca);
+ g.piso=()=>mPiso.map;
  g.noite=v=>{lmp.color.setRGB(.95+2.6*v,.9+2.1*v,.8+1.1*v);pocaM.opacity=.7*v};g.noite(0);
  // chuva: piso e trilhas ficam lisos e escuros, refletindo o ambiente
  g.chuva=ch=>{mPiso.roughness=.9-.65*ch;mPiso.metalness=.25*ch;mPiso.color.setScalar(1-.3*ch);mGrama.roughness=1-.4*ch;mGrama.color.setScalar(1-.22*ch);tri.material.roughness=.95-.6*ch;tri.material.color.setScalar(1-.28*ch)};
