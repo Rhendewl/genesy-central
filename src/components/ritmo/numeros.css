@@ -1,0 +1,73 @@
+/* Números da Obra Digital: a mesma gramática visual do Início (tokens --ini-*). */
+.nm { display: grid; gap: 14px; grid-template-columns: repeat(12, minmax(0, 1fr)); }
+.nm > * { grid-column: span 3; }
+.nm .nm-c6 { grid-column: span 6; }
+.nm .nm-c12 { grid-column: 1 / -1; }
+.nm-kpi { display: grid; align-content: start; gap: 4px; }
+.nm-g { display: flex; align-items: center; gap: 10px; font-size: 32px; font-weight: 600; line-height: 1; letter-spacing: -.03em; margin-top: 4px; }
+.nm-faisca { flex: none; opacity: .9; }
+.nm-delta { display: inline-flex; align-items: center; gap: 3px; font-size: 12px; font-weight: 600; }
+.nm-sub { font-size: 12.5px; color: var(--ini-texto-2); }
+.nm-lin { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+.nm-etapas { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; margin-top: 14px; }
+.nm-et-v { font-size: 24px; font-weight: 600; line-height: 1; letter-spacing: -.02em; }
+.nm-et-n { margin-top: 4px; font-size: 12.5px; font-weight: 600; }
+.nm-et-s { font-size: 11.5px; color: var(--ini-texto-2); line-height: 1.3; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nm-fluxo { display: block; width: 100%; height: 36px; margin: 8px 0 12px; }
+.nm-leads { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.nm-leads > div { display: grid; gap: 3px; align-content: start; padding: 12px 14px; border-radius: 16px; background: var(--ini-suave); }
+.nm-leads .nm-g { font-size: 26px; margin-top: 0; }
+.nm-ky { display: flex; gap: 14px; flex-wrap: wrap; align-items: center; font-size: 12.5px; color: var(--ini-texto-2); }
+.nm-ky > span { display: inline-flex; align-items: center; gap: 6px; }
+.nm-ky i { width: 12px; height: 12px; border-radius: 4px; display: inline-block; }
+.nm-tg { display: inline-flex; padding: 2px; border-radius: 999px; background: var(--ini-suave); }
+.nm-tg button { min-height: 26px; padding: 0 10px; border-radius: 999px; font-size: 12px; font-weight: 600; color: var(--ini-texto-2); }
+.nm-tg button[aria-pressed="true"] { color: var(--text-title); background: var(--background); box-shadow: 0 1px 4px rgba(0, 0, 0, .15); }
+.nm-grf { display: grid; grid-template-columns: 52px minmax(0, 1fr); gap: 6px; margin-top: 16px; }
+.nm-eixo { position: relative; height: 170px; font-size: 11px; color: var(--ini-texto-2); }
+.nm-eixo span { position: absolute; right: 0; transform: translateY(50%); }
+.nm-colunas { position: relative; display: flex; align-items: flex-end; gap: 4px; height: 170px; }
+.nm-grade { position: absolute; left: 0; right: 0; height: 1px; background: var(--ini-trilho); pointer-events: none; }
+.nm-colunas button { position: relative; z-index: 1; flex: 1; display: flex; flex-direction: column; justify-content: flex-end; height: 100%; padding: 0; background: none; border: 0; cursor: pointer; min-width: 0; }
+.nm-colunas i { display: block; width: 100%; max-width: 22px; margin: 0 auto; border-radius: 5px 5px 2px 2px; transform-origin: bottom; }
+.nm-colunas button[data-on] i { outline: 2px solid var(--text-title); outline-offset: 1px; }
+.nm-colunas button[data-top] i { box-shadow: 0 0 0 2px var(--background), 0 0 0 3.5px var(--ini-atencao); }
+.nm-det { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; margin-top: 12px; font-size: 13.5px; color: var(--ini-texto-2); }
+.nm-det b { font-weight: 600; color: var(--text-title); }
+.nm-det a { color: var(--ini-link); font-weight: 600; font-size: 13px; }
+.nm-tag { padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; color: var(--ini-link); background: rgba(var(--ini-luz-azul), .14); }
+.nm-leg { font-style: italic; }
+.nm-top { display: grid; gap: 4px; margin-top: 14px; }
+.nm-top-i { display: grid; grid-template-columns: 26px minmax(0, 1fr); gap: 10px; align-items: center; padding: 6px 8px; border-radius: 12px; text-align: left; }
+.nm-top-i:hover { background: var(--ini-suave); }
+.nm-top-i i { width: 26px; height: 26px; border-radius: 8px; display: grid; place-items: center; font-size: 12px; font-weight: 700; font-style: normal; color: #fff; }
+.nm-top-i b { display: block; font-size: 13.5px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nm-top-i small { font-size: 12px; color: var(--ini-texto-2); }
+.nm-sem { display: grid; grid-template-columns: repeat(12, 1fr); gap: 6px; margin-top: 14px; font-size: 11.5px; text-align: center; color: var(--ini-texto-2); }
+.nm-sem > div > div { height: 104px; display: flex; flex-direction: column; justify-content: flex-end; gap: 3px; margin-bottom: 6px; }
+.nm-sem i { display: block; height: 14px; border-radius: 4px; transform-origin: left; }
+.nm-sem .ok { color: var(--ini-ganho); font-weight: 600; }
+.nm-sem .atual { color: var(--ini-link); }
+.nm-sem .atual > div { outline: 1.5px solid var(--ini-link); outline-offset: 3px; border-radius: 6px; }
+.nm-barras { display: grid; gap: 10px; margin-top: 14px; font-size: 13px; }
+.nm-barras > div { display: grid; grid-template-columns: 72px minmax(0, 1fr) 44px; gap: 10px; align-items: center; }
+.nm-barras em { font-style: normal; color: var(--ini-texto-2); }
+.nm-barras b { font-weight: 600; text-align: right; }
+.nm-barras2 { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--ini-trilho); }
+.nm-barras2 > div { grid-template-columns: 124px minmax(0, 1fr) 44px; }
+.nm-dica { margin-top: 14px; padding: 10px 12px; border-radius: 12px; font-size: 13px; background: rgba(var(--ini-luz-azul), .12); }
+.nm-vs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 14px; }
+.nm-vs > div { display: grid; gap: 6px; padding: 12px 14px; border-radius: 16px; background: var(--ini-suave); }
+.nm-vs .nm-g { font-size: 26px; margin-top: 0; }
+@media (max-width: 1100px) { .nm > * { grid-column: span 6; } }
+@media (max-width: 760px) {
+  .nm > *, .nm .nm-c6 { grid-column: 1 / -1; }
+  .nm-etapas { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .nm-fluxo { display: none; }
+  .nm-leads { grid-template-columns: 1fr; }
+  .nm-grf { grid-template-columns: 40px minmax(0, 1fr); }
+  .nm-sem { grid-template-columns: repeat(6, 1fr); }
+  .nm-sem > div:nth-child(-n+6) { display: none; }
+  .nm-barras2 > div { grid-template-columns: 104px minmax(0, 1fr) 42px; }
+  .nm-vs { grid-template-columns: 1fr; }
+}

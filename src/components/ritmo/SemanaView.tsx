@@ -116,6 +116,7 @@ export function SemanaView({ pautas, posts, onAbrir, onGravar, onCanteiro, onNov
 
   return (
     <div className="rt-cores sm2">
+      <div className="sm2-esq">
       <section className="rt-cartao sm2-cal" aria-label="A semana dia a dia">
         <header className="sm2-cab">
           <div>
@@ -152,6 +153,13 @@ export function SemanaView({ pautas, posts, onAbrir, onGravar, onCanteiro, onNov
           <div className="sm2-kpi"><b>{fmt(views)}</b><small>views dos posts da semana</small></div>
         </div>
       </section>
+        <section className="rt-cartao sm2-lista" aria-label="Selecionadas e no ar">
+          <header className="sm2-cab"><h2>Selecionadas e no ar</h2><small className="rt-suave">status de cada peça</small></header>
+          {itens.length === 0 && <p className="rt-suave sm2-nada-l">Nada selecionado pra esta semana ainda. <button type="button" className="rt-link" onClick={onCanteiro}>Escolher no canteiro</button></p>}
+          {itens.map(linha)}
+        </section>
+
+      </div>
 
       <div className="sm2-lado">
         <section className="rt-cartao sm-pla sm2-pla" aria-label="O andar da semana em 3D">
@@ -160,12 +168,6 @@ export function SemanaView({ pautas, posts, onAbrir, onGravar, onCanteiro, onNov
           {!torre && <div className="tv-carregando">{falhou ? <button type="button" className="rt-b" onClick={() => void carregar()}>Tentar de novo</button> : <Loader2 className="animate-spin text-[var(--muted-foreground)]" />}</div>}
           <header className="sm-cab"><p className="tv-k">O andar desta semana</p><h2>{extra ? "Terraço com jardim" : noAr.length >= 3 ? "Andar aceso" : `${Math.min(3, noAr.length)} de 3 peças no ar`}</h2></header>
           <div className="sm2-pecas">{PART.map((p, i) => <button key={p} type="button" className={`sm2-peca s${estados[i] === 4 ? 5 : estados[i]}`} onClick={() => andar.current?.pulsa(i * 2)}>{p}</button>)}</div>
-        </section>
-
-        <section className="rt-cartao sm2-lista" aria-label="Selecionadas e no ar">
-          <header className="sm2-cab"><h2>Selecionadas e no ar</h2><small className="rt-suave">status de cada peça</small></header>
-          {itens.length === 0 && <p className="rt-suave sm2-nada-l">Nada selecionado pra esta semana ainda. <button type="button" className="rt-link" onClick={onCanteiro}>Escolher no canteiro</button></p>}
-          {itens.map(linha)}
         </section>
 
         <section className="rt-cartao sm2-lista" aria-label="Próxima semana">
