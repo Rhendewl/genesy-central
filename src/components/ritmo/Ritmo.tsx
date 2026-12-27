@@ -250,7 +250,7 @@ export function Ritmo() {
       <div className="rt">
         {tela === "torre" && <TorreView dados={dados} destaque={destaque} pecaNova={pecaNova} onAbrirIdeia={(id) => escolher(id)} onAdiantar={() => void adiantar()} onAbrirPauta={() => { setTela("pautas"); if (destaque) escolher(destaque.id); }} onGravar={() => { if (destaque && destaque.tipo === "reel" && (destaque.status === "pronta" || destaque.status === "gravada")) setGravando(destaque); else { setTela("pautas"); if (destaque) escolher(destaque.id); } }} />}
         {tela === "semana" && <SemanaView pautas={pautas} posts={posts} onAbrir={(id) => escolher(id)} onGravar={(p) => setGravando(p)} onCanteiro={() => setTela("torre")} onNova={() => setEditor({ pauta: null })} />}
-        {tela === "numeros" && <NumerosView />}
+        {tela === "numeros" && <NumerosView pautas={pautas} />}
         {tela === "trofeus" && <TrofeusView />}
         {tela === "pautas" && <>
         <Faixa contagem={dados.contagem} ideias={ideias.length} rodada={dados.rodada} ocupado={ocupado} onCanteiro={() => setTela("torre")} onAdiantar={() => void adiantar()} />
