@@ -157,20 +157,23 @@ export async function numerosDoRitmo(db: Banco, dono: string, pessoa: string, ag
     const { data } = await db.from("marketing_instagram_connections").select("id").eq("organization_id", dono).eq("username", config.instagram).maybeSingle();
     conexao = (data?.id as string | undefined) ?? null;
   }
-  const desde = new Date(agora.getTime() - 84 * 86_400_000);
+  // 84 dias de leitura e os 84 anteriores, só para comparar.
+  const desde = new Date(agora.getTime() - 84 * 86_400_000), antes = new Date(agora.getTime() - 168 * 86_400_000);
   const posts: Array<{ t: string; tipo: "reel" | "carrossel" | "foto"; curtidas: number; comentarios: number; views: number; legenda: string | null; link: string | null }> = [];
   if (conexao) {
     const { data, error } = await db.from("marketing_instagram_media")
       .select("media_type, media_product_type, caption, permalink, published_at, likes, comments, views")
-      .eq("connection_id", conexao).gte("published_at", desde.toISOString()).order("published_at").limit(1000);
+      .eq("connection_id", conexao).gte("published_at", antes.toISOString()).order("published_at").limit(1000);
     if (error) throw new Error(error.message);
     for (const m of data ?? []) {
       const tipo = m.media_product_type === "REELS" ? ("reel" as const) : m.media_type === "CAROUSEL_ALBUM" ? ("carrossel" as const) : ("foto" as const);
       posts.push({ t: m.published_at as string, tipo, curtidas: Number(m.likes ?? 0), comentarios: Number(m.comments ?? 0), views: Number(m.views ?? 0), legenda: ((m.caption as string | null) ?? null)?.slice(0, 90) ?? null, link: (m.permalink as string | null) ?? null });
     }
   }
-  const { data: doCrm } = await db.from("gideon_lead_origem").select("is_won").eq("owner_id", dono).ilike("canal", "%insta%").limit(2000);
-  return { desde: desde.toISOString(), conectado: !!conexao, posts, leads: { contatos: doCrm?.length ?? 0, vendas: (doCrm ?? []).filter((l) => !!l.is_won).length } };
+  const { data: doCrm } = await db.from("gideon_lead_origem").select("is_won, created_at").eq("owner_id", dono).ilike("canal", "%insta%").gte("created_at", antes.toISOString()).limit(4000);
+  const conta = (l: Array<{ is_won: boolean | null }>) => ({ contatos: l.length, vendas: l.filter((x) => !!x.is_won).length });
+  const todos = (doCrm ?? []) as Array<{ is_won: boolean | null; created_at: string }>;
+  return { desde: desde.toISOString(), antes: antes.toISOString(), conectado: !!conexao, posts, leads: { ...conta(todos.filter((l) => l.created_at >= desde.toISOString())), antes: conta(todos.filter((l) => l.created_at < desde.toISOString())) } };
 }
 
 /** "Adiantar entrega": solta a reserva que o agente deixou, numa rodada nova (o caminhão entra de novo). */

@@ -1,10 +1,10 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Loader2, Play } from "lucide-react";
-import { domingoEmRisco, inicioDaSemana, PECAS, pecasDe, type SemanaTorre, type Trofeu, type Vaga } from "@/lib/ritmo/torre";
+import { Info, Loader2, Play, Truck } from "lucide-react";
+import { domingoEmRisco, inicioDaSemana, PECAS, pecasDe, resumoDoAno, type SemanaTorre, type Trofeu, type Vaga } from "@/lib/ritmo/torre";
 import { faltas, META, type Pauta } from "@/lib/ritmo/regras";
-import { ritmoApi, type Dados } from "./api";
+import { quando, ritmoApi, type Dados } from "./api";
 import { fazTorre } from "./torre/cena.js";
 import { fazCanteiro } from "./torre/canteiro.js";
 import "./torre/torre.css";
@@ -17,6 +17,13 @@ const MESES = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "o
 const dm = (d: Date) => d.toLocaleDateString("pt-BR", { timeZone: "America/Fortaleza", day: "numeric", month: "short" }).replace(".", "").replace(" de ", " de ");
 const fimDa = (w: number) => new Date(inicioDaSemana(w).getTime() + 6 * 86_400_000);
 const pl = (n: number, a: string, b: string) => `${n} ${n === 1 ? a : b}`;
+/** A próxima rodada do agente: segunda, 6h45, relógio de Fortaleza. */
+function proximaEntrega(agora = new Date()): Date {
+  const f = new Date(agora.toLocaleString("en-US", { timeZone: "America/Fortaleza" })), dif = agora.getTime() - f.getTime();
+  for (let i = 0; i < 8; i++) { const q = new Date(f.getFullYear(), f.getMonth(), f.getDate() + i, 6, 45, 0, 0); if (q.getDay() === 1 && q.getTime() > f.getTime()) return new Date(q.getTime() + dif); }
+  return agora;
+}
+const contagemRegressiva = (ms: number) => { const d = Math.floor(ms / 864e5), h = Math.floor((ms % 864e5) / 36e5), m = Math.floor((ms % 36e5) / 6e4); return d > 0 ? `${d}d ${h}h` : h > 0 ? `${h}h ${String(m).padStart(2, "0")}m` : `${m} min`; };
 
 interface Cena { canteiro(d: { pautas: Pauta[]; rodada: Dados["rodada"] }): void; mede(): void; vai(): void; pinta(): void; dados(d: unknown): void; olha(w: number): void; filtra(k: number): void; zoom(v: boolean): void; ceu(h: number, ch: number, rap?: boolean): void; encaixa(w: number, k: number, meio: () => void, fim: () => void): void; perto?: boolean }
 
@@ -31,8 +38,8 @@ export function TorreView({ dados, destaque, pecaNova, onAbrirPauta, onAbrirIdei
   const [perto, setPerto] = useState(false);
   const cv = useRef<HTMLCanvasElement>(null);
   const pino = useRef<HTMLButtonElement>(null);
-  const timer = useRef<HTMLDivElement>(null);
-  const hora = useRef<HTMLElement>(null);
+  const [falta, setFaltaMs] = useState(() => proximaEntrega().getTime() - Date.now());
+  useEffect(() => { const t = setInterval(() => setFaltaMs(proximaEntrega().getTime() - Date.now()), 30_000); return () => clearInterval(t); }, []);
   const cena = useRef<Cena | null>(null);
   const antes = useRef<TorreDados | null>(null);
   const encaixada = useRef(0); // a última peça nova já animada (pecaNova.vez)
@@ -61,8 +68,8 @@ export function TorreView({ dados, destaque, pecaNova, onAbrirPauta, onAbrirIdei
     // O canteiro de ideias mora na mesma cena: caixotes, caminhão, timer e o botão de adiantar.
     fazCanteiro(o, {
       cv: canvas,
-      timer: timer.current,
-      hora: hora.current,
+      timer: null,
+      hora: null,
       aoAbrir: (id: string) => vivo.current.abreIdeia(id),
       aoAdiantar: () => vivo.current.adianta(),
       apresentou: (id: string) => { void ritmoApi(`/rodadas/${id}`, "PATCH").catch(() => undefined); },
@@ -129,21 +136,26 @@ export function TorreView({ dados, destaque, pecaNova, onAbrirPauta, onAbrirIdei
   const n = torre?.n ?? 0;
   const caixotes = dados.pautas.filter((p) => p.status === "sugerida").length;
   const atual = torre && n >= 1 && n <= 52 ? torre.semanas[n - 1] : null;
-  const falta = faltas(dados.contagem);
+  const faltam = faltas(dados.contagem);
+  const resumo = torre ? resumoDoAno(torre.semanas, n) : null;
   const acesas = torre ? torre.semanas.filter((f) => f.w < n && (f.s === 5 || f.s === 6)).length : 0;
-  const fechadaBateu = !falta.length;
+  const fechadaBateu = !faltam.length;
   const conta = (() => { const c = Array(8).fill(0) as number[]; torre?.semanas.forEach((f) => { if (f.s > 4) c[Math.min(f.s, 7)]++; else pecasDe(f.x).forEach((k) => { if (k) c[k]++; }); }); return c; })();
 
   const msK = n === 0 ? "A fundação está pronta" : n > 52 ? "2027 completo" : `${n}º andar, de ${dm(inicioDaSemana(n))} a ${dm(fimDa(n))}`;
-  const msT = n > 52 ? `${acesas} andares acesos` : fechadaBateu ? "Meta batida" : `${falta[0]?.startsWith("1 ") ? "Falta" : "Faltam"} ${falta[0]} até domingo`;
+  const msT = n > 52 ? `${acesas} andares acesos` : fechadaBateu ? "Meta batida" : `${faltam[0]?.startsWith("1 ") ? "Falta" : "Faltam"} ${faltam[0]} até domingo`;
   const msD = n === 0 ? "O 1º andar começa na segunda, sobre as 3 semanas cumpridas de 2026. Grave agora e chegue com a gaveta cheia."
     : n > 52 ? "O prédio está pronto."
-    : fechadaBateu ? "As 3 peças da semana estão no ar."
-    : (falta.length > 1 ? `Depois, ${falta.slice(1).join(" e ")}. ` : "") + (destaque
+    : fechadaBateu ? (() => { const fila = dados.pautas.filter((p) => p.status === "pronta" || p.status === "gravada"); const prox = fila.filter((p) => p.publicar_em && new Date(p.publicar_em) >= fimDa(n)); return `As 3 peças estão no ar. O ${n + 1}º andar começa segunda${prox.length ? `: ${pl(prox.length, "pauta já marcada", "pautas já marcadas")} (${prox.slice(0, 2).map((p) => quando(p.publicar_em).toLowerCase()).join(", ")})` : fila.length ? `, com ${pl(fila.length, "pauta na fila", "pautas na fila")} sem dia marcado` : " — a fila está vazia, escolha no canteiro"}.`; })()
+    : (faltam.length > 1 ? `Depois, ${faltam.slice(1).join(" e ")}. ` : "") + (destaque
       ? destaque.status === "gravada" ? `${destaque.titulo} já está no gatilho: é só postar.` : `Pauta pronta: ${destaque.titulo}${destaque.segundos ? `, ${destaque.segundos} segundos` : ""}.`
       : "Sem pauta na fila. Peça ideias ou crie uma.");
 
+  const semanaDe = (w: number) => { const a = inicioDaSemana(w).getTime(), b = a + 7 * 86_400_000; return (p: Pauta) => { const t = p.status === "publicada" ? p.publicada_em : p.publicar_em; return !!t && Date.parse(t) >= a && Date.parse(t) < b; }; };
+  const daSemana = (w: number) => dados.pautas.filter((p) => p.tipo !== "stories" && p.status !== "descartada" && p.status !== "sugerida" && semanaDe(w)(p)).sort((a, b) => (a.publicada_em ?? a.publicar_em ?? "").localeCompare(b.publicada_em ?? b.publicar_em ?? ""));
+  const pecaPauta = (i: number): Pauta | null => { if (n < 1 || n > 52) return null; const l = daSemana(n); const reels = l.filter((p) => p.tipo === "reel"), cars = l.filter((p) => p.tipo === "carrossel"); return (i < 2 ? reels[i] : cars[0]) ?? null; };
   const f = sel > 0 && torre ? torre.semanas[sel - 1] : null;
+  const pautasDoAndar = f ? daSemana(f.w) : [];
   const corDa = (k: number, fs: SemanaTorre) => (fs.s === 7 && fs.p ? (k < Math.min(2, fs.p[0]) || (k === 2 && fs.p[1] > 0) ? 4 : 7) : pecasDe(fs.x)[k]);
   const tx = f ? { 0: "Sem nada marcado. Comece por uma ideia.", 1: "Já tem ideias. Falta marcar os dias.", 2: "Planejada. Faltam roteiros e gravação.", 3: "Gravada. Falta publicar.", 4: `Em construção. ${pecasDe(f.x).filter((k) => k === 4).length} de 3 peças já estão no ar.`, 5: "Meta batida. Andar aceso.", 6: "Acima da meta. Ganhou terraço com jardim.", 7: "Meta não batida. Virou andar técnico." }[Math.min(f.s, 7)] : "";
 
@@ -165,7 +177,12 @@ export function TorreView({ dados, destaque, pecaNova, onAbrirPauta, onAbrirIdei
           <p className="tv-k">{msK}</p>
           <h2>{msT}</h2>
           <p className="tv-d">{msD}</p>
-          {n <= 52 && atual && <div className="tv-pecas" aria-hidden>{pecasDe(atual.x).map((e, i) => <i key={i} className={`am s${e === 4 ? 5 : e}`} title={`${PART[i]}: ${ESTADOS[e][0]}`} />)}</div>}
+          {n <= 52 && atual && <div className="tv-pecas2">{pecasDe(atual.x).map((e, i) => { const q = pecaPauta(i); return (
+            <button key={i} type="button" className={`tv-peca s${e === 4 ? 5 : e}`} title={q ? q.titulo : `${PART[i]}: ${ESTADOS[e][0]}`} onClick={() => (q ? onAbrirIdeia(q.id) : onAbrirPauta())}>
+              <i className={`am s${e === 4 ? 5 : e}`} aria-hidden /><span>{PART[i]}</span><small>{e === 4 ? "no ar" : e === 3 ? "gravada" : e === 2 ? "na fila" : e === 1 ? "ideia" : "vazia"}</small>
+            </button>); })}</div>}
+          {n >= 1 && n <= 52 && resumo && <p className="tv-ano"><b>{n}º de 52 andares</b> · fundação de 3 semanas · sequência: <b>{pl(resumo.seq, "semana", "semanas")}</b> na meta{resumo.rec > resumo.seq ? ` (recorde ${resumo.rec})` : ""}</p>}
+          <p className="tv-prox">{caixotes > 0 ? <><Truck size={14} aria-hidden />{pl(caixotes, "caixote", "caixotes")} no canteiro{dados.rodada?.entregue_em ? ` · rodada de ${dm(new Date(dados.rodada.entregue_em))}` : ""}</> : <><Truck size={14} aria-hidden />Próxima rodada: segunda, 6h45 · em {contagemRegressiva(Math.max(0, falta))}<button type="button" className="tv-lk" disabled={!dados.rodada} onClick={onAdiantar}>Adiantar entrega</button></>}</p>
           {n <= 52 && destaque && !fechadaBateu && (
             <button type="button" className="rt-b p tv-gravar" onClick={onGravar}>
               {destaque.tipo === "reel" && destaque.status === "pronta" && <Play size={16} />}
@@ -173,17 +190,11 @@ export function TorreView({ dados, destaque, pecaNova, onAbrirPauta, onAbrirIdei
             </button>
           )}
         </section>}
-        <div ref={timer} className="tv-timer" aria-live="off">
-          <span>Próxima entrega</span>
-          <b ref={hora}>—</b>
-          <button type="button" className="rt-b p" disabled={!dados.rodada} onClick={onAdiantar}>Adiantar entrega</button>
-        </div>
         <button ref={pino} type="button" className="tv-pino" onClick={() => onAbrirPauta()} title="Abrir a pauta">
-          Você, {destaque?.tipo === "carrossel" ? "preparando o carrossel" : destaque?.tipo === "stories" ? "preparando os stories" : "gravando o próximo reel"}
+          {destaque ? <>{destaque.tipo === "carrossel" ? "Preparando: " : "Gravando: "}<b>{destaque.titulo}</b></> : "Você, sem pauta na fila"}
         </button>
-        {torre && caixotes > 0 && <p className="tv-canteiro" aria-live="polite"><b>{pl(caixotes, "caixote", "caixotes")} no canteiro</b>{dados.rodada?.entregue_em ? ` · rodada de ${dm(new Date(dados.rodada.entregue_em))}` : ""} · toque num caixote pra abrir a ideia</p>}
         <div className="tv-botoes">
-          <button type="button" className="rt-b" aria-pressed={legenda} onClick={() => { setLegenda((v) => !v); setSel(0); }}>Legenda</button>
+          <button type="button" className="rt-b tv-info" aria-pressed={legenda} aria-label="Legenda" title="Legenda" onClick={() => { setLegenda((v) => !v); setSel(0); }}><Info size={17} /></button>
           <button type="button" className="rt-b" onClick={() => { const v = !perto; setPerto(v); cena.current?.zoom(v); }}>{perto ? "Ver tudo" : "Aproximar"}</button>
         </div>
         {legenda && (
@@ -202,6 +213,7 @@ export function TorreView({ dados, destaque, pecaNova, onAbrirPauta, onAbrirIdei
             <div className="tv-pecas" aria-hidden>{PART.map((_, i) => { const e = corDa(i, f); return <i key={i} className={`am s${e === 4 ? 5 : e}`} title={`${PART[i]}: ${ESTADOS[e][0]}`} />; })}</div>
             <p className="rt-suave">{tx}</p>
             {f.p && <p className="rt-suave tv-k">{pl(f.p[0], "reel", "reels")} e {pl(f.p[1], "carrossel", "carrosséis")}</p>}
+            {pautasDoAndar.length > 0 && <ul className="tv-andar-l">{pautasDoAndar.slice(0, 4).map((p) => <li key={p.id}><button type="button" onClick={() => onAbrirIdeia(p.id)}><i className={`sm-ic ${p.tipo}`}>{p.tipo === "reel" ? "R" : "C"}</i><span>{p.titulo}</span><small>{p.status === "publicada" ? "no ar" : p.status === "gravada" ? "gravada" : "na fila"}</small></button></li>)}</ul>}
             {f.w === Math.max(n, 1) && n <= 52 && (
               <div className="tv-vida">
                 <p><b>{pl(torre?.comentarios ?? 0, "comentário", "comentários")}</b><span>{n === 0 ? "A praça enche quando os posts começam" : "Cada comentário da semana traz uma pessoa pra praça"}</span></p>
@@ -215,12 +227,13 @@ export function TorreView({ dados, destaque, pecaNova, onAbrirPauta, onAbrirIdei
       {torre && <div className="rt-cartao tv-faixa" aria-label="As 52 semanas da torre">
         <div className="tv-fx">
           {torre.semanas.map((s) => (
-            <button key={s.w} type="button" aria-pressed={s.w === sel} aria-label={`Semana ${s.w}: ${ESTADOS[Math.min(s.s, 7)][0]}`} title={`${dm(inicioDaSemana(s.w))}: ${ESTADOS[Math.min(s.s, 7)][0]}`} onClick={() => { setSel(s.w); setLegenda(false); }}>
+            <button key={s.w} type="button" aria-pressed={s.w === sel} data-atual={s.w === n || undefined} aria-label={`Semana ${s.w}: ${ESTADOS[Math.min(s.s, 7)][0]}`} title={`${s.w}º andar · ${dm(inicioDaSemana(s.w))}: ${ESTADOS[Math.min(s.s, 7)][0]}${s.p ? ` · ${pl(s.p[0], "reel", "reels")} e ${pl(s.p[1], "carrossel", "carrosséis")}` : s.w === n ? ` · ${pecasDe(s.x).filter((k) => k === 4).length} de 3 no ar` : ""}`} onClick={() => { setSel(s.w); setLegenda(false); }}>
               <i className={`s${Math.min(s.s, 7)}`} />
             </button>
           ))}
         </div>
         <div className="tv-meses" aria-hidden>{meses.map((m, i) => <span key={i} style={{ flexGrow: m.n }}>{m.n > 1 ? m.m : ""}</span>)}</div>
+        <div className="tv-fx-leg" aria-hidden><span><i className="s5" />meta</span><span><i className="s6" />terraço</span><span><i className="s4" />em curso</span><span><i className="s7" />perdida</span><span><i className="s0" />por vir</span></div>
       </div>}
     </div>
   );
