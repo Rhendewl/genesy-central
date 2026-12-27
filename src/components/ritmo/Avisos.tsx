@@ -70,7 +70,7 @@ export function Avisos({ config, contas, exemplo, onFechar, onMudou }: { config:
             : aparelho === "sem" ? <p className="text-[var(--text-title)]">Este navegador não recebe avisos. No iPhone, abra a Genesy pelo ícone da tela de início.</p>
             : <><p className="text-[var(--text-title)]">Este aparelho ainda não recebe avisos. Ative em cada aparelho que você usa.</p><button type="button" className="rt-b p" disabled={ocupado || aparelho === "vendo"} onClick={ativar}>Ativar neste aparelho</button></>}
         </div>
-        <ToggleRow checked={c.ativo} onChange={(ativo) => void mudar({ ativo })} title="Avisos do Ritmo" description="Até 3 por dia. Nada entre 21h e 8h." />
+        <ToggleRow checked={c.ativo} onChange={(ativo) => void mudar({ ativo })} title="Avisos da Obra Digital" description="Até 3 por dia. Nada entre 21h e 8h." />
         {c.ativo && <>
           <div><p className="mb-1.5 text-xs font-semibold text-[var(--text-title)]">Horário da pauta do dia</p><TimeInput aria-label="Horário da pauta do dia" className="lc-form-control h-11 w-32 rounded-xl px-3 text-sm" popupZIndex={100} value={c.hora} onChange={(hora) => void mudar({ hora })} /></div>
           <div><p className="mb-1.5 text-xs font-semibold text-[var(--text-title)]">Tom</p><Segmented aria-label="Tom" columns={3} value={c.tom} onChange={(tom) => void mudar({ tom })} options={TONS} />

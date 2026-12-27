@@ -22,7 +22,7 @@ export const PUT = (req: NextRequest) => comAcesso(async ({ db, dono, pessoa }) 
 export const POST = () => comAcesso(async ({ db, pessoa }) => {
   const [pautas, config] = await Promise.all([lerPautas(db, pessoa), lerConfig(db, pessoa)]);
   const p = pautas.find((x) => x.status === "pronta" && x.publicar_em) ?? null;
-  const aviso = p ? avisoDaPauta(p, config.tom) : { titulo: "Os avisos do Ritmo estão ligados", corpo: "A pauta do dia chega por aqui.", url: "/ritmo" };
+  const aviso = p ? avisoDaPauta(p, config.tom) : { titulo: "Os avisos da Obra Digital estão ligados", corpo: "A pauta do dia chega por aqui.", url: "/ritmo" };
   const r = await dispatchPushToUser(db, pessoa, aviso.titulo, aviso.corpo, { url: aviso.url, tag: "ritmo-teste" });
   if (!r.accepted) return erro(r.skippedReason === "no_subscriptions" ? "Nenhum aparelho com avisos ligados. Ative neste aparelho primeiro." : "O aviso não foi aceito pelos seus aparelhos. Ative de novo.", 409);
   return NextResponse.json({ aparelhos: r.accepted });
