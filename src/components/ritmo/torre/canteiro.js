@@ -20,10 +20,9 @@ function texMadeira(rotulo,carimbo,escuro){const cv=document.createElement('canv
  if(rotulo){x.globalAlpha=.8;x.fillStyle='#3c270e';x.font='800 40px system-ui,sans-serif';x.textAlign='center';x.textBaseline='middle';x.save();x.translate(128,96);x.rotate(-.015);x.fillText(rotulo,0,0);x.font='700 15px system-ui,sans-serif';x.globalAlpha=.55;x.fillText(carimbo,0,150);x.restore()}
  x.globalAlpha=.1;for(let i=0;i<340;i++){x.fillStyle=i%2?'#000':'#fff';x.fillRect((i*97)%256,(i*61)%256,1.4,1.4)}
  const t=new H.CanvasTexture(cv);t.colorSpace=H.SRGBColorSpace;return t}
-function texTag(categoria,titulo,cor){const cv=document.createElement('canvas');cv.width=512;cv.height=128;const x=cv.getContext('2d');
- x.fillStyle=cor;x.beginPath();x.roundRect(6,8,500,90,28);x.fill();x.fillStyle='rgba(255,255,255,.75)';x.font='800 22px system-ui,sans-serif';x.textAlign='center';x.textBaseline='middle';x.fillText(categoria,256,34);
- x.fillStyle='#fff';x.font='700 30px system-ui,sans-serif';x.fillText(curto(titulo,30),256,70);
- x.fillStyle=cor;x.beginPath();x.moveTo(236,96);x.lineTo(276,96);x.lineTo(256,124);x.fill();
+function texTag(categoria,cor){const cv=document.createElement('canvas');cv.width=256;cv.height=80;const x=cv.getContext('2d');
+ x.fillStyle=cor;x.beginPath();x.roundRect(4,8,248,52,26);x.fill();x.globalAlpha=.9;x.fillStyle='#fff';x.font='800 30px system-ui,sans-serif';x.textAlign='center';x.textBaseline='middle';x.fillText(categoria,128,35);
+ x.globalAlpha=1;x.fillStyle=cor;x.beginPath();x.moveTo(116,58);x.lineTo(140,58);x.lineTo(128,76);x.fill();
  const t=new H.CanvasTexture(cv);t.colorSpace=H.SRGBColorSpace;t.anisotropy=4;return t}
 
 export function fazCanteiro(o,ui){
@@ -66,7 +65,7 @@ export function fazCanteiro(o,ui){
   const b=new H.Mesh(new RoundedBoxGeometry(.3,.26,.3,3,.028),caixaMat(p.tipo));b.castShadow=true;gq.add(b);
   for(const[cx,cz]of[[-.15,-.15],[-.15,.15],[.15,-.15],[.15,.15]]){const q=new H.Mesh(new RoundedBoxGeometry(.034,.27,.034,2,.012),metal);q.position.set(cx,0,cz);gq.add(q)}
   const tp=new H.Mesh(new RoundedBoxGeometry(.315,.035,.315,2,.014),new H.MeshStandardMaterial({color:COR[p.tipo],roughness:.38,emissive:COR[p.tipo],emissiveIntensity:.22}));tp.position.y=.145;gq.add(tp);
-  const ty=.48+(Math.floor(i/4)===1?.26:0),tg=new H.Sprite(new H.SpriteMaterial({map:texTag(NOME[p.tipo],p.titulo,HEX[p.tipo]),transparent:true,depthWrite:false}));tg.scale.set(.9,.225,1);tg.position.y=ty;gq.add(tg);
+  const ty=.48+(Math.floor(i/4)===1?.26:0),tg=new H.Sprite(new H.SpriteMaterial({map:texTag(NOME[p.tipo],HEX[p.tipo]),transparent:true,depthWrite:false}));tg.scale.set(.62,.2,1);tg.position.y=ty;gq.add(tg);
   gq.scale.setScalar(.95);gq.userData={id:p.id,tipo:p.tipo,tag:tg,ty,i};return gq}
  const poeiras=[];function poeira(local){const n=14,ge=new H.BufferGeometry(),ps=new Float32Array(n*3),vs=[],w=area.localToWorld(local.clone());for(let i=0;i<n;i++){const a=i/n*Math.PI*2;ps.set([w.x,w.y,w.z],i*3);vs.push([Math.cos(a)*(.5+(i%3)*.2),.3+(i%4)*.15,Math.sin(a)*(.5+(i%3)*.2)])}
   ge.setAttribute('position',new H.BufferAttribute(ps,3));const pt=new H.Points(ge,new H.PointsMaterial({color:0xb9a381,size:.05,transparent:true,depthWrite:false}));s.add(pt);poeiras.push({pt,ge,ps,vs,t:0})}
@@ -84,7 +83,7 @@ export function fazCanteiro(o,ui){
    if(tt>7.1){const w=su(7.1,10.2,tt);truck.position.set(2.5+15*w,YC,3.1-.4*w-1.1*w*w);truck.rotation.y=-.1-.15*w;if(w>=1){truck.visible=false;entregando=false}}
    if(tt>4&&!apresentou&&rodada){apresentou=true;ui.apresentou?.(rodada.id)}}
   for(const q of CX.values()){if(q.userData.chao>0&&!q.userData.fim){const d=now-q.userData.chao;q.scale.y=.95*(1-.2*Math.exp(-d*6)*Math.cos(d*22))}if(q.visible&&!q.userData.fim)q.userData.tag.position.y=q.userData.ty+.025*Math.sin(now*2.1+q.userData.i)}
-  {const wp=area.getWorldPosition(new H.Vector3()),dc=c.position.distanceTo(wp),f=Math.min(1,Math.max(.55,dc/9.5));for(const q of CX.values()){const tg=q.userData.tag;if(tg?.visible)tg.scale.set(.9*f,.225*f,1)}}
+  {const wp=area.getWorldPosition(new H.Vector3()),dc=c.position.distanceTo(wp),f=Math.min(1,Math.max(.55,dc/9.5));for(const q of CX.values()){const tg=q.userData.tag;if(tg?.visible)tg.scale.set(.62*f,.2*f,1)}}
   pend=pendentes().length;aro.material.opacity=pend?(.4+.3*Math.sin(now*2.6)):Math.max(0,aro.material.opacity-.02);
   // com caixote pendente ou caminhão na pista, a cena desacelera e olha pro canteiro
   if((pend||entregando)&&!livre&&ui.livre()){const alvoAl=AL_AREA+Math.round((o.al-AL_AREA)/(Math.PI*2))*(Math.PI*2);o.al+=(alvoAl-o.al)*.03;const mob=o.guts.mob();o.alvoExt=entregando?{y:-.14,d:mob?13.8:11.2,s:1.0}:{y:-.06,d:mob?10.6:8.8,s:1.25}}
