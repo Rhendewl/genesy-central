@@ -99,8 +99,12 @@ export function fazTorre(cv,ui){UI=ui;const {r,s,c,amb}=palco(cv),g=new H.Group(
   const esc=new H.MeshStandardMaterial({color:0xb9bdc2,roughness:.7,metalness:.03}),mur=new H.MeshStandardMaterial({color:0xcfd3d7,roughness:.6}),esq=new H.MeshStandardMaterial({color:0x2a2e33,roughness:.4,metalness:.6}),vid=new H.MeshPhysicalMaterial({color:0x9fc4e4,roughness:.05,metalness:0,transmission:.6,transparent:true,opacity:.75,ior:1.45}),luz=new H.MeshBasicMaterial({color:0xffe3bd});
   // escada: 12 degraus sólidos (blocos empilhados) do piso da praça (y=-.385) até a soleira (y=.013)
   const W=.46,T0=1.22,T1=.30,ND=12,Y0=-.385,Y1=.013,bl=[];for(let i=0;i<ND;i++){const tf=T0-(T0-T1)*i/ND,y=Y0+(Y1-Y0)*(i+1)/ND,d=tf-T1,b=new H.BoxGeometry(W,y-Y0+.02,d);b.translate(0,(y+Y0-.02)/2,T1+d/2);bl.push(b)}
-  // muretas laterais acompanhando a rampa
-  for(const sx of[-1,1]){for(let i=0;i<ND;i++){const tf=T0-(T0-T1)*i/ND,y=Y0+(Y1-Y0)*(i+1)/ND+.045,d=(T0-T1)/ND,b=new H.BoxGeometry(.035,y-Y0,d+.004);b.translate(sx*(W/2+.0175),(y+Y0)/2,tf-d/2);bl.push(b)}}
+  // laterais lisas: uma rampa baixa de cada lado, sem degraus, descendo até dentro da base; por cima, corrimão de vidro
+  const ESPL=.035,YT=.06;for(const sx of[-1,1]){const f=new H.Shape();f.moveTo(T1,Y0-.36);f.lineTo(T0+.03,Y0-.36);f.lineTo(T0+.03,Y0+YT);f.lineTo(T1,Y1+YT);f.closePath();const gq=new H.ExtrudeGeometry(f,{depth:ESPL,bevelEnabled:false});gq.rotateY(-Math.PI/2);gq.translate(sx*(W/2+(sx>0?ESPL:0)),0,0);const lq=new H.Mesh(gq,esc);lq.castShadow=lq.receiveShadow=true;E.add(lq)}
+  const ang=Math.atan2(Y1-Y0,T1-T0),len=Math.hypot(T1-T0,Y1-Y0),mv=new H.MeshPhysicalMaterial({color:0x9ccbea,roughness:.06,metalness:0,transparent:true,opacity:.5,ior:1.5,side:2,envMapIntensity:1.4}),mm=new H.MeshStandardMaterial({color:0xd7dbdf,metalness:.9,roughness:.25});
+  for(const sx of[-1,1]){const x=sx*(W/2+ESPL/2),ym=(Y0+Y1)/2+YT,zm=(T0+T1)/2,G=new H.Group();G.position.set(x,ym,zm);G.rotation.x=-ang;E.add(G);
+   const v=new H.Mesh(new H.BoxGeometry(.006,.075,len-.02),mv);v.position.y=.0375;G.add(v);const c=new H.Mesh(new H.BoxGeometry(.02,.011,len),mm);c.position.y=.08;G.add(c);
+   for(let k=0;k<=4;k++){const pz=-len/2+.01+k*(len-.02)/4,q=new H.Mesh(new H.CylinderGeometry(.005,.005,.075,8),mm);q.position.set(0,.0375,pz);G.add(q)}}
   // patamar entre o último degrau e a porta
   {const b=new H.BoxGeometry(W+.07,.03,T1+.02);b.translate(0,Y1-.015,T1/2-.01);bl.push(b)}
   const esM=new H.Mesh(junta(bl),esc);esM.castShadow=esM.receiveShadow=true;E.add(esM);
@@ -138,7 +142,7 @@ export function fazTorre(cv,ui){UI=ui;const {r,s,c,amb}=palco(cv),g=new H.Group(
    for(const sx of[-1,1]){const c=new H.Mesh(new H.CylinderGeometry(.011,.011,.15,10),esq);c.position.set(sx*.27,.075,.26);c.castShadow=true;E.add(c)}
    const fita=new H.Mesh(new H.BoxGeometry(.5,.006,.012),luz);fita.position.set(0,.140,.27);E.add(fita);porta(0);
   }
-  const lp=new H.PointLight(0xffe0b0,0,1.6,1.8);lp.position.set(0,.11,.2);E.add(lp);E.luz=lp;entrada=E};
+  const lp=new H.PointLight(0xffe0b0,0,1.6,1.8);lp.position.set(0,.11,.2);E.add(lp);E.luz=lp;entrada=E;pub.evita(Math.atan2(nz,nx),.24)};
  const praca=fazPraca(mt.fg,mt.f),pub=fazPublico(),obra=fazObra(fh,laje),sala=fazSala(),holoF=new H.PointLight(0xfff1dc,0,4,1.6),holoP=new H.PointLight(0xffe6c4,0,6,1.5);holoP.position.y=.75;g.add(praca,pub.g,obra.g,sala,holoF,holoP);
  const {q:ceuQ,ch:chuva}=fazCeu(U);s.add(ceuQ,chuva);
  // cidade em volta: baixo-poli, uma cor por prédio, faixas de janela, base escurecida e névoa ao longe (1 chamada)
