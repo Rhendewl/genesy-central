@@ -220,10 +220,12 @@ export function Ritmo() {
     return () => window.removeEventListener("keydown", tecla);
   }, [escolhida]);
 
-  const cabecalho = <Header title="Obra Digital" subtitle="Cada post é um tijolo da torre" actions={<div className="rt-cores flex gap-2"><button type="button" className="rt-b" onClick={() => setAvisos(true)} disabled={!dados} aria-label="Avisos no celular"><Bell size={17} /><span className={dados && !dados.config.ativo ? "" : "max-sm:hidden"}>{dados && !dados.config.ativo ? "Ligar avisos" : "Avisos"}</span></button><button type="button" className="rt-b" onClick={() => setEditor({ pauta: null })} disabled={!dados} aria-label="Nova pauta"><Plus size={17} /><span className="max-sm:hidden">Nova pauta</span></button></div>} />;
+  const acoesCab = (
+    <div className="rt-cores flex gap-2"><button type="button" className="rt-b" onClick={() => setAvisos(true)} disabled={!dados} aria-label="Avisos no celular"><Bell size={17} /><span className={dados && !dados.config.ativo ? "" : "max-sm:hidden"}>{dados && !dados.config.ativo ? "Ligar avisos" : "Avisos"}</span></button><button type="button" className="rt-b" onClick={() => setEditor({ pauta: null })} disabled={!dados} aria-label="Nova pauta"><Plus size={17} /><span className="max-sm:hidden">Nova pauta</span></button></div>
+  );
+  const cabecalho = <Header title="Obra Digital" subtitle="Cada post é um tijolo da torre" actions={acoesCab} />;
 
-  const abas = (
-    <div className="rt-cores px-4 pb-1 sm:px-6">
+  const pill = (
       <div role="tablist" aria-label="Telas da Obra Digital" className="inline-flex items-center gap-1 rounded-full p-1" style={{ background: "var(--glass-bg)", boxShadow: "inset 0 0 0 1px var(--glass-border)" }}>
         {([["torre", "Torre", Building2], ["pautas", "Pautas", Clapperboard], ["semana", "Semana", CalendarRange], ["numeros", "Números", BarChart3], ["trofeus", "Troféus", Trophy]] as const).map(([k, nome, Icone]) => {
           const ativa = tela === k;
@@ -238,8 +240,9 @@ export function Ritmo() {
           );
         })}
       </div>
-    </div>
   );
+  const abas = <div className="rt-cores rt-abas px-4 pb-1 sm:px-6">{pill}</div>;
+  const imersivo = tela === "torre";
 
   if (!dados) return <>{cabecalho}<div className="rt min-h-[50vh] place-items-center">{falha ? <button type="button" className="rt-b" onClick={() => void carregar()}>Tentar de novo</button> : <Loader2 className="animate-spin text-[var(--muted-foreground)]" />}</div></>;
 
@@ -247,8 +250,8 @@ export function Ritmo() {
     <>
       {cabecalho}
       {abas}
-      <div className="rt">
-        {tela === "torre" && <TorreView dados={dados} destaque={destaque} pecaNova={pecaNova} onAbrirIdeia={(id) => escolher(id)} onAdiantar={() => void adiantar()} onAbrirPauta={() => { setTela("pautas"); if (destaque) escolher(destaque.id); }} onGravar={() => { if (destaque && destaque.tipo === "reel" && (destaque.status === "pronta" || destaque.status === "gravada")) setGravando(destaque); else { setTela("pautas"); if (destaque) escolher(destaque.id); } }} />}
+      <div className={`rt${imersivo ? " rt-im" : ""}`}>
+        {tela === "torre" && <TorreView topo={<><div className="tv-marca"><b>Obra Digital</b><small>Cada post é um tijolo da torre</small></div>{pill}<div className="tv-topo-acoes">{acoesCab}</div></>} dados={dados} destaque={destaque} pecaNova={pecaNova} onAbrirIdeia={(id) => escolher(id)} onAdiantar={() => void adiantar()} onAbrirPauta={() => { setTela("pautas"); if (destaque) escolher(destaque.id); }} onGravar={() => { if (destaque && destaque.tipo === "reel" && (destaque.status === "pronta" || destaque.status === "gravada")) setGravando(destaque); else { setTela("pautas"); if (destaque) escolher(destaque.id); } }} />}
         {tela === "semana" && <SemanaView pautas={pautas} posts={posts} onAbrir={(id) => escolher(id)} onGravar={(p) => setGravando(p)} onCanteiro={() => setTela("torre")} onNova={() => setEditor({ pauta: null })} />}
         {tela === "numeros" && <NumerosView pautas={pautas} />}
         {tela === "trofeus" && <TrofeusView />}
