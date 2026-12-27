@@ -27,10 +27,15 @@ describe("navegação por áreas", () => {
 
   it("mostra só o que a pessoa pode ver e some com áreas vazias", () => {
     const areas = visibleAreas({ isOwner: false, member: { role: "member", is_active: true, permissions: ["dashboard", "crm", "marketing", "marketing.trafego"] } });
-    expect(areas.map((area) => area.id)).toEqual(["inicio", "comercial", "marketing", "clientes"]);
-    expect(areas.find((area) => area.id === "marketing")?.modules.map((mod) => mod.id)).toEqual(["trafego"]);
-    expect(areas.find((area) => area.id === "clientes")?.modules.map((mod) => mod.id)).toEqual(["portais"]);
-    expect(areas.find((area) => area.id === "comercial")?.modules.map((mod) => mod.id)).toEqual(["crm"]);
+    expect(areas.map((area) => area.id)).toEqual(["inicio", "comercial"]);
+    expect(areas.find((area) => area.id === "comercial")?.modules.map((mod) => mod.id)).toEqual(["crm", "meu-whatsapp"]);
+  });
+
+  it("esconde o que é da empresa de quem não é administrador, mesmo com a permissão marcada", () => {
+    const tudo = ["dashboard", "workspace", "crm", "clientes", "financeiro", "trafego", "marketing", "performance", "portais", "formularios"];
+    const ids = visibleAreas({ isOwner: false, member: { role: "comercial", is_active: true, permissions: tudo } }).flatMap((area) => area.modules).map((mod) => mod.id);
+    for (const id of ["carteira", "contratos", "onboarding", "vgv", "analise-comercial", "saude", "nps", "portais", "financeiro", "trafego", "inteligencia", "performance", "formularios", "objetivos"]) expect(ids).not.toContain(id);
+    expect(ids).toEqual(expect.arrayContaining(["tarefas", "crm", "meu-whatsapp", "instagram"]));
   });
 
   it("libera tudo para dono e administrador, e só o início para inativo", () => {

@@ -1,3 +1,5 @@
+import { AdministrativeAccessGate } from "@/components/layout/AdministrativeAccessGate";
+
 export default function ClientesLayout({ children }: { children: React.ReactNode }) {
   return (
     <div
@@ -10,7 +12,7 @@ export default function ClientesLayout({ children }: { children: React.ReactNode
         overflow:             "clip",
       }}
     >
-      {children}
+      <AdministrativeAccessGate>{children}</AdministrativeAccessGate>
     </div>
   );
 }

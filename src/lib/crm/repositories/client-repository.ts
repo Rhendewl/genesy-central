@@ -32,20 +32,24 @@ const key = (name: string) => normalizeName(name, CLIENT_NAME_MAX).toLocaleLower
  */
 export class ClientRepository {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  constructor(private readonly db: SupabaseClient<any, any, any>) {}
+  constructor(private readonly db: SupabaseClient<any, any, any>, private readonly ownerId?: string) {}
+
+  /** Com a chave do servidor não há regra do banco: o dono da conta filtra aqui. */
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  private daConta(consulta: any) { return this.ownerId ? consulta.eq("user_id", this.ownerId) : consulta; }
 
   async findById(clientId: string): Promise<SaleClient | null> {
-    const { data } = await this.db.from("agency_clients").select("id, name").eq("id", clientId).maybeSingle();
+    const { data } = await this.daConta(this.db.from("agency_clients").select("id, name").eq("id", clientId)).maybeSingle();
     return (data as SaleClient | null) ?? null;
   }
 
   async findByName(name: string): Promise<SaleClient | null> {
     const clean = normalizeName(name, CLIENT_NAME_MAX);
     if (!clean) return null;
-    const { data } = await this.db
+    const { data } = await this.daConta(this.db
       .from("agency_clients")
       .select("id, name")
-      .ilike("name", escapeLike(clean))
+      .ilike("name", escapeLike(clean)))
       .limit(5);
     return ((data ?? []) as SaleClient[]).find((client) => key(client.name) === key(clean)) ?? null;
   }
@@ -59,6 +63,7 @@ export class ClientRepository {
     const { data, error } = await this.db
       .from("agency_clients")
       .insert({
+        ...(this.ownerId ? { user_id: this.ownerId } : {}),
         name,
         company_type: input.companyType,
         status: "ativo",

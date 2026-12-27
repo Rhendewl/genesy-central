@@ -110,3 +110,15 @@ export function useFinanceiroDoInicio(enabled: boolean, hoje: string) {
     };
   });
 }
+
+export interface EtapaDoFunil { id: string; name: string; order_index: number; is_active: boolean; is_won: boolean; is_lost: boolean }
+
+/** Etapas do funil da pessoa (o banco só entrega o funil dela). */
+export function useMeuFunil(enabled: boolean, pipelineId: string | null) {
+  return useLeitura<EtapaDoFunil[]>(enabled && !!pipelineId, pipelineId ?? "", async () => {
+    const { data, error } = await getSupabaseClient().from("crm_stages")
+      .select("id,name,order_index,is_active,is_won,is_lost").eq("pipeline_id", pipelineId!).order("order_index");
+    if (error) throw new Error(error.message);
+    return (data ?? []) as EtapaDoFunil[];
+  });
+}

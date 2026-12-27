@@ -162,3 +162,31 @@ export function metaVigente(metas: Array<{ year: number; month: number; mrr_goal
     .sort((a, b) => b.year * 12 + b.month - (a.year * 12 + a.month));
   return validas[0] ? Number(validas[0].mrr_goal) : null;
 }
+
+// ── Início de quem não é administrador ───────────────────────────────────────
+
+type EtapaSimples = { id: string; name: string; order_index: number; is_active: boolean; is_won: boolean; is_lost: boolean };
+type LeadSimples = { stage_id: string | null; received_at?: string | null; created_at: string };
+
+const abertas = <E extends EtapaSimples>(etapas: E[]) => etapas.filter(e => e.is_active && !e.is_won && !e.is_lost).sort((a, b) => a.order_index - b.order_index);
+const chegada = (l: LeadSimples) => Date.parse(l.received_at ?? l.created_at);
+
+/** Leads parados na primeira etapa do funil, o que espera há mais tempo primeiro. */
+export function leadsParaAtender<L extends LeadSimples>(leads: L[], etapas: EtapaSimples[]): L[] {
+  const primeira = abertas(etapas)[0]?.id;
+  return primeira ? leads.filter(l => l.stage_id === primeira).sort((a, b) => chegada(a) - chegada(b)) : [];
+}
+
+/** Total por etapa aberta, na ordem do funil, sem as etapas vazias. */
+export function leadsPorEtapa(leads: LeadSimples[], etapas: EtapaSimples[]) {
+  return abertas(etapas).map(e => ({ id: e.id, nome: e.name, total: leads.filter(l => l.stage_id === e.id).length })).filter(e => e.total > 0).slice(0, 5);
+}
+
+export function esperaDoLead(lead: LeadSimples, agora = Date.now()) {
+  const minutos = Math.max(0, Math.floor((agora - chegada(lead)) / 60_000));
+  if (minutos < 60) return minutos < 1 ? "agora" : `há ${minutos} min`;
+  const horas = Math.floor(minutos / 60);
+  if (horas < 24) return `há ${horas} h`;
+  const dias = Math.floor(horas / 24);
+  return `há ${dias} ${dias === 1 ? "dia" : "dias"}`;
+}
