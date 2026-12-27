@@ -6,6 +6,7 @@ import * as H from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {FullScreenQuad} from 'three/addons/postprocessing/Pass.js';
 import {Reflector} from 'three/addons/objects/Reflector.js';
+import {mergeGeometries as junta} from 'three/addons/utils/BufferGeometryUtils.js';
 import {fazCeu,hora} from './ceu.js';
 import {copa,matFolha,fazPraca,fazPublico,fazObra,fazSala} from './vida.js';
 import {PREDIOS,planta,plantaTer,centro,desloca} from './predios.js';
@@ -60,7 +61,7 @@ vec3 interior(vec3 P,float id,out float ligada){vec3 dx=dFdx(P),dy=dFdy(P);vec2 
  else{totalEmissiveRadiance+=vL*per*vd;diffuseColor.rgb*=mix(.35,1.,vd*per);}`:'totalEmissiveRadiance+=vL;')
  .replace('#include <opaque_fragment>',(jan?'outgoingLight*=mix(1.,.5,smoothstep(.72,1.,vQ.y)*(1.-uE*.6));':'')+'if(uF>.5&&abs(uF-vS)>.5&&!(uF==4.&&vS==4.))outgoingLight*=.07;\n#include <opaque_fragment>')};return m}
 const sombraDe=()=>{const m=new H.MeshDepthMaterial({depthPacking:H.RGBADepthPacking,side:2});m.onBeforeCompile=s=>{s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nattribute float st;varying float vS;').replace('#include <begin_vertex>','#include <begin_vertex>\nvS=st;');s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nvarying float vS;').replace('#include <clipping_planes_fragment>','if(vS<2.5)discard;\n#include <clipping_planes_fragment>')};return m};
-const holo=()=>new H.ShaderMaterial({transparent:true,depthWrite:false,side:2,uniforms:U,vertexShader:'attribute float st;attribute float pid;varying float vS;varying float vP;varying float vY;varying vec2 vQ;void main(){vS=st;vQ=uv;vP=pid;vY=position.y;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:`varying float vS;varying float vP;varying float vY;uniform float uTp;uniform float uSl;varying vec2 vQ;uniform float uF;uniform float uT;uniform float uE;void main(){if(vS>2.5)discard;vec2 w=fwidth(vQ);float l=max(1.-smoothstep(0.,w.y*1.3,min(vQ.y,1.-vQ.y)),1.-smoothstep(0.,w.x*1.3,min(vQ.x,1.-vQ.x)));vec3 c=mix(vec3(.03,.36,.66),vec3(.33,.72,1.),uE);float a=.02+l*.34;if(vS>1.5){a=.3+.08*sin(uT*2.)+l*.6;}else if(vS>.5){vec2 d=(vQ-.5)/max(w,vec2(1e-5));float r=length(d);float R=clamp(.16/max(w.y,1e-5),1.6,16.);a=max(a,(1.-smoothstep(R*.45,R,r))*(.75+.25*sin(uT*3.+gl_FragCoord.x*.05)));if(r<R)c=mix(c,mix(vec3(0.,.4,.8),vec3(1.),uE),.7);}if(abs(vP-uSl)<.5)a=l*.55;if(vS<1.5)a*=1.-smoothstep(uTp+.6,uTp+3.2,vY);if(uF>.5&&abs(uF-vS)>.5)a*=.25;gl_FragColor=vec4(c,a);}`});
+const holo=()=>new H.ShaderMaterial({transparent:true,depthWrite:false,side:2,uniforms:U,vertexShader:'attribute float st;attribute float pid;varying float vS;varying float vP;varying float vY;varying vec2 vQ;void main(){vS=st;vQ=uv;vP=pid;vY=position.y;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:`varying float vS;varying float vP;varying float vY;uniform float uTp;uniform float uSl;varying vec2 vQ;uniform float uF;uniform float uT;uniform float uE;void main(){if(vS>2.5)discard;vec2 w=fwidth(vQ);float l=max(1.-smoothstep(0.,w.y*1.3,min(vQ.y,1.-vQ.y)),1.-smoothstep(0.,w.x*1.3,min(vQ.x,1.-vQ.x)));vec3 c=mix(vec3(.80,.86,.94),vec3(1.),uE);float a=.02+l*.40;if(vS>1.5){a=.3+.08*sin(uT*2.)+l*.6;}else if(vS>.5){vec2 d=(vQ-.5)/max(w,vec2(1e-5));float r=length(d);float R=clamp(.16/max(w.y,1e-5),1.6,16.);a=max(a,(1.-smoothstep(R*.45,R,r))*(.75+.25*sin(uT*3.+gl_FragCoord.x*.05)));if(r<R)c=mix(vec3(.10,.48,.92),vec3(.55,.80,1.),uE);}if(abs(vP-uSl)<.5)a=l*.55;if(vS<1.5)a*=1.-smoothstep(uTp+.3,uTp+6.5,vY);if(uF>.5&&abs(uF-vS)>.5)a*=.25;gl_FragColor=vec4(c,a);}`});
 const COR={3:[[.42,.55,.66],[.03,.05,.075]],4:[[.035,.045,.052],[1.05,1.02,.98]],5:[[.035,.045,.052],[1.05,1.02,.98]],6:[[.035,.045,.052],[1.05,1.02,.98]],7:[[.045,.05,.058],[.004,.005,.007]],8:[[.72,.76,.8],[.14,.16,.18]]};
 const BRANCO=[.74,.76,.78];
 function grava(g,fs,lum){const{id}=g.userData,s=g.attributes.st.array,c=g.attributes.cor.array,l=g.attributes.luz.array,e=lum??(escuro()?1:.62);for(let i=0;i<id.length;i++){const k=fs(id[i]);s[i]=k[0];const q=COR[k[0]]||COR[3];const m=(k[1]??1)*e;for(let j=0;j<3;j++){c[i*3+j]=(k[3]||q[0])[j];l[i*3+j]=(k[2]?k[2][j]:q[1][j])*m}}for(const a of['st','cor','luz'])g.attributes[a].needsUpdate=true}
@@ -80,7 +81,7 @@ export function fazTorre(cv,ui){UI=ui;const {r,s,c,amb}=palco(cv),g=new H.Group(
  function monta(){if(corpo){g.remove(corpo,esp);limpa(corpo)}corpo=new H.Group();const v=PREDIOS[pred];
   L=Array.from({length:52},(_,i)=>{const a=planta(pred,i/52);return{y:i*fh,h:fh*.94,a,b:v.deg?a:planta(pred,(i+.94)/52)}});LB=L.map((f,i)=>v.ter?plantaTer(pred,i/52):f.a);
   gf=fachada(L,v.reto);const S=[];L.forEach((f,i)=>{S.push({y:f.y,a:f.a,id:i});if(i&&v.deg&&f.a.some((p,j)=>Math.hypot(p[0]-L[i-1].a[j][0],p[1]-L[i-1].a[j][1])>.004))S.push({y:f.y,a:L[i-1].a,id:i-1})});S.push({y:top,a:L[51].b,id:51});gl=laje(S,.013,.042);
-  mf=new H.Mesh(gf,mF);mh=new H.Mesh(gf,mG);ml=new H.Mesh(gl,mL);mf.frustumCulled=mh.frustumCulled=ml.frustumCulled=false;mf.castShadow=ml.castShadow=ml.receiveShadow=true;mf.customDepthMaterial=ml.customDepthMaterial=sD;corpo.add(mf,mh,ml);
+  mf=new H.Mesh(gf,mF);mh=new H.Mesh(gf,mG);ml=new H.Mesh(gl,mL);mf.frustumCulled=mh.frustumCulled=ml.frustumCulled=false;mf.castShadow=ml.castShadow=ml.receiveShadow=true;mf.customDepthMaterial=ml.customDepthMaterial=sD;corpo.add(mf,mh,ml);fazEntrada();
   ter={};faz=w=>{if(ter[w])return ter[w];const q=terraco(LB[w-1],L[w-1].y,fh*.94,mt,.36,pred==='vela'?Math.PI/2:(v.deg?0:L[w-1].y*.3)+w*2.4);q.visible=false;corpo.add(q);ter[w]=q;return q};
   ner=(v.pil||[]).map(k=>{const p=Array.from({length:105},(_,i)=>{const q=desloca(planta(pred,i/104),.05)[k];return new H.Vector3(q[0],i/104*top,q[1])}),m=new H.Mesh(new H.TubeGeometry(new H.CatmullRomCurve3(p),208,.016,8),aco);m.castShadow=true;corpo.add(m);return m});
   // topo: casa de máquinas recuada, parapeito e, em alguns, mastro
@@ -90,6 +91,28 @@ export function fazTorre(cv,ui){UI=ui;const {r,s,c,amb}=palco(cv),g=new H.Group(
   esp=new H.Group();g.add(corpo,esp);obK=''}
  // base: 3 plataformas (as 3 semanas cumpridas de 2026) e praça arborizada
  const pd=new H.MeshStandardMaterial({color:0x6f7478,metalness:.1,roughness:.6}),lz=new H.MeshBasicMaterial({color:0xfff0d8});for(let k=0;k<3;k++){const q=1.3+k*.3,d=new H.Mesh(new H.CylinderGeometry(q,q+.02,.1,96),pd);d.position.y=-.06-k*.11;d.castShadow=d.receiveShadow=true;const t=new H.Mesh(new H.TorusGeometry(q+.006,.006,8,140).rotateX(Math.PI/2),lz);t.position.y=-.075-k*.11;g.add(d,t)}
+ let entrada=null;
+ // entrada da recepção no térreo e escada que corta os degraus da base até a porta
+ const fazEntrada=()=>{const A=L[0].a,i0=A.reduce((b,q,i)=>q[1]>A[b][1]?i:b,0),i1=(i0+1)%A.length,P=A[i1],Q=A[(i0+2)%A.length],R0=A[i0],ex=Q[0]-R0[0],ez=Q[1]-R0[1],el=Math.hypot(ex,ez)||1;let nx=ez/el,nz=-ex/el;if(nx*P[0]+nz*P[1]<0){nx=-nx;nz=-nz}
+  const E=new H.Group();E.position.set(P[0],0,P[1]);E.rotation.y=Math.atan2(nx,nz);corpo.add(E);
+  const esc=new H.MeshStandardMaterial({color:0xb9bdc2,roughness:.7,metalness:.03}),mur=new H.MeshStandardMaterial({color:0xcfd3d7,roughness:.6}),esq=new H.MeshStandardMaterial({color:0x2a2e33,roughness:.4,metalness:.6}),vid=new H.MeshPhysicalMaterial({color:0x9fc4e4,roughness:.05,metalness:0,transmission:.6,transparent:true,opacity:.75,ior:1.45}),luz=new H.MeshBasicMaterial({color:0xffe3bd});
+  // escada: 12 degraus sólidos (blocos empilhados) do piso da praça (y=-.385) até a soleira (y=.013)
+  const W=.46,T0=1.22,T1=.30,ND=12,Y0=-.385,Y1=.013,bl=[];for(let i=0;i<ND;i++){const tf=T0-(T0-T1)*i/ND,y=Y0+(Y1-Y0)*(i+1)/ND,d=tf-T1,b=new H.BoxGeometry(W,y-Y0+.02,d);b.translate(0,(y+Y0-.02)/2,T1+d/2);bl.push(b)}
+  // muretas laterais acompanhando a rampa
+  for(const sx of[-1,1]){for(let i=0;i<ND;i++){const tf=T0-(T0-T1)*i/ND,y=Y0+(Y1-Y0)*(i+1)/ND+.045,d=(T0-T1)/ND,b=new H.BoxGeometry(.035,y-Y0,d+.004);b.translate(sx*(W/2+.0175),(y+Y0)/2,tf-d/2);bl.push(b)}}
+  // patamar entre o último degrau e a porta
+  {const b=new H.BoxGeometry(W+.07,.03,T1+.02);b.translate(0,Y1-.015,T1/2-.01);bl.push(b)}
+  const esM=new H.Mesh(junta(bl),esc);esM.castShadow=esM.receiveShadow=true;E.add(esM);
+  // pórtico: marquise, duas colunas, porta de vidro dupla com caixilho escuro e saguão iluminado
+  const marq=new H.Mesh(new H.BoxGeometry(.62,.018,.30),mur);marq.position.set(0,.150,.14);marq.castShadow=marq.receiveShadow=true;E.add(marq);
+  for(const sx of[-1,1]){const c=new H.Mesh(new H.CylinderGeometry(.011,.011,.15,10),esq);c.position.set(sx*.27,.075,.26);c.castShadow=true;E.add(c)}
+  const cx=new H.Mesh(new H.BoxGeometry(.36,.145,.025),esq);cx.position.set(0,.0725+Y1,.012);E.add(cx);
+  const pv=new H.Mesh(new H.BoxGeometry(.31,.125,.006),vid);pv.position.set(0,.0725+Y1,.027);E.add(pv);
+  const mul=new H.Mesh(new H.BoxGeometry(.012,.125,.012),esq);mul.position.set(0,.0725+Y1,.027);E.add(mul);
+  const sag=new H.Mesh(new H.PlaneGeometry(.30,.12),luz);sag.position.set(0,.0725+Y1,.001);E.add(sag);
+  const fita=new H.Mesh(new H.BoxGeometry(.5,.006,.012),luz);fita.position.set(0,.140,.27);E.add(fita);
+  const tap=new H.Mesh(new H.BoxGeometry(.3,.004,.12),new H.MeshStandardMaterial({color:0x4a4038,roughness:1}));tap.position.set(0,Y1+.002,.10);E.add(tap);
+  const lp=new H.PointLight(0xffe0b0,0,1.6,1.8);lp.position.set(0,.11,.2);E.add(lp);E.luz=lp;entrada=E};
  const praca=fazPraca(mt.fg,mt.f),pub=fazPublico(),obra=fazObra(fh,laje),sala=fazSala(),holoF=new H.PointLight(0xfff1dc,0,4,1.6),holoP=new H.PointLight(0xffe6c4,0,6,1.5);holoP.position.y=.75;g.add(praca,pub.g,obra.g,sala,holoF,holoP);
  const {q:ceuQ,ch:chuva}=fazCeu(U);s.add(ceuQ,chuva);
  // cidade em volta: baixo-poli, uma cor por prédio, faixas de janela, base escurecida e névoa ao longe (1 chamada)
@@ -194,7 +217,7 @@ let brilho=null,mini=null,grade=null;
  const marca=()=>{g.updateMatrixWorld();VV.set(0,.07,.12).applyMatrix4(sala.matrixWorld);const x=VV.x,y=VV.y,z=VV.z,livre=!cena&&UI.livre();poeR(UI.pino,x+(mob()?.75:1.75),y-(mob()?.5:.12),z,livre&&sala.visible&&z>.15);poeR(UI.bas,0,-.3,1.95,livre&&N<2&&!o.perto&&!mob())};
  // céu
  let C1=hora(12,0,1),hA=null,cA=0,hB=0,cB=0,h0=0,c0=0,tC=1,ultA=0;
- const pinceu=(h,ch,tudoN)=>{const e=escuro();C1=hora(h,ch,e);U.cT.value.set(...C1.top);U.cH.value.set(...C1.hor);U.cG.value.set(...C1.chao);U.cS.value.set(...C1.cor);U.pS.value.set(...C1.pos);U.uN.value=C1.noite;U.uK.value=C1.crep;U.uC.value=ch;U.uB.value=C1.brilho;U.uM.value=C1.sol?1:0;U.uE.value=C1.noite;chuva.visible=ch>.02;holoF.intensity=1.5*C1.noite;holoP.intensity=5.5*C1.noite;praca.noite(C1.noite);praca.chuva?.(ch);chaoMolhado(ch);brilho?.noite(C1.noite);grade?.ajusta({noite:C1.noite});
+ const pinceu=(h,ch,tudoN)=>{const e=escuro();C1=hora(h,ch,e);U.cT.value.set(...C1.top);U.cH.value.set(...C1.hor);U.cG.value.set(...C1.chao);U.cS.value.set(...C1.cor);U.pS.value.set(...C1.pos);U.uN.value=C1.noite;U.uK.value=C1.crep;U.uC.value=ch;U.uB.value=C1.brilho;U.uM.value=C1.sol?1:0;U.uE.value=C1.noite;chuva.visible=ch>.02;holoF.intensity=1.5*C1.noite;holoP.intensity=5.5*C1.noite;praca.noite(C1.noite);if(entrada)entrada.luz.intensity=.35*C1.noite;praca.chuva?.(ch);chaoMolhado(ch);brilho?.noite(C1.noite);grade?.ajusta({noite:C1.noite});
   const a=Math.PI*Math.min(1,Math.max(0,C1.s));const dS=new H.Vector3(-7*Math.cos(a),2+8*Math.sin(a),5).normalize();sol.position.copy(dS).multiplyScalar(16);sol.position.y+=4;sol.color.setRGB(...(C1.sol?C1.cor:[.6,.72,1]));sol.intensity=(C1.sol?.7+2.1*C1.dia:.5)*(1-.65*ch);
   if(tudoN){amb(C1.noite,C1.hor.map(x=>x*(1.1+.8*C1.crep)),Math.max(C1.crep*.75,ch*.5),C1.top,C1.hor,[-7*Math.cos(a),1+7*Math.sin(a),5],C1.cor.map(x=>x*(C1.sol?1:.12)*(1-.9*ch)));UI.esquema?.(e||C1.noite>.55?'dark':'light');const m=.32+.35*C1.dia*(e?.6:1);pd.color.setRGB(m,m*1.02,m*1.04);o.pinta()}};
  o.ceu=(h,ch,rap)=>{h=h??hB;if(hA===null||calmo||rap||Math.abs(h-hA)<.06&&ch===cA){hA=hB=h;cA=cB=ch;tC=1;pinceu(h,ch,true);return}h0=hA;c0=cA;hB=h<hA-.02?h+24:h;cB=ch;tC=0;o.vai()};
