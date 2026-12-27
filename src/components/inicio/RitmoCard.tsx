@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { META, type Contagem, type TipoPauta } from "@/lib/ritmo/regras";
+import { META, TIPOS_META, type Contagem } from "@/lib/ritmo/regras";
 import { Cartao, Rotulo } from "./base";
 
 interface Resumo { contagem: Contagem; pautas: Array<{ titulo: string; status: string }> }
@@ -28,7 +28,7 @@ export function RitmoCard({ ordem, className }: { ordem: number; className?: str
 
   if (sumiu) return null;
   const c = dados?.contagem;
-  const falta = c ? (Object.keys(META) as TipoPauta[]).reduce((s, t) => s + Math.max(0, META[t] - c[t]), 0) : 0;
+  const falta = c ? TIPOS_META.reduce((s, t) => s + Math.max(0, META[t] - c[t]), 0) : 0;
   const frase = !c ? "" : falta === 0 ? "Meta da semana batida" : `${falta === 1 ? "Falta 1 peça" : `Faltam ${falta} peças`} até domingo`;
 
   return (
@@ -42,7 +42,7 @@ export function RitmoCard({ ordem, className }: { ordem: number; className?: str
       </p>
       {c && (
         <div className="flex gap-1.5" aria-hidden>
-          {(Object.keys(META) as TipoPauta[]).flatMap((t) => Array.from({ length: META[t] }, (_, i) => (
+          {TIPOS_META.flatMap((t) => Array.from({ length: META[t] }, (_, i) => (
             <i key={`${t}${i}`} className="h-2 w-5 rounded-full" style={{ background: i < c[t] ? "linear-gradient(90deg,#0d5c9c,#27a3ff)" : "color-mix(in srgb, var(--ini-texto-2) 25%, transparent)" }} />
           )))}
         </div>

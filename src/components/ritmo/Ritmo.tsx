@@ -8,7 +8,7 @@ import { BarChart3, Bell, Building2, CalendarRange, Check, CircleDashed, Clapper
 import { toast } from "sonner";
 import { Header } from "@/components/layout/Header";
 import { ConfirmActionModal } from "@/components/ui/ConfirmActionModal";
-import { aberturaDe, diaDe, META, textoFalado, TIPOS, type Pauta, type StatusPauta, type TipoPauta } from "@/lib/ritmo/regras";
+import { aberturaDe, diaDe, META, textoFalado, TIPOS, TIPOS_META, type Pauta, type StatusPauta, type TipoPauta } from "@/lib/ritmo/regras";
 import { quando, ritmoApi, type Dados } from "./api";
 import type { PecaNova } from "./TorreView";
 import { Avisos } from "./Avisos";
@@ -30,7 +30,7 @@ function Semana({ contagem, ideias, onIdeias }: { contagem: Dados["contagem"]; i
   return (
     <section className="rt-cartao rt-semana" aria-label="Sua semana">
       <b>Esta semana</b>
-      {(Object.keys(META) as TipoPauta[]).map((t) => (
+      {TIPOS_META.map((t) => (
         <span key={t} className="rt-suave">
           <span className="rt-pontos" aria-hidden>{Array.from({ length: META[t] }, (_, i) => <i key={i} className={i < contagem[t] ? "on" : ""} />)}</span>
           {contagem[t]} de {META[t]} {META[t] === 1 ? TIPOS[t].um : TIPOS[t].varios}

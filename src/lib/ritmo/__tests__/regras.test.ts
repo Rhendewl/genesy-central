@@ -16,10 +16,11 @@ describe("semana", () => {
     const p = pauta({ status: "publicada", publicada_em: "2027-01-05T20:00:00-03:00", ig_media_id: "1" });
     expect(contarSemana(new Date("2027-01-08T12:00:00-03:00"), [p], [post("1", p.publicada_em!), post("2", "2027-01-06T12:00:00-03:00")]).reel).toBe(2);
   });
-  it("stories conta dias", () => {
+  it("stories conta dias, mas não entra na meta", () => {
     const s = (h: string) => pauta({ tipo: "stories", status: "publicada", publicada_em: h });
     expect(contarSemana(new Date("2027-01-08T12:00:00-03:00"), [s("2027-01-05T10:00:00-03:00"), s("2027-01-05T18:00:00-03:00")], []).stories).toBe(1);
-    expect(faltas({ reel: 1, carrossel: 1, stories: 1 })).toEqual(["1 reel", "2 dias de stories"]);
+    expect(faltas({ reel: 1, carrossel: 1, stories: 0 })).toEqual(["1 reel"]);
+    expect(faltas({ reel: 2, carrossel: 0, stories: 3 })).toEqual(["1 carrossel"]);
   });
 });
 

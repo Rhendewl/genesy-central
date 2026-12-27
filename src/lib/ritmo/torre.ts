@@ -1,8 +1,8 @@
-import { diaDe, META, type Contagem, type Pauta, type PostInstagram, type TipoPauta } from "./regras";
+import { diaDe, META, TIPOS_META, type Contagem, type Pauta, type PostInstagram, type TipoPauta } from "./regras";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // A torre: 52 andares, um por semana, a partir de 21/12/2026, a semana em que o Ritmo começou.
-// Cada sexto do andar é uma peça da semana: 2 reels, 1 carrossel, 3 dias de stories.
+// O andar tem 3 peças (2 reels, 1 carrossel), cada uma ocupando dois sextos da fachada; x continua com 6 posições, em pares iguais.
 // Estados por peça: 0 vazio, 1 ideia, 2 planejado, 3 pronto, 4 no ar.
 // Estado da semana fechada: 5 meta batida, 6 acima da meta, 7 perdida.
 // ─────────────────────────────────────────────────────────────────────────────
@@ -20,8 +20,14 @@ export function semanaDoAno(agora: Date): number {
 }
 export const inicioDaSemana = (w: number) => new Date(ANO_COMECA + (w - 1) * SEMANA);
 
-/** As peças de cada tipo no andar. */
-const SLOTS: Record<TipoPauta, number[]> = { reel: [0, 1], carrossel: [2], stories: [3, 4, 5] };
+/** As 3 peças do andar e os sextos que cada uma ocupa. */
+export const PECAS: Array<{ nome: string; tipo: TipoPauta; sextos: [number, number] }> = [{ nome: "Reel 1", tipo: "reel", sextos: [0, 1] }, { nome: "Reel 2", tipo: "reel", sextos: [2, 3] }, { nome: "Carrossel", tipo: "carrossel", sextos: [4, 5] }];
+/** Os estados das 3 peças a partir dos 6 sextos. */
+export const pecasDe = (x: number[]) => PECAS.map((q) => x[q.sextos[0]]);
+/** A peça de um sexto. */
+export const pecaDoSexto = (k: number) => Math.floor(k / 2);
+/** Índices das peças de cada tipo. */
+const SLOTS: Record<TipoPauta, number[]> = { reel: [0, 1], carrossel: [2], stories: [] };
 
 function contarNaSemana(w: number, pautas: Pauta[], posts: PostInstagram[]): Contagem {
   const a = ANO_COMECA + (w - 1) * SEMANA, b = a + SEMANA;
@@ -33,8 +39,8 @@ function contarNaSemana(w: number, pautas: Pauta[], posts: PostInstagram[]): Con
   return { reel: conta("reel"), carrossel: conta("carrossel"), stories: new Set(feitas.filter((p) => p.tipo === "stories").map((p) => diaDe(p.publicada_em!))).size };
 }
 
-const bateu = (c: Contagem) => c.reel >= META.reel && c.carrossel >= META.carrossel && c.stories >= META.stories;
-const passou = (c: Contagem) => c.reel > META.reel || c.carrossel > META.carrossel || c.stories > META.stories;
+const bateu = (c: Contagem) => TIPOS_META.every((t) => c[t] >= META[t]);
+const passou = (c: Contagem) => TIPOS_META.some((t) => c[t] > META[t]);
 
 /** As 52 semanas, a semana em curso e a próxima peça vazia (a sala dele na torre). */
 export function anoDaTorre(agora: Date, pautas: Pauta[], posts: PostInstagram[]): { semanas: SemanaTorre[]; n: number; vaga: Vaga | null } {
@@ -49,10 +55,10 @@ export function anoDaTorre(agora: Date, pautas: Pauta[], posts: PostInstagram[])
       semanas.push({ w, s, x: Array(6).fill(s === 7 ? 7 : s), p: [c.reel, c.carrossel, c.stories] });
       continue;
     }
-    // Semana em curso ou futura: peça a peça.
-    const x = [0, 0, 0, 0, 0, 0];
+    // Semana em curso ou futura: peça a peça (xp tem 3 peças; x espelha cada uma em dois sextos).
+    const xp = [0, 0, 0];
     const poe = (tipo: TipoPauta, quantas: number, estado: number) => {
-      for (const k of SLOTS[tipo]) { if (quantas <= 0) break; if (x[k] < estado) { x[k] = estado; quantas--; } }
+      for (const k of SLOTS[tipo]) { if (quantas <= 0) break; if (xp[k] < estado) { xp[k] = estado; quantas--; } }
     };
     (Object.keys(SLOTS) as TipoPauta[]).forEach((t) => poe(t, c[t], 4));
     const a = ANO_COMECA + (w - 1) * SEMANA, b = a + SEMANA;
@@ -65,6 +71,7 @@ export function anoDaTorre(agora: Date, pautas: Pauta[], posts: PostInstagram[])
       // Ideias sem data aparecem como ponto de luz na semana em curso.
       (Object.keys(SLOTS) as TipoPauta[]).forEach((t) => poe(t, vivas.filter((p) => p.tipo === t && !p.publicar_em && (p.status === "sugerida" || p.status === "pronta" || p.status === "gravada")).length, 1));
     }
+    const x = xp.flatMap((e) => [e, e]);
     semanas.push({ w, s: Math.max(...x) === 4 ? 4 : Math.max(...x), x, p: w === n ? [c.reel, c.carrossel, c.stories] : null });
   }
   let vaga: Vaga | null = null;

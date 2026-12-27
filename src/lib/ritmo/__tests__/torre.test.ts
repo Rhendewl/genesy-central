@@ -40,7 +40,8 @@ describe("ano da torre", () => {
     const pautas = [p({ status: "gravada", publicar_em: "2027-01-05T20:00:00-03:00" }), p({ id: "x", tipo: "carrossel", status: "pronta", publicar_em: "2027-01-07T12:00:00-03:00" })];
     const posts = [post("1", "2027-01-05")];
     const { semanas, vaga } = anoDaTorre(agora, pautas, posts);
-    expect(semanas[2].x).toEqual([4, 3, 2, 0, 0, 0]);
+    // 3 peças (reel, reel, carrossel), cada uma em dois sextos: reel no ar, reel gravado, carrossel pronto
+    expect(semanas[2].x).toEqual([4, 4, 3, 3, 2, 2]);
     expect(vaga).toBeNull(); // a próxima peça está gravada: é só publicar, a sala some
   });
   it("antes do ano, a vaga é a primeira peça do 1º andar", () => {
