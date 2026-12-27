@@ -33,7 +33,7 @@ function Faixa({ contagem, ideias, rodada, reserva, onCanteiro, onAdiantar, ocup
   const falta = [contagem.reel < 2 ? `${2 - contagem.reel} ${2 - contagem.reel === 1 ? "reel" : "reels"}` : "", contagem.carrossel < 1 ? "1 carrossel" : ""].filter(Boolean).join(" e ");
   const C = 2 * Math.PI * 27;
   return (
-    <section className="rt-cartao rt-faixa" aria-label="Sua semana">
+    <section className={`rt-cartao rt-faixa${bateu ? " bateu" : ""}`} aria-label="Sua semana">
       <div className="rt-anel" aria-hidden><svg width="64" height="64" viewBox="0 0 64 64"><circle cx="32" cy="32" r="27" fill="none" stroke="currentColor" opacity=".12" strokeWidth="6" /><circle cx="32" cy="32" r="27" fill="none" stroke={bateu ? "#34c477" : "var(--rt-elo)"} strokeWidth="6" strokeLinecap="round" strokeDasharray={C} strokeDashoffset={C * (1 - feitas / 3)} /></svg><b>{feitas}/3</b></div>
       <div className="min-w-0">
         <b className="rt-faixa-t">{bateu ? "Semana fechada: 2 reels e 1 carrossel no ar" : `Falta ${falta} até domingo`}</b>

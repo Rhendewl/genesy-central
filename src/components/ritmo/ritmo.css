@@ -254,3 +254,28 @@
 .sm-passos i.on { background: #34c477; }
 .sm-passos i.meio { background: #f0b24a; }
 @media (max-width: 420px) { .sm-passos i { width: 12px; } }
+
+
+/* ---- Vidro vivo (direção aprovada em 27/12) ---- */
+.rt-kcarta, .rt-faixa, .rt-col, .sm2-cal, .sm2-lista, .rt-carta-aberta { position: relative; }
+.rt-kcarta::before, .rt-faixa::before, .rt-col::before, .sm2-cal::before, .sm2-lista::before { content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 1px; background: linear-gradient(160deg, rgba(255, 255, 255, .5), rgba(255, 255, 255, .06) 40%, rgba(255, 255, 255, .02) 60%, rgba(108, 189, 255, .3)); -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; pointer-events: none; }
+.light .rt-kcarta::before, .light .rt-faixa::before, .light .rt-col::before, .light .sm2-cal::before, .light .sm2-lista::before { background: linear-gradient(160deg, rgba(15, 23, 42, .18), rgba(15, 23, 42, .05) 40%, rgba(15, 23, 42, .04) 60%, rgba(11, 102, 174, .3)); }
+.rt-kcarta.reel { background: radial-gradient(90% 60% at 100% 0%, rgba(29, 127, 214, .3), transparent 60%), var(--glass-bg); }
+.rt-kcarta.carrossel { background: radial-gradient(90% 60% at 100% 0%, rgba(31, 157, 90, .28), transparent 60%), var(--glass-bg); }
+.rt-kcarta .rt-carta-capa { background: transparent !important; color: var(--text-title); padding: 0; margin: 0 0 2px; letter-spacing: .1em; font-size: 10.5px; }
+.rt-kcarta.reel .rt-carta-capa { color: #5cbcff; } .rt-kcarta.carrossel .rt-carta-capa { color: #4ade96; }
+.light .rt-kcarta.reel .rt-carta-capa { color: #0b66ae; } .light .rt-kcarta.carrossel .rt-carta-capa { color: #0f7a47; }
+.rt-kcarta .rt-carta-capa::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: currentColor; box-shadow: 0 0 12px currentColor; }
+.rt-kcarta .rt-carta-capa svg { display: none; }
+.rt-kcarta .rt-carta-capa small { color: var(--muted-foreground); }
+.rt-kcarta:hover { box-shadow: inset 0 0 0 1px var(--glass-border), 0 24px 46px rgba(0, 0, 0, .28); }
+.rt-faixa { background: radial-gradient(70% 140% at 0% 50%, rgba(29, 127, 214, .22), transparent 55%), var(--glass-bg); }
+.rt-faixa.bateu { background: radial-gradient(70% 140% at 0% 50%, rgba(52, 196, 119, .24), transparent 55%), var(--glass-bg); }
+.rt-anel b { font-size: 16px; }
+.rt-tag.ok { box-shadow: 0 0 14px rgba(52, 196, 119, .35); }
+.sm2-ev { border-left: 0; box-shadow: inset 3px 0 0 #1d7fd6, inset 0 0 0 1px color-mix(in srgb, var(--text-title) 8%, transparent); }
+.sm2-ev.carrossel { box-shadow: inset 3px 0 0 #34c477, inset 0 0 0 1px color-mix(in srgb, var(--text-title) 8%, transparent); }
+.sm2-ev.publicada { background: linear-gradient(90deg, rgba(52, 196, 119, .24), rgba(52, 196, 119, .05)); }
+.sm-ic.reel { box-shadow: 0 6px 16px rgba(29, 127, 214, .45); } .sm-ic.carrossel { box-shadow: 0 6px 16px rgba(31, 157, 90, .45); }
+.sm2-kpi b { background: linear-gradient(180deg, var(--text-title), color-mix(in srgb, var(--text-title) 62%, #6cbdff)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.sm2-kpi b span { -webkit-text-fill-color: var(--muted-foreground); }

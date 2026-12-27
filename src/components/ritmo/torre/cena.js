@@ -5,6 +5,7 @@
 import * as H from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {FullScreenQuad} from 'three/addons/postprocessing/Pass.js';
+import {Reflector} from 'three/addons/objects/Reflector.js';
 import {fazCeu,hora} from './ceu.js';
 import {copa,matFolha,fazPraca,fazPublico,fazObra,fazSala} from './vida.js';
 import {PREDIOS,planta,plantaTer,centro,desloca} from './predios.js';
@@ -101,9 +102,42 @@ export function fazTorre(cv,ui){UI=ui;const {r,s,c,amb}=palco(cv),g=new H.Group(
    ' float f=smoothstep(6.,13.5,d);a=mix(a,mix(cH,cG,.4),max(f*.9,(1.-smoothstep(-.4,.4,p.y))*.35));gl_FragColor=vec4(a,uZ*fz*mix(.58,1.,nt));if(fz<.02)discard;}'].join('\n')});
  const cid=new H.InstancedMesh(new H.BoxGeometry(1,1,1).translate(0,.5,0),cm,110),M=new H.Matrix4(),PAL=[0xcdbf9f,0x8f9aa6,0xb98f74,0xd6d0c4,0x7f9a9c,0xa9b4bd,0xc7a98a,0x9aa58f],cc=new H.Color();
  for(let i=0;i<110;i++){const a=i*2.399+.3,d=5.2+Math.sqrt(i)*.66,h=.7+Math.pow(((i*37)%23)/23,2.4)*2.2,w=.26+(i%5)*.07,pz=.24+(i%3)*.09;M.compose(new H.Vector3(Math.cos(a)*d,-.4,Math.sin(a)*d),new H.Quaternion().setFromEuler(new H.Euler(0,(i%4)*.4+.2,0)),new H.Vector3(w,h,pz));cid.setMatrixAt(i,M);cid.setColorAt(i,cc.setHex(PAL[(i*7)%PAL.length]))}g.add(cid);
+ // chão em volta do terreno: 'ruas' (quadras e asfalto), 'campo' (terreno natural com vias) ou 'maquete' (base de maquete); 'nenhum' mantém só o véu
+ const chaoTex=(tipo)=>{const n=2048,cv=document.createElement('canvas');cv.width=cv.height=n;const x=cv.getContext('2d'),R=30,p=u=>u/R*n/2,rd=i=>{const q=Math.sin(i*127.1+11.7)*43758.5453;return q-Math.floor(q)};x.translate(n/2,n/2);
+  if(tipo==='ruas'){x.fillStyle='#7d8188';x.fillRect(-n/2,-n/2,n,n);const B=p(2.6),S=p(.5);x.fillStyle='#a9adb4';for(let gx=-n/2;gx<n/2;gx+=B+S)for(let gy=-n/2;gy<n/2;gy+=B+S){x.fillRect(gx+S,gy+S,B-S*.1,B-S*.1)}
+   x.fillStyle='#9a9ea6';for(let gx=-n/2;gx<n/2;gx+=B+S)for(let gy=-n/2;gy<n/2;gy+=B+S){x.fillRect(gx+S*1.35,gy+S*1.35,B-S*.8,B-S*.8)}
+   x.strokeStyle='rgba(255,255,255,.55)';x.lineWidth=1.5;x.setLineDash([p(.18),p(.18)]);for(let gx=-n/2;gx<n/2;gx+=B+S){x.beginPath();x.moveTo(gx+S/2,-n/2);x.lineTo(gx+S/2,n/2);x.stroke();x.beginPath();x.moveTo(-n/2,gx+S/2);x.lineTo(n/2,gx+S/2);x.stroke()}x.setLineDash([]);
+   x.globalAlpha=.08;for(let i=0;i<6000;i++){x.fillStyle=i%2?'#000':'#fff';x.fillRect((rd(i)-.5)*n,(rd(i+77)-.5)*n,3,3)}x.globalAlpha=1;
+   // anel viário em volta do terreno
+   x.fillStyle='#7a7e85';x.beginPath();x.arc(0,0,p(4.6),0,Math.PI*2);x.arc(0,0,p(3.75),0,Math.PI*2,true);x.fill();x.strokeStyle='rgba(255,255,255,.6)';x.lineWidth=1.5;x.setLineDash([p(.2),p(.2)]);x.beginPath();x.arc(0,0,p(4.18),0,Math.PI*2);x.stroke();x.setLineDash([]);x.fillStyle='#b4b7bd';x.beginPath();x.arc(0,0,p(3.75),0,Math.PI*2);x.arc(0,0,p(3.5),0,Math.PI*2,true);x.fill()}
+  else if(tipo==='campo'){x.fillStyle='#8a9a66';x.fillRect(-n/2,-n/2,n,n);const T=['#7d9159','#95a56c','#a3ab74','#6f864f','#b1b27c','#889a5e'];for(let i=0;i<1600;i++){const r=p(.6+rd(i*3)*2.2);x.fillStyle=T[i%T.length];x.globalAlpha=.25+.3*rd(i*7+1);x.beginPath();x.ellipse((rd(i*5+2)-.5)*n,(rd(i*11+3)-.5)*n,r,r*(.5+rd(i+9)*.6),rd(i+13)*Math.PI,0,Math.PI*2);x.fill()}x.globalAlpha=1;
+   x.strokeStyle='#b7ad97';x.lineCap='round';x.lineWidth=p(.42);for(const[a,b,c,d]of[[-.9,.2,.2,-1],[.4,.9,-.3,.2],[1,-.35,-.6,-.15]]){x.beginPath();x.moveTo(p(4.1)*Math.cos(a*Math.PI),p(4.1)*Math.sin(a*Math.PI));x.bezierCurveTo(p(12)*Math.cos(b*Math.PI),p(12)*Math.sin(b*Math.PI),p(18)*Math.cos(c*Math.PI),p(18)*Math.sin(c*Math.PI),p(31)*Math.cos(d*Math.PI),p(31)*Math.sin(d*Math.PI));x.stroke()}
+   x.strokeStyle='#cfc7b2';x.lineWidth=p(.9);x.beginPath();x.arc(0,0,p(4.1),0,Math.PI*2);x.stroke()}
+  const t=new H.CanvasTexture(cv);t.colorSpace=H.SRGBColorSpace;t.anisotropy=8;return t};
+ const chaoMat=new H.ShaderMaterial({transparent:true,uniforms:{...U,tx:{value:null}},vertexShader:'varying vec3 p;varying vec2 q;void main(){p=position;q=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:['varying vec3 p;varying vec2 q;uniform sampler2D tx;uniform float uE;uniform float uC;uniform float uT;uniform vec3 cG;uniform vec3 cH;uniform vec3 cT;','float hs(vec2 a){return fract(sin(dot(a,vec2(12.98,78.23)))*43758.5);}float nz(vec2 u){vec2 i=floor(u),f=fract(u);f=f*f*(3.-2.*f);return mix(mix(hs(i),hs(i+vec2(1,0)),f.x),mix(hs(i+vec2(0,1)),hs(i+vec2(1,1)),f.x),f.y);}',
+ 'void main(){float d=length(p.xz);vec3 c=texture2D(tx,q).rgb;c*=mix(1.,.22,uE);',
+ ' if(uC>.01){float pz=smoothstep(.58,.7,nz(p.xz*.55)*.8+.2*nz(p.xz*2.1));float rip=.93+.07*sin(uT*1.6+p.x*4.+p.z*3.+nz(p.xz*2.)*6.);vec3 ceu=mix(cH,cT,.5)*mix(1.,.35,uE);c=mix(c,c*.78,uC*.9);c=mix(c,mix(c*.7,ceu,.8)*rip,uC*pz*.9);c+=uC*(1.-pz)*.04;}',
+ ' c=mix(c,mix(cH,cG,.5),smoothstep(9.,24.,d));gl_FragColor=vec4(c,1.-smoothstep(22.,30.,d));}'].join('\n')});
+ const chao=new H.Mesh(new H.CircleGeometry(30,128).rotateX(-Math.PI/2),chaoMat);chao.position.y=-.415;chao.renderOrder=-2;chao.visible=false;chao.receiveShadow=true;g.add(chao);
+ // na chuva o chão vira um espelho planar (cena refletida em meia resolução): poças com reflexo nítido, asfalto com reflexo difuso
+ const refl=new Reflector(new H.CircleGeometry(30,128),{textureWidth:768,textureHeight:768,clipBias:.003,shader:{name:'chaoMolhado',uniforms:{color:{value:null},tDiffuse:{value:null},textureMatrix:{value:null},tx:{value:null},uE:{value:0},uC:{value:0},uT:{value:0},cG:{value:new H.Vector3()},cH:{value:new H.Vector3()},cT:{value:new H.Vector3()}},
+  vertexShader:'uniform mat4 textureMatrix;varying vec4 vR;varying vec3 p;varying vec2 q;void main(){q=uv;p=position;vR=textureMatrix*vec4(position,1.);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+  fragmentShader:['uniform sampler2D tDiffuse;uniform sampler2D tx;uniform float uE;uniform float uC;uniform float uT;uniform vec3 cG;uniform vec3 cH;uniform vec3 cT;varying vec4 vR;varying vec3 p;varying vec2 q;',
+   'float hs(vec2 a){return fract(sin(dot(a,vec2(12.98,78.23)))*43758.5);}float nz(vec2 u){vec2 i=floor(u),f=fract(u);f=f*f*(3.-2.*f);return mix(mix(hs(i),hs(i+vec2(1,0)),f.x),mix(hs(i+vec2(0,1)),hs(i+vec2(1,1)),f.x),f.y);}',
+   'void main(){float d=length(p.xy);vec3 c=texture2D(tx,q).rgb*mix(1.,.22,uE);float pz=smoothstep(.56,.7,nz(p.xy*.55)*.8+.2*nz(p.xy*2.1));vec2 ond=vec2(sin(uT*1.4+p.y*5.),cos(uT*1.1+p.x*4.))*.0025*(1.-pz*.6);',
+   ' vec4 r=vR;r.xy+=ond*r.w;vec3 ref=texture2DProj(tDiffuse,r).rgb;vec3 molhado=c*.72;vec3 asf=mix(molhado,ref,.3);vec3 poca=mix(molhado*.5,ref,.92);vec3 w=mix(asf,poca,pz);c=mix(c,w,uC);',
+   ' c=mix(c,mix(cH,cG,.5),smoothstep(9.,24.,d));gl_FragColor=vec4(c,1.-smoothstep(22.,30.,d));}'].join('\n')}});
+ refl.rotateX(-Math.PI/2);refl.position.y=-.414;refl.visible=false;refl.renderOrder=-2;for(const k of['uE','uC','uT','cG','cH','cT'])refl.material.uniforms[k]=U[k];refl.material.transparent=true;g.add(refl);
+ // oclusão de ambiente de contato: sombra suave na base do terreno e sob cada prédio da cidade
+ const grad=(r0,a0,a1)=>{const n=256,cv=document.createElement('canvas');cv.width=cv.height=n;const x=cv.getContext('2d'),gq=x.createRadialGradient(n/2,n/2,n*r0,n/2,n/2,n/2);gq.addColorStop(0,`rgba(0,0,0,${a0})`);gq.addColorStop(.4,`rgba(0,0,0,${a1})`);gq.addColorStop(1,'rgba(0,0,0,0)');x.fillStyle=gq;x.fillRect(0,0,n,n);return new H.CanvasTexture(cv)};
+ const aoBase=new H.Mesh(new H.RingGeometry(3.45,5.4,96).rotateX(-Math.PI/2),new H.MeshBasicMaterial({transparent:true,depthWrite:false,color:0x000000,opacity:.5,map:grad(.3,1,.4)}));aoBase.position.y=-.4125;aoBase.renderOrder=-1;aoBase.visible=false;g.add(aoBase);
+ const aoCid=new H.InstancedMesh(new H.PlaneGeometry(1,1).rotateX(-Math.PI/2),new H.MeshBasicMaterial({transparent:true,depthWrite:false,color:0x000000,opacity:.6,map:grad(0,.9,.5)}),110);aoCid.position.y=-.413;aoCid.renderOrder=-1;aoCid.visible=false;g.add(aoCid);for(let i=0;i<110;i++){const a=i*2.399+.3,d=5.2+Math.sqrt(i)*.66,w=.26+(i%5)*.07,pz=.24+(i%3)*.09;M.compose(new H.Vector3(Math.cos(a)*d,0,Math.sin(a)*d),new H.Quaternion().setFromEuler(new H.Euler(0,(i%4)*.4+.2,0)),new H.Vector3(w*2.6,1,pz*2.6));aoCid.setMatrixAt(i,M)}
+ const base=new H.Group();{const m=new H.MeshStandardMaterial({color:0xe6e2d8,roughness:.55,metalness:.02}),topo=new H.Mesh(new H.CylinderGeometry(14,14.3,.55,128),m);topo.position.y=-.69;topo.receiveShadow=true;topo.castShadow=true;const aro=new H.Mesh(new H.TorusGeometry(14,.07,10,160).rotateX(Math.PI/2),new H.MeshStandardMaterial({color:0xbfb9ad,roughness:.4,metalness:.3}));aro.position.y=-.415;const pe=new H.Mesh(new H.CylinderGeometry(9,11,1.6,96),new H.MeshStandardMaterial({color:0x2a2d33,roughness:.7}));pe.position.y=-1.75;base.add(topo,aro,pe);base.visible=false;g.add(base)}
+ let chaoTipo='nenhum';const chaoMolhado=ch=>{const tem=chaoTipo==='ruas'||chaoTipo==='campo';refl.visible=tem&&ch>.02;chao.visible=tem&&!refl.visible};
+ const chaoSet=tipo=>{chaoTipo=tipo;const tem=tipo==='ruas'||tipo==='campo';base.visible=tipo==='maquete';lag.visible=!tipo||tipo==='nenhum';aoBase.visible=aoCid.visible=tem;if(tem){chaoMat.uniforms.tx.value?.dispose();const t=chaoTex(tipo);chaoMat.uniforms.tx.value=t;refl.material.uniforms.tx.value=t}chaoMolhado(U.uC.value)};
  const lag=new H.Mesh(new H.CircleGeometry(16,96).rotateX(-Math.PI/2),new H.ShaderMaterial({transparent:true,uniforms:U,vertexShader:'varying vec3 p;void main(){p=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:'varying vec3 p;uniform float uE;uniform float uC;uniform vec3 cG;void main(){float d=length(p.xz);gl_FragColor=vec4(cG,mix(.9,.8,uE)*(1.-.22*uC)*(1.-smoothstep(5.,12.,d)));}'}));lag.position.y=-.41;lag.renderOrder=-1;g.add(lag);
  const sol=new H.DirectionalLight(0xffffff,1.6);sol.target.position.set(0,4,0);s.add(sol,sol.target);r.shadowMap.enabled=true;r.shadowMap.type=H.PCFSoftShadowMap;sol.castShadow=true;{const q=innerWidth<=940?1024:1536;sol.shadow.mapSize.set(q,q);const k=sol.shadow.camera;k.left=k.bottom=-6.2;k.right=k.top=6.2;k.near=1;k.far=32;sol.shadow.normalBias=.012;sol.shadow.bias=-.0004}
- const o={al:.5,perto:false};let PR=Math.min(devicePixelRatio,1.5),len=.016;let ga=.5,cy=4.6,cd=27,vis=true,on=0,cor=.5;const mob=()=>innerWidth<=940;
+ const o={al:.5,perto:false};o.chao=t=>{chaoSet(t);o.des()};let PR=Math.min(devicePixelRatio,1.5),len=.016;let ga=.5,cy=4.6,cd=27,vis=true,on=0,cor=.5;const mob=()=>innerWidth<=940;
  const quadro=()=>{const m=mob(),b=m?-.75:-.95,at=N<=52?obra.topo+.12:alt,d=(at-b)/((m?.86:.8)*.4987);return{y:(at+b)/2,d:Math.max(m?13.5:10.5,d)}};
  let solto=-1e9,alvo=null,cena=null,ant=0,dtq=.016;
  const cam=()=>{const f=L[Math.max(sel,1)-1],q=quadro(),A=alvo||o.alvoExt,ay=A?A.y:o.perto?(sel>=N&&N<53?f.y+.75:f.y+.08):q.y,ad=A?A.d:o.perto?(sel>=N&&N<53?8.4:7.2):q.d,k=1-Math.exp(-dtq*(A?3.6:4.2));if(calmo){cy=ay;cd=ad}cy+=(ay-cy)*k;cd+=(ad-cd)*k;c.position.set(0,cy+(A?A.s:o.perto?1.7:2.1),cd);c.lookAt(0,cy,0)};
@@ -121,16 +155,41 @@ function fazBrilho(r){const VS='varying vec2 v;void main(){v=uv;gl_Position=vec4
   for(let i=0;i<3;i++){bl.uniforms.t.value=ra.texture;bl.uniforms.d.value.set((1+i*1.5)/ra.width,0);run(bl,rb);bl.uniforms.t.value=rb.texture;bl.uniforms.d.value.set(0,(1+i*1.5)/ra.height);run(bl,ra)}
   fim.uniforms.t.value=ra.texture;const ac=r.autoClear;r.autoClear=false;run(fim,null);r.autoClear=ac},
  dispose(){tex?.dispose();ra.dispose();rb.dispose();q.dispose()}}}
- let brilho=null;
- o.des=()=>{if(calmo)ga=o.al;g.rotation.y=ga;U.uG.value=ga;U.uE.value=C1.noite;cam();U.uZ.value=Math.min(1,Math.max(0,(cd-7)/6));if(cv.clientWidth){r.render(s,c);brilho?.aplica()}marca()};
+ // foco de miniatura (tilt-shift): borra o alto e o baixo da tela, deixando nítida uma faixa onde está o terreno
+function fazFoco(r){const VS='varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}',S=(fs,u)=>new H.ShaderMaterial({uniforms:u,vertexShader:VS,fragmentShader:fs,depthTest:false,depthWrite:false});
+ let tex=null,W=0,Hh=0;const ra=new H.WebGLRenderTarget(1,1,{depthBuffer:false}),rb=new H.WebGLRenderTarget(1,1,{depthBuffer:false}),px=new H.Vector2();
+ const bl=S('uniform sampler2D t;uniform vec2 d;varying vec2 v;void main(){vec3 c=texture2D(t,v).rgb*.227;c+=(texture2D(t,v+d*1.38).rgb+texture2D(t,v-d*1.38).rgb)*.316;c+=(texture2D(t,v+d*3.23).rgb+texture2D(t,v-d*3.23).rgb)*.07;gl_FragColor=vec4(c,1.);}',{t:{value:null},d:{value:new H.Vector2}});
+ const fim=S('uniform sampler2D a;uniform sampler2D b;uniform float cy;uniform float faixa;uniform float suave;uniform float forca;varying vec2 v;void main(){float m=smoothstep(faixa,faixa+suave,abs(v.y-cy));vec3 n=texture2D(a,v).rgb,d=texture2D(b,v).rgb;gl_FragColor=vec4(mix(n,d,m*forca),1.);}',{a:{value:null},b:{value:null},cy:{value:.42},faixa:{value:.13},suave:{value:.3},forca:{value:1}});
+ const q=new FullScreenQuad(bl),run=(m,alvo)=>{q.material=m;r.setRenderTarget(alvo);q.render(r)};
+ return{ajusta(o2){Object.entries(o2).forEach(([k,v])=>{if(fim.uniforms[k])fim.uniforms[k].value=v})},aplica(){const w=r.domElement.width,h=r.domElement.height;if(!w||!h)return;if(w!==W||h!==Hh){W=w;Hh=h;tex?.dispose();tex=new H.FramebufferTexture(w,h);tex.minFilter=H.LinearFilter;ra.setSize(w>>1,h>>1);rb.setSize(w>>1,h>>1)}
+  r.copyFramebufferToTexture(tex,px.set(0,0));bl.uniforms.t.value=tex;bl.uniforms.d.value.set(1/ra.width,0);run(bl,rb);
+  for(let i=0;i<2;i++){bl.uniforms.t.value=rb.texture;bl.uniforms.d.value.set(0,(1+i)/ra.height);run(bl,ra);bl.uniforms.t.value=ra.texture;bl.uniforms.d.value.set((1.5+i)/ra.width,0);run(bl,rb)}
+  fim.uniforms.a.value=tex;fim.uniforms.b.value=rb.texture;const ac=r.autoClear;r.autoClear=false;run(fim,null);r.autoClear=ac},
+ dispose(){tex?.dispose();ra.dispose();rb.dispose();q.dispose()}}}
+// correção de cor cinematográfica: curva S suave, sombras frias e altas luzes quentes, vinheta e grão fino, em cima do quadro pronto
+function fazGrade(r){const VS='varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}';let tex=null,W=0,Hh=0;const px=new H.Vector2();
+ const m=new H.ShaderMaterial({uniforms:{t:{value:null},uT:{value:0},forca:{value:1},noite:{value:0}},vertexShader:VS,depthTest:false,depthWrite:false,fragmentShader:['uniform sampler2D t;uniform float uT;uniform float forca;uniform float noite;varying vec2 v;float hs(vec2 a){return fract(sin(dot(a,vec2(12.98,78.23)))*43758.5);}',
+  'void main(){vec3 c=texture2D(t,v).rgb;vec3 o=c;float l=dot(c,vec3(.3,.59,.11));',
+  ' c=mix(vec3(l),c,1.12);', // saturação leve
+  ' c=c*c*(3.-2.*c)*.38+c*.62;', // curva S suave
+  ' c+=(vec3(-.03,.01,.05))*(1.-smoothstep(0.,.45,l));c+=vec3(.05,.025,-.03)*smoothstep(.55,1.,l);', // sombras frias, luzes quentes
+  ' c=c*.975+.02;', // pretos levemente levantados
+  ' float vg=smoothstep(1.25,.35,length((v-.5)*vec2(1.15,1.)));c*=mix(.87,1.,vg);',
+  ' c+=(hs(v*vec2(1920.,1080.)+fract(uT*7.))-.5)*.022*(1.+noite);',
+  ' gl_FragColor=vec4(mix(o,c,forca),1.);}'].join('\n')});
+ const q=new FullScreenQuad(m);
+ return{ajusta(o2){Object.entries(o2).forEach(([k,v])=>{if(m.uniforms[k])m.uniforms[k].value=v})},aplica(){const w=r.domElement.width,h=r.domElement.height;if(!w||!h)return;if(w!==W||h!==Hh){W=w;Hh=h;tex?.dispose();tex=new H.FramebufferTexture(w,h);tex.minFilter=H.LinearFilter}
+  r.copyFramebufferToTexture(tex,px.set(0,0));m.uniforms.t.value=tex;m.uniforms.uT.value=performance.now()/1000;const ac=r.autoClear;r.autoClear=false;r.setRenderTarget(null);q.render(r);r.autoClear=ac},dispose(){tex?.dispose();q.dispose()}}}
+let brilho=null,mini=null,grade=null;
+ o.des=()=>{if(calmo)ga=o.al;g.rotation.y=ga;U.uG.value=ga;U.uE.value=C1.noite;cam();U.uZ.value=Math.min(1,Math.max(0,(cd-7)/6));if(cv.clientWidth){r.render(s,c);brilho?.aplica();mini?.aplica();grade?.aplica()}marca()};
  // brilho (bloom): sol, luminárias, janelas acesas e reflexos do vidro vazam luz; meia resolução, desligado no celular
- o.brilho=v=>{if(!!v===!!brilho)return;if(!v){brilho.dispose();brilho=null}else{brilho=fazBrilho(r);brilho.noite(C1.noite)}o.des()};o.brilhoOn=()=>!!brilho;
+ o.brilho=v=>{if(!!v===!!brilho)return;if(!v){brilho.dispose();brilho=null}else{brilho=fazBrilho(r);brilho.noite(C1.noite)}o.des()};o.brilhoOn=()=>!!brilho;o.miniatura=v=>{if(!!v===!!mini)return;if(!v){mini.dispose();mini=null}else mini=fazFoco(r);o.des()};o.focoAjusta=o2=>{mini?.ajusta(o2);o.des()};o.cinema=v=>{if(!!v===!!grade)return;if(!v){grade.dispose();grade=null}else grade=fazGrade(r);o.des()};
  // rótulos presos à cena
  const VV=new H.Vector3(),poeR=(e,x,y,z,on)=>{if(!e)return;e.style.opacity=on?1:0;e.style.pointerEvents=on?'':'none';e.tabIndex=on?0:-1;if(!on)return;const w=cv.clientWidth,h=cv.clientHeight;VV.set(x,y,z).project(c);const X=(VV.x+1)/2*w,mx=e.offsetWidth/2+8;e.style.transform=`translate(${Math.min(w-mx,Math.max(mx,X))}px,${(1-VV.y)/2*h}px) translate(-50%,-50%)`};
  const marca=()=>{g.updateMatrixWorld();VV.set(0,.07,.12).applyMatrix4(sala.matrixWorld);const x=VV.x,y=VV.y,z=VV.z,livre=!cena&&UI.livre();poeR(UI.pino,x+(mob()?.75:1.75),y-(mob()?.5:.12),z,livre&&sala.visible&&z>.15);poeR(UI.bas,0,-.3,1.95,livre&&N<2&&!o.perto&&!mob())};
  // céu
  let C1=hora(12,0,1),hA=null,cA=0,hB=0,cB=0,h0=0,c0=0,tC=1,ultA=0;
- const pinceu=(h,ch,tudoN)=>{const e=escuro();C1=hora(h,ch,e);U.cT.value.set(...C1.top);U.cH.value.set(...C1.hor);U.cG.value.set(...C1.chao);U.cS.value.set(...C1.cor);U.pS.value.set(...C1.pos);U.uN.value=C1.noite;U.uK.value=C1.crep;U.uC.value=ch;U.uB.value=C1.brilho;U.uM.value=C1.sol?1:0;U.uE.value=C1.noite;chuva.visible=ch>.02;holoF.intensity=1.5*C1.noite;holoP.intensity=5.5*C1.noite;praca.noite(C1.noite);brilho?.noite(C1.noite);
+ const pinceu=(h,ch,tudoN)=>{const e=escuro();C1=hora(h,ch,e);U.cT.value.set(...C1.top);U.cH.value.set(...C1.hor);U.cG.value.set(...C1.chao);U.cS.value.set(...C1.cor);U.pS.value.set(...C1.pos);U.uN.value=C1.noite;U.uK.value=C1.crep;U.uC.value=ch;U.uB.value=C1.brilho;U.uM.value=C1.sol?1:0;U.uE.value=C1.noite;chuva.visible=ch>.02;holoF.intensity=1.5*C1.noite;holoP.intensity=5.5*C1.noite;praca.noite(C1.noite);praca.chuva?.(ch);chaoMolhado(ch);brilho?.noite(C1.noite);grade?.ajusta({noite:C1.noite});
   const a=Math.PI*Math.min(1,Math.max(0,C1.s));const dS=new H.Vector3(-7*Math.cos(a),2+8*Math.sin(a),5).normalize();sol.position.copy(dS).multiplyScalar(16);sol.position.y+=4;sol.color.setRGB(...(C1.sol?C1.cor:[.6,.72,1]));sol.intensity=(C1.sol?.7+2.1*C1.dia:.5)*(1-.65*ch);
   if(tudoN){amb(C1.noite,C1.hor.map(x=>x*(1.1+.8*C1.crep)),Math.max(C1.crep*.75,ch*.5),C1.top,C1.hor,[-7*Math.cos(a),1+7*Math.sin(a),5],C1.cor.map(x=>x*(C1.sol?1:.12)*(1-.9*ch)));UI.esquema?.(e||C1.noite>.55?'dark':'light');const m=.32+.35*C1.dia*(e?.6:1);pd.color.setRGB(m,m*1.02,m*1.04);o.pinta()}};
  o.ceu=(h,ch,rap)=>{h=h??hB;if(hA===null||calmo||rap||Math.abs(h-hA)<.06&&ch===cA){hA=hB=h;cA=cB=ch;tC=1;pinceu(h,ch,true);return}h0=hA;c0=cA;hB=h<hA-.02?h+24:h;cB=ch;tC=0;o.vai()};
@@ -168,7 +227,7 @@ function fazBrilho(r){const VS='varying vec2 v;void main(){v=uv;gl_Position=vec4
  o.troca=()=>{monta();ga=o.al=PREDIOS[pred].g;o.pinta();o.mede()};monta();
  o.guts={s,g,c,r,YC:-.41,mob};o.giro=()=>ga;
  o.dados=d=>{Y=d.semanas;N=d.n;if(d.sel!=null)sel=d.sel;vaga=d.vaga??null;obraAnda=!!d.obra;pessoas=d.pessoas||0;pracaM=d.praca||0;sel=Math.min(Math.max(sel,1),52);o.pinta()};o.olha=w=>{sel=w;o.pinta();o.vai()};o.filtra=k=>{foco=k;o.pinta()};o.estado=()=>({sel,foco,N});
- if(!mob())o.brilho(true); new ResizeObserver(o.mede).observe(cv);new IntersectionObserver(e=>{vis=e[0].isIntersecting;o.vai()}).observe(cv);document.addEventListener('visibilitychange',o.vai);return o}
+ if(!mob()){o.brilho(true);o.cinema(true)} new ResizeObserver(o.mede).observe(cv);new IntersectionObserver(e=>{vis=e[0].isIntersecting;o.vai()}).observe(cv);document.addEventListener('visibilitychange',o.vai);return o}
 
 export function fazGiro(cv,ui2){const {r,s,c}=palco(cv);r.toneMappingExposure=1.05;
  {const q=new H.Scene();q.background=new H.Color(0x0a0d12);const lz=(co,i,w,h,x,y,z)=>{const m=new H.Mesh(new H.PlaneGeometry(w,h),new H.MeshBasicMaterial({color:new H.Color(co).multiplyScalar(i),side:2}));m.position.set(x,y,z);m.lookAt(0,0,0);q.add(m)};lz(0xfff6ea,9,1.6,7,-5,1.5,4);lz(0xcfe2ff,7,1.2,7,5.5,1,3);lz(0xffffff,5,6,3,0,7,1);lz(0x9fc4ff,3,4,3,4,2,-6);lz(0xffc07a,4,3,2,-4,0,-5);lz(0xffffff,1.2,5,.8,0,-.4,8);lz(0x3a4048,1,14,14,0,-6,0);const g=new H.PMREMGenerator(r);s.environment=g.fromScene(q,.02).texture;g.dispose()}

@@ -6,7 +6,19 @@
 .nm-kpi { display: grid; align-content: start; gap: 4px; }
 .nm-g { display: flex; align-items: center; gap: 10px; font-size: 32px; font-weight: 600; line-height: 1; letter-spacing: -.03em; margin-top: 4px; }
 .nm-faisca { flex: none; opacity: .9; }
-.nm-delta { display: inline-flex; align-items: center; gap: 3px; font-size: 12px; font-weight: 600; }
+.nm-delta { display: inline-flex; align-items: center; gap: 3px; padding: 2px 8px; border-radius: 999px; font-size: 12px; font-weight: 600; justify-self: start; }
+.nm-delta.neutro { color: #b06d12; background: rgba(240, 160, 60, .16); }
+.tom-ok .nm-delta { background: rgba(52, 196, 119, .16); } .tom-mal .nm-delta { background: rgba(229, 72, 77, .16); }
+/* vidro vivo: a luz do canto inferior acompanha a taxa (verde sobe, vermelho desce, laranja neutro) */
+.nm-kpi, .nm-leads > div { position: relative; overflow: hidden; }
+.nm-kpi.tom-ok { background: radial-gradient(90% 120% at 100% 100%, rgba(52, 196, 119, .26), rgba(52, 196, 119, .05) 55%, transparent 75%), var(--glass-bg) !important; }
+.nm-kpi.tom-mal { background: radial-gradient(90% 120% at 100% 100%, rgba(229, 72, 77, .26), rgba(229, 72, 77, .05) 55%, transparent 75%), var(--glass-bg) !important; }
+.nm-kpi.tom-neutro { background: radial-gradient(90% 120% at 100% 100%, rgba(240, 160, 60, .24), rgba(240, 160, 60, .05) 55%, transparent 75%), var(--glass-bg) !important; }
+.nm-leads > div.tom-ok { background: radial-gradient(90% 120% at 100% 100%, rgba(52, 196, 119, .22), transparent 60%), var(--ini-suave); }
+.nm-leads > div.tom-mal { background: radial-gradient(90% 120% at 100% 100%, rgba(229, 72, 77, .22), transparent 60%), var(--ini-suave); }
+.nm-leads > div.tom-neutro { background: radial-gradient(90% 120% at 100% 100%, rgba(240, 160, 60, .2), transparent 60%), var(--ini-suave); }
+.nm .nm-g { background: linear-gradient(180deg, var(--text-title), color-mix(in srgb, var(--text-title) 62%, #6cbdff)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.nm .nm-g svg { color: #27a3ff; }
 .nm-sub { font-size: 12.5px; color: var(--ini-texto-2); }
 .nm-lin { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap; }
 .nm-etapas { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; margin-top: 14px; }
