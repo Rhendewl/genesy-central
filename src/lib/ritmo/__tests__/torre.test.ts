@@ -7,24 +7,24 @@ const post = (id: string, dia: string, tipo: "reel" | "carrossel" = "reel"): Pos
 
 describe("semana do ano", () => {
   it("antes, durante e depois de 2027", () => {
-    expect(semanaDoAno(new Date("2026-12-26T12:00:00-03:00"))).toBe(0);
-    expect(semanaDoAno(new Date("2027-01-04T00:00:00-03:00"))).toBe(1);
-    expect(semanaDoAno(new Date("2027-01-10T23:59:00-03:00"))).toBe(1);
-    expect(semanaDoAno(new Date("2027-01-11T00:00:00-03:00"))).toBe(2);
-    expect(semanaDoAno(new Date("2028-01-05T12:00:00-03:00"))).toBe(53);
+    expect(semanaDoAno(new Date("2026-12-14T12:00:00-03:00"))).toBe(0);
+    expect(semanaDoAno(new Date("2026-12-21T00:00:00-03:00"))).toBe(1);
+    expect(semanaDoAno(new Date("2026-12-27T23:59:00-03:00"))).toBe(1);
+    expect(semanaDoAno(new Date("2026-12-28T00:00:00-03:00"))).toBe(2);
+    expect(semanaDoAno(new Date("2027-12-25T12:00:00-03:00"))).toBe(53);
   });
 });
 
 describe("ano da torre", () => {
-  const agora = new Date("2027-01-20T12:00:00-03:00"); // semana 3
+  const agora = new Date("2027-01-06T12:00:00-03:00"); // semana 3
   it("fecha semanas com meta, acima e perdida", () => {
     const pautas = [
-      p({ tipo: "stories", status: "publicada", publicada_em: "2027-01-04T10:00:00-03:00" }),
-      p({ id: "b", tipo: "stories", status: "publicada", publicada_em: "2027-01-06T10:00:00-03:00" }),
-      p({ id: "c", tipo: "stories", status: "publicada", publicada_em: "2027-01-09T10:00:00-03:00" }),
+      p({ tipo: "stories", status: "publicada", publicada_em: "2026-12-21T10:00:00-03:00" }),
+      p({ id: "b", tipo: "stories", status: "publicada", publicada_em: "2026-12-23T10:00:00-03:00" }),
+      p({ id: "c", tipo: "stories", status: "publicada", publicada_em: "2026-12-26T10:00:00-03:00" }),
     ];
-    const posts = [post("1", "2027-01-05"), post("2", "2027-01-08"), post("3", "2027-01-07", "carrossel"),
-      post("4", "2027-01-12"), post("5", "2027-01-13")];
+    const posts = [post("1", "2026-12-22"), post("2", "2026-12-25"), post("3", "2026-12-24", "carrossel"),
+      post("4", "2026-12-29"), post("5", "2026-12-30")];
     const { semanas, n } = anoDaTorre(agora, pautas, posts);
     expect(n).toBe(3);
     expect(semanas[0].s).toBe(5); // meta batida
@@ -32,19 +32,19 @@ describe("ano da torre", () => {
     expect(semanas[1].p).toEqual([2, 0, 0]);
   });
   it("semana acima da meta ganha terraço", () => {
-    const pautas = [0, 1, 2].map((i) => p({ id: `s${i}`, tipo: "stories", status: "publicada", publicada_em: `2027-01-0${4 + i}T10:00:00-03:00` }));
-    const posts = [post("1", "2027-01-05"), post("2", "2027-01-08"), post("6", "2027-01-09"), post("3", "2027-01-07", "carrossel")];
-    expect(anoDaTorre(new Date("2027-01-12T12:00:00-03:00"), pautas, posts).semanas[0].s).toBe(6);
+    const pautas = [0, 1, 2].map((i) => p({ id: `s${i}`, tipo: "stories", status: "publicada", publicada_em: `2026-12-2${1 + i}T10:00:00-03:00` }));
+    const posts = [post("1", "2026-12-22"), post("2", "2026-12-25"), post("6", "2026-12-26"), post("3", "2026-12-24", "carrossel")];
+    expect(anoDaTorre(new Date("2026-12-29T12:00:00-03:00"), pautas, posts).semanas[0].s).toBe(6);
   });
   it("semana em curso mostra peça a peça e acha a vaga", () => {
-    const pautas = [p({ status: "gravada", publicar_em: "2027-01-19T20:00:00-03:00" }), p({ id: "x", tipo: "carrossel", status: "pronta", publicar_em: "2027-01-21T12:00:00-03:00" })];
-    const posts = [post("1", "2027-01-19")];
+    const pautas = [p({ status: "gravada", publicar_em: "2027-01-05T20:00:00-03:00" }), p({ id: "x", tipo: "carrossel", status: "pronta", publicar_em: "2027-01-07T12:00:00-03:00" })];
+    const posts = [post("1", "2027-01-05")];
     const { semanas, vaga } = anoDaTorre(agora, pautas, posts);
     expect(semanas[2].x).toEqual([4, 3, 2, 0, 0, 0]);
     expect(vaga).toBeNull(); // a próxima peça está gravada: é só publicar, a sala some
   });
   it("antes do ano, a vaga é a primeira peça do 1º andar", () => {
-    const { n, vaga } = anoDaTorre(new Date("2026-12-26T12:00:00-03:00"), [], []);
+    const { n, vaga } = anoDaTorre(new Date("2026-12-14T12:00:00-03:00"), [], []);
     expect(n).toBe(0);
     expect(vaga).toEqual({ w: 1, k: 0 });
   });
@@ -78,8 +78,8 @@ describe("resumo e troféus", () => {
 describe("domingo em risco", () => {
   it("só no domingo com peça faltando", () => {
     const falta = { reel: 1, carrossel: 1, stories: 3 };
-    expect(domingoEmRisco(new Date("2027-01-10T18:00:00-03:00"), falta, 1)).toBe(true);
-    expect(domingoEmRisco(new Date("2027-01-10T18:00:00-03:00"), { reel: 2, carrossel: 1, stories: 3 }, 1)).toBe(false);
-    expect(domingoEmRisco(new Date("2027-01-09T18:00:00-03:00"), falta, 1)).toBe(false);
+    expect(domingoEmRisco(new Date("2026-12-27T18:00:00-03:00"), falta, 1)).toBe(true);
+    expect(domingoEmRisco(new Date("2026-12-27T18:00:00-03:00"), { reel: 2, carrossel: 1, stories: 3 }, 1)).toBe(false);
+    expect(domingoEmRisco(new Date("2026-12-26T18:00:00-03:00"), falta, 1)).toBe(false);
   });
 });

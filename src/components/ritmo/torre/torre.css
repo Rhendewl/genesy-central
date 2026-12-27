@@ -50,7 +50,8 @@
 .tv-fx .s6 { height: 22px; }
 .tv-fx button[aria-pressed="true"] i { height: 28px; outline: 2px solid var(--rt-elo); }
 .tv-fx button:focus-visible { outline: 2px solid var(--ring); }
-.tv-meses { display: grid; grid-template-columns: repeat(12, 1fr); margin-top: 4px; font-size: 10.5px; color: var(--muted-foreground); }
+.tv-meses { display: flex; margin-top: 4px; font-size: 10.5px; color: var(--muted-foreground); }
+.tv-meses span { flex-basis: 0; min-width: 0; overflow: hidden; }
 
 /* troféus */
 .tv-trofeus { align-items: start; }
@@ -79,13 +80,6 @@
 .tv-tst { font-size: 13px; font-weight: 600; }
 .tv-barra { height: 6px; border-radius: 3px; background: color-mix(in srgb, var(--text-title) 10%, transparent); overflow: hidden; }
 .tv-barra b { display: block; height: 100%; border-radius: 3px; background: var(--rt-azul); }
-
-/* abas do módulo */
-.rt-abas { display: flex; gap: 4px; padding: 6px 16px 0; }
-@media (min-width: 640px) { .rt-abas { padding: 6px 24px 0; } }
-.rt-abas button { min-height: 38px; padding: 0 16px; border-radius: 19px; font-size: 14px; font-weight: 600; color: var(--muted-foreground); }
-.rt-abas button[aria-selected="true"] { color: var(--text-title); background: color-mix(in srgb, var(--text-title) 8%, transparent); box-shadow: inset 0 0 0 1px var(--tv-fio); }
-.rt-abas button:focus-visible { outline: 2px solid var(--ring); }
 
 @media (max-width: 760px) {
   .tv-palco { min-height: 74vh; }

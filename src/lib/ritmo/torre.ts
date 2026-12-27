@@ -1,7 +1,7 @@
 import { diaDe, META, type Contagem, type Pauta, type PostInstagram, type TipoPauta } from "./regras";
 
 // ─────────────────────────────────────────────────────────────────────────────
-// A torre: 52 andares, um por semana de 2027 (4/1/2027 a 2/1/2028).
+// A torre: 52 andares, um por semana, a partir de 21/12/2026, a semana em que o Ritmo começou.
 // Cada sexto do andar é uma peça da semana: 2 reels, 1 carrossel, 3 dias de stories.
 // Estados por peça: 0 vazio, 1 ideia, 2 planejado, 3 pronto, 4 no ar.
 // Estado da semana fechada: 5 meta batida, 6 acima da meta, 7 perdida.
@@ -11,9 +11,9 @@ export interface SemanaTorre { w: number; s: number; x: number[]; p: [number, nu
 export interface Vaga { w: number; k: number }
 
 const DIA = 86_400_000, SEMANA = 7 * DIA;
-export const ANO_COMECA = Date.parse("2027-01-04T00:00:00-03:00");
+export const ANO_COMECA = Date.parse("2026-12-21T00:00:00-03:00");
 
-/** 0 antes de 4/1/2027, 1 a 52 durante o ano, 53 depois. */
+/** 0 antes de 21/12/2026, 1 a 52 durante o ano da torre, 53 depois. */
 export function semanaDoAno(agora: Date): number {
   const k = Math.floor((agora.getTime() - ANO_COMECA) / SEMANA);
   return k < 0 ? 0 : k >= 52 ? 53 : k + 1;
@@ -110,7 +110,7 @@ export function trofeus(semanas: SemanaTorre[], n: number, extras: SinaisTrofeus
     { id: "chave", c: 0, n: "Três seguidas", d: "Bater a meta por 3 semanas em sequência.", ok: true, v: 1, s: "Conquistado em 1º de dezembro de 2026" },
     feito("volta", 0, "Volta por cima", "Bater a meta logo depois de uma semana em branco.", volta, 0, "Ainda não conquistado"),
     feito("meio", 0, "Meio da torre", "26 andares acesos.", noAcumulado("pr", 26), r.pr / 26, `${r.pr} de 26`),
-    feito("torre", 0, "Cobertura", "Fechar 2027 com 45 andares acesos ou mais.", noAcumulado("pr", 45), r.pr / 45, `${r.pr} de 45`),
+    feito("torre", 0, "Cobertura", "Fechar o ano da torre com 45 andares acesos ou mais.", noAcumulado("pr", 45), r.pr / 45, `${r.pr} de 45`),
     feito("gaveta", 1, "Gaveta cheia", "Ter 4 reels prontos para postar.", extras.reelsProntos >= 4 ? Math.max(n, 1) : 0, extras.reelsProntos / 4, `${extras.reelsProntos} de 4`),
     feito("alem", 1, "Além da meta", "Construir o primeiro terraço com jardim.", alem, 0, "Ainda não conquistado"),
     feito("trinta", 1, "Trinta dias de stories", "Stories em 30 dias diferentes.", noAcumulado("st", 30), r.st / 30, `${r.st} de 30`),

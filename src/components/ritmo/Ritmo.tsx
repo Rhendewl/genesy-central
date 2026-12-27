@@ -3,7 +3,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Bell, Check, CircleDashed, Lightbulb, GalleryHorizontalEnd, Loader2, Play, Plus } from "lucide-react";
+import { motion, useReducedMotion } from "framer-motion";
+import { Bell, Building2, Check, CircleDashed, Clapperboard, Lightbulb, GalleryHorizontalEnd, Loader2, Play, Plus, Trophy } from "lucide-react";
 import { toast } from "sonner";
 import { Header } from "@/components/layout/Header";
 import { ConfirmActionModal } from "@/components/ui/ConfirmActionModal";
@@ -38,6 +39,7 @@ function Semana({ contagem, ideias, onIdeias }: { contagem: Dados["contagem"]; i
 }
 
 export function Ritmo() {
+  const semMovimento = useReducedMotion();
   const router = useRouter();
   const params = useSearchParams();
   const [dados, setDados] = useState<Dados | null>(null);
@@ -138,10 +140,21 @@ export function Ritmo() {
   const cabecalho = <Header title="Ritmo" subtitle="A próxima pauta, pronta para gravar" actions={<div className="rt-cores flex gap-2"><button type="button" className="rt-b" onClick={() => setAvisos(true)} disabled={!dados} aria-label="Avisos no celular"><Bell size={17} /><span className={dados && !dados.config.ativo ? "" : "max-sm:hidden"}>{dados && !dados.config.ativo ? "Ligar avisos" : "Avisos"}</span></button><button type="button" className="rt-b" onClick={() => setEditor({ pauta: null })} disabled={!dados} aria-label="Nova pauta"><Plus size={17} /><span className="max-sm:hidden">Nova pauta</span></button></div>} />;
 
   const abas = (
-    <div className="rt-abas rt-cores" role="tablist" aria-label="Telas do Ritmo">
-      {([["pautas", "Pautas"], ["torre", "Torre"], ["trofeus", "Troféus"]] as const).map(([k, nome]) => (
-        <button key={k} type="button" role="tab" aria-selected={tela === k} onClick={() => setTela(k)}>{nome}</button>
-      ))}
+    <div className="rt-cores px-4 pb-1 sm:px-6">
+      <div role="tablist" aria-label="Telas do Ritmo" className="inline-flex items-center gap-1 rounded-full p-1" style={{ background: "var(--glass-bg)", boxShadow: "inset 0 0 0 1px var(--glass-border)" }}>
+        {([["pautas", "Pautas", Clapperboard], ["torre", "Torre", Building2], ["trofeus", "Troféus", Trophy]] as const).map(([k, nome, Icone]) => {
+          const ativa = tela === k;
+          return (
+            <button key={k} type="button" role="tab" aria-selected={ativa} onClick={() => setTela(k)}
+              className={`relative inline-flex h-10 shrink-0 items-center gap-2 rounded-full px-3.5 text-[13px] font-semibold transition-colors duration-200 sm:px-4 ${ativa ? "" : "hover:text-[var(--text-title)]"}`}
+              style={{ color: ativa ? "var(--text-title)" : "var(--muted-foreground)" }}>
+              {ativa && <motion.span layoutId="rt-aba-ativa" aria-hidden="true" className="lc-selecao absolute inset-0 rounded-full" transition={semMovimento ? { duration: 0 } : { type: "spring", stiffness: 420, damping: 36, mass: 0.9 }} />}
+              <Icone size={16} className="relative" style={ativa ? { color: "var(--rt-elo)" } : undefined} />
+              <span className="relative">{nome}</span>
+            </button>
+          );
+        })}
+      </div>
     </div>
   );
 
