@@ -14,7 +14,8 @@
 .tv-gravar { margin-top: 8px; justify-self: start; }
 .rt-cores .tv-gravar.p, .tv .rt-b.p { color: #fff; background: var(--rt-azul); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .28); }
 
-.tv-pino { position: absolute; top: 0; left: 0; min-height: 40px; padding: 0 14px; border-radius: 20px; font-size: 12.5px; font-weight: 600; color: var(--text-title); background: color-mix(in srgb, var(--background) 62%, transparent); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); box-shadow: inset 0 0 0 1px var(--tv-fio); transition: opacity .3s; white-space: nowrap; }
+.tv-pino { position: absolute; top: 0; left: 0; opacity: 0; pointer-events: none; min-height: 40px; padding: 0 14px; border-radius: 20px; font-size: 12.5px; font-weight: 600; color: var(--text-title); background: color-mix(in srgb, var(--background) 62%, transparent); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); box-shadow: inset 0 0 0 1px var(--tv-fio); transition: opacity .3s; white-space: nowrap; }
+.tv-carregando { position: absolute; inset: 0; display: grid; place-items: center; }
 .tv-botoes { position: absolute; right: 16px; bottom: 16px; display: flex; gap: 8px; }
 .tv-botoes .rt-b { min-height: 40px; padding: 0 16px; backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); background: color-mix(in srgb, var(--background) 55%, transparent); }
 
