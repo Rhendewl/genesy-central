@@ -92,7 +92,7 @@ export function fazTorre(cv,ui){UI=ui;const {r,s,c,amb}=palco(cv),g=new H.Group(
   esp=new H.Group();g.add(corpo,esp);obK=''}
  // base: 3 plataformas (as 3 semanas cumpridas de 2026) e praça arborizada
  const pd=new H.MeshStandardMaterial({color:0x6f7478,metalness:.1,roughness:.6}),lz=new H.MeshBasicMaterial({color:0xfff0d8});for(let k=0;k<3;k++){const q=1.3+k*.3,d=new H.Mesh(new H.CylinderGeometry(q,q+.02,.1,96),pd);d.position.y=-.06-k*.11;d.castShadow=d.receiveShadow=true;const t=new H.Mesh(new H.TorusGeometry(q+.006,.006,8,140).rotateX(Math.PI/2),lz);t.position.y=-.075-k*.11;g.add(d,t)}
- let entrada=null,entradaTipo='vidro';
+ let entrada=null,entradaTipo='dobra';
  // entrada da recepção no térreo e escada que corta os degraus da base até a porta
  const fazEntrada=()=>{const A=L[0].a,i0=A.reduce((b,q,i)=>q[1]>A[b][1]?i:b,0),i1=(i0+1)%A.length,P=A[i1],Q=A[(i0+2)%A.length],R0=A[i0],ex=Q[0]-R0[0],ez=Q[1]-R0[1],el=Math.hypot(ex,ez)||1;let nx=ez/el,nz=-ex/el;if(nx*P[0]+nz*P[1]<0){nx=-nx;nz=-nz}
   const E=new H.Group();E.position.set(P[0],0,P[1]);E.rotation.y=Math.atan2(nx,nz);corpo.add(E);
