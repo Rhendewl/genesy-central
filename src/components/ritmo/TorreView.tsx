@@ -178,7 +178,7 @@ export function TorreView({ dados, destaque, pecaNova, onAbrirPauta, onAbrirIdei
           <h2>{msT}</h2>
           <p className="tv-d">{msD}</p>
           {n <= 52 && atual && <div className="tv-pecas2">{pecasDe(atual.x).map((e, i) => { const q = pecaPauta(i); return (
-            <button key={i} type="button" className={`tv-peca s${e === 4 ? 5 : e}`} title={q ? q.titulo : `${PART[i]}: ${ESTADOS[e][0]}`} onClick={() => (q ? onAbrirIdeia(q.id) : onAbrirPauta())}>
+            <button key={i} type="button" className="tv-peca" title={q ? q.titulo : `${PART[i]}: ${ESTADOS[e][0]}`} onClick={() => (q ? onAbrirIdeia(q.id) : onAbrirPauta())}>
               <i className={`am s${e === 4 ? 5 : e}`} aria-hidden /><span>{PART[i]}</span><small>{e === 4 ? "no ar" : e === 3 ? "gravada" : e === 2 ? "na fila" : e === 1 ? "ideia" : "vazia"}</small>
             </button>); })}</div>}
           {n >= 1 && n <= 52 && resumo && <p className="tv-ano"><b>{n}º de 52 andares</b> · fundação de 3 semanas · sequência: <b>{pl(resumo.seq, "semana", "semanas")}</b> na meta{resumo.rec > resumo.seq ? ` (recorde ${resumo.rec})` : ""}</p>}
