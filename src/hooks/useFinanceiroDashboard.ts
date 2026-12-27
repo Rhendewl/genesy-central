@@ -4,12 +4,18 @@ import { monthFraction } from "@/lib/financeiro/period";
 import { useState, useEffect, useCallback, useRef } from "react";
 import {CLIENTS_CHANGED} from "@/lib/client-events";
 import { getSupabaseClient } from "@/lib/supabase";
+import { CLIENTE_CAMPOS, comMensalidade, lerMensalidades } from "@/lib/clientes/mensalidade";
 import {
   format, subMonths, startOfMonth, endOfMonth,
   eachDayOfInterval, parseISO, differenceInMonths,
 } from "date-fns";
 import { ptBR } from "date-fns/locale";
-import type { FinancialDashboardData, ClientProfitability } from "@/types";
+import type { AgencyClient, FinancialDashboardData, ClientProfitability } from "@/types";
+
+type LinhaDeCliente = Omit<AgencyClient, "monthly_fee"> & {
+  expenses?: { amount: number; date: string }[];
+  revenues?: { amount: number; status: string; date: string }[];
+};
 
 interface UseFinanceiroDashboardReturn {
   data: FinancialDashboardData | null;
@@ -48,16 +54,17 @@ export function useFinanceiroDashboard(
       const [
         { data: revenues },
         { data: expenses },
-        { data: clients },
+        { data: clientRows },
         { data: allRevenues6m },
         { data: allExpenses6m },
         { data: costShares },
+        valores,
       ] = await Promise.all([
         supabase.from("revenues").select("*").gte("date", currentStart).lte("date", currentEnd),
         supabase.from("expenses").select("*").gte("date", currentStart).lte("date", currentEnd),
         supabase
           .from("agency_clients")
-          .select("*, expenses:expenses(amount, date), revenues:revenues(amount, status, date)"),
+          .select(`${CLIENTE_CAMPOS}, expenses:expenses(amount, date), revenues:revenues(amount, status, date)`),
         supabase
           .from("revenues")
           .select("amount, date, status")
@@ -71,7 +78,9 @@ export function useFinanceiroDashboard(
         supabase
           .from("client_cost_shares")
           .select("client_id, percentage"),
+        lerMensalidades(supabase),
       ]);
+      const clients = comMensalidade((clientRows ?? []) as unknown as LinhaDeCliente[], valores);
 
       if(request!==revision.current)return;
       // ── KPIs ──────────────────────────────────────────────────────────────────

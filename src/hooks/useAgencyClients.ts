@@ -3,12 +3,10 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import {CLIENTS_CHANGED,notifyClientsChanged,clientError} from "@/lib/client-events";
 import { getSupabaseClient } from "@/lib/supabase";
+import { CLIENTE_CAMPOS, comMensalidade, lerMensalidades } from "@/lib/clientes/mensalidade";
 import { useCurrentMember } from "@/context/CurrentMemberContext";
 import { isAdministrativeMember } from "@/lib/user-access";
 import type { AgencyClient, NewAgencyClient, UpdateAgencyClient } from "@/types";
-
-// Sem a mensalidade: quem não cuida de clientes nem do financeiro usa só o cadastro (CRM, tarefas).
-const SEM_MENSALIDADE = "id,user_id,name,company_type,status,contract_start,contract_end,payment_day,contact_name,contact_email,contact_phone,notes,created_at,updated_at";
 
 interface UseAgencyClientsReturn {
   clients: AgencyClient[];
@@ -35,12 +33,12 @@ export function useAgencyClients(): UseAgencyClientsReturn {
       if(!quiet)setIsLoading(true);
       setError(null);
       const supabase = getSupabaseClient();
-      const { data, error: err } = await supabase
-        .from("agency_clients")
-        .select(verMensalidade ? "*" : SEM_MENSALIDADE)
-        .order("name");
+      const [{ data, error: err }, valores] = await Promise.all([
+        supabase.from("agency_clients").select(CLIENTE_CAMPOS).order("name"),
+        verMensalidade ? lerMensalidades(supabase) : new Map<string, number>(),
+      ]);
       if (err) throw err;
-      if(request===revision.current)setClients(((data ?? []) as unknown as AgencyClient[]).map(c => verMensalidade ? c : { ...c, monthly_fee: 0 }));
+      if(request===revision.current)setClients(comMensalidade((data ?? []) as unknown as Omit<AgencyClient, "monthly_fee">[], valores));
     } catch (e: unknown) {
       if(request===revision.current)setError(clientError(e,"Erro ao buscar clientes"));
     } finally {
@@ -68,12 +66,10 @@ export function useAgencyClients(): UseAgencyClientsReturn {
         }
 
         const payload = { ...data, user_id: user.id };
-        console.log("[useAgencyClients] createClient payload:", payload);
-
         const { data: inserted, error: err } = await supabase
           .from("agency_clients")
           .insert(payload)
-          .select()
+          .select("id")
           .single();
 
         if (err) {
@@ -81,7 +77,6 @@ export function useAgencyClients(): UseAgencyClientsReturn {
           throw err;
         }
 
-        console.log("[useAgencyClients] createClient sucesso:", inserted);
         await fetch();
         if(inserted?.id)notifyClientsChanged(inserted.id,'created');
         return { error: null, id: inserted?.id };

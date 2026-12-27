@@ -7,6 +7,7 @@
 
 import { useEffect, useState } from "react";
 import { getSupabaseClient } from "@/lib/supabase";
+import { lerMensalidades } from "@/lib/clientes/mensalidade";
 import type { TimingEvent, TimingStage } from "@/lib/crm/operation-analytics";
 import { cplPorConta, metaVigente, somarDias, type ContaCpl, type LinhaMetrica } from "@/lib/inicio/resumo";
 
@@ -87,17 +88,18 @@ export interface FinanceiroDoInicio { receitaFixa: number; meta: number | null; 
 export function useFinanceiroDoInicio(enabled: boolean, hoje: string) {
   return useLeitura<FinanceiroDoInicio>(enabled, hoje, async () => {
     const db = getSupabaseClient();
-    const [clientes, metas, receitas] = await Promise.all([
-      db.from("agency_clients").select("monthly_fee").eq("status", "ativo"),
+    const [clientes, metas, receitas, mensalidades] = await Promise.all([
+      db.from("agency_clients").select("id").eq("status", "ativo"),
       db.from("financial_goals").select("year,month,mrr_goal").gt("mrr_goal", 0),
       db.from("revenues").select("id,amount,date,due_date,description,client:agency_clients(name)")
         .in("status", ["pendente", "atrasado"]).gte("due_date", hoje).lte("due_date", somarDias(hoje, 14)).order("due_date").limit(20),
+      lerMensalidades(db),
     ]);
     const erro = clientes.error ?? metas.error ?? receitas.error;
     if (erro) throw new Error(erro.message);
     type LinhaReceita = { id: string; amount: number; date: string; due_date: string | null; description: string; client: { name: string } | { name: string }[] | null };
     return {
-      receitaFixa: (clientes.data ?? []).reduce((t, c) => t + (Number(c.monthly_fee) || 0), 0),
+      receitaFixa: (clientes.data ?? []).reduce((t, c) => t + (mensalidades.get(c.id) ?? 0), 0),
       meta: metaVigente(metas.data ?? [], hoje),
       recebimentos: ((receitas.data ?? []) as unknown as LinhaReceita[]).map(r => ({
         id: r.id,

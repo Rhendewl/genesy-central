@@ -27,7 +27,7 @@ export function useTrafegoClientes(): UseTrafegoClientesReturn {
 
       const { data, error: err } = await supabase
         .from("traffic_client_settings")
-        .select("*, client:agency_clients(id, name, status, company_type, monthly_fee, contact_phone, contact_email)")
+        .select("*, client:agency_clients(id, name, status, company_type, contact_phone, contact_email)")
         .order("created_at");
 
       if (err) throw err;

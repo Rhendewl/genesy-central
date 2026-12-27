@@ -5,6 +5,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { X, Check, Search, Globe, ChevronDown } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { getSupabaseClient } from "@/lib/supabase";
+import { CLIENTE_CAMPOS, comMensalidade } from "@/lib/clientes/mensalidade";
 import { useGlobalStore } from "@/store";
 import { toast } from "sonner";
 import type { Portal, NewPortal, AgencyClient, AdPlatformAccount } from "@/types";
@@ -48,10 +49,10 @@ export function NovoPortalModal({ open, onClose, onSave, editingPortal, onUpdate
   const loadData = useCallback(async () => {
     const supabase = getSupabaseClient();
     const [{ data: cls }, { data: accounts }] = await Promise.all([
-      supabase.from("agency_clients").select("*").order("name"),
+      supabase.from("agency_clients").select(CLIENTE_CAMPOS).order("name"),
       supabase.from("ad_platform_accounts").select("*").eq("status", "connected").order("account_name"),
     ]);
-    setClients((cls ?? []).filter((client) => client.status !== "churned" || client.id === editingPortal?.client_id));
+    setClients(comMensalidade(cls ?? [], new Map()).filter((client) => client.status !== "churned" || client.id === editingPortal?.client_id));
     setMetaAccounts(accounts ?? []);
   }, [editingPortal?.client_id]);
 
