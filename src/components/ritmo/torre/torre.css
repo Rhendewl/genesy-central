@@ -200,14 +200,18 @@
   .tv-topo { position: absolute; top: 14px; left: 16px; right: 16px; display: flex; align-items: center; gap: 14px; pointer-events: none; }
   .tv-topo > * { pointer-events: auto; }
   .tv-topo [role="tablist"], .tv-topo .rt-b { backdrop-filter: blur(16px) saturate(140%); -webkit-backdrop-filter: blur(16px) saturate(140%); }
-  .tv-topo [role="tablist"] { background: color-mix(in srgb, var(--background) 42%, transparent) !important; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text-title) 12%, transparent), 0 8px 28px rgba(0, 0, 0, .18) !important; }
-  .tv-topo .rt-b { background: color-mix(in srgb, var(--background) 42%, transparent); }
+  .tv-topo [role="tablist"] { background: rgba(10, 14, 20, .42) !important; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .14), 0 8px 28px rgba(0, 0, 0, .22) !important; }
+  .tv-topo [role="tab"] { color: rgba(255, 255, 255, .72) !important; }
+  .tv-topo [role="tab"][aria-selected="true"] { color: #fff !important; }
+  .tv-topo .rt-b { background: rgba(10, 14, 20, .42); color: #fff; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .14); }
   .tv-marca { display: grid; line-height: 1.1; color: #fff; text-shadow: 0 1px 12px rgba(0, 0, 0, .5); min-width: 150px; }
   .tv-marca b { font-size: 17px; font-weight: 700; letter-spacing: -.01em; }
   .tv-marca small { font-size: 12px; opacity: .78; }
   .tv-topo-acoes { margin-left: auto; }
   .rt-im .tv-missao { top: 64px; padding-top: 18px; }
-  .rt-im .tv-faixa { position: absolute; left: 16px; right: 16px; bottom: 14px; padding: 10px 14px 8px; border-radius: 16px; backdrop-filter: blur(18px) saturate(140%); -webkit-backdrop-filter: blur(18px) saturate(140%); background: color-mix(in srgb, var(--background) 46%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text-title) 12%, transparent), 0 10px 30px rgba(0, 0, 0, .18); }
+  .rt-im .tv-faixa { position: absolute; left: 16px; right: 16px; bottom: 14px; padding: 10px 14px 8px; border-radius: 16px; backdrop-filter: blur(18px) saturate(140%); -webkit-backdrop-filter: blur(18px) saturate(140%); background: rgba(10, 14, 20, .46); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .12), 0 10px 30px rgba(0, 0, 0, .22); }
+  .rt-im .tv-meses, .rt-im .tv-fx-leg { color: rgba(255, 255, 255, .74); }
+  .rt-im .tv-fx .s0, .rt-im .tv-fx-leg .s0 { background: rgba(255, 255, 255, .14); }
   .rt-im .tv-fx button { height: 26px; }
   .rt-im .tv-fx i { height: 14px; }
   .rt-im .tv-fx .s6 { height: 19px; }
