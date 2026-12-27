@@ -17,6 +17,7 @@ const CARA_DE_IA: Array<[RegExp, string]> = [
   [/o segredo (para|pra|de|do|da)\b|estrategias? poderosas?|dicas? infalive|descubra (como|os?|as?|\d)/, "chamada de curso"],
   [/nao (e|se trata) (so |apenas )?(sobre|de) .{3,60}[,.;] ?(e|mas|se trata) (sim )?(sobre|de)\b/, "\"não é sobre X, é sobre Y\""],
   [/[—–]/, "travessão"],
+  [/na minha (opiniao|visao)|\beu acho que\b|\bpra mim\b/, "amaciador de opinião: afirme direto"],
   [/\becossistema\b|gerar valor|solucao personalizada|estrategia assertiva|\bassertiv/, "jargão de agência"],
   [/isso muda tudo|muda tudo quando|quando (eu )?entendi isso|depois que (eu )?percebi/, "frase-gatilho de transformação"],
   [/me segue (pra|para) mais|curta e compartilhe|gostou\? (curta|segue|comenta)/, "CTA genérico"],
@@ -44,7 +45,7 @@ export function revisar(p: PautaDoAgente, recentes: string[]): string[] {
   if (!p.porque) falhas.push("falta o \"porque\" (por que agora, em uma frase)");
   if (!p.observacao) falhas.push("falta a \"observacao\" (o que conferir antes de gravar)");
   const n = palavras(p.roteiro);
-  if (p.tipo === "reel" && (n < 60 || n > 135)) falhas.push(`roteiro com ${n} palavras: o reel pede de 60 a 135`);
+  if (p.tipo === "reel" && (n < 55 || n > 110)) falhas.push(`roteiro com ${n} palavras: o reel pede de 55 a 110`);
   if (p.tipo === "reel" && !p.roteiro.includes("\n\n")) falhas.push("separe as falas do roteiro com uma linha em branco");
   if (p.tipo === "carrossel" && (p.roteiro.match(/^\s*\d{1,2}\./gm)?.length ?? 0) < 4) falhas.push("carrossel precisa de pelo menos 4 slides numerados (1., 2., ...)");
   if (p.tipo === "stories" && (p.roteiro.match(/^\s*tela \d/gim)?.length ?? 0) < 2) falhas.push("stories precisa de pelo menos 2 telas (Tela 1., Tela 2., ...)");
