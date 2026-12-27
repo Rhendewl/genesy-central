@@ -70,3 +70,22 @@
 .tp-b:focus-visible { outline: 2px solid #6cbdff; outline-offset: 2px; }
 .tp-par { display: inline-flex; align-items: center; border-radius: 25px; background: #22262b; }
 .tp-par span { min-width: 74px; text-align: center; font-size: 13px; color: #b9c0c8; }
+
+/* Pautas em lista: a ideia primeiro, o corpo abre no toque */
+.rt-lista { display: grid; gap: 16px; max-width: 980px; }
+.rt-grupo { display: grid; gap: 10px; }
+.rt-grupo > h3 { font-size: 16px; font-weight: 600; color: var(--text-title); padding: 0 6px; }
+.rt-grupo > h3 span { color: var(--muted-foreground); font-weight: 500; font-size: 13px; }
+.rt-pauta { padding: 6px; }
+.rt-pauta.aberta { box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--rt-elo) 55%, transparent); }
+.rt-pauta-cab { display: grid; grid-template-columns: 38px minmax(0, 1fr) 20px; gap: 12px; align-items: center; width: 100%; padding: 10px; border-radius: 18px; text-align: left; }
+.rt-pauta-cab:hover { background: var(--hover); }
+.rt-pauta-cab b { display: block; font-weight: 600; font-size: 15px; color: var(--text-title); }
+.rt-pauta-cab small { color: var(--muted-foreground); font-size: 12.5px; }
+.rt-seta { color: var(--muted-foreground); justify-self: end; transition: transform .25s; }
+.rt-pauta.aberta .rt-seta { transform: rotate(180deg); }
+.rt-pauta-corpo { padding: 8px 12px 20px; animation: rt-abre .25s ease; }
+@media (min-width: 640px) { .rt-pauta-corpo { padding: 10px 22px 26px; } }
+.rt-pauta-corpo h2 { font-size: clamp(22px, 3vw, 33px); line-height: 1.12; font-weight: 600; letter-spacing: -.02em; margin: 10px 0 10px; color: var(--text-title); text-wrap: balance; }
+@keyframes rt-abre { from { opacity: 0; transform: translateY(-5px); } }
+@media (prefers-reduced-motion: reduce) { .rt-pauta-corpo { animation: none; } }
