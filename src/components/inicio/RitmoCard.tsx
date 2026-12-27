@@ -32,9 +32,9 @@ export function RitmoCard({ ordem, className }: { ordem: number; className?: str
   const frase = !c ? "" : falta === 0 ? "Meta da semana batida" : `${falta === 1 ? "Falta 1 peça" : `Faltam ${falta} peças`} até domingo`;
 
   return (
-    <Cartao ordem={ordem} rotulo="Ritmo" className={`flex flex-col gap-2 p-5 ${className ?? ""}`}>
+    <Cartao ordem={ordem} rotulo="Obra Digital" className={`flex flex-col gap-2 p-5 ${className ?? ""}`}>
       <div className="flex items-baseline justify-between gap-3">
-        <Rotulo>Ritmo</Rotulo>
+        <Rotulo>Obra Digital</Rotulo>
         <Link href="/ritmo?tela=torre" className="whitespace-nowrap text-[12.5px] hover:underline" style={{ color: "var(--ini-texto-2)" }}>Ver a torre</Link>
       </div>
       <p className="text-[21px] font-semibold leading-tight tracking-tight">

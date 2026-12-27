@@ -137,11 +137,11 @@ export function Ritmo() {
     return <button key={x.id} type="button" aria-current={x.id === p?.id} onClick={() => escolher(x.id)}><span className={`rt-ic ${x.status === "publicada" ? "feita" : x.tipo}`}><Icone size={18} /></span><span><b>{x.titulo}</b><small>{TIPOS[x.tipo].nome}, {detalhe}</small></span></button>;
   };
 
-  const cabecalho = <Header title="Ritmo" subtitle="A próxima pauta, pronta para gravar" actions={<div className="rt-cores flex gap-2"><button type="button" className="rt-b" onClick={() => setAvisos(true)} disabled={!dados} aria-label="Avisos no celular"><Bell size={17} /><span className={dados && !dados.config.ativo ? "" : "max-sm:hidden"}>{dados && !dados.config.ativo ? "Ligar avisos" : "Avisos"}</span></button><button type="button" className="rt-b" onClick={() => setEditor({ pauta: null })} disabled={!dados} aria-label="Nova pauta"><Plus size={17} /><span className="max-sm:hidden">Nova pauta</span></button></div>} />;
+  const cabecalho = <Header title="Obra Digital" subtitle="Cada post é um tijolo da torre" actions={<div className="rt-cores flex gap-2"><button type="button" className="rt-b" onClick={() => setAvisos(true)} disabled={!dados} aria-label="Avisos no celular"><Bell size={17} /><span className={dados && !dados.config.ativo ? "" : "max-sm:hidden"}>{dados && !dados.config.ativo ? "Ligar avisos" : "Avisos"}</span></button><button type="button" className="rt-b" onClick={() => setEditor({ pauta: null })} disabled={!dados} aria-label="Nova pauta"><Plus size={17} /><span className="max-sm:hidden">Nova pauta</span></button></div>} />;
 
   const abas = (
     <div className="rt-cores px-4 pb-1 sm:px-6">
-      <div role="tablist" aria-label="Telas do Ritmo" className="inline-flex items-center gap-1 rounded-full p-1" style={{ background: "var(--glass-bg)", boxShadow: "inset 0 0 0 1px var(--glass-border)" }}>
+      <div role="tablist" aria-label="Telas da Obra Digital" className="inline-flex items-center gap-1 rounded-full p-1" style={{ background: "var(--glass-bg)", boxShadow: "inset 0 0 0 1px var(--glass-border)" }}>
         {([["pautas", "Pautas", Clapperboard], ["torre", "Torre", Building2], ["trofeus", "Troféus", Trophy]] as const).map(([k, nome, Icone]) => {
           const ativa = tela === k;
           return (

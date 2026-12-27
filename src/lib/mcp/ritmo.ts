@@ -95,7 +95,7 @@ export const FERRAMENTAS_RITMO: McpFerramenta[] = [
       const db = createAdminSupabaseClientSemCache(), avisos: string[] = [];
       const { pautas, config, contagem } = await situacao(db, ctx.ownerId, ctx.ownerId);
       const conexao = config.instagram ? await parte("conta do Instagram", avisos, async () => ((ok(await db.from("marketing_instagram_connections").select("id").eq("organization_id", ctx.ownerId).eq("username", config.instagram!).limit(1)) as Array<{ id: string }>)[0]?.id ?? null), null) : null;
-      if (!conexao) avisos.push("Nenhuma conta do Instagram escolhida no Ritmo: sem desempenho e sem comentários.");
+      if (!conexao) avisos.push("Nenhuma conta do Instagram escolhida na Obra Digital: sem desempenho e sem comentários.");
       const [dores, desempenho, concorrentes] = await Promise.all([
         parte("dores", avisos, () => lerDores(db, ctx.ownerId, conexao), { comentarios: [], direct: [], motivos_de_perda: [] }),
         parte("desempenho", avisos, () => lerDesempenho(db, conexao), []),

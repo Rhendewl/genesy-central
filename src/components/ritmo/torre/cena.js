@@ -96,7 +96,7 @@ export function fazTorre(cv,ui){UI=ui;const {r,s,c,amb}=palco(cv),g=new H.Group(
  const quadro=()=>{const m=mob(),b=m?-.75:-.95,at=N<=52?obra.topo+.12:alt,d=(at-b)/((m?.86:.8)*.4987);return{y:(at+b)/2,d:Math.max(m?13.5:10.5,d)}};
  let solto=-1e9,alvo=null,cena=null,ant=0,dtq=.016;
  const cam=()=>{const f=L[Math.max(sel,1)-1],q=quadro(),ay=alvo?alvo.y:o.perto?(sel>=N&&N<53?f.y+.75:f.y+.08):q.y,ad=alvo?alvo.d:o.perto?(sel>=N&&N<53?8.4:7.2):q.d,k=1-Math.exp(-dtq*(alvo?3.6:4.2));if(calmo){cy=ay;cd=ad}cy+=(ay-cy)*k;cd+=(ad-cd)*k;c.position.set(0,cy+(alvo?alvo.s:o.perto?1.7:2.1),cd);c.lookAt(0,cy,0)};
- o.des=()=>{if(calmo)ga=o.al;g.rotation.y=ga;U.uG.value=ga;U.uE.value=C1.noite;cam();U.uZ.value=Math.min(1,Math.max(0,(cd-10)/9));if(cv.clientWidth)r.render(s,c);marca()};
+ o.des=()=>{if(calmo)ga=o.al;g.rotation.y=ga;U.uG.value=ga;U.uE.value=C1.noite;cam();U.uZ.value=Math.min(1,Math.max(0,(cd-7)/6));if(cv.clientWidth)r.render(s,c);marca()};
  // rótulos presos à cena
  const VV=new H.Vector3(),poeR=(e,x,y,z,on)=>{if(!e)return;e.style.opacity=on?1:0;e.style.pointerEvents=on?'':'none';e.tabIndex=on?0:-1;if(!on)return;const w=cv.clientWidth,h=cv.clientHeight;VV.set(x,y,z).project(c);const X=(VV.x+1)/2*w,mx=e.offsetWidth/2+8;e.style.transform=`translate(${Math.min(w-mx,Math.max(mx,X))}px,${(1-VV.y)/2*h}px) translate(-50%,-50%)`};
  const marca=()=>{g.updateMatrixWorld();VV.set(0,.07,.12).applyMatrix4(sala.matrixWorld);const x=VV.x,y=VV.y,z=VV.z,livre=!cena&&UI.livre();poeR(UI.pino,x+(mob()?.75:1.75),y-(mob()?.5:.12),z,livre&&sala.visible&&z>.15);poeR(UI.bas,0,-.3,1.95,livre&&N<2&&!o.perto&&!mob())};
