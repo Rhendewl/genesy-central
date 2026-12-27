@@ -282,7 +282,9 @@ let brilho=null,mini=null,grade=null;
  o.mede=()=>{const w=cv.clientWidth,h=cv.clientHeight;if(!w)return;r.setSize(w,h,false);c.aspect=U.uA.value=w/h;if(mob())c.clearViewOffset();else c.setViewOffset(w,h,-w*.09,h*.045,w,h);c.updateProjectionMatrix();o.des();o.vai()};
  o.zoom=v=>{o.perto=v;o.pinta();o.vai()};
 
- o.entradaTipo=t=>{entradaTipo=t;monta();o.pinta();o.des()};o.troca=()=>{monta();ga=o.al=PREDIOS[pred].g;o.pinta();o.mede()};monta();
+ o.entradaTipo=t=>{entradaTipo=t;monta();o.pinta();o.des()};// foto da cena pro card do Início: ângulo fixo, prédio deslocado pra direita (dx da largura), sem mexer no que está na tela
+ o.foto=(W,H,{al=.35,dx=.19,zoom}={})=>{zoom??=.6+.3*Math.min(1,Math.max(0,(N-1)/18));const pr=r.getPixelRatio(),q=quadro(),P0=c.position.clone(),Q0=c.quaternion.clone();r.setSize(W/pr,H/pr,false);c.aspect=U.uA.value=W/H;c.setViewOffset(W,H,-W*dx,0,W,H);c.updateProjectionMatrix();g.rotation.y=al;U.uG.value=al;c.position.set(0,q.y+2.1,q.d*zoom);c.lookAt(0,q.y,0);r.render(s,c);brilho?.aplica();grade?.aplica();let url=null;try{url=cv.toDataURL('image/jpeg',.86)}catch{url=null}c.position.copy(P0);c.quaternion.copy(Q0);o.mede();return url};
+ o.troca=()=>{monta();ga=o.al=PREDIOS[pred].g;o.pinta();o.mede()};monta();
  o.guts={s,g,c,r,YC:-.41,mob};o.giro=()=>ga;
  o.dados=d=>{Y=d.semanas;N=d.n;if(d.sel!=null)sel=d.sel;vaga=d.vaga??null;obraAnda=!!d.obra;pessoas=d.pessoas||0;pracaM=d.praca||0;sel=Math.min(Math.max(sel,1),52);o.pinta()};o.olha=w=>{sel=w;o.pinta();o.vai()};o.filtra=k=>{foco=k;o.pinta()};o.estado=()=>({sel,foco,N});
  if(!mob()){o.brilho(true);o.cinema(true)} new ResizeObserver(o.mede).observe(cv);new IntersectionObserver(e=>{vis=e[0].isIntersecting;o.vai()}).observe(cv);document.addEventListener('visibilitychange',o.vai);return o}
