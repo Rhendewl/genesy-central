@@ -17,6 +17,7 @@ const CARA_DE_IA: Array<[RegExp, string]> = [
   [/o segredo (para|pra|de|do|da)\b|estrategias? poderosas?|dicas? infalive|descubra (como|os?|as?|\d)/, "chamada de curso"],
   [/nao (e|se trata) (so |apenas )?(sobre|de) .{3,60}[,.;] ?(e|mas|se trata) (sim )?(sobre|de)\b/, "\"não é sobre X, é sobre Y\""],
   [/[—–]/, "travessão"],
+  [/na mesma proporcao|\bconta(m)? contra\b/, "expressão que ninguém diz em voz alta"],
   [/na minha (opiniao|visao)|\beu acho que\b|\bpra mim\b/, "amaciador de opinião: afirme direto"],
   [/\becossistema\b|gerar valor|solucao personalizada|estrategia assertiva|\bassertiv/, "jargão de agência"],
   [/isso muda tudo|muda tudo quando|quando (eu )?entendi isso|depois que (eu )?percebi/, "frase-gatilho de transformação"],

@@ -18,6 +18,7 @@ describe("Revisor", () => {
     ["Quando eu entendi isso, tudo mudou.", "transformação"],
     ["Gostou? Curta e compartilhe.", "CTA genérico"],
     ["Pra mim, a roleta é injusta.", "amaciador"],
+    ["Cliente que não atendeu não conta contra ninguém.", "voz alta"],
   ])("recusa: %s", (frase, parte) => expect(revisar(boa({ aberturas: [frase, "b", "c"] }), []).join(" ")).toContain(parte));
   it("número pede fonte; hora e numeração de tela não", () => {
     expect(revisar(boa({ aberturas: ["Distrato subiu 45%.", "b", "c"] }), [])).toEqual(["tem número e nenhuma fonte"]);
