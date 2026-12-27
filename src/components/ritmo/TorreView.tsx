@@ -6,6 +6,7 @@ import { domingoEmRisco, inicioDaSemana, type SemanaTorre, type Trofeu, type Vag
 import { faltas, META, type Pauta } from "@/lib/ritmo/regras";
 import { ritmoApi, type Dados } from "./api";
 import { fazTorre } from "./torre/cena.js";
+import { fazCanteiro } from "./torre/canteiro.js";
 import "./torre/torre.css";
 
 export interface TorreDados { semanas: SemanaTorre[]; n: number; vaga: Vaga | null; comentarios: number; trofeus: Trofeu[] }
@@ -17,9 +18,9 @@ const dm = (d: Date) => d.toLocaleDateString("pt-BR", { timeZone: "America/Forta
 const fimDa = (w: number) => new Date(inicioDaSemana(w).getTime() + 6 * 86_400_000);
 const pl = (n: number, a: string, b: string) => `${n} ${n === 1 ? a : b}`;
 
-interface Cena { mede(): void; vai(): void; pinta(): void; dados(d: unknown): void; olha(w: number): void; filtra(k: number): void; zoom(v: boolean): void; ceu(h: number, ch: number, rap?: boolean): void; encaixa(w: number, k: number, meio: () => void, fim: () => void): void; perto?: boolean }
+interface Cena { canteiro(d: { pautas: Pauta[]; rodada: Dados["rodada"] }): void; mede(): void; vai(): void; pinta(): void; dados(d: unknown): void; olha(w: number): void; filtra(k: number): void; zoom(v: boolean): void; ceu(h: number, ch: number, rap?: boolean): void; encaixa(w: number, k: number, meio: () => void, fim: () => void): void; perto?: boolean }
 
-export function TorreView({ dados, destaque, onAbrirPauta, onGravar }: { dados: Dados; destaque: Pauta | null; onAbrirPauta: () => void; onGravar: () => void }) {
+export function TorreView({ dados, destaque, onAbrirPauta, onAbrirIdeia, onAdiantar, onGravar }: { dados: Dados; destaque: Pauta | null; onAbrirPauta: () => void; onAbrirIdeia: (id: string) => void; onAdiantar: () => void; onGravar: () => void }) {
   const [torre, setTorre] = useState<TorreDados | null>(null);
   const [falhou, setFalhou] = useState(false);
   const [sel, setSel] = useState(0); // 0 = cartão do andar fechado
@@ -30,8 +31,8 @@ export function TorreView({ dados, destaque, onAbrirPauta, onGravar }: { dados: 
   const pino = useRef<HTMLButtonElement>(null);
   const cena = useRef<Cena | null>(null);
   const antes = useRef<TorreDados | null>(null);
-  const vivo = useRef({ cartao: false, leg: false, abre: onAbrirPauta });
-  vivo.current.abre = onAbrirPauta;
+  const vivo = useRef({ cartao: false, leg: false, perto: false, abre: onAbrirPauta, abreIdeia: onAbrirIdeia, adianta: onAdiantar });
+  vivo.current.abre = onAbrirPauta; vivo.current.abreIdeia = onAbrirIdeia; vivo.current.adianta = onAdiantar;
 
   const carregar = useCallback(async () => {
     try { setTorre(await ritmoApi<TorreDados>("/torre")); setFalhou(false); }
@@ -52,6 +53,14 @@ export function TorreView({ dados, destaque, onAbrirPauta, onGravar }: { dados: 
       bas: null,
     };
     const o = fazTorre(canvas, ui) as unknown as Cena;
+    // O canteiro de ideias mora na mesma cena: caixotes, caminhão, timer e o botão de adiantar.
+    fazCanteiro(o, {
+      cv: canvas,
+      aoAbrir: (id: string) => vivo.current.abreIdeia(id),
+      aoAdiantar: () => vivo.current.adianta(),
+      apresentou: (id: string) => { void ritmoApi(`/rodadas/${id}`, "PATCH").catch(() => undefined); },
+      livre: () => !vivo.current.cartao && !vivo.current.leg && !vivo.current.perto,
+    });
     cena.current = o;
     const d0 = new Date();
     o.ceu(d0.getHours() + d0.getMinutes() / 60, 0, true);
@@ -81,6 +90,7 @@ export function TorreView({ dados, destaque, onAbrirPauta, onGravar }: { dados: 
     const nova = vx ? atual!.x.findIndex((k, i) => k === 4 && vx[i] !== 4) : -1;
     if (nova >= 0) { o.dados({ ...d, semanas: velho!.semanas }); o.encaixa(n, nova, () => o.dados(d), () => undefined); }
     else o.dados(d);
+    o.canteiro({ pautas: dados.pautas, rodada: dados.rodada });
   }, [torre, dados]);
 
   // Céu com a hora real do aparelho; no domingo com peça faltando, o tempo fecha.
@@ -98,9 +108,11 @@ export function TorreView({ dados, destaque, onAbrirPauta, onGravar }: { dados: 
 
   useEffect(() => { vivo.current.cartao = sel > 0; cena.current?.olha(sel > 0 ? sel : Math.min(Math.max(torre?.n ?? 1, 1), 52)); }, [sel, torre]);
   useEffect(() => { vivo.current.leg = legenda; cena.current?.pinta(); }, [legenda]);
+  useEffect(() => { vivo.current.perto = perto; }, [perto]);
   useEffect(() => { cena.current?.filtra(foco); }, [foco]);
 
   const n = torre?.n ?? 0;
+  const caixotes = dados.pautas.filter((p) => p.status === "sugerida").length;
   const atual = torre && n >= 1 && n <= 52 ? torre.semanas[n - 1] : null;
   const falta = faltas(dados.contagem);
   const acesas = torre ? torre.semanas.filter((f) => f.w < n && (f.s === 5 || f.s === 6)).length : 0;
@@ -149,6 +161,7 @@ export function TorreView({ dados, destaque, onAbrirPauta, onGravar }: { dados: 
         <button ref={pino} type="button" className="tv-pino" onClick={() => onAbrirPauta()} title="Abrir a pauta">
           Você, {destaque?.tipo === "carrossel" ? "preparando o carrossel" : destaque?.tipo === "stories" ? "preparando os stories" : "gravando o próximo reel"}
         </button>
+        {torre && caixotes > 0 && <p className="tv-canteiro" aria-live="polite"><b>{pl(caixotes, "caixote", "caixotes")} no canteiro</b>{dados.rodada?.entregue_em ? ` · rodada de ${dm(new Date(dados.rodada.entregue_em))}` : ""} · toque num caixote pra abrir a ideia</p>}
         <div className="tv-botoes">
           <button type="button" className="rt-b" aria-pressed={legenda} onClick={() => { setLegenda((v) => !v); setSel(0); }}>Legenda</button>
           <button type="button" className="rt-b" onClick={() => { const v = !perto; setPerto(v); cena.current?.zoom(v); }}>{perto ? "Ver tudo" : "Aproximar"}</button>
