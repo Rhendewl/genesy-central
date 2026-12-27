@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Loader2, Play } from "lucide-react";
 import { domingoEmRisco, inicioDaSemana, type SemanaTorre, type Trofeu, type Vaga } from "@/lib/ritmo/torre";
 import { faltas, META, type Pauta } from "@/lib/ritmo/regras";
@@ -69,7 +69,7 @@ export function TorreView({ dados, destaque, onAbrirPauta, onGravar }: { dados: 
     const partes = torre.semanas.reduce((s, f) => s + (f.w < n ? Math.min(6, (f.p?.[0] ?? 0) + (f.p?.[1] ?? 0) + (f.p?.[2] ?? 0)) : f.w === n ? f.x.filter((k) => k === 4).length : 0), 0);
     const d = {
       semanas: torre.semanas, n, vaga: torre.vaga,
-      obra: !!atual && atual.x.some((k) => k === 2 || k === 3),
+      obra: [atual, n < 52 ? torre.semanas[n] : null].some((f) => f && f.x.some((k) => k === 2 || k === 3)),
       pessoas: n === 0 ? 0 : Math.min(64, torre.comentarios + (bateu ? 14 : 0)),
       praca: n > 52 ? 1 : Math.min(1, (4 + partes) / 30),
     };
@@ -107,7 +107,7 @@ export function TorreView({ dados, destaque, onAbrirPauta, onGravar }: { dados: 
 
   const msK = n === 0 ? "A fundação está pronta" : n > 52 ? "2027 completo" : `${n}º andar, de ${dm(inicioDaSemana(n))} a ${dm(fimDa(n))}`;
   const msT = n > 52 ? `${acesas} andares acesos` : fechadaBateu ? "Meta batida" : `${falta[0]?.startsWith("1 ") ? "Falta" : "Faltam"} ${falta[0]} até domingo`;
-  const msD = n === 0 ? "O 1º andar começa em 4 de janeiro, sobre as 3 semanas cumpridas de 2026. Grave agora e chegue com a gaveta cheia."
+  const msD = n === 0 ? "O 1º andar começa na segunda, sobre as 3 semanas cumpridas de 2026. Grave agora e chegue com a gaveta cheia."
     : n > 52 ? "O prédio está pronto."
     : fechadaBateu ? "As 6 peças da semana estão no ar."
     : (falta.length > 1 ? `Depois, ${falta.slice(1).join(" e ")}. ` : "") + (destaque
@@ -118,12 +118,21 @@ export function TorreView({ dados, destaque, onAbrirPauta, onGravar }: { dados: 
   const corDa = (k: number, fs: SemanaTorre) => (fs.s === 7 && fs.p ? (k < fs.p[0] || (k === 2 && fs.p[1] > 0) || (k > 2 && k - 3 < fs.p[2]) ? 4 : 7) : fs.x[k]);
   const tx = f ? { 0: "Sem nada marcado. Comece por uma ideia.", 1: "Já tem ideias. Falta marcar os dias.", 2: "Planejada. Faltam roteiros e gravação.", 3: "Gravada. Falta publicar.", 4: `Em construção. ${f.x.filter((k) => k === 4).length} de 6 peças já estão no ar.`, 5: "Meta batida. Andar aceso.", 6: "Acima da meta. Ganhou terraço com jardim.", 7: "Meta não batida. Virou andar técnico." }[Math.min(f.s, 7)] : "";
 
+  const meses = useMemo(() => {
+    const grupos: Array<{ m: string; n: number }> = [];
+    for (let w = 1; w <= 52; w++) {
+      const m = MESES[new Date(inicioDaSemana(w).getTime() - 10_800_000).getUTCMonth()];
+      if (grupos.at(-1)?.m === m) grupos[grupos.length - 1].n++; else grupos.push({ m, n: 1 });
+    }
+    return grupos;
+  }, []);
+
   if (!torre) return <div className="grid min-h-[46vh] place-items-center">{falhou ? <button type="button" className="rt-b" onClick={() => void carregar()}>Tentar de novo</button> : <Loader2 className="animate-spin text-[var(--muted-foreground)]" />}</div>;
 
   return (
     <div className="tv rt-cores">
       <div className="rt-cartao tv-palco">
-        <canvas ref={cv} className="tv-canvas" aria-label="A torre de 2027: um andar por semana" />
+        <canvas ref={cv} className="tv-canvas" aria-label="A torre: 52 semanas, um andar por semana" />
         <section className="tv-missao" aria-live="polite">
           <p className="tv-k">{msK}</p>
           <h2>{msT}</h2>
@@ -162,14 +171,14 @@ export function TorreView({ dados, destaque, onAbrirPauta, onGravar }: { dados: 
             {f.w === Math.max(n, 1) && n <= 52 && (
               <div className="tv-vida">
                 <p><b>{pl(torre.comentarios, "comentário", "comentários")}</b><span>{n === 0 ? "A praça enche quando os posts começam" : "Cada comentário da semana traz uma pessoa pra praça"}</span></p>
-                <p><b>{atual?.x.some((k) => k === 2 || k === 3) ? "Obra andando" : n === 0 ? "A equipe chega em 4 de janeiro" : "Obra parada"}</b><span>{atual?.x.some((k) => k === 2 || k === 3) ? "Tem post pronto ou planejado" : n === 0 ? "A fundação está feita" : "Marque um post e a equipe volta"}</span></p>
+                <p><b>{atual?.x.some((k) => k === 2 || k === 3) ? "Obra andando" : n === 0 ? "A equipe chega na segunda" : "Obra parada"}</b><span>{atual?.x.some((k) => k === 2 || k === 3) ? "Tem post pronto ou planejado" : n === 0 ? "A fundação está feita" : "Marque um post e a equipe volta"}</span></p>
               </div>
             )}
             <button type="button" className="rt-b tv-fecha" onClick={() => setSel(0)}>Fechar</button>
           </div>
         )}
       </div>
-      <div className="rt-cartao tv-faixa" aria-label="As 52 semanas de 2027">
+      <div className="rt-cartao tv-faixa" aria-label="As 52 semanas da torre">
         <div className="tv-fx">
           {torre.semanas.map((s) => (
             <button key={s.w} type="button" aria-pressed={s.w === sel} aria-label={`Semana ${s.w}: ${ESTADOS[Math.min(s.s, 7)][0]}`} title={`${dm(inicioDaSemana(s.w))}: ${ESTADOS[Math.min(s.s, 7)][0]}`} onClick={() => { setSel(s.w); setLegenda(false); }}>
@@ -177,7 +186,7 @@ export function TorreView({ dados, destaque, onAbrirPauta, onGravar }: { dados: 
             </button>
           ))}
         </div>
-        <div className="tv-meses" aria-hidden>{MESES.map((m) => <span key={m}>{m}</span>)}</div>
+        <div className="tv-meses" aria-hidden>{meses.map((m, i) => <span key={i} style={{ flexGrow: m.n }}>{m.n > 1 ? m.m : ""}</span>)}</div>
       </div>
     </div>
   );
