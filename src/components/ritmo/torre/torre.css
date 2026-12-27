@@ -177,3 +177,10 @@
 .tv-fx-leg { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 8px; font-size: 11.5px; color: var(--muted-foreground); }
 .tv-fx-leg span { display: inline-flex; align-items: center; gap: 5px; }
 .tv-fx-leg i { width: 12px; height: 10px; border-radius: 2px; display: inline-block; box-shadow: none; animation: none; }
+
+/* tema claro: o cabeçalho do andar sem o degradê preto; texto escuro sobre um véu claro */
+.light .sm-cab { background: linear-gradient(180deg, rgba(255, 255, 255, .78), rgba(255, 255, 255, .42) 62%, transparent); }
+.light .sm-cab h2 { color: var(--text-title); text-shadow: none; }
+.light .sm-cab .tv-k { color: var(--muted-foreground); }
+.light .sm-cab .tv-d { color: var(--text-body); }
+.light .sm2-pecas button { color: var(--text-title); background: rgba(255, 255, 255, .72); box-shadow: inset 0 0 0 1px rgba(15, 23, 42, .1); }
