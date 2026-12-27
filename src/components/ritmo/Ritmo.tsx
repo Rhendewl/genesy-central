@@ -10,6 +10,7 @@ import { Header } from "@/components/layout/Header";
 import { ConfirmActionModal } from "@/components/ui/ConfirmActionModal";
 import { aberturaDe, diaDe, META, textoFalado, TIPOS, type Pauta, type StatusPauta, type TipoPauta } from "@/lib/ritmo/regras";
 import { quando, ritmoApi, type Dados } from "./api";
+import type { PecaNova } from "./TorreView";
 import { Avisos } from "./Avisos";
 import { Ideias, pedidoNoClaude } from "./Ideias";
 import { EditorPauta } from "./EditorPauta";
@@ -55,6 +56,7 @@ export function Ritmo() {
   const [apagar, setApagar] = useState<Pauta | null>(null);
   const [descartando, setDescartando] = useState(false);
   const [ocupado, setOcupado] = useState(false);
+  const [pecaNova, setPecaNova] = useState<PecaNova | null>(null);
 
   const carregar = useCallback(async () => {
     try { setDados(await ritmoApi<Dados>()); setFalha(false); }
@@ -97,6 +99,19 @@ export function Ritmo() {
     finally { setOcupado(false); }
   }
   const status = (alvo: Pauta, para: StatusPauta, aviso: string) => mudar(alvo, { status: para }, aviso);
+  /** Peça no ar, de qualquer aba: fecha a carta, vai pra Torre e a grua encaixa o andar. */
+  async function postou(alvo: Pauta) {
+    setOcupado(true);
+    try {
+      trocar((await ritmoApi<{ pauta: Pauta }>(`/pautas/${alvo.id}`, "PATCH", { status: "publicada" })).pauta);
+      toast.success("Mais uma no ar");
+      setEscolhida(null); setLendo(false);
+      setPecaNova({ tipo: alvo.tipo, vez: Date.now() });
+      setTela("torre");
+      void carregar();
+    } catch (e) { toast.error(e instanceof Error ? e.message : "Não foi possível salvar"); }
+    finally { setOcupado(false); }
+  }
 
   /** Usar ou descartar uma ideia já mostra a próxima, para escolher de uma vez. */
   async function decidir(alvo: Pauta, corpo: Record<string, unknown>) {
@@ -140,7 +155,7 @@ export function Ritmo() {
         {q.status === "pronta" && (q.tipo === "reel"
           ? <button type="button" className="rt-b p" onClick={() => setGravando(q)}><Play size={16} />Gravar agora</button>
           : <button type="button" className="rt-b p" onClick={() => void copiar(q)}>Copiar texto</button>)}
-        {q.status === "gravada" && <button type="button" className="rt-b p" disabled={ocupado} onClick={() => void status(q, "publicada", "Mais uma no ar")}><Check size={16} />Já postei</button>}
+        {q.status === "gravada" && <button type="button" className="rt-b p" disabled={ocupado} onClick={() => void postou(q)}><Check size={16} />Já postei</button>}
         {q.status === "descartada" && <button type="button" className="rt-b p" disabled={ocupado} onClick={() => void status(q, "pronta", "Pauta de volta na fila")}>Voltar para a fila</button>}
         {q.status === "publicada" && q.ig_permalink && <a className="rt-b p" href={q.ig_permalink} target="_blank" rel="noopener noreferrer">Ver no Instagram</a>}
         <button type="button" className="rt-b" aria-expanded={lendo} onClick={() => setLendo((v) => !v)}>{lendo ? "Fechar texto" : q.tipo === "reel" ? "Ler roteiro" : "Ler texto"}</button>
@@ -221,7 +236,7 @@ export function Ritmo() {
       {cabecalho}
       {abas}
       <div className="rt">
-        {tela === "torre" && <TorreView dados={dados} destaque={destaque} onAbrirIdeia={(id) => escolher(id)} onAdiantar={() => window.open(pedidoNoClaude(""), "_blank", "noopener")} onAbrirPauta={() => { setTela("pautas"); if (destaque) escolher(destaque.id); }} onGravar={() => { if (destaque && destaque.tipo === "reel" && (destaque.status === "pronta" || destaque.status === "gravada")) setGravando(destaque); else { setTela("pautas"); if (destaque) escolher(destaque.id); } }} />}
+        {tela === "torre" && <TorreView dados={dados} destaque={destaque} pecaNova={pecaNova} onAbrirIdeia={(id) => escolher(id)} onAdiantar={() => window.open(pedidoNoClaude(""), "_blank", "noopener")} onAbrirPauta={() => { setTela("pautas"); if (destaque) escolher(destaque.id); }} onGravar={() => { if (destaque && destaque.tipo === "reel" && (destaque.status === "pronta" || destaque.status === "gravada")) setGravando(destaque); else { setTela("pautas"); if (destaque) escolher(destaque.id); } }} />}
         {tela === "semana" && <SemanaView onVerPautas={() => { setTela("pautas"); if (destaque) escolher(destaque.id); }} />}
         {tela === "numeros" && <NumerosView />}
         {tela === "trofeus" && <TrofeusView />}

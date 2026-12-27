@@ -20,7 +20,9 @@ const pl = (n: number, a: string, b: string) => `${n} ${n === 1 ? a : b}`;
 
 interface Cena { canteiro(d: { pautas: Pauta[]; rodada: Dados["rodada"] }): void; mede(): void; vai(): void; pinta(): void; dados(d: unknown): void; olha(w: number): void; filtra(k: number): void; zoom(v: boolean): void; ceu(h: number, ch: number, rap?: boolean): void; encaixa(w: number, k: number, meio: () => void, fim: () => void): void; perto?: boolean }
 
-export function TorreView({ dados, destaque, onAbrirPauta, onAbrirIdeia, onAdiantar, onGravar }: { dados: Dados; destaque: Pauta | null; onAbrirPauta: () => void; onAbrirIdeia: (id: string) => void; onAdiantar: () => void; onGravar: () => void }) {
+export interface PecaNova { tipo: Pauta["tipo"]; vez: number }
+
+export function TorreView({ dados, destaque, pecaNova, onAbrirPauta, onAbrirIdeia, onAdiantar, onGravar }: { dados: Dados; destaque: Pauta | null; pecaNova?: PecaNova | null; onAbrirPauta: () => void; onAbrirIdeia: (id: string) => void; onAdiantar: () => void; onGravar: () => void }) {
   const [torre, setTorre] = useState<TorreDados | null>(null);
   const [falhou, setFalhou] = useState(false);
   const [sel, setSel] = useState(0); // 0 = cartão do andar fechado
@@ -31,6 +33,7 @@ export function TorreView({ dados, destaque, onAbrirPauta, onAbrirIdeia, onAdian
   const pino = useRef<HTMLButtonElement>(null);
   const cena = useRef<Cena | null>(null);
   const antes = useRef<TorreDados | null>(null);
+  const encaixada = useRef(0); // a última peça nova já animada (pecaNova.vez)
   const vivo = useRef({ cartao: false, leg: false, perto: false, abre: onAbrirPauta, abreIdeia: onAbrirIdeia, adianta: onAdiantar });
   vivo.current.abre = onAbrirPauta; vivo.current.abreIdeia = onAbrirIdeia; vivo.current.adianta = onAdiantar;
 
@@ -87,11 +90,19 @@ export function TorreView({ dados, destaque, onAbrirPauta, onAbrirIdeia, onAdian
     const velho = antes.current;
     antes.current = torre;
     const vx = velho && velho.n === n && atual ? velho.semanas[n - 1].x : null;
-    const nova = vx ? atual!.x.findIndex((k, i) => k === 4 && vx[i] !== 4) : -1;
-    if (nova >= 0) { o.dados({ ...d, semanas: velho!.semanas }); o.encaixa(n, nova, () => o.dados(d), () => undefined); }
+    let nova = vx ? atual!.x.findIndex((k, i) => k === 4 && vx[i] !== 4) : -1;
+    let anterior = velho?.semanas ?? null;
+    // Postou em outra aba: a peça já chega no ar; a grua encaixa a última da categoria dela.
+    if (nova < 0 && pecaNova && pecaNova.vez !== encaixada.current && atual) {
+      const faixa = pecaNova.tipo === "reel" ? [0, 1] : pecaNova.tipo === "carrossel" ? [2] : [3, 4, 5];
+      const k = [...faixa].reverse().find((i) => atual.x[i] === 4);
+      if (k != null) { nova = k; const x = [...atual.x]; x[k] = 2; anterior = torre.semanas.map((f) => (f.w === n ? { ...f, x } : f)); }
+    }
+    if (pecaNova) encaixada.current = pecaNova.vez;
+    if (nova >= 0 && anterior) { o.dados({ ...d, semanas: anterior }); o.encaixa(n, nova, () => o.dados(d), () => undefined); }
     else o.dados(d);
     o.canteiro({ pautas: dados.pautas, rodada: dados.rodada });
-  }, [torre, dados]);
+  }, [torre, dados, pecaNova]);
 
   // Céu com a hora real do aparelho; no domingo com peça faltando, o tempo fecha.
   useEffect(() => {
