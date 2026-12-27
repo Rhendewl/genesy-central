@@ -29,7 +29,7 @@ interface Cena { canteiro(d: { pautas: Pauta[]; rodada: Dados["rodada"] }): void
 
 export interface PecaNova { tipo: Pauta["tipo"]; vez: number }
 
-export function TorreView({ dados, destaque, pecaNova, onAbrirPauta, onAbrirIdeia, onAdiantar, onGravar }: { dados: Dados; destaque: Pauta | null; pecaNova?: PecaNova | null; onAbrirPauta: () => void; onAbrirIdeia: (id: string) => void; onAdiantar: () => void; onGravar: () => void }) {
+export function TorreView({ dados, destaque, pecaNova, onAbrirPauta, onAbrirIdeia, onAdiantar, onGravar, topo }: { topo?: React.ReactNode; dados: Dados; destaque: Pauta | null; pecaNova?: PecaNova | null; onAbrirPauta: () => void; onAbrirIdeia: (id: string) => void; onAdiantar: () => void; onGravar: () => void }) {
   const [torre, setTorre] = useState<TorreDados | null>(null);
   const [falhou, setFalhou] = useState(false);
   const [sel, setSel] = useState(0); // 0 = cartão do andar fechado
@@ -177,6 +177,7 @@ export function TorreView({ dados, destaque, pecaNova, onAbrirPauta, onAbrirIdei
       <div className="rt-cartao tv-palco">
         <canvas ref={cv} className="tv-canvas" aria-label="A torre: 52 semanas, um andar por semana" />
         {!torre && <div className="tv-carregando">{falhou ? <button type="button" className="rt-b" onClick={() => void carregar()}>Tentar de novo</button> : <Loader2 className="animate-spin text-[var(--muted-foreground)]" />}</div>}
+        {topo && <div className="tv-topo">{topo}</div>}
         {torre && <section className="tv-missao" aria-live="polite">
           <p className="tv-k">{msK}</p>
           <h2>{msT}</h2>

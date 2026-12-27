@@ -187,3 +187,32 @@
 /* vidro vivo nos chips do painel da Torre */
 .tv-peca .am.s5 { box-shadow: 0 0 12px rgba(52, 196, 119, .8); background: #34c477; }
 .tv-peca:hover { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .28); transform: translateY(-1px); }
+
+/* Torre imersiva: no computador a cena ocupa o painel inteiro; título, abas e ações flutuam sobre ela */
+.tv-topo { display: none; }
+@media (min-width: 768px) {
+  .painel-modulo:has(.rt-im) { height: var(--modulo-altura); }
+  .painel-modulo:has(.rt-im) > :is(header, .rt-abas) { display: none; }
+  .rt-im { position: absolute; inset: 0; padding: 0; display: block; }
+  .rt-im .tv { height: 100%; gap: 0; }
+  .rt-im .tv-palco { position: absolute; inset: 0; min-height: 0; border-radius: 0; border: 0; box-shadow: none; background: transparent; }
+  .rt-im .tv-palco::after { border-radius: 0; }
+  .tv-topo { position: absolute; top: 14px; left: 16px; right: 16px; display: flex; align-items: center; gap: 14px; pointer-events: none; }
+  .tv-topo > * { pointer-events: auto; }
+  .tv-topo [role="tablist"], .tv-topo .rt-b { backdrop-filter: blur(16px) saturate(140%); -webkit-backdrop-filter: blur(16px) saturate(140%); }
+  .tv-topo [role="tablist"] { background: color-mix(in srgb, var(--background) 42%, transparent) !important; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text-title) 12%, transparent), 0 8px 28px rgba(0, 0, 0, .18) !important; }
+  .tv-topo .rt-b { background: color-mix(in srgb, var(--background) 42%, transparent); }
+  .tv-marca { display: grid; line-height: 1.1; color: #fff; text-shadow: 0 1px 12px rgba(0, 0, 0, .5); min-width: 150px; }
+  .tv-marca b { font-size: 17px; font-weight: 700; letter-spacing: -.01em; }
+  .tv-marca small { font-size: 12px; opacity: .78; }
+  .tv-topo-acoes { margin-left: auto; }
+  .rt-im .tv-missao { top: 64px; padding-top: 18px; }
+  .rt-im .tv-faixa { position: absolute; left: 16px; right: 16px; bottom: 14px; padding: 10px 14px 8px; border-radius: 16px; backdrop-filter: blur(18px) saturate(140%); -webkit-backdrop-filter: blur(18px) saturate(140%); background: color-mix(in srgb, var(--background) 46%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text-title) 12%, transparent), 0 10px 30px rgba(0, 0, 0, .18); }
+  .rt-im .tv-fx button { height: 26px; }
+  .rt-im .tv-fx i { height: 14px; }
+  .rt-im .tv-fx .s6 { height: 19px; }
+  .rt-im .tv-fx button[aria-pressed="true"] i { height: 24px; }
+  .rt-im .tv-fx-leg { margin-top: 5px; font-size: 11px; }
+  .rt-im .tv-botoes { bottom: 112px; }
+  .rt-im .tv-timer { z-index: 3; }
+}
