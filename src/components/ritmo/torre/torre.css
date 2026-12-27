@@ -2,6 +2,10 @@
 .tv { display: grid; gap: 14px; --tv-fio: color-mix(in srgb, var(--text-title) 14%, transparent); --tv-luz: #f7d9a0; --tv-mal: #a3473c; --tv-vidro: #d7e6f2; }
 
 .tv-palco { position: relative; overflow: hidden; min-height: min(72vh, 680px); }
+/* correção de cor: um pouco mais de saturação e contraste, e vinheta nas bordas */
+.tv-canvas { filter: saturate(1.08) contrast(1.04); }
+.tv-palco::after { content: ""; position: absolute; inset: 0; z-index: 1; pointer-events: none; border-radius: inherit; background: radial-gradient(120% 90% at 50% 45%, transparent 55%, rgba(0, 0, 0, .28) 100%); }
+.tv-palco > :not(.tv-canvas) { z-index: 2; }
 .tv-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: pan-y; cursor: grab; }
 .tv-canvas:active { cursor: grabbing; }
 
