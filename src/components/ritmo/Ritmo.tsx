@@ -1,16 +1,18 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import dynamic from "next/dynamic";
 import { useRouter, useSearchParams } from "next/navigation";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { BarChart3, Bell, Building2, CalendarRange, Check, CircleDashed, Clapperboard, Lightbulb, GalleryHorizontalEnd, Loader2, Package, Play, Plus, Trophy, X } from "lucide-react";
+import { BarChart3, Bell, Building2, CalendarRange, Check, Clapperboard, Loader2, Package, Play, Plus, Search, Trophy, Truck, X } from "lucide-react";
 import { toast } from "sonner";
 import { Header } from "@/components/layout/Header";
 import { ConfirmActionModal } from "@/components/ui/ConfirmActionModal";
-import { aberturaDe, diaDe, META, textoFalado, TIPOS, TIPOS_META, type Pauta, type StatusPauta, type TipoPauta } from "@/lib/ritmo/regras";
+import { aberturaDe, diaDe, textoFalado, TIPOS, type Pauta, type StatusPauta } from "@/lib/ritmo/regras";
 import { quando, ritmoApi, type Dados } from "./api";
 import type { PecaNova } from "./TorreView";
+import { Kanban, podeMover, type MetricasPorLink } from "./Kanban";
+import type { PostNumeros } from "./SemanaView";
 import { Avisos } from "./Avisos";
 import { Ideias, pedidoNoClaude } from "./Ideias";
 import { EditorPauta } from "./EditorPauta";
@@ -23,20 +25,25 @@ const SemanaView = dynamic(() => import("./SemanaView").then((m) => m.SemanaView
 const NumerosView = dynamic(() => import("./NumerosView").then((m) => m.NumerosView), { ssr: false, loading: () => <div className="grid min-h-[40vh] place-items-center"><Loader2 className="animate-spin text-[var(--muted-foreground)]" /></div> });
 
 const MOTIVOS = ["Não é meu assunto", "Eu não falo assim", "Já falei disso", "Não confio na fonte"];
-const ICONE = { reel: Play, carrossel: GalleryHorizontalEnd, stories: CircleDashed } as const;
 const aberta = (p: Pauta) => p.status === "pronta" || p.status === "gravada";
 
-function Semana({ contagem, ideias, onIdeias }: { contagem: Dados["contagem"]; ideias: number; onIdeias: () => void }) {
+/** A faixa da semana no topo das Pautas: anel de progresso, as 3 peças e os atalhos do canteiro. */
+function Faixa({ contagem, ideias, rodada, onCanteiro, onAdiantar, ocupado }: { contagem: Dados["contagem"]; ideias: number; rodada: Dados["rodada"]; onCanteiro: () => void; onAdiantar: () => void; ocupado: boolean }) {
+  const reels = Math.min(2, contagem.reel), car = Math.min(1, contagem.carrossel), feitas = reels + car, bateu = feitas >= 3;
+  const falta = [contagem.reel < 2 ? `${2 - contagem.reel} ${2 - contagem.reel === 1 ? "reel" : "reels"}` : "", contagem.carrossel < 1 ? "1 carrossel" : ""].filter(Boolean).join(" e ");
+  const C = 2 * Math.PI * 27;
   return (
-    <section className="rt-cartao rt-semana" aria-label="Sua semana">
-      <b>Esta semana</b>
-      {TIPOS_META.map((t) => (
-        <span key={t} className="rt-suave">
-          <span className="rt-pontos" aria-hidden>{Array.from({ length: META[t] }, (_, i) => <i key={i} className={i < contagem[t] ? "on" : ""} />)}</span>
-          {contagem[t]} de {META[t]} {META[t] === 1 ? TIPOS[t].um : TIPOS[t].varios}
-        </span>
-      ))}
-      {ideias > 0 && <button type="button" className="rt-novas" onClick={onIdeias}><Lightbulb size={16} />{ideias === 1 ? "1 ideia nova" : `${ideias} ideias novas`}</button>}
+    <section className="rt-cartao rt-faixa" aria-label="Sua semana">
+      <div className="rt-anel" aria-hidden><svg width="64" height="64" viewBox="0 0 64 64"><circle cx="32" cy="32" r="27" fill="none" stroke="currentColor" opacity=".12" strokeWidth="6" /><circle cx="32" cy="32" r="27" fill="none" stroke={bateu ? "#34c477" : "var(--rt-elo)"} strokeWidth="6" strokeLinecap="round" strokeDasharray={C} strokeDashoffset={C * (1 - feitas / 3)} /></svg><b>{feitas}/3</b></div>
+      <div className="min-w-0">
+        <b className="rt-faixa-t">{bateu ? "Semana fechada: 2 reels e 1 carrossel no ar" : `Falta ${falta} até domingo`}</b>
+        <small className="rt-suave">{ideias > 0 ? `${ideias} ${ideias === 1 ? "ideia" : "ideias"} no canteiro${rodada?.entregue_em ? ` · rodada de ${quando(rodada.entregue_em).toLowerCase()}` : ""}` : "Canteiro vazio · próxima rodada segunda, 6h45"}</small>
+        <span className="rt-pontos" aria-label={`${contagem.reel} reels e ${contagem.carrossel} carrosséis no ar`}><i className={contagem.reel >= 1 ? "on" : ""} /><i className={contagem.reel >= 2 ? "on" : ""} /><i className={`c${contagem.carrossel >= 1 ? " on" : ""}`} /><em>reel · reel · carrossel</em></span>
+      </div>
+      <div className="rt-faixa-acoes">
+        <button type="button" className="rt-b s" onClick={onCanteiro}><Package size={15} />{ideias > 0 ? "Ver no canteiro" : "Ver a Torre"}</button>
+        {ideias === 0 && <button type="button" className="rt-b s" disabled={ocupado} onClick={onAdiantar}><Truck size={15} />Adiantar entrega</button>}
+      </div>
     </section>
   );
 }
@@ -57,10 +64,15 @@ export function Ritmo() {
   const [descartando, setDescartando] = useState(false);
   const [ocupado, setOcupado] = useState(false);
   const [pecaNova, setPecaNova] = useState<PecaNova | null>(null);
+  const [posts, setPosts] = useState<PostNumeros[]>([]);
+  const [busca, setBusca] = useState("");
+  const [tipoF, setTipoF] = useState<"todos" | "reel" | "carrossel">("todos");
 
   const carregar = useCallback(async () => {
     try { setDados(await ritmoApi<Dados>()); setFalha(false); }
     catch (e) { setFalha(true); toast.error(e instanceof Error ? e.message : "Não foi possível carregar"); }
+    // Os números do Instagram alimentam as cartas no ar e a aba Semana; se falhar, só ficam sem métrica.
+    try { setPosts((await ritmoApi<{ posts: PostNumeros[] }>("/numeros")).posts ?? []); } catch { /* sem métricas */ }
   }, []);
   useEffect(() => {
     void carregar();
@@ -82,10 +94,10 @@ export function Ritmo() {
 
   const pautas = useMemo(() => dados?.pautas ?? [], [dados]);
   const fila = useMemo(() => pautas.filter(aberta), [pautas]);
+  const metricas = useMemo<MetricasPorLink>(() => Object.fromEntries(posts.filter((p) => p.link).map((p) => [p.link as string, { curtidas: p.curtidas, comentarios: p.comentarios, views: p.views }])), [posts]);
   // Em destaque: o que já está gravado e vence hoje; senão, a próxima para gravar.
   const destaque = useMemo(() => fila.find((x) => x.status === "gravada" && x.publicar_em && diaDe(x.publicar_em) <= diaDe(new Date())) ?? fila.find((x) => x.status === "pronta") ?? fila[0] ?? null, [fila]);
   const ideias = useMemo(() => pautas.filter((x) => x.status === "sugerida"), [pautas]);
-  const passadas = useMemo(() => pautas.filter((p) => p.status === "publicada" || p.status === "descartada").sort((a, b) => (b.publicada_em ?? "").localeCompare(a.publicada_em ?? "")), [pautas]);
 
   const trocar = (nova: Pauta) => setDados((d) => d && { ...d, pautas: d.pautas.some((x) => x.id === nova.id) ? d.pautas.map((x) => (x.id === nova.id ? nova : x)) : [...d.pautas, nova] });
 
@@ -122,6 +134,16 @@ export function Ritmo() {
       void carregar();
     } catch (e) { toast.error(e instanceof Error ? e.message : "Não foi possível salvar"); }
     finally { setOcupado(false); }
+  }
+
+  /** Arrastar ou apertar o botão da carta no Kanban: cada salto chama a regra certa. */
+  function mover(p: Pauta, para: StatusPauta) {
+    if (ocupado || !podeMover(p.status, para)) return;
+    if (para === "publicada") { void postou(p); return; }
+    if (para === "descartada" && p.status === "sugerida") { setEscolhida(p.id); setLendo(false); setDescartando(true); return; }
+    if (para === "pronta" && p.status === "sugerida") { void status(p, "pronta", "Na fila. Marque o dia na carta."); return; }
+    const aviso = para === "gravada" ? (p.status === "publicada" ? "Desfeito" : p.publicar_em ? "Boa. Aviso você na hora de postar." : "Boa. Falta postar.") : para === "pronta" ? "De volta na fila" : "Pauta descartada";
+    void status(p, para, aviso);
   }
 
   /** Usar ou descartar uma ideia já mostra a próxima, para escolher de uma vez. */
@@ -198,27 +220,6 @@ export function Ritmo() {
     return () => window.removeEventListener("keydown", tecla);
   }, [escolhida]);
 
-  const carta = (x: Pauta, i: number) => {
-    const Icone = x.status === "publicada" ? Check : ICONE[x.tipo];
-    const detalhe = x.status === "publicada" ? `Postado ${quando(x.publicada_em).toLowerCase()}` : x.status === "descartada" ? "Descartada" : x.status === "sugerida" ? "Toque pra abrir" : `${x.status === "gravada" ? "Pronto, " : ""}${quando(x.publicar_em).toLowerCase()}`;
-    return (
-      <motion.button key={x.id} type="button" aria-haspopup="dialog"
-        layoutId={semMovimento ? undefined : `pauta-${x.id}`}
-        className={`rt-cartao rt-carta ${x.tipo}${x.status === "publicada" || x.status === "descartada" ? " fria" : ""}`}
-        initial={semMovimento ? false : { opacity: 0, y: 20, rotate: i % 2 ? 1.6 : -1.6 }}
-        animate={{ opacity: 1, y: 0, rotate: 0 }}
-        transition={{ delay: Math.min(i * 0.05, 0.45), type: "spring", stiffness: 380, damping: 30 }}
-        whileHover={semMovimento ? undefined : { y: -7, rotate: i % 2 ? 0.9 : -0.9, scale: 1.02 }}
-        whileTap={{ scale: 0.97 }}
-        onClick={() => escolher(x.id)}>
-        <span className="rt-carta-capa"><Icone size={16} /><b>{TIPOS[x.tipo].nome}</b>{x.segundos ? <small>{x.segundos}s</small> : null}</span>
-        <b className="rt-carta-t">{x.titulo}</b>
-        {x.porque && <small className="rt-carta-p">{x.porque}</small>}
-        <span className="rt-carta-pe">{detalhe}</span>
-      </motion.button>
-    );
-  };
-
   const cabecalho = <Header title="Obra Digital" subtitle="Cada post é um tijolo da torre" actions={<div className="rt-cores flex gap-2"><button type="button" className="rt-b" onClick={() => setAvisos(true)} disabled={!dados} aria-label="Avisos no celular"><Bell size={17} /><span className={dados && !dados.config.ativo ? "" : "max-sm:hidden"}>{dados && !dados.config.ativo ? "Ligar avisos" : "Avisos"}</span></button><button type="button" className="rt-b" onClick={() => setEditor({ pauta: null })} disabled={!dados} aria-label="Nova pauta"><Plus size={17} /><span className="max-sm:hidden">Nova pauta</span></button></div>} />;
 
   const abas = (
@@ -248,18 +249,18 @@ export function Ritmo() {
       {abas}
       <div className="rt">
         {tela === "torre" && <TorreView dados={dados} destaque={destaque} pecaNova={pecaNova} onAbrirIdeia={(id) => escolher(id)} onAdiantar={() => void adiantar()} onAbrirPauta={() => { setTela("pautas"); if (destaque) escolher(destaque.id); }} onGravar={() => { if (destaque && destaque.tipo === "reel" && (destaque.status === "pronta" || destaque.status === "gravada")) setGravando(destaque); else { setTela("pautas"); if (destaque) escolher(destaque.id); } }} />}
-        {tela === "semana" && <SemanaView onVerPautas={() => { setTela("pautas"); if (destaque) escolher(destaque.id); }} />}
+        {tela === "semana" && <SemanaView pautas={pautas} posts={posts} onAbrir={(id) => escolher(id)} onGravar={(p) => setGravando(p)} onCanteiro={() => setTela("torre")} onNova={() => setEditor({ pauta: null })} />}
         {tela === "numeros" && <NumerosView />}
         {tela === "trofeus" && <TrofeusView />}
         {tela === "pautas" && <>
-        <Semana contagem={dados.contagem} ideias={ideias.length} onIdeias={() => setTela("torre")} />
-        <div className="rt-lista">
-          {ideias.length === 0 && fila.length === 0 && <section className="rt-cartao rt-foco"><h2>Nenhuma pauta na fila</h2><p className="rt-suave">Escreva a primeira e marque o dia, ou espere a rodada dos agentes. O aviso chega no seu celular.</p><div className="rt-acoes"><button type="button" className="rt-b p" onClick={() => setEditor({ pauta: null })}>Criar pauta</button></div></section>}
-          {ideias.length > 0 && <section className="rt-cartao rt-foco rt-chamada" aria-label="Ideias novas"><Package size={28} aria-hidden /><div><h2>{ideias.length === 1 ? "1 caixote no canteiro" : `${ideias.length} caixotes no canteiro`}</h2><p className="rt-suave">{dados.rodada?.entregue_em ? `A rodada chegou ${quando(dados.rodada.entregue_em).toLowerCase()}. ` : ""}Abra os caixotes na Torre: cada um é uma ideia pra usar ou descartar.</p></div><div className="rt-acoes"><button type="button" className="rt-b p" onClick={() => setTela("torre")}>Abrir o canteiro</button></div></section>}
-          {fila.length > 0 && <section className="rt-grupo" aria-label="Na fila"><h3>Na fila</h3><div className="rt-mesa">{fila.map(carta)}</div></section>}
-          {passadas.length > 0 && <details className="rt-grupo"><summary className="cursor-pointer text-base font-semibold text-[var(--text-title)]">Postadas e descartadas ({passadas.length})</summary><div className="rt-mesa mini mt-3">{passadas.slice(0, 40).map(carta)}</div></details>}
-          <Ideias rodada={dados.rodada} ligadas={dados.config.ideias} onMudou={(parte) => setDados((d) => d && { ...d, ...parte, config: { ...d.config, ...(parte.config ?? {}) } })} />
+        <Faixa contagem={dados.contagem} ideias={ideias.length} rodada={dados.rodada} ocupado={ocupado} onCanteiro={() => setTela("torre")} onAdiantar={() => void adiantar()} />
+        <div className="rt-barra">
+          {(["todos", "reel", "carrossel"] as const).map((t) => <button key={t} type="button" className={`rt-chip${tipoF === t ? " on" : ""}`} aria-pressed={tipoF === t} onClick={() => setTipoF(t)}>{t === "todos" ? "Todos" : t === "reel" ? "Reels" : "Carrosséis"}</button>)}
+          <label className="rt-busca"><Search size={15} aria-hidden /><input value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Buscar pauta…" aria-label="Buscar pauta" /></label>
         </div>
+        <Kanban pautas={tipoF === "todos" ? pautas : pautas.filter((p) => p.tipo === tipoF)} metricas={metricas} ocupado={ocupado} filtro={busca}
+          acoes={{ abrir: (id) => escolher(id), mover, gravar: (p) => (p.tipo === "reel" ? setGravando(p) : void copiar(p)), adiantar: () => void adiantar(), canteiro: () => setTela("torre") }} />
+        <Ideias rodada={dados.rodada} ligadas={dados.config.ideias} onMudou={(parte) => setDados((d) => d && { ...d, ...parte, config: { ...d.config, ...(parte.config ?? {}) } })} />
         </>}
         <AnimatePresence>
           {pAberta && (
