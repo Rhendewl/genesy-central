@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import { useRouter, useSearchParams } from "next/navigation";
 import { motion, useReducedMotion } from "framer-motion";
-import { Bell, Building2, Check, CircleDashed, Clapperboard, Lightbulb, GalleryHorizontalEnd, Loader2, Play, Plus, Trophy } from "lucide-react";
+import { BarChart3, Bell, Building2, CalendarRange, Check, CircleDashed, Clapperboard, Lightbulb, GalleryHorizontalEnd, Loader2, Play, Plus, Trophy } from "lucide-react";
 import { toast } from "sonner";
 import { Header } from "@/components/layout/Header";
 import { ConfirmActionModal } from "@/components/ui/ConfirmActionModal";
@@ -18,6 +18,8 @@ import "./ritmo.css";
 
 const TorreView = dynamic(() => import("./TorreView").then((m) => m.TorreView), { ssr: false, loading: () => <div className="grid min-h-[40vh] place-items-center"><Loader2 className="animate-spin text-[var(--muted-foreground)]" /></div> });
 const TrofeusView = dynamic(() => import("./TrofeusView").then((m) => m.TrofeusView), { ssr: false, loading: () => <div className="grid min-h-[40vh] place-items-center"><Loader2 className="animate-spin text-[var(--muted-foreground)]" /></div> });
+const SemanaView = dynamic(() => import("./SemanaView").then((m) => m.SemanaView), { ssr: false, loading: () => <div className="grid min-h-[40vh] place-items-center"><Loader2 className="animate-spin text-[var(--muted-foreground)]" /></div> });
+const NumerosView = dynamic(() => import("./NumerosView").then((m) => m.NumerosView), { ssr: false, loading: () => <div className="grid min-h-[40vh] place-items-center"><Loader2 className="animate-spin text-[var(--muted-foreground)]" /></div> });
 
 const MOTIVOS = ["Não é meu assunto", "Eu não falo assim", "Já falei disso", "Não confio na fonte"];
 const ICONE = { reel: Play, carrossel: GalleryHorizontalEnd, stories: CircleDashed } as const;
@@ -49,7 +51,7 @@ export function Ritmo() {
   const [gravando, setGravando] = useState<Pauta | null>(null);
   const [editor, setEditor] = useState<{ pauta: Pauta | null } | null>(null);
   const [avisos, setAvisos] = useState(false);
-  const [tela, setTela] = useState<"pautas" | "torre" | "trofeus">(() => (params.get("tela") === "torre" ? "torre" : params.get("tela") === "trofeus" ? "trofeus" : "pautas"));
+  const [tela, setTela] = useState<"pautas" | "torre" | "semana" | "numeros" | "trofeus">(() => { const t = params.get("tela"); return t === "torre" || t === "semana" || t === "numeros" || t === "trofeus" ? t : "pautas"; });
   const [apagar, setApagar] = useState<Pauta | null>(null);
   const [descartando, setDescartando] = useState(false);
   const [ocupado, setOcupado] = useState(false);
@@ -142,7 +144,7 @@ export function Ritmo() {
   const abas = (
     <div className="rt-cores px-4 pb-1 sm:px-6">
       <div role="tablist" aria-label="Telas da Obra Digital" className="inline-flex items-center gap-1 rounded-full p-1" style={{ background: "var(--glass-bg)", boxShadow: "inset 0 0 0 1px var(--glass-border)" }}>
-        {([["pautas", "Pautas", Clapperboard], ["torre", "Torre", Building2], ["trofeus", "Troféus", Trophy]] as const).map(([k, nome, Icone]) => {
+        {([["pautas", "Pautas", Clapperboard], ["torre", "Torre", Building2], ["semana", "Semana", CalendarRange], ["numeros", "Números", BarChart3], ["trofeus", "Troféus", Trophy]] as const).map(([k, nome, Icone]) => {
           const ativa = tela === k;
           return (
             <button key={k} type="button" role="tab" aria-selected={ativa} onClick={() => setTela(k)}
@@ -166,6 +168,8 @@ export function Ritmo() {
       {abas}
       <div className="rt">
         {tela === "torre" && <TorreView dados={dados} destaque={destaque} onAbrirPauta={() => { setTela("pautas"); if (destaque) escolher(destaque.id); }} onGravar={() => { if (destaque && destaque.tipo === "reel" && (destaque.status === "pronta" || destaque.status === "gravada")) setGravando(destaque); else { setTela("pautas"); if (destaque) escolher(destaque.id); } }} />}
+        {tela === "semana" && <SemanaView onVerPautas={() => { setTela("pautas"); if (destaque) escolher(destaque.id); }} />}
+        {tela === "numeros" && <NumerosView />}
         {tela === "trofeus" && <TrofeusView />}
         {tela === "pautas" && <>
         <Semana contagem={dados.contagem} ideias={ideias.length} onIdeias={() => ideias[0] && escolher(ideias[0].id)} />

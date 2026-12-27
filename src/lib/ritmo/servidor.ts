@@ -148,3 +148,27 @@ export async function dadosDaTorre(db: Banco, dono: string, pessoa: string, agor
     }),
   };
 }
+
+/** Os números de conteúdo dos últimos 84 dias: cada post com curtidas, comentários e views, mais os leads do Instagram no CRM. */
+export async function numerosDoRitmo(db: Banco, dono: string, pessoa: string, agora = new Date()) {
+  const config = await lerConfig(db, pessoa);
+  let conexao: string | null = null;
+  if (config.instagram) {
+    const { data } = await db.from("marketing_instagram_connections").select("id").eq("organization_id", dono).eq("username", config.instagram).maybeSingle();
+    conexao = (data?.id as string | undefined) ?? null;
+  }
+  const desde = new Date(agora.getTime() - 84 * 86_400_000);
+  const posts: Array<{ t: string; tipo: "reel" | "carrossel" | "foto"; curtidas: number; comentarios: number; views: number; legenda: string | null; link: string | null }> = [];
+  if (conexao) {
+    const { data, error } = await db.from("marketing_instagram_media")
+      .select("media_type, media_product_type, caption, permalink, published_at, likes, comments, views")
+      .eq("connection_id", conexao).gte("published_at", desde.toISOString()).order("published_at").limit(1000);
+    if (error) throw new Error(error.message);
+    for (const m of data ?? []) {
+      const tipo = m.media_product_type === "REELS" ? ("reel" as const) : m.media_type === "CAROUSEL_ALBUM" ? ("carrossel" as const) : ("foto" as const);
+      posts.push({ t: m.published_at as string, tipo, curtidas: Number(m.likes ?? 0), comentarios: Number(m.comments ?? 0), views: Number(m.views ?? 0), legenda: ((m.caption as string | null) ?? null)?.slice(0, 90) ?? null, link: (m.permalink as string | null) ?? null });
+    }
+  }
+  const { data: doCrm } = await db.from("gideon_lead_origem").select("is_won").eq("owner_id", dono).ilike("canal", "%insta%").limit(2000);
+  return { desde: desde.toISOString(), conectado: !!conexao, posts, leads: { contatos: doCrm?.length ?? 0, vendas: (doCrm ?? []).filter((l) => !!l.is_won).length } };
+}
