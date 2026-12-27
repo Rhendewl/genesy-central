@@ -53,6 +53,8 @@ export function TorreView({ dados, destaque, onAbrirPauta, onGravar }: { dados: 
     };
     const o = fazTorre(canvas, ui) as unknown as Cena;
     cena.current = o;
+    const d0 = new Date();
+    o.ceu(d0.getHours() + d0.getMinutes() / 60, 0, true);
     o.mede();
     const tema = new MutationObserver(() => o.pinta());
     tema.observe(document.documentElement, { attributes: true, attributeFilter: ["class", "data-theme"] });
@@ -127,13 +129,12 @@ export function TorreView({ dados, destaque, onAbrirPauta, onGravar }: { dados: 
     return grupos;
   }, []);
 
-  if (!torre) return <div className="grid min-h-[46vh] place-items-center">{falhou ? <button type="button" className="rt-b" onClick={() => void carregar()}>Tentar de novo</button> : <Loader2 className="animate-spin text-[var(--muted-foreground)]" />}</div>;
-
   return (
     <div className="tv rt-cores">
       <div className="rt-cartao tv-palco">
         <canvas ref={cv} className="tv-canvas" aria-label="A torre: 52 semanas, um andar por semana" />
-        <section className="tv-missao" aria-live="polite">
+        {!torre && <div className="tv-carregando">{falhou ? <button type="button" className="rt-b" onClick={() => void carregar()}>Tentar de novo</button> : <Loader2 className="animate-spin text-[var(--muted-foreground)]" />}</div>}
+        {torre && <section className="tv-missao" aria-live="polite">
           <p className="tv-k">{msK}</p>
           <h2>{msT}</h2>
           <p className="tv-d">{msD}</p>
@@ -144,7 +145,7 @@ export function TorreView({ dados, destaque, onAbrirPauta, onGravar }: { dados: 
               {destaque.tipo === "reel" ? (destaque.status === "gravada" ? "Postar o reel" : "Gravar agora") : destaque.tipo === "carrossel" ? "Abrir o carrossel" : "Abrir os stories"}
             </button>
           )}
-        </section>
+        </section>}
         <button ref={pino} type="button" className="tv-pino" onClick={() => onAbrirPauta()} title="Abrir a pauta">
           Você, {destaque?.tipo === "carrossel" ? "preparando o carrossel" : destaque?.tipo === "stories" ? "preparando os stories" : "gravando o próximo reel"}
         </button>
@@ -178,7 +179,7 @@ export function TorreView({ dados, destaque, onAbrirPauta, onGravar }: { dados: 
           </div>
         )}
       </div>
-      <div className="rt-cartao tv-faixa" aria-label="As 52 semanas da torre">
+      {torre && <div className="rt-cartao tv-faixa" aria-label="As 52 semanas da torre">
         <div className="tv-fx">
           {torre.semanas.map((s) => (
             <button key={s.w} type="button" aria-pressed={s.w === sel} aria-label={`Semana ${s.w}: ${ESTADOS[Math.min(s.s, 7)][0]}`} title={`${dm(inicioDaSemana(s.w))}: ${ESTADOS[Math.min(s.s, 7)][0]}`} onClick={() => { setSel(s.w); setLegenda(false); }}>
@@ -187,7 +188,7 @@ export function TorreView({ dados, destaque, onAbrirPauta, onGravar }: { dados: 
           ))}
         </div>
         <div className="tv-meses" aria-hidden>{meses.map((m, i) => <span key={i} style={{ flexGrow: m.n }}>{m.n > 1 ? m.m : ""}</span>)}</div>
-      </div>
+      </div>}
     </div>
   );
 }
