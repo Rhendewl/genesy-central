@@ -17,7 +17,7 @@ type Dados = { desde: string; antes?: string; conectado: boolean; posts: Post[];
 type P = Post & { d: Date; total: number; pauta: Pauta | null };
 
 const NOME = { reel: "Reel", carrossel: "Carrossel", foto: "Foto" } as const;
-const COR = { reel: "var(--ini-coluna-hoje)", carrossel: "linear-gradient(0deg, var(--ini-verde-a), var(--ini-verde-b))", foto: "var(--ini-trilho)" } as const;
+const COR = { reel: "var(--ini-coluna-hoje)", carrossel: "linear-gradient(0deg, var(--ini-verde-a), var(--ini-verde-b))", foto: "linear-gradient(0deg, #a86f12, #f5bd55)" } as const;
 const MES = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
 const FUSO = { timeZone: "America/Fortaleza" } as const;
 const dm = (d: Date) => `${d.toLocaleDateString("pt-BR", { ...FUSO, day: "numeric" })} de ${MES[Number(d.toLocaleDateString("en-US", { ...FUSO, month: "numeric" })) - 1]}`;
@@ -161,7 +161,7 @@ export function NumerosView({ pautas }: { pautas: Pauta[] }) {
         {p && <p className="nm-det" aria-live="polite"><b>{NOME[p.tipo]} de {dm(p.d)}</b>{p.pauta && <span className="nm-tag">pauta da Obra Digital</span>}<span>{pl(p.curtidas, "curtida", "curtidas")}, {pl(p.comentarios, "comentário", "comentários")}{p.tipo === "reel" && p.views ? `, ${F(p.views)} views` : ""}</span>{p.legenda && <span className="nm-leg">“{p.legenda.split("\n")[0].slice(0, 80)}”</span>}{p.link && <a href={p.link} target="_blank" rel="noopener noreferrer">Abrir post</a>}</p>}
         <div className="nm-top">
           <Rotulo>Os 3 que mais renderam em {metrica === "total" ? "interações" : "views"}</Rotulo>
-          {top.map((x, i) => <button key={i} type="button" className="nm-top-i" onClick={() => setPs(D.indexOf(x))}><i style={{ background: x.tipo === "foto" ? "var(--ini-suave)" : COR[x.tipo] }}>{i + 1}</i><span><b>{(x.pauta?.titulo ?? x.legenda ?? `${NOME[x.tipo]} de ${dm(x.d)}`).split("\n")[0].slice(0, 70)}</b><small>{NOME[x.tipo]} · {dm(x.d)} · {F(x.total)} interações{x.views ? ` · ${K(x.views)} views` : ""}{x.pauta ? " · pauta" : ""}</small></span></button>)}
+          {top.map((x, i) => <button key={i} type="button" className="nm-top-i" onClick={() => setPs(D.indexOf(x))}><i style={{ background: COR[x.tipo] }}>{i + 1}</i><span><b>{(x.pauta?.titulo ?? x.legenda ?? `${NOME[x.tipo]} de ${dm(x.d)}`).split("\n")[0].slice(0, 70)}</b><small>{NOME[x.tipo]} · {dm(x.d)} · {F(x.total)} interações{x.views ? ` · ${K(x.views)} views` : ""}{x.pauta ? " · pauta" : ""}</small></span></button>)}
         </div>
       </Cartao>
 

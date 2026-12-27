@@ -7,7 +7,7 @@
 import * as H from 'three';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
 const calmo=typeof matchMedia!=='undefined'&&matchMedia('(prefers-reduced-motion:reduce)').matches;
-const COR={reel:0x1d7fd6,carrossel:0xd18f2a,stories:0x7c5ce6},HEX={reel:'#0f5fae',carrossel:'#9a5f12',stories:'#5a3fc4'},NOME={reel:'REEL',carrossel:'CARROSSEL',stories:'STORIES'};
+const COR={reel:0x1d7fd6,carrossel:0x2f9e62,stories:0x7c5ce6},HEX={reel:'#0f5fae',carrossel:'#176e3f',stories:'#5a3fc4'},NOME={reel:'REEL',carrossel:'CARROSSEL',stories:'STORIES'};
 const AL_AREA=-Math.PI/2; // a área fica no ângulo 0 do mundo; a cena gira até pô-la de frente
 const su=(a,b,t)=>{const u=Math.min(1,Math.max(0,(t-a)/(b-a)));return u*u*(3-2*u)};
 const curto=(s,n)=>s.length>n?s.slice(0,n-1).trimEnd()+'…':s;
