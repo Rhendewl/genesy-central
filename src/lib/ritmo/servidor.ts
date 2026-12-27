@@ -26,7 +26,7 @@ export async function comAcesso(fn: (a: { db: Banco; dono: string; pessoa: strin
 }
 
 export async function lerPautas(db: Banco, pessoa: string): Promise<Pauta[]> {
-  const { data, error } = await db.from("ritmo_pautas").select("*").eq("user_id", pessoa).order("publicar_em", { ascending: true, nullsFirst: false }).order("created_at").limit(500);
+  const { data, error } = await db.from("ritmo_pautas").select("*").eq("user_id", pessoa).eq("reserva", false).order("publicar_em", { ascending: true, nullsFirst: false }).order("created_at").limit(500);
   if (error) throw new Error(error.message);
   return (data ?? []) as Pauta[];
 }
@@ -171,4 +171,17 @@ export async function numerosDoRitmo(db: Banco, dono: string, pessoa: string, ag
   }
   const { data: doCrm } = await db.from("gideon_lead_origem").select("is_won").eq("owner_id", dono).ilike("canal", "%insta%").limit(2000);
   return { desde: desde.toISOString(), conectado: !!conexao, posts, leads: { contatos: doCrm?.length ?? 0, vendas: (doCrm ?? []).filter((l) => !!l.is_won).length } };
+}
+
+/** "Adiantar entrega": solta a reserva que o agente deixou, numa rodada nova (o caminhão entra de novo). */
+export async function adiantarReserva(db: Banco, dono: string, pessoa: string): Promise<{ quantidade: number; rodada_id: string | null }> {
+  const { data: reserva, error } = await db.from("ritmo_pautas").select("id, rodada_id").eq("user_id", pessoa).eq("reserva", true).eq("status", "sugerida").order("created_at").limit(16);
+  if (error) throw new Error(error.message);
+  if (!reserva?.length) return { quantidade: 0, rodada_id: null };
+  const agora = new Date();
+  const { data: rodada, error: e } = await db.from("ritmo_rodadas").insert({ owner_id: dono, user_id: pessoa, origem: "pedido", dia: diaDe(agora), entregue_em: agora.toISOString(), quantidade: reserva.length, resumo: "Reserva da rodada, adiantada a pedido." }).select("id").single();
+  if (e) throw new Error(e.message);
+  const { error: e2 } = await db.from("ritmo_pautas").update({ reserva: false, rodada_id: rodada.id, updated_at: agora.toISOString() }).in("id", reserva.map((p) => p.id));
+  if (e2) throw new Error(e2.message);
+  return { quantidade: reserva.length, rodada_id: rodada.id as string };
 }
