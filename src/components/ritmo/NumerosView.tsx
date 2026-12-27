@@ -30,9 +30,9 @@ const DIAS = ["segunda", "terça", "quarta", "quinta", "sexta", "sábado", "domi
 const FAIXAS: Array<[string, number, number]> = [["Manhã · 6–12h", 6, 12], ["Almoço · 12–15h", 12, 15], ["Tarde · 15–19h", 15, 19], ["Noite · 19–24h", 19, 24]];
 
 function Delta({ a, b, inverso }: { a: number; b: number; inverso?: boolean }) {
-  if (!b) return <span className="nm-delta" style={{ color: "var(--ini-texto-2)" }}>sem base anterior</span>;
+  if (!b) return <span className="nm-delta neutro">sem base anterior</span>;
   const v = (a - b) / b, bom = inverso ? v <= 0 : v >= 0;
-  if (Math.abs(v) < 0.005) return <span className="nm-delta" style={{ color: "var(--ini-texto-2)" }}>igual ao período anterior</span>;
+  if (Math.abs(v) < 0.005) return <span className="nm-delta neutro">igual ao período anterior</span>;
   return <span className="nm-delta" style={{ color: bom ? "var(--ini-ganho)" : "var(--ini-atraso)" }}>{v > 0 ? <ArrowUpRight size={13} /> : <ArrowDownRight size={13} />}{F(Math.abs(v) * 100)}% vs. 84 dias antes</span>;
 }
 function Faisca({ v }: { v: number[] }) {
@@ -105,8 +105,9 @@ export function NumerosView({ pautas }: { pautas: Pauta[] }) {
   const LARG = funil.length * 100;
   const Y = [1, 0.75, 0.5, 0.25];
   const dx = Math.max(1, ...ds.map((y) => y.m)), fxMax = Math.max(1, ...fx.map((y) => y.m));
+  const tom = (a: number, b: number) => (!b || Math.abs((a - b) / b) < 0.005 ? "neutro" : a >= b ? "ok" : "mal");
   const kpi = (ordem: number, rotulo: string, valor: number, serie: number[] | null, delta: [number, number], sub: string, fmt?: (v: number) => string) => (
-    <Cartao ordem={ordem} rotulo={rotulo} className="nm-kpi p-5">
+    <Cartao ordem={ordem} rotulo={rotulo} className={`nm-kpi tom-${tom(delta[0], delta[1])} p-5`}>
       <Rotulo>{rotulo}</Rotulo>
       <p className="nm-g"><Contador valor={valor} atraso={0.15 + ordem * 0.05} formatar={fmt} />{serie && <Faisca v={serie} />}</p>
       <Delta a={delta[0]} b={delta[1]} />
@@ -133,8 +134,8 @@ export function NumerosView({ pautas }: { pautas: Pauta[] }) {
           {fluxo && <path d={fluxo} fill={`url(#${id}-f)`} clipPath={`url(#${id}-c)`} />}
         </svg>
         <div className="nm-leads">
-          <div><p className="nm-g"><Contador valor={leads.contatos} atraso={0.5} /></p><Rotulo>{leads.contatos === 1 ? "lead do Instagram" : "leads do Instagram"}</Rotulo><Delta a={leads.contatos} b={leadsA?.contatos ?? 0} /></div>
-          <div><p className="nm-g"><Contador valor={leads.vendas} atraso={0.55} /></p><Rotulo>{leads.vendas === 1 ? "venda" : "vendas"}</Rotulo><Delta a={leads.vendas} b={leadsA?.vendas ?? 0} /></div>
+          <div className={`tom-${tom(leads.contatos, leadsA?.contatos ?? 0)}`}><p className="nm-g"><Contador valor={leads.contatos} atraso={0.5} /></p><Rotulo>{leads.contatos === 1 ? "lead do Instagram" : "leads do Instagram"}</Rotulo><Delta a={leads.contatos} b={leadsA?.contatos ?? 0} /></div>
+          <div className={`tom-${tom(leads.vendas, leadsA?.vendas ?? 0)}`}><p className="nm-g"><Contador valor={leads.vendas} atraso={0.55} /></p><Rotulo>{leads.vendas === 1 ? "venda" : "vendas"}</Rotulo><Delta a={leads.vendas} b={leadsA?.vendas ?? 0} /></div>
           <div><p className="nm-g">{D.length && leads.contatos ? F(D.length / leads.contatos) : "—"}</p><Rotulo>posts por lead</Rotulo><span className="nm-delta" style={{ color: "var(--ini-texto-2)" }}>{leads.contatos ? "quanto menor, melhor" : "nenhum lead no período"}</span></div>
         </div>
       </Cartao>

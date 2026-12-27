@@ -184,3 +184,6 @@
 .light .sm-cab .tv-k { color: var(--muted-foreground); }
 .light .sm-cab .tv-d { color: var(--text-body); }
 .light .sm2-pecas button { color: var(--text-title); background: rgba(255, 255, 255, .72); box-shadow: inset 0 0 0 1px rgba(15, 23, 42, .1); }
+/* vidro vivo nos chips do painel da Torre */
+.tv-peca .am.s5 { box-shadow: 0 0 12px rgba(52, 196, 119, .8); background: #34c477; }
+.tv-peca:hover { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .28); transform: translateY(-1px); }

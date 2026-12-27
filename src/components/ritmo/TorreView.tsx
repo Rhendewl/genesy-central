@@ -81,6 +81,7 @@ export function TorreView({ dados, destaque, pecaNova, onAbrirPauta, onAbrirIdei
     cena.current = o;
     const d0 = new Date();
     o.ceu(d0.getHours() + d0.getMinutes() / 60, 0, true);
+    (o as unknown as { chao?: (t: string) => void }).chao?.("ruas");
     o.mede();
     const tema = new MutationObserver(() => o.pinta());
     tema.observe(document.documentElement, { attributes: true, attributeFilter: ["class", "data-theme"] });
