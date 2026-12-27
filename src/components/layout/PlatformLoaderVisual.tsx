@@ -21,6 +21,9 @@ export function PlatformLoaderVisual() {
   const [visible,  setVisible]  = useState(false);
   const [exiting,  setExiting]  = useState(false);
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const temaRef = useRef(theme);
+  temaRef.current = theme;
+  const inicioRef = useRef<number | null>(null); // a animação não recomeça se o tema chegar depois
 
   useEffect(() => {
     if (isPublicPage) return;
@@ -59,10 +62,11 @@ export function PlatformLoaderVisual() {
   useEffect(() => {
     const cv = canvasRef.current;
     if (!visible || !cv) return;
-    const abertura = montarAbertura(cv, theme === "light" ? "light" : "dark");
+    const abertura = montarAbertura(cv, () => (temaRef.current === "light" ? "light" : "dark"));
     if (!abertura) return;
     const calmo = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const t0 = performance.now();
+    if (inicioRef.current == null) inicioRef.current = performance.now();
+    const t0 = inicioRef.current;
     let raf = 0;
     const passo = () => {
       const t = calmo ? DURACAO_ABERTURA : (performance.now() - t0) / 1000;
@@ -73,7 +77,7 @@ export function PlatformLoaderVisual() {
     window.addEventListener("resize", redimensiona);
     raf = requestAnimationFrame(passo);
     return () => { cancelAnimationFrame(raf); window.removeEventListener("resize", redimensiona); };
-  }, [visible, theme]);
+  }, [visible]);
 
   if (!visible || isPublicPage) return null;
 

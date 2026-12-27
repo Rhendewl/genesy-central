@@ -45,7 +45,7 @@ function desenhaTraco(ctx: CanvasRenderingContext2D, tr: Traco, u: number) {
 }
 
 /** Amostra um path SVG (cada subcaminho separado) em polilinhas, usando o próprio navegador para medir. */
-function amostraPath(svg: SVGSVGElement, d: string, passo = 2.2): Traco[] {
+function amostraPath(svg: SVGSVGElement, d: string, passo = 3): Traco[] {
   const subs = d.split(/(?=M)/).map(s => s.trim()).filter(Boolean);
   return subs.map(sub => {
     const el = document.createElementNS("http://www.w3.org/2000/svg", "path");
@@ -63,12 +63,13 @@ function amostraPath(svg: SVGSVGElement, d: string, passo = 2.2): Traco[] {
 type Quadrado = { s: number; c: Pt; arco: Pt[] };
 type Voo = { s: number; src: Pt; dst: Pt; rot: number; t0: number; circulo: number | null };
 
-export function montarAbertura(canvas: HTMLCanvasElement, tema: TemaAbertura) {
+export function montarAbertura(canvas: HTMLCanvasElement, temaAtual: () => TemaAbertura) {
   const ctx = canvas.getContext("2d");
   if (!ctx) return null;
-  const linha = tema === "light" ? "17,19,22" : "255,255,255";
-  const corLetra = tema === "light" ? "#15181b" : "#f2f2f2";
-  const gradG: [string, string] = tema === "light" ? ["#4a545c", "#1d2429"] : ["#b0b8c0", "#7b868d"];
+  const paleta = () => {
+    const claro = temaAtual() === "light";
+    return { linha: claro ? "17,19,22" : "255,255,255", corLetra: claro ? "#15181b" : "#f2f2f2", gradG: (claro ? ["#4a545c", "#1d2429"] : ["#b0b8c0", "#7b868d"]) as [string, string] };
+  };
 
   // Medição dos contornos reais da marca.
   const svgMed = document.createElementNS("http://www.w3.org/2000/svg", "svg");
@@ -113,11 +114,13 @@ export function montarAbertura(canvas: HTMLCanvasElement, tema: TemaAbertura) {
   const T = { fig0: 0, fig1: 0.55, voo: 0.9, org0: 0.65, tr0: 1.6, tr1: 2.45, fill0: 2.3, fill1: 2.75, cam0: 0.75, cam1: 1.6, nome0: 2.55, letra: 0.42, passo: 0.13, nfill0: 3.45, nfill1: 3.9 };
   // Câmera 2D: centro (unidades do SVG) e altura do G em fração da tela.
   const A0: Pt = [RX + (S1 * PHI) / 2, CY], A1: Pt = [CX, CY], A2: Pt = [VIEWBOX.w / 2, CY];
-  const F0 = 0.17, F1 = 0.20, F2 = 0.15;
+  // Altura do 1º quadrado em fração da tela: a proporção e o G ficam no mesmo tamanho; recua só para o nome caber.
+  const F0 = 0.17, F2 = 0.15;
+  const LARG_RET = S1 * PHI, LARG_LOCKUP = VIEWBOX.w + 24;
 
   let W = 0, H = 0, dpr = 1;
   function dimensiona() {
-    dpr = Math.min(window.devicePixelRatio || 1, 3);
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
     W = canvas.clientWidth; H = canvas.clientHeight;
     canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
   }
@@ -127,7 +130,10 @@ export function montarAbertura(canvas: HTMLCanvasElement, tema: TemaAbertura) {
     if (!ctx) return;
     const z1 = seg(t, T.cam0, T.cam1), z2 = seg(t, T.nome0 - 0.2, T.nome0 + 0.7);
     const cx = lerp(lerp(A0[0], A1[0], z1), A2[0], z2), cy = lerp(lerp(A0[1], A1[1], z1), A2[1], z2);
-    const esc = (lerp(lerp(F0, F1, z1), F2, z2) * H) / S1; // px por unidade do SVG
+    const { linha, corLetra, gradG } = paleta();
+    const esc0 = Math.min((F0 * H) / S1, (0.62 * W) / LARG_RET);          // a proporção (e o G) cabem com folga
+    const esc2 = Math.min((F2 * H) / S1, (0.84 * W) / LARG_LOCKUP);        // o lockup com o nome cabe na largura
+    const esc = lerp(esc0, esc2, z2); // px por unidade do SVG
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, W, H);
     ctx.translate(W / 2, H / 2); ctx.scale(esc, esc); ctx.translate(-cx, -cy);
