@@ -69,7 +69,7 @@ export function TorreView({ dados, destaque, onAbrirPauta, onGravar }: { dados: 
     const partes = torre.semanas.reduce((s, f) => s + (f.w < n ? Math.min(6, (f.p?.[0] ?? 0) + (f.p?.[1] ?? 0) + (f.p?.[2] ?? 0)) : f.w === n ? f.x.filter((k) => k === 4).length : 0), 0);
     const d = {
       semanas: torre.semanas, n, vaga: torre.vaga,
-      obra: [atual, n < 52 ? torre.semanas[n] : null].some((f) => f && f.x.some((k) => k === 2 || k === 3)),
+      obra: dados.pautas.some((p) => p.status === "pronta" || p.status === "gravada") || [atual, n < 52 ? torre.semanas[n] : null].some((f) => f && f.x.some((k) => k === 2 || k === 3)),
       pessoas: n === 0 ? 0 : Math.min(64, torre.comentarios + (bateu ? 14 : 0)),
       praca: n > 52 ? 1 : Math.min(1, (4 + partes) / 30),
     };
