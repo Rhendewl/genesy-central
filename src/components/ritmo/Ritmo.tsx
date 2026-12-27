@@ -59,7 +59,7 @@ export function Ritmo() {
   const [gravando, setGravando] = useState<Pauta | null>(null);
   const [editor, setEditor] = useState<{ pauta: Pauta | null } | null>(null);
   const [avisos, setAvisos] = useState(false);
-  const [tela, setTela] = useState<"pautas" | "torre" | "semana" | "numeros" | "trofeus">(() => { const t = params.get("tela"); return t === "torre" || t === "semana" || t === "numeros" || t === "trofeus" ? t : "pautas"; });
+  const [tela, setTela] = useState<"pautas" | "torre" | "semana" | "numeros" | "trofeus">(() => { const t = params.get("tela"); return t === "pautas" || t === "semana" || t === "numeros" || t === "trofeus" ? t : "torre"; });
   const [apagar, setApagar] = useState<Pauta | null>(null);
   const [descartando, setDescartando] = useState(false);
   const [ocupado, setOcupado] = useState(false);
@@ -86,7 +86,7 @@ export function Ritmo() {
   useEffect(() => {
     if (!dados || !pedida) return;
     const p = dados.pautas.find((x) => x.id === pedida);
-    router.replace("/ritmo", { scroll: false });
+    router.replace("/ritmo?tela=pautas", { scroll: false });
     if (!p) { toast.error("Essa pauta não existe mais"); return; }
     setEscolhida(p.id);
     if (gravar && p.tipo === "reel" && p.status === "pronta") setGravando(p);
@@ -225,7 +225,7 @@ export function Ritmo() {
   const abas = (
     <div className="rt-cores px-4 pb-1 sm:px-6">
       <div role="tablist" aria-label="Telas da Obra Digital" className="inline-flex items-center gap-1 rounded-full p-1" style={{ background: "var(--glass-bg)", boxShadow: "inset 0 0 0 1px var(--glass-border)" }}>
-        {([["pautas", "Pautas", Clapperboard], ["torre", "Torre", Building2], ["semana", "Semana", CalendarRange], ["numeros", "Números", BarChart3], ["trofeus", "Troféus", Trophy]] as const).map(([k, nome, Icone]) => {
+        {([["torre", "Torre", Building2], ["pautas", "Pautas", Clapperboard], ["semana", "Semana", CalendarRange], ["numeros", "Números", BarChart3], ["trofeus", "Troféus", Trophy]] as const).map(([k, nome, Icone]) => {
           const ativa = tela === k;
           return (
             <button key={k} type="button" role="tab" aria-selected={ativa} onClick={() => setTela(k)}

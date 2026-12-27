@@ -130,14 +130,14 @@
 @media (max-width: 700px) { .tv-canteiro { font-size: 12px; bottom: 58px; } }
 
 /* timer da próxima entrega, preso ao palete */
-.tv-timer { position: absolute; left: 0; top: 0; opacity: 0; pointer-events: none; display: grid; grid-template-columns: 72px auto; gap: 3px 10px; align-items: center; padding: 8px 12px 8px 8px; border-radius: 20px; background: rgba(8, 12, 18, .72); color: #fff; backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .12), 0 14px 34px rgba(0, 0, 0, .35); transition: opacity .25s; will-change: transform; }
-.tv-timer > svg { grid-row: 1 / 3; width: 72px; height: 72px; }
+.tv-timer { position: absolute; left: 0; top: 0; opacity: 0; pointer-events: none; display: grid; grid-template-columns: 58px auto; gap: 2px 8px; align-items: center; padding: 6px 10px 6px 6px; border-radius: 16px; background: rgba(8, 12, 18, .72); color: #fff; backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .12), 0 14px 34px rgba(0, 0, 0, .35); transition: opacity .25s; will-change: transform; }
+.tv-timer > svg { grid-row: 1 / 3; width: 58px; height: 58px; }
 .tv-timer-m { display: grid; gap: 1px; }
-.tv-timer-m span { font-size: 10.5px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: rgba(255, 255, 255, .62); }
-.tv-timer-m b { font-size: 18px; font-weight: 800; letter-spacing: -.01em; font-variant-numeric: tabular-nums; line-height: 1.1; }
-.tv-timer-m small { font-size: 11.5px; color: rgba(255, 255, 255, .62); }
-.tv-timer .rt-b { min-height: 34px; padding: 0 12px; font-size: 12.5px; border-radius: 17px; justify-self: start; }
-@media (max-width: 640px) { .tv-timer { grid-template-columns: 60px auto; } .tv-timer > svg { width: 60px; height: 60px; } .tv-timer-m b { font-size: 15px; } }
+.tv-timer-m span { font-size: 9px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: rgba(255, 255, 255, .62); }
+.tv-timer-m b { font-size: 14.5px; font-weight: 800; letter-spacing: -.01em; font-variant-numeric: tabular-nums; line-height: 1.1; }
+.tv-timer-m small { font-size: 10px; color: rgba(255, 255, 255, .62); }
+.tv-timer .rt-b { min-height: 28px; padding: 0 10px; font-size: 11px; border-radius: 14px; justify-self: start; gap: 5px; }
+@media (max-width: 640px) { .tv-timer { grid-template-columns: 48px auto; } .tv-timer > svg { width: 48px; height: 48px; } .tv-timer-m b { font-size: 12.5px; } }
 
 /* painel da missão: as 3 peças com nome e estado, o ano e a próxima rodada */
 .tv-pecas2 { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
