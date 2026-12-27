@@ -38,6 +38,8 @@ export function fazCanteiro(o,ui){
  {const deck=new H.Mesh(new RoundedBoxGeometry(2.5,.06,1.25,2,.02),matLisa);deck.position.y=.12;deck.castShadow=deck.receiveShadow=true;area.add(deck);
   for(const z of[-.5,0,.5]){const sk=new H.Mesh(new H.BoxGeometry(2.45,.09,.12),matLisa);sk.position.set(0,.045,z);area.add(sk)}
   for(const[px,pz]of[[-1.3,-.68],[-1.3,.68],[1.3,-.68],[1.3,.68]]){const p=new H.Mesh(new H.CylinderGeometry(.025,.03,.5,10),metal);p.position.set(px,.25,pz);area.add(p);const lz=new H.Mesh(new H.SphereGeometry(.035,10,8),new H.MeshStandardMaterial({color:0xfff1d4,emissive:0xffd98e,emissiveIntensity:1.6}));lz.position.set(px,.52,pz);area.add(lz)}}
+ // a plataforma das escolhidas: menor e compacta, ao lado do palete, onde as caixas prontas/gravadas/publicadas se empilham
+ {const d2=new H.Mesh(new RoundedBoxGeometry(.9,.06,.7,2,.02),matLisa);d2.position.set(1.85,.12,.25);d2.castShadow=d2.receiveShadow=true;area.add(d2);for(const z of[-.02,.52]){const sk=new H.Mesh(new H.BoxGeometry(.86,.09,.1),matLisa);sk.position.set(1.85,.045,z);area.add(sk)}}
  const aro=new H.Mesh(new H.TorusGeometry(1.72,.028,8,88).rotateX(Math.PI/2),new H.MeshBasicMaterial({color:0x27a3ff,transparent:true,opacity:0}));aro.scale.z=.75;aro.position.y=.015;area.add(aro);
  const GRID=[];for(let r=0;r<2;r++)for(let q=0;q<4;q++)GRID.push(new H.Vector3(-.84+q*.56,.285,-.3+r*.6));
  // próxima rodada dos agentes: segunda, 6h45 (relógio de Fortaleza)
@@ -69,7 +71,7 @@ export function fazCanteiro(o,ui){
 
  /* ---------- estado ---------- */
  let CX=new Map(),rodada=null,entregando=false,tE=0,apresentou=false,pend=0,efeitos=[],pilha={reel:0,carrossel:0,stories:0};
- const PIL={reel:new H.Vector3(-1.05,.285,.78),carrossel:new H.Vector3(1.05,.285,.78),stories:new H.Vector3(0,.285,.78)};
+ const PIL={reel:new H.Vector3(1.65,.285,.25),carrossel:new H.Vector3(2.05,.285,.25),stories:new H.Vector3(1.85,.285,.55)};
  const pendentes=()=>[...CX.values()].filter(q=>q.visible&&!q.userData.fim);
  function colocaParado(q,i){q.visible=true;q.position.copy(GRID[i]);q.rotation.y=Math.PI/2;q.userData.chao=-1}
 
@@ -95,7 +97,7 @@ export function fazCanteiro(o,ui){
   const vivos=pendentes();if(!vivos.length)return false;const h=ray.intersectObjects(vivos,true)[0];if(!h)return false;let gq=h.object;while(gq.parent&&gq.userData.id===undefined)gq=gq.parent;ui.aoAbrir(gq.userData.id);return true};
 
  /* ---------- saídas: usada vai pra pilha, descartada some ---------- */
- function usada(q){q.userData.fim=1;q.userData.tag.visible=false;const k=q.userData.tipo,de=q.position.clone(),para=PIL[k].clone();para.y=.08+pilha[k]*.27;pilha[k]++;let u=0;
+ function usada(q){q.userData.fim=1;q.userData.tag.visible=false;const k=q.userData.tipo,de=q.position.clone(),para=PIL[k].clone();para.y=.285+pilha[k]*.27;pilha[k]++;let u=0;
   efeitos.push(dt=>{u=Math.min(1,u+dt/.7);const e2=u*u*(3-2*u);q.position.lerpVectors(de,para,e2);q.position.y=de.y*(1-e2)+para.y*e2+Math.sin(e2*Math.PI)*.55;if(u>=1)poeira(para);return u>=1})}
  function some(q){q.userData.fim=1;q.userData.tag.visible=false;const y0=q.position.y;let u=0;efeitos.push(dt=>{u=Math.min(1,u+dt/.6);q.position.y=y0-.5*u;q.scale.setScalar(.95*(1-u*.92));if(u>=1){q.visible=false;area.remove(q)}return u>=1})}
  function fimTalvez(){const n=pendentes().length;mostraTimer=n===0&&!entregando&&!!rodada;if(mostraTimer){ultTimer='';pintaTimer()}poeTimer()}
@@ -114,4 +116,5 @@ export function fazCanteiro(o,ui){
   if(!chega)fimTalvez();
   if(calmo)o.des();else o.vai()};
  o.canteiroPendentes=()=>pendentes().length;
+ o.agitado=()=>entregando||efeitos.length>0||poeiras.length>0;
  return o}
