@@ -3,8 +3,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import { useRouter, useSearchParams } from "next/navigation";
-import { motion, useReducedMotion } from "framer-motion";
-import { BarChart3, Bell, Building2, CalendarRange, Check, ChevronDown, CircleDashed, Clapperboard, Lightbulb, GalleryHorizontalEnd, Loader2, Play, Plus, Trophy } from "lucide-react";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import { BarChart3, Bell, Building2, CalendarRange, Check, CircleDashed, Clapperboard, Lightbulb, GalleryHorizontalEnd, Loader2, Play, Plus, Trophy, X } from "lucide-react";
 import { toast } from "sonner";
 import { Header } from "@/components/layout/Header";
 import { ConfirmActionModal } from "@/components/ui/ConfirmActionModal";
@@ -55,7 +55,6 @@ export function Ritmo() {
   const [apagar, setApagar] = useState<Pauta | null>(null);
   const [descartando, setDescartando] = useState(false);
   const [ocupado, setOcupado] = useState(false);
-  const foco = useRef<HTMLElement>(null);
 
   const carregar = useCallback(async () => {
     try { setDados(await ritmoApi<Dados>()); setFalha(false); }
@@ -129,7 +128,6 @@ export function Ritmo() {
   }
   const escolher = (id: string) => {
     setEscolhida(id); setLendo(false); setDescartando(false);
-    setTimeout(() => foco.current?.scrollIntoView({ behavior: "smooth", block: "nearest" }), 80);
   };
 
   const corpo = (q: Pauta) => (
@@ -166,19 +164,32 @@ export function Ritmo() {
     </div>
   );
 
-  const linha = (x: Pauta) => {
-    const expandida = x.id === escolhida;
+  const pAberta = pautas.find((x) => x.id === escolhida) ?? null;
+  useEffect(() => {
+    if (!escolhida) return;
+    const tecla = (e: KeyboardEvent) => { if (e.key === "Escape") setEscolhida(null); };
+    window.addEventListener("keydown", tecla);
+    return () => window.removeEventListener("keydown", tecla);
+  }, [escolhida]);
+
+  const carta = (x: Pauta, i: number) => {
     const Icone = x.status === "publicada" ? Check : ICONE[x.tipo];
-    const detalhe = x.status === "publicada" ? `postado ${quando(x.publicada_em).toLowerCase()}` : x.status === "descartada" ? "descartada" : x.status === "sugerida" ? (x.segundos ? `${x.segundos} segundos` : "ideia nova") : `${x.status === "gravada" ? "pronto, " : ""}${quando(x.publicar_em).toLowerCase()}`;
+    const detalhe = x.status === "publicada" ? `Postado ${quando(x.publicada_em).toLowerCase()}` : x.status === "descartada" ? "Descartada" : x.status === "sugerida" ? "Toque pra abrir" : `${x.status === "gravada" ? "Pronto, " : ""}${quando(x.publicar_em).toLowerCase()}`;
     return (
-      <section key={x.id} ref={expandida ? foco : undefined} className={`rt-cartao rt-pauta${expandida ? " aberta" : ""}`}>
-        <button type="button" className="rt-pauta-cab" aria-expanded={expandida} onClick={() => (expandida ? setEscolhida(null) : escolher(x.id))}>
-          <span className={`rt-ic ${x.status === "publicada" ? "feita" : x.tipo}`}><Icone size={18} /></span>
-          <span><b>{x.titulo}</b><small>{TIPOS[x.tipo].nome}, {detalhe}</small></span>
-          <ChevronDown size={18} className="rt-seta" aria-hidden />
-        </button>
-        {expandida && corpo(x)}
-      </section>
+      <motion.button key={x.id} type="button" aria-haspopup="dialog"
+        layoutId={semMovimento ? undefined : `pauta-${x.id}`}
+        className={`rt-cartao rt-carta ${x.tipo}${x.status === "publicada" || x.status === "descartada" ? " fria" : ""}`}
+        initial={semMovimento ? false : { opacity: 0, y: 20, rotate: i % 2 ? 1.6 : -1.6 }}
+        animate={{ opacity: 1, y: 0, rotate: 0 }}
+        transition={{ delay: Math.min(i * 0.05, 0.45), type: "spring", stiffness: 380, damping: 30 }}
+        whileHover={semMovimento ? undefined : { y: -7, rotate: i % 2 ? 0.9 : -0.9, scale: 1.02 }}
+        whileTap={{ scale: 0.97 }}
+        onClick={() => escolher(x.id)}>
+        <span className="rt-carta-capa"><Icone size={16} /><b>{TIPOS[x.tipo].nome}</b>{x.segundos ? <small>{x.segundos}s</small> : null}</span>
+        <b className="rt-carta-t">{x.titulo}</b>
+        {x.porque && <small className="rt-carta-p">{x.porque}</small>}
+        <span className="rt-carta-pe">{detalhe}</span>
+      </motion.button>
     );
   };
 
@@ -218,11 +229,25 @@ export function Ritmo() {
         <Semana contagem={dados.contagem} ideias={ideias.length} onIdeias={() => ideias[0] && escolher(ideias[0].id)} />
         <div className="rt-lista">
           {ideias.length === 0 && fila.length === 0 && <section className="rt-cartao rt-foco"><h2>Nenhuma pauta na fila</h2><p className="rt-suave">Escreva a primeira e marque o dia, ou espere a rodada dos agentes. O aviso chega no seu celular.</p><div className="rt-acoes"><button type="button" className="rt-b p" onClick={() => setEditor({ pauta: null })}>Criar pauta</button></div></section>}
-          {ideias.length > 0 && <section className="rt-grupo" aria-label="Ideias novas"><h3>Ideias novas <span>({ideias.length}) — toque numa pra abrir</span></h3>{ideias.map(linha)}</section>}
-          {fila.length > 0 && <section className="rt-grupo" aria-label="Na fila"><h3>Na fila</h3>{fila.map(linha)}</section>}
-          {passadas.length > 0 && <details className="rt-grupo"><summary className="cursor-pointer text-base font-semibold text-[var(--text-title)]">Postadas e descartadas ({passadas.length})</summary><div className="mt-2 grid gap-2.5">{passadas.slice(0, 40).map(linha)}</div></details>}
+          {ideias.length > 0 && <section className="rt-grupo" aria-label="Ideias novas"><h3>Ideias na mesa <span>({ideias.length})</span></h3><div className="rt-mesa">{ideias.map(carta)}</div></section>}
+          {fila.length > 0 && <section className="rt-grupo" aria-label="Na fila"><h3>Na fila</h3><div className="rt-mesa">{fila.map(carta)}</div></section>}
+          {passadas.length > 0 && <details className="rt-grupo"><summary className="cursor-pointer text-base font-semibold text-[var(--text-title)]">Postadas e descartadas ({passadas.length})</summary><div className="rt-mesa mini mt-3">{passadas.slice(0, 40).map(carta)}</div></details>}
           <Ideias rodada={dados.rodada} ligadas={dados.config.ideias} onMudou={(parte) => setDados((d) => d && { ...d, ...parte, config: { ...d.config, ...(parte.config ?? {}) } })} />
         </div>
+        <AnimatePresence>
+          {pAberta && (
+            <motion.div className="rt-sobre" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.18 }} onClick={() => setEscolhida(null)}>
+              <motion.section role="dialog" aria-modal="true" aria-label={pAberta.titulo}
+                layoutId={semMovimento ? undefined : `pauta-${pAberta.id}`}
+                className={`rt-cartao rt-carta-aberta ${pAberta.tipo}`}
+                transition={semMovimento ? { duration: 0 } : { type: "spring", stiffness: 320, damping: 32 }}
+                onClick={(e) => e.stopPropagation()}>
+                <button type="button" className="rt-b rt-fechar" onClick={() => setEscolhida(null)} aria-label="Fechar"><X size={16} /></button>
+                {corpo(pAberta)}
+              </motion.section>
+            </motion.div>
+          )}
+        </AnimatePresence>
         </>}
       </div>
       {gravando && <Teleprompter titulo={gravando.titulo} texto={textoFalado(gravando)} onFechar={() => setGravando(null)} onGravei={gravando.status === "pronta" ? () => { void status(gravando, "gravada", gravando.publicar_em ? "Boa. Aviso você na hora de postar." : "Boa. Falta postar."); setGravando(null); setLendo(false); } : undefined} />}

@@ -89,3 +89,24 @@
 .rt-pauta-corpo h2 { font-size: clamp(22px, 3vw, 33px); line-height: 1.12; font-weight: 600; letter-spacing: -.02em; margin: 10px 0 10px; color: var(--text-title); text-wrap: balance; }
 @keyframes rt-abre { from { opacity: 0; transform: translateY(-5px); } }
 @media (prefers-reduced-motion: reduce) { .rt-pauta-corpo { animation: none; } }
+
+/* A mesa de cartas das pautas */
+.rt-mesa { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(236px, 1fr)); }
+.rt-mesa.mini { grid-template-columns: repeat(auto-fill, minmax(196px, 1fr)); }
+.rt-carta { display: flex; flex-direction: column; gap: 8px; min-height: 148px; padding: 10px 14px 13px; text-align: left; cursor: pointer; will-change: transform; }
+.rt-carta-capa { display: flex; align-items: center; gap: 7px; align-self: stretch; margin: -4px -8px 2px; padding: 8px 12px; border-radius: 14px; font-size: 11.5px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: #fff; }
+.rt-carta-capa small { margin-left: auto; font-weight: 600; opacity: .85; }
+.rt-carta.reel .rt-carta-capa { background: linear-gradient(120deg, #0d3a68, #2496e8); }
+.rt-carta.carrossel .rt-carta-capa { background: linear-gradient(120deg, #6b4513, #dba14e); }
+.rt-carta.stories .rt-carta-capa { background: linear-gradient(120deg, #3d2d63, #8a6cf0); }
+.rt-carta-t { font-size: 16.5px; font-weight: 700; line-height: 1.25; color: var(--text-title); text-wrap: balance; }
+.rt-carta-p { color: var(--muted-foreground); font-size: 12.5px; line-height: 1.45; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.rt-carta-pe { margin-top: auto; padding-top: 6px; font-size: 12px; font-weight: 600; color: var(--muted-foreground); }
+.rt-carta.fria { opacity: .72; }
+.rt-sobre { position: fixed; inset: 0; z-index: 70; background: rgba(5, 8, 12, .55); backdrop-filter: blur(7px); display: grid; place-items: center; padding: 16px; }
+.rt-carta-aberta { position: relative; width: min(780px, 100%); max-height: 88dvh; overflow-y: auto; overscroll-behavior: contain; padding: 16px 6px 6px; border-radius: 26px; background: var(--background); box-shadow: inset 0 0 0 1px var(--glass-border), 0 30px 80px rgba(0, 0, 0, .45); }
+.rt-carta-aberta::before { content: ""; position: absolute; inset: 0 0 auto; height: 5px; border-radius: 26px 26px 0 0; }
+.rt-carta-aberta.reel::before { background: linear-gradient(90deg, #0d3a68, #2496e8); }
+.rt-carta-aberta.carrossel::before { background: linear-gradient(90deg, #6b4513, #dba14e); }
+.rt-carta-aberta.stories::before { background: linear-gradient(90deg, #3d2d63, #8a6cf0); }
+.rt-fechar { position: absolute; top: 12px; right: 12px; z-index: 1; padding: 8px 10px; }
