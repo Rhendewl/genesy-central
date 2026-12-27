@@ -7,6 +7,7 @@ import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {FullScreenQuad} from 'three/addons/postprocessing/Pass.js';
 import {Reflector} from 'three/addons/objects/Reflector.js';
 import {mergeGeometries as junta} from 'three/addons/utils/BufferGeometryUtils.js';
+import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
 import {fazCeu,hora} from './ceu.js';
 import {copa,matFolha,fazPraca,fazPublico,fazObra,fazSala} from './vida.js';
 import {PREDIOS,planta,plantaTer,centro,desloca} from './predios.js';
@@ -91,7 +92,7 @@ export function fazTorre(cv,ui){UI=ui;const {r,s,c,amb}=palco(cv),g=new H.Group(
   esp=new H.Group();g.add(corpo,esp);obK=''}
  // base: 3 plataformas (as 3 semanas cumpridas de 2026) e praça arborizada
  const pd=new H.MeshStandardMaterial({color:0x6f7478,metalness:.1,roughness:.6}),lz=new H.MeshBasicMaterial({color:0xfff0d8});for(let k=0;k<3;k++){const q=1.3+k*.3,d=new H.Mesh(new H.CylinderGeometry(q,q+.02,.1,96),pd);d.position.y=-.06-k*.11;d.castShadow=d.receiveShadow=true;const t=new H.Mesh(new H.TorusGeometry(q+.006,.006,8,140).rotateX(Math.PI/2),lz);t.position.y=-.075-k*.11;g.add(d,t)}
- let entrada=null;
+ let entrada=null,entradaTipo='vidro';
  // entrada da recepção no térreo e escada que corta os degraus da base até a porta
  const fazEntrada=()=>{const A=L[0].a,i0=A.reduce((b,q,i)=>q[1]>A[b][1]?i:b,0),i1=(i0+1)%A.length,P=A[i1],Q=A[(i0+2)%A.length],R0=A[i0],ex=Q[0]-R0[0],ez=Q[1]-R0[1],el=Math.hypot(ex,ez)||1;let nx=ez/el,nz=-ex/el;if(nx*P[0]+nz*P[1]<0){nx=-nx;nz=-nz}
   const E=new H.Group();E.position.set(P[0],0,P[1]);E.rotation.y=Math.atan2(nx,nz);corpo.add(E);
@@ -103,15 +104,39 @@ export function fazTorre(cv,ui){UI=ui;const {r,s,c,amb}=palco(cv),g=new H.Group(
   // patamar entre o último degrau e a porta
   {const b=new H.BoxGeometry(W+.07,.03,T1+.02);b.translate(0,Y1-.015,T1/2-.01);bl.push(b)}
   const esM=new H.Mesh(junta(bl),esc);esM.castShadow=esM.receiveShadow=true;E.add(esM);
-  // pórtico: marquise, duas colunas, porta de vidro dupla com caixilho escuro e saguão iluminado
-  const marq=new H.Mesh(new H.BoxGeometry(.62,.018,.30),mur);marq.position.set(0,.150,.14);marq.castShadow=marq.receiveShadow=true;E.add(marq);
-  for(const sx of[-1,1]){const c=new H.Mesh(new H.CylinderGeometry(.011,.011,.15,10),esq);c.position.set(sx*.27,.075,.26);c.castShadow=true;E.add(c)}
-  const cx=new H.Mesh(new H.BoxGeometry(.36,.145,.025),esq);cx.position.set(0,.0725+Y1,.012);E.add(cx);
-  const pv=new H.Mesh(new H.BoxGeometry(.31,.125,.006),vid);pv.position.set(0,.0725+Y1,.027);E.add(pv);
-  const mul=new H.Mesh(new H.BoxGeometry(.012,.125,.012),esq);mul.position.set(0,.0725+Y1,.027);E.add(mul);
-  const sag=new H.Mesh(new H.PlaneGeometry(.30,.12),luz);sag.position.set(0,.0725+Y1,.001);E.add(sag);
-  const fita=new H.Mesh(new H.BoxGeometry(.5,.006,.012),luz);fita.position.set(0,.140,.27);E.add(fita);
+  // porta: caixilho escuro, vidro duplo com montante, saguão iluminado e tapete (comum a todas as arquiteturas)
+  const porta=(z=0,w=.36)=>{const cx=new H.Mesh(new H.BoxGeometry(w,.145,.025),esq);cx.position.set(0,.0725+Y1,z+.012);E.add(cx);const pv=new H.Mesh(new H.BoxGeometry(w-.05,.125,.006),vid);pv.position.set(0,.0725+Y1,z+.027);E.add(pv);const mul=new H.Mesh(new H.BoxGeometry(.012,.125,.012),esq);mul.position.set(0,.0725+Y1,z+.027);E.add(mul);const sag=new H.Mesh(new H.PlaneGeometry(w-.06,.12),luz);sag.position.set(0,.0725+Y1,z+.001);E.add(sag)};
   const tap=new H.Mesh(new H.BoxGeometry(.3,.004,.12),new H.MeshStandardMaterial({color:0x4a4038,roughness:1}));tap.position.set(0,Y1+.002,.10);E.add(tap);
+  const branco=new H.MeshStandardMaterial({color:0xe9ebee,roughness:.35,metalness:.05,side:2});
+  if(entradaTipo==='lamina'){
+   // lâmina flutuante: placa fina em balanço, cantos arredondados e ponta levantando, sem colunas; luz embutida por baixo
+   const W2=.36,D=.42,ESP=.016,NU=28,NV=12,sup=(u,v)=>{const e=Math.max(0,(v-.6)/.4),w=W2*(1-.40*e*e);return[u*2*w,.146+.085*v*v*v,v*D]};
+   const casca=()=>{const pos=[],idx=[],add=(p)=>{pos.push(...p);return pos.length/3-1};const T=[],B=[];for(let a=0;a<=NV;a++){T.push([]);B.push([]);for(let b=0;b<=NU;b++){const P=sup(b/NU-.5,a/NV);T[a].push(add(P));B[a].push(add([P[0],P[1]-ESP,P[2]]))}}
+    const quad=(a,b,c,d,inv)=>{if(inv)idx.push(a,c,b,a,d,c);else idx.push(a,b,c,a,c,d)};for(let a=0;a<NV;a++)for(let b=0;b<NU;b++){quad(T[a][b],T[a][b+1],T[a+1][b+1],T[a+1][b]);quad(B[a][b],B[a][b+1],B[a+1][b+1],B[a+1][b],true)}
+    for(let b=0;b<NU;b++){quad(T[NV][b],B[NV][b],B[NV][b+1],T[NV][b+1]);quad(T[0][b],T[0][b+1],B[0][b+1],B[0][b])}for(let a=0;a<NV;a++){quad(T[a][0],T[a+1][0],B[a+1][0],B[a][0]);quad(T[a][NU],B[a][NU],B[a+1][NU],T[a+1][NU])}
+    const g=new H.BufferGeometry();g.setAttribute('position',new H.Float32BufferAttribute(pos,3));g.setIndex(idx);g.computeVertexNormals();return g};
+   const pg=casca();
+   const lam=new H.Mesh(pg,branco);lam.castShadow=lam.receiveShadow=true;E.add(lam);
+   const fita=new H.Mesh(new H.BoxGeometry(.44,.005,.014),luz);fita.position.set(0,.146-ESP-.002,.30);E.add(fita);porta(0);
+  }else if(entradaTipo==='dobra'){
+   // fita dobrada: a cobertura desce de um lado até o chão numa única dobra inclinada, aberta do outro; aresta iluminada
+   const D=.34,top=new H.Mesh(new H.BoxGeometry(.60,.016,D),branco);top.position.set(.02,.152,D/2);top.castShadow=top.receiveShadow=true;E.add(top);
+   const lado=new H.Mesh(new H.BoxGeometry(.016,.16,D),branco);lado.position.set(.32,.075+Y1,D/2);lado.rotation.z=.16;lado.castShadow=lado.receiveShadow=true;E.add(lado);
+   const fita=new H.Mesh(new H.BoxGeometry(.56,.005,.012),luz);fita.position.set(.02,.143,D-.02);E.add(fita);
+   const fita2=new H.Mesh(new H.BoxGeometry(.005,.15,.012),luz);fita2.position.set(.30,.075+Y1,D-.02);fita2.rotation.z=.16;E.add(fita2);porta(0);
+  }else if(entradaTipo==='vidro'){
+   // vestíbulo de vidro: caixa de vidro arredondada avançando pra praça, tampo fino escuro, saguão aceso dentro
+   const Wv=.50,Hv=.148,Dv=.30,cx=new H.Mesh(new RoundedBoxGeometry(Wv,Hv,Dv,4,.03),vid);cx.position.set(0,Hv/2+Y1,Dv/2-.02);cx.castShadow=false;E.add(cx);
+   const tampo=new H.Mesh(new RoundedBoxGeometry(Wv+.04,.012,Dv+.03,3,.02),esq);tampo.position.set(0,Hv+Y1+.004,Dv/2-.02);tampo.castShadow=true;E.add(tampo);
+   const piso=new H.Mesh(new RoundedBoxGeometry(Wv+.04,.008,Dv+.03,3,.02),esq);piso.position.set(0,Y1-.002,Dv/2-.02);E.add(piso);
+   const sag=new H.Mesh(new H.PlaneGeometry(Wv-.1,Hv-.03),luz);sag.position.set(0,Hv/2+Y1,.004);E.add(sag);
+   const fita=new H.Mesh(new H.BoxGeometry(Wv-.06,.004,.01),luz);fita.position.set(0,Hv+Y1-.006,Dv-.03);E.add(fita);porta(Dv-.04,.34);tap.position.z=Dv+.04;
+  }else{
+   // marquise clássica (versão anterior)
+   const marq=new H.Mesh(new H.BoxGeometry(.62,.018,.30),mur);marq.position.set(0,.150,.14);marq.castShadow=marq.receiveShadow=true;E.add(marq);
+   for(const sx of[-1,1]){const c=new H.Mesh(new H.CylinderGeometry(.011,.011,.15,10),esq);c.position.set(sx*.27,.075,.26);c.castShadow=true;E.add(c)}
+   const fita=new H.Mesh(new H.BoxGeometry(.5,.006,.012),luz);fita.position.set(0,.140,.27);E.add(fita);porta(0);
+  }
   const lp=new H.PointLight(0xffe0b0,0,1.6,1.8);lp.position.set(0,.11,.2);E.add(lp);E.luz=lp;entrada=E};
  const praca=fazPraca(mt.fg,mt.f),pub=fazPublico(),obra=fazObra(fh,laje),sala=fazSala(),holoF=new H.PointLight(0xfff1dc,0,4,1.6),holoP=new H.PointLight(0xffe6c4,0,6,1.5);holoP.position.y=.75;g.add(praca,pub.g,obra.g,sala,holoF,holoP);
  const {q:ceuQ,ch:chuva}=fazCeu(U);s.add(ceuQ,chuva);
@@ -252,7 +277,7 @@ let brilho=null,mini=null,grade=null;
  o.mede=()=>{const w=cv.clientWidth,h=cv.clientHeight;if(!w)return;r.setSize(w,h,false);c.aspect=U.uA.value=w/h;if(mob())c.clearViewOffset();else c.setViewOffset(w,h,-w*.09,h*.045,w,h);c.updateProjectionMatrix();o.des();o.vai()};
  o.zoom=v=>{o.perto=v;o.pinta();o.vai()};
 
- o.troca=()=>{monta();ga=o.al=PREDIOS[pred].g;o.pinta();o.mede()};monta();
+ o.entradaTipo=t=>{entradaTipo=t;monta();o.pinta();o.des()};o.troca=()=>{monta();ga=o.al=PREDIOS[pred].g;o.pinta();o.mede()};monta();
  o.guts={s,g,c,r,YC:-.41,mob};o.giro=()=>ga;
  o.dados=d=>{Y=d.semanas;N=d.n;if(d.sel!=null)sel=d.sel;vaga=d.vaga??null;obraAnda=!!d.obra;pessoas=d.pessoas||0;pracaM=d.praca||0;sel=Math.min(Math.max(sel,1),52);o.pinta()};o.olha=w=>{sel=w;o.pinta();o.vai()};o.filtra=k=>{foco=k;o.pinta()};o.estado=()=>({sel,foco,N});
  if(!mob()){o.brilho(true);o.cinema(true)} new ResizeObserver(o.mede).observe(cv);new IntersectionObserver(e=>{vis=e[0].isIntersecting;o.vai()}).observe(cv);document.addEventListener('visibilitychange',o.vai);return o}
