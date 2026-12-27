@@ -6,13 +6,15 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ListChecks, StickyNote, Calendar, Rocket, Target } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useCurrentMember } from "@/context/CurrentMemberContext";
+import { isAdministrativeMember } from "@/lib/user-access";
 
 const SECTIONS = [
   { href: "/workspace/kanban",     label: "Tarefas",     icon: ListChecks,      exact: false },
-  { href: "/workspace/objetivos",  label: "Objetivos",   icon: Target,          exact: false },
+  { href: "/workspace/objetivos",  label: "Objetivos",   icon: Target,          exact: false, soAdmin: true },
   { href: "/workspace/notas",      label: "Notas",       icon: StickyNote,      exact: false },
   { href: "/workspace/calendario", label: "Calendário",  icon: Calendar,        exact: false },
-  { href: "/workspace/onboarding", label: "Onboarding",  icon: Rocket,          exact: false },
+  { href: "/workspace/onboarding", label: "Onboarding",  icon: Rocket,          exact: false, soAdmin: true },
 ];
 
 interface WorkspaceSubNavProps {
@@ -21,6 +23,8 @@ interface WorkspaceSubNavProps {
 
 export function WorkspaceSubNav({ rightSlot }: WorkspaceSubNavProps) {
   const pathname = usePathname();
+  const { member, isOwner } = useCurrentMember();
+  const admin = isAdministrativeMember(member, isOwner === true);
   const scrollerRef = useRef<HTMLDivElement>(null);
   const activeLinkRef = useRef<HTMLAnchorElement>(null);
 
@@ -50,7 +54,7 @@ export function WorkspaceSubNav({ rightSlot }: WorkspaceSubNavProps) {
           }}
         >
           <div className="flex min-w-max items-center gap-1">
-            {SECTIONS.map((section) => {
+            {SECTIONS.filter((section) => admin || !section.soAdmin).map((section) => {
               const active = section.exact ? pathname === section.href : (pathname?.startsWith(section.href) ?? false);
               const Icon = section.icon;
               return (

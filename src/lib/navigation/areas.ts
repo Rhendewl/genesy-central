@@ -38,7 +38,7 @@ import {
   BadgeDollarSign,
   MapPinned,
 } from "lucide-react";
-import { hasPermissionKey } from "@/lib/module-permissions";
+import { hasPermissionKey, soAdmin } from "@/lib/module-permissions";
 import { InstagramIcon } from "@/lib/navigation/icons";
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -97,7 +97,7 @@ export const NAV_AREAS: NavArea[] = [
     icon: CheckSquare,
     modules: [
       { id: "tarefas", label: "Tarefas", description: "Quadro e lista de tarefas", href: "/workspace/kanban", icon: KanbanSquare, permKey: "workspace", section: "Workspace", paths: ["/workspace/kanban", "/workspace/configuracoes"], keywords: ["workspace", "kanban", "to-do"] },
-      { id: "objetivos", label: "Objetivos", description: "Metas e OKRs da empresa", href: "/workspace/objetivos", icon: Target, permKey: "workspace", section: "Workspace", keywords: ["okr", "metas"] },
+      { id: "objetivos", label: "Objetivos", description: "Metas e OKRs da empresa", href: "/workspace/objetivos", icon: Target, adminOnly: true, section: "Workspace", keywords: ["okr", "metas"] },
       { id: "notas", label: "Notas", description: "Documentos e anotações do time", href: "/workspace/notas", icon: NotebookPen, permKey: "workspace", section: "Workspace", keywords: ["documentos", "anotações"] },
       { id: "calendario-equipe", label: "Calendário", description: "Prazos e compromissos da equipe", href: "/workspace/calendario", icon: CalendarDays, permKey: "workspace", section: "Workspace", keywords: ["prazos"] },
       { id: "performance", label: "Performance", description: "Nota de cada pessoa do time", href: "/performance", icon: BarChart3, permKey: "performance", section: "Time", keywords: ["equipe", "ranking", "pódio"] },
@@ -146,7 +146,7 @@ export const NAV_AREAS: NavArea[] = [
     modules: [
       { id: "carteira", label: "Carteira", description: "Rentabilidade e situação de cada cliente", href: "/clientes", icon: LayoutGrid, permKey: "clientes", section: "Carteira", tab: "visao_geral", keywords: ["visão geral", "rentabilidade"] },
       { id: "contratos", label: "Contratos", description: "Modelos, documentos e assinaturas", href: "/clientes?tab=contratos", icon: FileSignature, permKey: "clientes", section: "Carteira", tab: "contratos", keywords: ["assinatura"] },
-      { id: "onboarding", label: "Onboarding", description: "Entrada do cliente novo, passo a passo", href: "/workspace/onboarding", icon: Rocket, permKey: "workspace", section: "Carteira", keywords: ["implantação"] },
+      { id: "onboarding", label: "Onboarding", description: "Entrada do cliente novo, passo a passo", href: "/workspace/onboarding", icon: Rocket, adminOnly: true, section: "Carteira", keywords: ["implantação"] },
       { id: "vgv", label: "VGV", description: "Vendas, campanhas e retorno do investimento", href: "/clientes?tab=vgv", icon: BadgeDollarSign, permKey: "clientes", section: "Resultados", tab: "vgv", keywords: ["vendas", "roas", "comissão"] },
       { id: "analise-comercial", label: "Análise Comercial", description: "O que os corretores dizem das campanhas", href: "/clientes?tab=analise_comercial", icon: ClipboardCheck, permKey: "clientes", section: "Resultados", tab: "analise_comercial", keywords: ["corretores", "coleta", "feedback"] },
       { id: "saude", label: "Saúde", description: "Risco e situação da operação", href: "/clientes?tab=saude", icon: HeartPulse, permKey: "clientes", section: "Relacionamento", tab: "saude", keywords: ["churn", "risco"] },
@@ -185,7 +185,7 @@ export function canSeeModule(mod: NavModule, access: NavAccess) {
   const member = access.member;
   if (!member || !member.is_active) return mod.permKey === "dashboard";
   if (member.role === "admin") return true;
-  if (mod.adminOnly) return false;
+  if (mod.adminOnly || (mod.permKey && soAdmin(mod.permKey))) return false;
   if (!mod.permKey) return true;
   return hasPermissionKey(member.permissions, mod.permKey);
 }

@@ -1,3 +1,5 @@
+import { AdministrativeAccessGate } from "@/components/layout/AdministrativeAccessGate";
+
 export default function FormulariosLayout({ children }: { children: React.ReactNode }) {
   return (
     <div
@@ -10,7 +12,7 @@ export default function FormulariosLayout({ children }: { children: React.ReactN
         overflow:             "clip",
       }}
     >
-      {children}
+      <AdministrativeAccessGate>{children}</AdministrativeAccessGate>
     </div>
   );
 }

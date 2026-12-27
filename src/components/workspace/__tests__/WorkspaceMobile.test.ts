@@ -11,6 +11,7 @@ const fixtures = vi.hoisted(() => ({
   ].map(task => ({ tags: [], created_at: "2026-11-13T12:00:00Z", ...task })),
 }));
 vi.mock("next/navigation", () => ({ useSearchParams: () => new URLSearchParams(), usePathname: () => "/workspace/kanban" }));
+vi.mock("@/context/CurrentMemberContext", () => ({ useCurrentMember: () => ({ member: { role: "admin", permissions: [] }, isOwner: true, isLoading: false }) }));
 vi.mock("@/context/WorkspaceViewingContext", () => ({ useWorkspaceViewing: () => ({ viewingMember: null }) }));
 vi.mock("@/hooks/useTags", () => ({ useTags: () => ({ tags: [] }) }));
 vi.mock("@/hooks/useUsers", () => ({ useUsers: () => ({ profiles: [{ id: "ana", full_name: "Ana", is_active: true }] }) }));

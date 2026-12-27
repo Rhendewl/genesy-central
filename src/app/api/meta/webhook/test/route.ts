@@ -15,6 +15,8 @@ export async function POST() {
   const supabase = await createServerSupabaseClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return NextResponse.json({ error: "Não autenticado" }, { status: 401 });
+  const { data: completo } = await supabase.rpc("current_member_has_full_crm_access");
+  if (completo !== true) return NextResponse.json({ error: "Acesso restrito a administradores" }, { status: 403 });
 
   const admin = createAdminSupabaseClient();
 

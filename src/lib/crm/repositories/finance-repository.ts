@@ -19,7 +19,7 @@ export interface SaleRevenueParams {
  */
 export class FinanceRepository {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  constructor(private readonly db: SupabaseClient<any, any, any>) {}
+  constructor(private readonly db: SupabaseClient<any, any, any>, private readonly ownerId?: string) {}
 
   /** true quando a venda deste lead já tem receitas ativas no Financeiro. */
   async hasActiveSaleRevenues(leadId: string): Promise<boolean> {
@@ -36,6 +36,7 @@ export class FinanceRepository {
   async createSaleRevenues(params: SaleRevenueParams): Promise<number> {
     const recurring = params.billing === "mensal";
     const rows = params.installments.map((installment) => ({
+      ...(this.ownerId ? { user_id: this.ownerId } : {}),
       type: recurring ? "mensalidade" : "outro",
       description: recurring
         ? `${params.productName} · ${params.clientName} (${installment.index}/${installment.total})`

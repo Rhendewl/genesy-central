@@ -22,12 +22,14 @@ interface UseAgencyClientsReturn {
 export function useAgencyClients(): UseAgencyClientsReturn {
   const revision=useRef(0);
   const { member, isOwner, isLoading: carregandoPerfil } = useCurrentMember();
-  const verMensalidade = isAdministrativeMember(member, isOwner === true) || !!member?.permissions.some(p => p === "clientes" || p === "financeiro");
+  // Clientes da agência são só de administradores; para os outros o banco devolve vazio.
+  const admin = isAdministrativeMember(member, isOwner === true);
   const [clients, setClients] = useState<AgencyClient[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   const fetch = useCallback(async (quiet=false) => {
+    if (!admin) { setClients([]); setIsLoading(false); return; }
     const request=++revision.current;
     try {
       if(!quiet)setIsLoading(true);
@@ -35,7 +37,7 @@ export function useAgencyClients(): UseAgencyClientsReturn {
       const supabase = getSupabaseClient();
       const [{ data, error: err }, valores] = await Promise.all([
         supabase.from("agency_clients").select(CLIENTE_CAMPOS).order("name"),
-        verMensalidade ? lerMensalidades(supabase) : new Map<string, number>(),
+        lerMensalidades(supabase),
       ]);
       if (err) throw err;
       if(request===revision.current)setClients(comMensalidade((data ?? []) as unknown as Omit<AgencyClient, "monthly_fee">[], valores));
@@ -44,7 +46,7 @@ export function useAgencyClients(): UseAgencyClientsReturn {
     } finally {
       if(request===revision.current)setIsLoading(false);
     }
-  }, [verMensalidade]);
+  }, [admin]);
 
   useEffect(() => {
     if (carregandoPerfil) return;

@@ -62,9 +62,16 @@ export function hasPermissionKey(permissions: readonly string[] | null | undefin
   return true;
 }
 
+/**
+ * Módulos com informação da empresa (clientes, dinheiro, anúncios, equipe). Só administradores, mesmo
+ * que o membro tenha a chave marcada de antes. O banco aplica a mesma regra (política so_admin).
+ */
+const SO_ADMIN = ["clientes", "financeiro", "trafego", "portais", "performance", "formularios", "marketing.trafego", "marketing.inteligencia"];
+export const soAdmin = (key: string) => SO_ADMIN.some(k => key === k || key.startsWith(`${k}.`));
+
 /** Admin e dono da conta sempre passam. */
 export function canAccess(permissions: readonly string[] | null | undefined, key: string, isAdmin: boolean) {
-  return isAdmin || hasPermissionKey(permissions, key);
+  return isAdmin || (!soAdmin(key) && hasPermissionKey(permissions, key));
 }
 
 /** Membro que só enxerga as contas do Instagram que ele mesmo conectou. */

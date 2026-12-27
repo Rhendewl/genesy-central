@@ -4,6 +4,8 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 import { FolderPlus, Search } from "lucide-react";
 import { toast } from "sonner";
+import { useCurrentMember } from "@/context/CurrentMemberContext";
+import { isAdministrativeMember } from "@/lib/user-access";
 import { Header } from "@/components/layout/Header";
 import { useWorkspaceNoteFolders } from "@/hooks/useWorkspaceNoteFolders";
 import { useWorkspaceNotes } from "@/hooks/useWorkspaceNotes";
@@ -14,6 +16,9 @@ import type { WorkspaceNoteFolder } from "@/types/workspace-notes";
 import { GlassAppIcon } from "@/components/ui/GlassAppIcon";
 
 export default function WorkspaceNotasPage() {
+  // As pastas levam nome de cliente: só administradores veem e criam.
+  const { member, isOwner } = useCurrentMember();
+  const admin = isAdministrativeMember(member, isOwner === true);
   const { viewingMember } = useWorkspaceViewing();
   const asUserId = viewingMember?.auth_user_id ?? undefined;
 
@@ -65,9 +70,9 @@ export default function WorkspaceNotasPage() {
 
         </div>
 
-        <button type="button" className="workspace-notes-create" aria-label="Nova pasta" title="Nova pasta" onClick={() => setModalMode("create")}>
+        {admin && <button type="button" className="workspace-notes-create" aria-label="Nova pasta" title="Nova pasta" onClick={() => setModalMode("create")}>
           <FolderPlus size={22} strokeWidth={1.8} />
-        </button>
+        </button>}
       </div>
 
       <div className="flex-1 px-4 sm:px-6">

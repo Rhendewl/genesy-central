@@ -11,6 +11,7 @@ import { SUAVE } from "@/components/inicio/base";
 import { Criar } from "@/components/inicio/Criar";
 import { CustoPorLead, FunilDoMes, LeadsPorDia, ReceitaFixa } from "@/components/inicio/Graficos";
 import { RitmoCard } from "@/components/inicio/RitmoCard";
+import { MeuFunil, MinhasAreas, ParaAtender } from "@/components/inicio/PorArea";
 import { Tarefas } from "@/components/inicio/Tarefas";
 import { useEntradaLiberada } from "@/components/inicio/useEntradaLiberada";
 import { FinancialPrivacyButton } from "@/components/ui/FinancialPrivacyButton";
@@ -18,7 +19,7 @@ import { TaskDetailPanel } from "@/components/workspace/TaskDetailPanel";
 import { useCurrentMember } from "@/context/CurrentMemberContext";
 import { useGideonSinais } from "@/hooks/useGideonSinais";
 import { useGreeting } from "@/hooks/useGreeting";
-import { useAnunciosDoInicio, useEtapasDoMes, useFinanceiroDoInicio } from "@/hooks/useInicio";
+import { useAnunciosDoInicio, useEtapasDoMes, useFinanceiroDoInicio, useMeuFunil } from "@/hooks/useInicio";
 import { useLeads } from "@/hooks/useLeads";
 import { useWorkspaceTasks } from "@/hooks/useWorkspaceTasks";
 import { dedupeCanonicalLeads } from "@/lib/crm/lead-identity";
@@ -56,9 +57,18 @@ export default function InicioPage() {
   const verTrafego = admin && pode("trafego");
   const verFinanceiro = admin && pode("financeiro");
 
+  // Quem não é administrador vê só o próprio trabalho, nas áreas liberadas para ele.
+  const equipe = !carregandoPerfil && !admin;
+  const meuCrm = equipe && pode("crm");
+  const verTarefas = admin || pode("workspace");
+  const acesso = useMemo(() => ({ isOwner, member }), [isOwner, member]);
+  const meuFunil = useMeuFunil(meuCrm, member?.crm_pipeline_id ?? null);
+  const etapasMinhas = useMemo(() => meuFunil.dados ?? [], [meuFunil.dados]);
+
   const tarefas = useWorkspaceTasks();
   const { sinais } = useGideonSinais(admin);
   const { leads, isLoading: carregandoLeads } = useLeads();
+  const carregandoFunil = carregandoLeads || (!!member?.crm_pipeline_id && meuFunil.carregando);
   const etapas = useEtapasDoMes(verCrm, `${hoje.slice(0, 7)}-01`);
   const anuncios = useAnunciosDoInicio(verTrafego, hoje);
   const financeiro = useFinanceiroDoInicio(verFinanceiro, hoje);
@@ -110,7 +120,7 @@ export default function InicioPage() {
         </div>
         {admin && <FinancialPrivacyButton compact className="h-[38px] min-h-0 w-[38px] rounded-full px-0" />}
         <NotificationBell />
-        <Criar acesso={{ isOwner, member }} novaTarefa={() => abrirTarefa(null)} />
+        {verTarefas && <Criar acesso={acesso} novaTarefa={() => abrirTarefa(null)} />}
         <span className="hidden md:block"><UserAvatarLink name={name} avatarUrl={member?.avatar_url ?? null} /></span>
       </motion.header>
 
@@ -123,15 +133,24 @@ export default function InicioPage() {
           </div>
         )}
 
-        <div className="grid grid-cols-1 gap-3 sm:gap-4 xl:grid-cols-[minmax(0,1.85fr)_minmax(0,1fr)]">
+        {meuCrm && (
+          <div className="grid gap-3 sm:gap-4 lg:grid-cols-[1.35fr_1fr]">
+            <ParaAtender leads={unicos} etapas={etapasMinhas} carregando={carregandoFunil} ordem={0} />
+            <MeuFunil leads={unicos} etapas={etapasMinhas} carregando={carregandoFunil} ordem={1} />
+          </div>
+        )}
+        {equipe && !verTarefas && <MinhasAreas acesso={acesso} ordem={2} largo />}
+
+        {verTarefas && <div className="grid grid-cols-1 gap-3 sm:gap-4 xl:grid-cols-[minmax(0,1.85fr)_minmax(0,1fr)]">
           <Tarefas hook={tarefas} sinais={sinais} hoje={hoje} abrir={abrirTarefa} podeDisparar={admin} ordem={3} className="order-2 xl:order-1" />
           <div className="order-1 grid content-start gap-3 sm:gap-4 xl:order-2">
             <Agenda hoje={hoje} recebimentos={recebimentos} ordem={4} />
+            {equipe && <MinhasAreas acesso={acesso} semRepetir={["tarefas", "calendario-equipe", "crm"]} ordem={5} />}
             {admin && <RitmoCard ordem={6} />}
             {verTrafego && <CustoPorLead dados={anuncios.dados} carregando={anuncios.carregando} ordem={5} className="hidden xl:flex" />}
           </div>
           {verTrafego && <CustoPorLead dados={anuncios.dados} carregando={anuncios.carregando} ordem={5} className="order-3 xl:!hidden" />}
-        </div>
+        </div>}
       </div>
 
       <AnimatePresence>
