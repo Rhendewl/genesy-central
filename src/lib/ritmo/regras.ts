@@ -29,7 +29,7 @@ export interface Pauta {
   original?: { aberturas: string[]; roteiro: string } | null;
   motivo_descarte?: string | null;
 }
-export interface Rodada { id: string; origem: "agenda" | "pedido"; tema: string | null; pedida_em: string; entregue_em: string | null; quantidade: number; resumo: string | null; descartes: Array<{ assunto: string; motivo: string }> }
+export interface Rodada { id: string; origem: "agenda" | "pedido"; tema: string | null; pedida_em: string; entregue_em: string | null; apresentada_em?: string | null; quantidade: number; resumo: string | null; descartes: Array<{ assunto: string; motivo: string }> }
 export interface ConfigAvisos { ativo: boolean; hora: string; tom: Tom; relembrar: boolean; domingo: boolean; ideias: boolean; instagram: string | null }
 export interface PostInstagram { id: string; tipo: "reel" | "carrossel"; publicado_em: string; permalink: string | null }
 export interface Contagem { reel: number; carrossel: number; stories: number }

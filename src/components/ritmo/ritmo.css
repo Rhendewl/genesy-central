@@ -110,3 +110,7 @@
 .rt-carta-aberta.carrossel::before { background: linear-gradient(90deg, #6b4513, #dba14e); }
 .rt-carta-aberta.stories::before { background: linear-gradient(90deg, #3d2d63, #8a6cf0); }
 .rt-fechar { position: absolute; top: 12px; right: 12px; z-index: 1; padding: 8px 10px; }
+
+.rt-chamada { display: grid; grid-template-columns: auto 1fr; gap: 14px 16px; align-items: start; }
+.rt-chamada > svg { color: var(--rt-elo); margin-top: 4px; }
+.rt-chamada .rt-acoes { grid-column: 1 / -1; }

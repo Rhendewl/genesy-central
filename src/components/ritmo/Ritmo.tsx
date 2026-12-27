@@ -4,14 +4,14 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import { useRouter, useSearchParams } from "next/navigation";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { BarChart3, Bell, Building2, CalendarRange, Check, CircleDashed, Clapperboard, Lightbulb, GalleryHorizontalEnd, Loader2, Play, Plus, Trophy, X } from "lucide-react";
+import { BarChart3, Bell, Building2, CalendarRange, Check, CircleDashed, Clapperboard, Lightbulb, GalleryHorizontalEnd, Loader2, Package, Play, Plus, Trophy, X } from "lucide-react";
 import { toast } from "sonner";
 import { Header } from "@/components/layout/Header";
 import { ConfirmActionModal } from "@/components/ui/ConfirmActionModal";
 import { aberturaDe, diaDe, META, textoFalado, TIPOS, type Pauta, type StatusPauta, type TipoPauta } from "@/lib/ritmo/regras";
 import { quando, ritmoApi, type Dados } from "./api";
 import { Avisos } from "./Avisos";
-import { Ideias } from "./Ideias";
+import { Ideias, pedidoNoClaude } from "./Ideias";
 import { EditorPauta } from "./EditorPauta";
 import { Teleprompter } from "./Teleprompter";
 import "./ritmo.css";
@@ -221,19 +221,20 @@ export function Ritmo() {
       {cabecalho}
       {abas}
       <div className="rt">
-        {tela === "torre" && <TorreView dados={dados} destaque={destaque} onAbrirPauta={() => { setTela("pautas"); if (destaque) escolher(destaque.id); }} onGravar={() => { if (destaque && destaque.tipo === "reel" && (destaque.status === "pronta" || destaque.status === "gravada")) setGravando(destaque); else { setTela("pautas"); if (destaque) escolher(destaque.id); } }} />}
+        {tela === "torre" && <TorreView dados={dados} destaque={destaque} onAbrirIdeia={(id) => escolher(id)} onAdiantar={() => window.open(pedidoNoClaude(""), "_blank", "noopener")} onAbrirPauta={() => { setTela("pautas"); if (destaque) escolher(destaque.id); }} onGravar={() => { if (destaque && destaque.tipo === "reel" && (destaque.status === "pronta" || destaque.status === "gravada")) setGravando(destaque); else { setTela("pautas"); if (destaque) escolher(destaque.id); } }} />}
         {tela === "semana" && <SemanaView onVerPautas={() => { setTela("pautas"); if (destaque) escolher(destaque.id); }} />}
         {tela === "numeros" && <NumerosView />}
         {tela === "trofeus" && <TrofeusView />}
         {tela === "pautas" && <>
-        <Semana contagem={dados.contagem} ideias={ideias.length} onIdeias={() => ideias[0] && escolher(ideias[0].id)} />
+        <Semana contagem={dados.contagem} ideias={ideias.length} onIdeias={() => setTela("torre")} />
         <div className="rt-lista">
           {ideias.length === 0 && fila.length === 0 && <section className="rt-cartao rt-foco"><h2>Nenhuma pauta na fila</h2><p className="rt-suave">Escreva a primeira e marque o dia, ou espere a rodada dos agentes. O aviso chega no seu celular.</p><div className="rt-acoes"><button type="button" className="rt-b p" onClick={() => setEditor({ pauta: null })}>Criar pauta</button></div></section>}
-          {ideias.length > 0 && <section className="rt-grupo" aria-label="Ideias novas"><h3>Ideias na mesa <span>({ideias.length})</span></h3><div className="rt-mesa">{ideias.map(carta)}</div></section>}
+          {ideias.length > 0 && <section className="rt-cartao rt-foco rt-chamada" aria-label="Ideias novas"><Package size={28} aria-hidden /><div><h2>{ideias.length === 1 ? "1 caixote no canteiro" : `${ideias.length} caixotes no canteiro`}</h2><p className="rt-suave">{dados.rodada?.entregue_em ? `A rodada chegou ${quando(dados.rodada.entregue_em).toLowerCase()}. ` : ""}Abra os caixotes na Torre: cada um é uma ideia pra usar ou descartar.</p></div><div className="rt-acoes"><button type="button" className="rt-b p" onClick={() => setTela("torre")}>Abrir o canteiro</button></div></section>}
           {fila.length > 0 && <section className="rt-grupo" aria-label="Na fila"><h3>Na fila</h3><div className="rt-mesa">{fila.map(carta)}</div></section>}
           {passadas.length > 0 && <details className="rt-grupo"><summary className="cursor-pointer text-base font-semibold text-[var(--text-title)]">Postadas e descartadas ({passadas.length})</summary><div className="rt-mesa mini mt-3">{passadas.slice(0, 40).map(carta)}</div></details>}
           <Ideias rodada={dados.rodada} ligadas={dados.config.ideias} onMudou={(parte) => setDados((d) => d && { ...d, ...parte, config: { ...d.config, ...(parte.config ?? {}) } })} />
         </div>
+        </>}
         <AnimatePresence>
           {pAberta && (
             <motion.div className="rt-sobre" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.18 }} onClick={() => setEscolhida(null)}>
@@ -248,7 +249,6 @@ export function Ritmo() {
             </motion.div>
           )}
         </AnimatePresence>
-        </>}
       </div>
       {gravando && <Teleprompter titulo={gravando.titulo} texto={textoFalado(gravando)} onFechar={() => setGravando(null)} onGravei={gravando.status === "pronta" ? () => { void status(gravando, "gravada", gravando.publicar_em ? "Boa. Aviso você na hora de postar." : "Boa. Falta postar."); setGravando(null); setLendo(false); } : undefined} />}
       {editor && <EditorPauta pauta={editor.pauta} onFechar={() => setEditor(null)} onSalvou={(nova) => { trocar(nova); setEscolhida(nova.id); setLendo(false); setEditor(null); void carregar(); }} />}

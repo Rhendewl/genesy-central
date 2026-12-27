@@ -69,7 +69,7 @@ export async function situacao(db: Banco, dono: string, pessoa: string, agora = 
   return { pautas, config, contagem: contarSemana(agora, pautas, posts) };
 }
 
-const COLUNAS_RODADA = "id, origem, tema, pedida_em, entregue_em, quantidade, resumo, descartes";
+const COLUNAS_RODADA = "id, origem, tema, pedida_em, entregue_em, apresentada_em, quantidade, resumo, descartes";
 export async function ultimaRodada(db: Banco, pessoa: string): Promise<Rodada | null> {
   const { data, error } = await db.from("ritmo_rodadas").select(COLUNAS_RODADA).eq("user_id", pessoa).order("pedida_em", { ascending: false }).limit(1).maybeSingle();
   if (error) throw new Error(error.message);
