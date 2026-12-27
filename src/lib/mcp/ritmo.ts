@@ -185,7 +185,7 @@ export const FERRAMENTAS_RITMO: McpFerramenta[] = [
         const { error: e } = await db.from("ritmo_rodadas").update({ entregue_em: new Date().toISOString(), quantidade: rodada.quantidade + boas.length, ...(corta(args.resumo, 400) ? { resumo: corta(args.resumo, 400) } : {}), ...(descartes.length ? { descartes } : {}) }).eq("id", rodada.id);
         if (e) throw new Error(e.message);
       }
-      return { rodada_id: rodada?.id ?? null, gravadas: boas.map(nomeDa), recusadas, avisos, proximo_passo: recusadas.length ? "Corrija só as recusadas e chame ritmo_criar_pautas de novo, com o rodada_id acima, se ele veio preenchido." : "Pronto. O dono recebe o aviso e escolhe no Ritmo." };
+      return { rodada_id: rodada?.id ?? null, gravadas: boas.map(nomeDa), recusadas, avisos, proximo_passo: recusadas.length ? "Corrija só as recusadas e chame ritmo_criar_pautas de novo, com o rodada_id acima, se ele veio preenchido." : "Pronto. O dono recebe o aviso e escolhe na Obra Digital." };
     },
   },
 ];
