@@ -105,7 +105,7 @@ export function RitmoCard({ ordem, className }: { ordem: number; className?: str
   }
 
   return (
-    <Cartao ordem={ordem} rotulo="Obra Digital" className={`relative min-h-[238px] overflow-hidden p-0 text-white before:z-10 ${className ?? ""}`}>
+    <Cartao ordem={ordem} rotulo="Obra Digital" className={`relative min-h-[238px] overflow-hidden p-0 before:z-10 ${className ?? ""}`}>
       <div aria-hidden className="absolute inset-0" style={{ background: "linear-gradient(160deg,#152238,#0a0f17)" }}>
         {foto ? <div className="absolute inset-0 bg-cover bg-center" style={{ backgroundImage: `url(${foto})` }} /> : e && <Planta andar={e.andar - 1} />}
       </div>
@@ -119,7 +119,7 @@ export function RitmoCard({ ordem, className }: { ordem: number; className?: str
           <div className="grid content-start gap-2.5">
             <div className="flex items-center gap-2.5">
               <Anel n={noAr} />
-              <p className="max-w-[16ch] text-[22px] font-semibold leading-[1.12] tracking-tight" style={{ textShadow: "0 1px 12px rgba(0,0,0,.4)" }}>{titulo}</p>
+              <p className="max-w-[16ch] text-[22px] font-semibold leading-[1.12] tracking-tight" style={{ color: "#fff", textShadow: "0 1px 12px rgba(0,0,0,.4)" }}>{titulo}</p>
             </div>
             <div className="flex gap-1.5">
               <Peca nome="Reel 1" tipo="reel" on={c.reel >= 1} />
@@ -127,7 +127,7 @@ export function RitmoCard({ ordem, className }: { ordem: number; className?: str
               <Peca nome="Carrossel" tipo="carrossel" on={c.carrossel >= 1} />
             </div>
             <p className="text-[12px]" style={{ color: "rgba(255,255,255,.75)" }}>
-              <b className="font-semibold text-white">{e.andar}º de 52 andares</b>{e.seq > 0 && <> · <b className="font-semibold text-white">{e.seq} {e.seq === 1 ? "semana" : "semanas"}</b> na meta</>}
+              <b className="font-semibold" style={{ color: "#fff" }}>{e.andar}º de 52 andares</b>{e.seq > 0 && <> · <b className="font-semibold" style={{ color: "#fff" }}>{e.seq} {e.seq === 1 ? "semana" : "semanas"}</b> na meta</>}
             </p>
           </div>
         ) : (
@@ -137,7 +137,7 @@ export function RitmoCard({ ordem, className }: { ordem: number; className?: str
           <div className="flex items-center justify-between gap-3 pt-3" style={{ borderTop: "1px solid rgba(255,255,255,.16)" }}>
             <div className="min-w-0">
               <small className="block text-[11.5px]" style={{ color: "rgba(255,255,255,.66)" }}>{acao.rotulo}</small>
-              <span className="block truncate text-[13.5px] font-semibold">{acao.texto}</span>
+              <span className="block truncate text-[13.5px] font-semibold" style={{ color: "#fff" }}>{acao.texto}</span>
             </div>
             <Link href={acao.href} className="inline-flex h-[34px] shrink-0 items-center rounded-full bg-white px-3.5 text-[12.5px] font-semibold text-[#0b0e13] hover:bg-white/90">{acao.botao}</Link>
           </div>
