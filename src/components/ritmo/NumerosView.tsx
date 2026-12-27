@@ -1,10 +1,15 @@
 "use client";
 
 // A aba Números: o que os últimos 84 dias de conteúdo renderam, comparado com os 84 anteriores, do post ao lead.
-import { useCallback, useEffect, useMemo, useState } from "react";
+// Mesma linguagem visual do Início: cartões de vidro, azul em gradiente, contadores e barras.
+import { useCallback, useEffect, useId, useMemo, useState } from "react";
+import { motion, useReducedMotion } from "framer-motion";
 import { ArrowDownRight, ArrowUpRight, Loader2 } from "lucide-react";
 import type { Pauta } from "@/lib/ritmo/regras";
-import "./torre/torre.css";
+import { Barra, Cartao, Contador, Rotulo, SUAVE, Titulo } from "@/components/inicio/base";
+import { desenharFluxo } from "@/components/inicio/Graficos";
+import "@/components/inicio/inicio.css";
+import "./numeros.css";
 
 type Post = { t: string; tipo: "reel" | "carrossel" | "foto"; curtidas: number; comentarios: number; views: number; legenda: string | null; link: string | null };
 type Leads = { contatos: number; vendas: number };
@@ -12,6 +17,7 @@ type Dados = { desde: string; antes?: string; conectado: boolean; posts: Post[];
 type P = Post & { d: Date; total: number; pauta: Pauta | null };
 
 const NOME = { reel: "Reel", carrossel: "Carrossel", foto: "Foto" } as const;
+const COR = { reel: "var(--ini-coluna-hoje)", carrossel: "linear-gradient(0deg, var(--ini-verde-a), var(--ini-verde-b))", foto: "var(--ini-trilho)" } as const;
 const MES = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
 const FUSO = { timeZone: "America/Fortaleza" } as const;
 const dm = (d: Date) => `${d.toLocaleDateString("pt-BR", { ...FUSO, day: "numeric" })} de ${MES[Number(d.toLocaleDateString("en-US", { ...FUSO, month: "numeric" })) - 1]}`;
@@ -21,21 +27,23 @@ const pl = (x: number, a: string, b: string) => `${F(x)} ${x === 1 ? a : b}`;
 const diaSem = (d: Date) => ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].indexOf(d.toLocaleDateString("en-US", { ...FUSO, weekday: "short" }));
 const horaDe = (d: Date) => Number(d.toLocaleTimeString("en-US", { ...FUSO, hour: "2-digit", hour12: false }).slice(0, 2)) % 24;
 const DIAS = ["segunda", "terça", "quarta", "quinta", "sexta", "sábado", "domingo"];
-const FAIXAS: Array<[string, number, number]> = [["Manhã (6–12h)", 6, 12], ["Almoço (12–15h)", 12, 15], ["Tarde (15–19h)", 15, 19], ["Noite (19–24h)", 19, 24]];
+const FAIXAS: Array<[string, number, number]> = [["Manhã · 6–12h", 6, 12], ["Almoço · 12–15h", 12, 15], ["Tarde · 15–19h", 15, 19], ["Noite · 19–24h", 19, 24]];
 
 function Delta({ a, b, inverso }: { a: number; b: number; inverso?: boolean }) {
-  if (!b) return <span className="nu-dl mudo">sem base anterior</span>;
+  if (!b) return <span className="nm-delta" style={{ color: "var(--ini-texto-2)" }}>sem base anterior</span>;
   const v = (a - b) / b, bom = inverso ? v <= 0 : v >= 0;
-  if (Math.abs(v) < 0.005) return <span className="nu-dl mudo">igual ao período anterior</span>;
-  return <span className={`nu-dl ${bom ? "ok" : "mal"}`}>{v > 0 ? <ArrowUpRight size={13} /> : <ArrowDownRight size={13} />}{F(Math.abs(v) * 100)}% vs. 84 dias antes</span>;
+  if (Math.abs(v) < 0.005) return <span className="nm-delta" style={{ color: "var(--ini-texto-2)" }}>igual ao período anterior</span>;
+  return <span className="nm-delta" style={{ color: bom ? "var(--ini-ganho)" : "var(--ini-atraso)" }}>{v > 0 ? <ArrowUpRight size={13} /> : <ArrowDownRight size={13} />}{F(Math.abs(v) * 100)}% vs. 84 dias antes</span>;
 }
 function Faisca({ v }: { v: number[] }) {
-  const mx = Math.max(1, ...v), w = 72, h = 22, n = v.length;
-  const pts = v.map((x, i) => `${(i / Math.max(1, n - 1)) * w},${h - (x / mx) * (h - 2) - 1}`).join(" ");
-  return <svg className="nu-fx" width={w} height={h} viewBox={`0 0 ${w} ${h}`} aria-hidden><polyline points={pts} fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" strokeLinecap="round" /></svg>;
+  const mx = Math.max(1, ...v), w = 84, h = 26, n = v.length;
+  const pts = v.map((x, i) => `${(i / Math.max(1, n - 1)) * w},${h - (x / mx) * (h - 3) - 1.5}`).join(" ");
+  return <svg className="nm-faisca" width={w} height={h} viewBox={`0 0 ${w} ${h}`} aria-hidden><polyline points={pts} fill="none" stroke="#27a3ff" strokeWidth="1.8" strokeLinejoin="round" strokeLinecap="round" /></svg>;
 }
 
 export function NumerosView({ pautas }: { pautas: Pauta[] }) {
+  const id = useId().replace(/:/g, "");
+  const parado = useReducedMotion();
   const [dados, setDados] = useState<Dados | null>(null);
   const [falhou, setFalhou] = useState(false);
   const [ps, setPs] = useState(-1);
@@ -43,12 +51,8 @@ export function NumerosView({ pautas }: { pautas: Pauta[] }) {
 
   const carregar = useCallback(async () => {
     setFalhou(false);
-    try {
-      const r = await fetch("/api/ritmo/numeros");
-      if (!r.ok) throw new Error();
-      const d = (await r.json()) as Dados;
-      setDados(d);
-    } catch { setFalhou(true); }
+    try { const r = await fetch("/api/ritmo/numeros"); if (!r.ok) throw new Error(); setDados((await r.json()) as Dados); }
+    catch { setFalhou(true); }
   }, []);
   useEffect(() => { void carregar(); }, [carregar]);
 
@@ -62,7 +66,6 @@ export function NumerosView({ pautas }: { pautas: Pauta[] }) {
     const rA = A.filter((x) => x.tipo === "reel"), cA = A.filter((x) => x.tipo === "carrossel");
     const soma = (a: P[], k: "total" | "views" | "curtidas" | "comentarios") => a.reduce((s, x) => s + x[k], 0);
     const med = (a: P[], k: "total" | "views" = "total") => (a.length ? soma(a, k) / a.length : 0);
-    // 12 semanas terminando na semana em curso (segunda a domingo, Fortaleza)
     const f = new Date(agora.toLocaleString("en-US", FUSO));
     const segLocal = new Date(f.getFullYear(), f.getMonth(), f.getDate() - ((f.getDay() + 6) % 7));
     const dif = agora.getTime() - f.getTime();
@@ -92,74 +95,100 @@ export function NumerosView({ pautas }: { pautas: Pauta[] }) {
   const diaProx = proxima?.publicar_em ? DIAS[diaSem(new Date(proxima.publicar_em))] : null;
   const funil = [
     { n: "Posts", v: D.length, s: `${r.length} reels · ${c.length} carrosséis` },
-    { n: "Views", v: views, s: "só reels contam views" },
+    { n: "Views", v: views, s: "só reels contam" },
     { n: "Interações", v: inter, s: `${F(soma(D, "curtidas"))} curtidas` },
     { n: "Comentários", v: soma(D, "comentarios"), s: `${F(D.length ? soma(D, "comentarios") / D.length : 0)} por post` },
     { n: "Leads", v: leads.contatos, s: "do Instagram, no CRM" },
     { n: "Vendas", v: leads.vendas, s: leads.contatos ? `${F((leads.vendas / leads.contatos) * 100)}% dos leads` : "—" },
   ];
+  const { fluxo, fim } = desenharFluxo(funil.map((e) => e.v));
+  const LARG = funil.length * 100;
   const Y = [1, 0.75, 0.5, 0.25];
+  const dx = Math.max(1, ...ds.map((y) => y.m)), fxMax = Math.max(1, ...fx.map((y) => y.m));
+  const kpi = (ordem: number, rotulo: string, valor: number, serie: number[] | null, delta: [number, number], sub: string, fmt?: (v: number) => string) => (
+    <Cartao ordem={ordem} rotulo={rotulo} className="nm-kpi p-5">
+      <Rotulo>{rotulo}</Rotulo>
+      <p className="nm-g"><Contador valor={valor} atraso={0.15 + ordem * 0.05} formatar={fmt} />{serie && <Faisca v={serie} />}</p>
+      <Delta a={delta[0]} b={delta[1]} />
+      <p className="nm-sub">{sub}</p>
+    </Cartao>
+  );
 
   return (
-    <div className="tv rt-cores nu">
-      <section className="rt-cartao nu-c nu-c3"><p className="tv-k rt-suave">Posts em 84 dias</p><p className="nu-g">{D.length}<Faisca v={semanal("n")} /></p><Delta a={D.length} b={A.length} /><p className="rt-suave nu-s">{pl(r.length, "reel", "reels")}, {pl(c.length, "carrossel", "carrosséis")}{D.length - r.length - c.length ? `, ${pl(D.length - r.length - c.length, "foto", "fotos")}` : ""}</p></section>
-      <section className="rt-cartao nu-c nu-c3"><p className="tv-k rt-suave">Curtidas e comentários</p><p className="nu-g">{K(inter)}<Faisca v={semanal("total")} /></p><Delta a={inter} b={interA} /><p className="rt-suave nu-s">{F(med(D))} por post · antes {F(med(A))}</p></section>
-      <section className="rt-cartao nu-c nu-c3"><p className="tv-k rt-suave">Média por reel</p><p className="nu-g">{F(med(r))}</p><Delta a={med(r)} b={med(rA)} /><p className="rt-suave nu-s">{med(c) > 0 ? `${F(med(r) / med(c))}× o carrossel (${F(med(c))})` : "curtidas mais comentários"}{cA.length ? ` · antes ${F(med(cA))}` : ""}</p></section>
-      <section className="rt-cartao nu-c nu-c3"><p className="tv-k rt-suave">Views de reels</p><p className="nu-g">{K(views)}<Faisca v={semanal("views")} /></p><Delta a={views} b={viewsA} /><p className="rt-suave nu-s">{r.length ? `${K(views / r.length)} por reel` : "—"}</p></section>
+    <div className="nm rt-cores">
+      {kpi(0, "Posts em 84 dias", D.length, semanal("n"), [D.length, A.length], `${pl(r.length, "reel", "reels")}, ${pl(c.length, "carrossel", "carrosséis")}${D.length - r.length - c.length ? `, ${pl(D.length - r.length - c.length, "foto", "fotos")}` : ""}`)}
+      {kpi(1, "Curtidas e comentários", inter, semanal("total"), [inter, interA], `${F(med(D))} por post · antes ${F(med(A))}`)}
+      {kpi(2, "Média por reel", med(r), null, [med(r), med(rA)], med(c) > 0 ? `${F(med(r) / med(c))}× o carrossel (${F(med(c))})${cA.length ? ` · antes ${F(med(cA))}` : ""}` : "curtidas mais comentários", (v) => F(Math.round(v * 10) / 10))}
+      {kpi(3, "Views de reels", views, semanal("views"), [views, viewsA], r.length ? `${K(views / r.length)} por reel` : "—", (v) => K(Math.round(v)))}
 
-      <section className="rt-cartao nu-c nu-c12 nu-funil-c">
-        <div className="nu-lin"><h3>Do post ao lead</h3><p className="tv-k rt-suave">84 dias. Leads são os contatos do CRM com origem no Instagram.</p></div>
-        <div className="nu-funil">{funil.map((e, i) => <div key={e.n} className="nu-etapa"><b>{K(e.v)}</b><span>{e.n}</span><small>{e.s}</small>{i < funil.length - 1 && <i aria-hidden />}</div>)}</div>
-        <div className="nu-leads">
-          <div><b>{leads.contatos}</b><span>{leads.contatos === 1 ? "lead do Instagram" : "leads do Instagram"}</span><Delta a={leads.contatos} b={leadsA?.contatos ?? 0} /></div>
-          <div><b>{leads.vendas}</b><span>{leads.vendas === 1 ? "venda" : "vendas"}</span><Delta a={leads.vendas} b={leadsA?.vendas ?? 0} /></div>
-          <div><b>{D.length && leads.contatos ? F(D.length / leads.contatos) : "—"}</b><span>posts por lead</span><small className="rt-suave">{leads.contatos ? "quanto menor, melhor" : "nenhum lead no período"}</small></div>
+      <Cartao ordem={4} rotulo="Do post ao lead" className="nm-c12 ini-luz-azul p-5">
+        <div className="nm-lin"><Titulo>Do post ao lead</Titulo><Rotulo>84 dias · leads são os contatos do CRM com origem no Instagram</Rotulo></div>
+        <div className="nm-etapas">{funil.map((e, i) => <div key={e.n} className="min-w-0"><p className="nm-et-v"><Contador valor={e.v} atraso={0.3 + i * 0.08} formatar={(v) => K(Math.round(v))} /></p><p className="nm-et-n">{e.n}</p><p className="nm-et-s">{e.s}</p></div>)}</div>
+        <svg viewBox={`0 0 ${LARG} 56`} preserveAspectRatio="none" className="nm-fluxo" role="img" aria-label={funil.map((e) => `${e.n}: ${e.v}`).join("; ")}>
+          <defs>
+            <linearGradient id={`${id}-f`} gradientUnits="userSpaceOnUse" x1="0" y1="0" x2={LARG} y2="0"><stop offset="0%" stopColor="var(--ini-fluxo-a)" /><stop offset="38%" stopColor="#27a3ff" /><stop offset="100%" stopColor="#27a3ff" /></linearGradient>
+            <clipPath id={`${id}-c`}><motion.rect x="0" y="0" height={56} initial={parado ? false : { width: 0 }} animate={{ width: LARG }} transition={{ duration: 1.1, delay: 0.3, ease: SUAVE }} /></clipPath>
+          </defs>
+          <line x1={fim} x2={LARG} y1={28} y2={28} stroke="var(--ini-texto-2)" strokeOpacity="0.45" strokeWidth="1.5" strokeDasharray="3 5" vectorEffect="non-scaling-stroke" />
+          {fluxo && <path d={fluxo} fill={`url(#${id}-f)`} clipPath={`url(#${id}-c)`} />}
+        </svg>
+        <div className="nm-leads">
+          <div><p className="nm-g"><Contador valor={leads.contatos} atraso={0.5} /></p><Rotulo>{leads.contatos === 1 ? "lead do Instagram" : "leads do Instagram"}</Rotulo><Delta a={leads.contatos} b={leadsA?.contatos ?? 0} /></div>
+          <div><p className="nm-g"><Contador valor={leads.vendas} atraso={0.55} /></p><Rotulo>{leads.vendas === 1 ? "venda" : "vendas"}</Rotulo><Delta a={leads.vendas} b={leadsA?.vendas ?? 0} /></div>
+          <div><p className="nm-g">{D.length && leads.contatos ? F(D.length / leads.contatos) : "—"}</p><Rotulo>posts por lead</Rotulo><span className="nm-delta" style={{ color: "var(--ini-texto-2)" }}>{leads.contatos ? "quanto menor, melhor" : "nenhum lead no período"}</span></div>
         </div>
-      </section>
+      </Cartao>
 
-      <section className="rt-cartao nu-c nu-c12">
-        <div className="nu-lin">
-          <h3>Cada post, do mais antigo ao mais novo</h3>
-          <div className="nu-ky">
-            <span className="nu-tg" role="group" aria-label="Métrica"><button type="button" aria-pressed={metrica === "total"} onClick={() => setMetrica("total")}>Interações</button><button type="button" aria-pressed={metrica === "views"} onClick={() => setMetrica("views")}>Views</button></span>
-            <span><i className="k-r" />Reel</span><span><i className="k-c" />Carrossel</span><span><i className="k-f" />Foto</span>
+      <Cartao ordem={5} rotulo="Cada post" className="nm-c12 p-5">
+        <div className="nm-lin">
+          <Titulo>Cada post, do mais antigo ao mais novo</Titulo>
+          <div className="nm-ky">
+            <span className="nm-tg" role="group" aria-label="Métrica"><button type="button" aria-pressed={metrica === "total"} onClick={() => setMetrica("total")}>Interações</button><button type="button" aria-pressed={metrica === "views"} onClick={() => setMetrica("views")}>Views</button></span>
+            <span><i style={{ background: COR.reel }} />Reel</span><span><i style={{ background: COR.carrossel }} />Carrossel</span><span><i style={{ background: COR.foto }} />Foto</span>
           </div>
         </div>
-        <div className="nu-grf">
-          <div className="nu-eixo" aria-hidden>{Y.map((y) => <span key={y} style={{ bottom: `${y * 100}%` }}>{K(Math.round(mx * y))}</span>)}</div>
-          <div className="nu-pst">{Y.map((y) => <i key={y} className="nu-grade" style={{ bottom: `${y * 100}%` }} aria-hidden />)}{D.map((x, i) => <button key={i} type="button" data-on={i === ps || undefined} data-top={top.includes(x) || undefined} aria-label={`${NOME[x.tipo]} de ${dm(x.d)}: ${x[metrica]}`} onClick={() => setPs(i)}><i className={`k-${x.tipo[0]}`} style={{ height: `${Math.max(3, (x[metrica] / mx) * 100)}%` }} /></button>)}</div>
+        <div className="nm-grf">
+          <div className="nm-eixo" aria-hidden>{Y.map((y) => <span key={y} style={{ bottom: `${y * 100}%` }}>{K(Math.round(mx * y))}</span>)}</div>
+          <div className="nm-colunas">
+            {Y.map((y) => <i key={y} className="nm-grade" style={{ bottom: `${y * 100}%` }} aria-hidden />)}
+            {D.map((x, i) => (
+              <button key={i} type="button" data-on={i === ps || undefined} data-top={top.includes(x) || undefined} aria-label={`${NOME[x.tipo]} de ${dm(x.d)}: ${x[metrica]}`} onClick={() => setPs(i)}>
+                <motion.i style={{ height: `${Math.max(3, (x[metrica] / mx) * 100)}%`, background: COR[x.tipo], opacity: ps < 0 || i === ps || top.includes(x) ? 1 : 0.72 }} initial={parado ? false : { scaleY: 0 }} animate={{ scaleY: 1 }} transition={{ duration: 0.7, delay: 0.2 + i * 0.015, ease: SUAVE }} />
+              </button>
+            ))}
+          </div>
         </div>
-        {p && <p className="nu-det" aria-live="polite"><b>{NOME[p.tipo]} de {dm(p.d)}</b>{p.pauta && <span className="rt-tag">pauta da Obra Digital</span>}<span className="rt-suave">{pl(p.curtidas, "curtida", "curtidas")}, {pl(p.comentarios, "comentário", "comentários")}{p.tipo === "reel" && p.views ? `, ${F(p.views)} views` : ""}</span>{p.legenda && <span className="rt-suave nu-leg">“{p.legenda.split("\n")[0].slice(0, 80)}”</span>}{p.link && <a href={p.link} target="_blank" rel="noopener noreferrer">Abrir post</a>}</p>}
-        <div className="nu-top">
-          <p className="tv-k rt-suave">Os 3 que mais renderam em {metrica === "total" ? "interações" : "views"}</p>
-          {top.map((x, i) => <button key={i} type="button" className="nu-top-i" onClick={() => setPs(D.indexOf(x))}><i className={`sm-ic ${x.tipo === "foto" ? "" : x.tipo}`}>{i + 1}</i><span><b>{(x.pauta?.titulo ?? x.legenda ?? `${NOME[x.tipo]} de ${dm(x.d)}`).split("\n")[0].slice(0, 70)}</b><small>{NOME[x.tipo]} · {dm(x.d)} · {F(x.total)} interações{x.views ? ` · ${K(x.views)} views` : ""}{x.pauta ? " · pauta" : ""}</small></span></button>)}
+        {p && <p className="nm-det" aria-live="polite"><b>{NOME[p.tipo]} de {dm(p.d)}</b>{p.pauta && <span className="nm-tag">pauta da Obra Digital</span>}<span>{pl(p.curtidas, "curtida", "curtidas")}, {pl(p.comentarios, "comentário", "comentários")}{p.tipo === "reel" && p.views ? `, ${F(p.views)} views` : ""}</span>{p.legenda && <span className="nm-leg">“{p.legenda.split("\n")[0].slice(0, 80)}”</span>}{p.link && <a href={p.link} target="_blank" rel="noopener noreferrer">Abrir post</a>}</p>}
+        <div className="nm-top">
+          <Rotulo>Os 3 que mais renderam em {metrica === "total" ? "interações" : "views"}</Rotulo>
+          {top.map((x, i) => <button key={i} type="button" className="nm-top-i" onClick={() => setPs(D.indexOf(x))}><i style={{ background: x.tipo === "foto" ? "var(--ini-suave)" : COR[x.tipo] }}>{i + 1}</i><span><b>{(x.pauta?.titulo ?? x.legenda ?? `${NOME[x.tipo]} de ${dm(x.d)}`).split("\n")[0].slice(0, 70)}</b><small>{NOME[x.tipo]} · {dm(x.d)} · {F(x.total)} interações{x.views ? ` · ${K(x.views)} views` : ""}{x.pauta ? " · pauta" : ""}</small></span></button>)}
         </div>
-      </section>
+      </Cartao>
 
-      <section className="rt-cartao nu-c">
-        <h3>Semanas e meta</h3>
-        <p className="tv-k rt-suave">Meta: 2 reels e 1 carrossel. As datas acesas bateram; a última é a semana em curso.</p>
-        <div className="nu-sw">{W.map((w, i) => { const re = w.l.filter((x) => x.tipo === "reel").length, ca = w.l.filter((x) => x.tipo === "carrossel").length, ok = re > 1 && ca > 0; return <div key={i} className={`${ok ? "ok" : ""}${w.atual ? " atual" : ""}`} title={`${pl(re, "reel", "reels")} e ${pl(ca, "carrossel", "carrosséis")}`}><div>{w.l.map((x, j) => <i key={j} className={`k-${x.tipo[0]}`} />)}</div>{w.a.toLocaleDateString("pt-BR", { ...FUSO, day: "numeric" })}<br />{MES[Number(w.a.toLocaleDateString("en-US", { ...FUSO, month: "numeric" })) - 1]}</div>; })}</div>
-        <p className="rt-suave nu-s" style={{ marginTop: 10 }}>{W.filter((w) => w.l.filter((x) => x.tipo === "reel").length > 1 && w.l.some((x) => x.tipo === "carrossel")).length} de 12 semanas na meta · proporção do período: {r.length} reels para {c.length} carrosséis{c.length && r.length / c.length > 2.5 ? " — reel demais em relação a carrossel" : ""}.</p>
-      </section>
+      <Cartao ordem={6} rotulo="Semanas e meta" className="nm-c6 p-5">
+        <Titulo>Semanas e meta</Titulo>
+        <Rotulo>Meta: 2 reels e 1 carrossel. As datas acesas bateram; a última é a semana em curso.</Rotulo>
+        <div className="nm-sem">{W.map((w, i) => { const re = w.l.filter((x) => x.tipo === "reel").length, ca = w.l.filter((x) => x.tipo === "carrossel").length, ok = re > 1 && ca > 0; return <div key={i} className={`${ok ? "ok" : ""}${w.atual ? " atual" : ""}`} title={`${pl(re, "reel", "reels")} e ${pl(ca, "carrossel", "carrosséis")}`}><div>{w.l.map((x, j) => <motion.i key={j} style={{ background: COR[x.tipo] }} initial={parado ? false : { scaleX: 0 }} animate={{ scaleX: 1 }} transition={{ duration: 0.5, delay: 0.25 + i * 0.04 + j * 0.03, ease: SUAVE }} />)}</div><span>{w.a.toLocaleDateString("pt-BR", { ...FUSO, day: "numeric" })}<br />{MES[Number(w.a.toLocaleDateString("en-US", { ...FUSO, month: "numeric" })) - 1]}</span></div>; })}</div>
+        <p className="nm-sub" style={{ marginTop: 10 }}>{W.filter((w) => w.l.filter((x) => x.tipo === "reel").length > 1 && w.l.some((x) => x.tipo === "carrossel")).length} de 12 semanas na meta · {r.length} reels para {c.length} carrosséis no período{c.length && r.length / c.length > 2.5 ? " — reel demais em relação a carrossel" : ""}.</p>
+      </Cartao>
 
-      <section className="rt-cartao nu-c">
-        <h3>Quando rende mais</h3>
-        <p className="tv-k rt-suave">Curtidas mais comentários por post. Dia com poucos posts é pista, não regra.</p>
-        <div className="nu-hz">{ds.map((x) => { const dx = Math.max(1, ...ds.map((y) => y.m)); return <div key={x.nome}><span>{x.nome.slice(0, 3)} <span className="rt-suave">({x.q})</span></span><i style={{ width: `${(x.m / dx) * 100}%` }} /><b>{F(x.m)}</b></div>; })}</div>
-        <div className="nu-hz nu-hz2">{fx.map((x) => { const dx = Math.max(1, ...fx.map((y) => y.m)); return <div key={x.nome}><span>{x.nome} <span className="rt-suave">({x.q})</span></span><i style={{ width: `${(x.m / dx) * 100}%` }} /><b>{F(x.m)}</b></div>; })}</div>
-        {melhores.length > 0 && <p className="nu-dica">{melhores.length === 2 ? `Seus melhores dias: ${melhores[0]} e ${melhores[1]}.` : `Seu melhor dia: ${melhores[0]}.`}{diaProx ? ` A próxima da fila está marcada para ${diaProx}${melhores.includes(diaProx) ? " — bom dia." : "."}` : ""}</p>}
-      </section>
+      <Cartao ordem={7} rotulo="Quando rende mais" className="nm-c6 p-5">
+        <Titulo>Quando rende mais</Titulo>
+        <Rotulo>Curtidas mais comentários por post. Dia com poucos posts é pista, não regra.</Rotulo>
+        <div className="nm-barras">{ds.map((x, i) => <div key={x.nome}><span>{x.nome.slice(0, 3)} <em>({x.q})</em></span><Barra fracao={x.m / dx} atraso={0.2 + i * 0.05} altura={10} trilho /><b>{F(x.m)}</b></div>)}</div>
+        <div className="nm-barras nm-barras2">{fx.map((x, i) => <div key={x.nome}><span>{x.nome} <em>({x.q})</em></span><Barra fracao={x.m / fxMax} atraso={0.5 + i * 0.05} altura={10} trilho /><b>{F(x.m)}</b></div>)}</div>
+        {melhores.length > 0 && <p className="nm-dica">{melhores.length === 2 ? `Seus melhores dias: ${melhores[0]} e ${melhores[1]}.` : `Seu melhor dia: ${melhores[0]}.`}{diaProx ? ` A próxima da fila está marcada para ${diaProx}${melhores.includes(diaProx) ? " — bom dia." : "."}` : ""}</p>}
+      </Cartao>
 
-      <section className="rt-cartao nu-c nu-c12 nu-vs">
-        <h3>Pautas da Obra Digital × posts avulsos</h3>
-        <p className="tv-k rt-suave">Média de curtidas mais comentários por post, nos 84 dias. Um post vira pauta quando foi publicado a partir de uma carta da fila.</p>
-        <div className="nu-vs-g">
-          <div><b>{comPauta.length ? F(med(comPauta)) : "—"}</b><span>{pl(comPauta.length, "post com pauta", "posts com pauta")}</span><i style={{ width: `${comPauta.length ? Math.min(100, (med(comPauta) / Math.max(1, med(comPauta), med(semPauta))) * 100) : 0}%` }} /></div>
-          <div><b>{semPauta.length ? F(med(semPauta)) : "—"}</b><span>{pl(semPauta.length, "post avulso", "posts avulsos")}</span><i className="cinza" style={{ width: `${semPauta.length ? Math.min(100, (med(semPauta) / Math.max(1, med(comPauta), med(semPauta))) * 100) : 0}%` }} /></div>
+      <Cartao ordem={8} rotulo="Pautas × avulsos" className="nm-c12 p-5">
+        <Titulo>Pautas da Obra Digital × posts avulsos</Titulo>
+        <Rotulo>Média de curtidas mais comentários por post, nos 84 dias. Um post vira pauta quando foi publicado a partir de uma carta da fila.</Rotulo>
+        <div className="nm-vs">
+          <div><p className="nm-g">{comPauta.length ? F(med(comPauta)) : "—"}</p><Rotulo>{pl(comPauta.length, "post com pauta", "posts com pauta")}</Rotulo><Barra fracao={comPauta.length ? med(comPauta) / Math.max(1, med(comPauta), med(semPauta)) : 0} atraso={0.3} altura={10} trilho /></div>
+          <div><p className="nm-g">{semPauta.length ? F(med(semPauta)) : "—"}</p><Rotulo>{pl(semPauta.length, "post avulso", "posts avulsos")}</Rotulo><Barra fracao={semPauta.length ? med(semPauta) / Math.max(1, med(comPauta), med(semPauta)) : 0} atraso={0.35} altura={10} trilho fundo="var(--ini-coluna)" /></div>
         </div>
-        {comPauta.length < 3 && <p className="rt-suave nu-s">Ainda são poucas pautas publicadas pra comparar. A partir de 3, a leitura começa a valer.</p>}
-      </section>
+        {comPauta.length < 3 && <p className="nm-sub">Ainda são poucas pautas publicadas pra comparar. A partir de 3, a leitura começa a valer.</p>}
+      </Cartao>
     </div>
   );
 }

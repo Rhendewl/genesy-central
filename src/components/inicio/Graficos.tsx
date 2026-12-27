@@ -63,7 +63,8 @@ export interface Funil { leads: number; marcadas: number; feitas: number; vendas
 // Desenho do fluxo em 400 x 56: cada etapa ocupa 100 de largura e a espessura é
 // proporcional ao total de leads (com um mínimo, para a etapa pequena não sumir).
 const ALTURA = 56;
-function desenharFluxo(valores: number[]) {
+/** O fluxo do funil: cada etapa ocupa 100 de largura; a espessura segue o total da primeira. Exportado para a Obra Digital. */
+export function desenharFluxo(valores: number[]) {
   const topo = Math.max(1, valores[0]);
   const meia = valores.map(v => (v > 0 ? Math.max(2.5, (Math.min(1, v / topo) * ALTURA) / 2) : 0));
   const etapas = meia.findIndex(m => m === 0) === -1 ? meia.length : meia.findIndex(m => m === 0);

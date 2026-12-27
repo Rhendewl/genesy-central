@@ -14,7 +14,7 @@ import type { PecaNova } from "./TorreView";
 import { Kanban, podeMover, type MetricasPorLink } from "./Kanban";
 import type { PostNumeros } from "./SemanaView";
 import { Avisos } from "./Avisos";
-import { Ideias, pedidoNoClaude } from "./Ideias";
+import { Ideias } from "./Ideias";
 import { EditorPauta } from "./EditorPauta";
 import { Teleprompter } from "./Teleprompter";
 import "./ritmo.css";
@@ -28,7 +28,7 @@ const MOTIVOS = ["Não é meu assunto", "Eu não falo assim", "Já falei disso",
 const aberta = (p: Pauta) => p.status === "pronta" || p.status === "gravada";
 
 /** A faixa da semana no topo das Pautas: anel de progresso, as 3 peças e os atalhos do canteiro. */
-function Faixa({ contagem, ideias, rodada, onCanteiro, onAdiantar, ocupado }: { contagem: Dados["contagem"]; ideias: number; rodada: Dados["rodada"]; onCanteiro: () => void; onAdiantar: () => void; ocupado: boolean }) {
+function Faixa({ contagem, ideias, rodada, reserva, onCanteiro, onAdiantar, ocupado }: { contagem: Dados["contagem"]; ideias: number; rodada: Dados["rodada"]; reserva: number; onCanteiro: () => void; onAdiantar: () => void; ocupado: boolean }) {
   const reels = Math.min(2, contagem.reel), car = Math.min(1, contagem.carrossel), feitas = reels + car, bateu = feitas >= 3;
   const falta = [contagem.reel < 2 ? `${2 - contagem.reel} ${2 - contagem.reel === 1 ? "reel" : "reels"}` : "", contagem.carrossel < 1 ? "1 carrossel" : ""].filter(Boolean).join(" e ");
   const C = 2 * Math.PI * 27;
@@ -42,7 +42,7 @@ function Faixa({ contagem, ideias, rodada, onCanteiro, onAdiantar, ocupado }: { 
       </div>
       <div className="rt-faixa-acoes">
         <button type="button" className="rt-b s" onClick={onCanteiro}><Package size={15} />{ideias > 0 ? "Ver no canteiro" : "Ver a Torre"}</button>
-        {ideias === 0 && <button type="button" className="rt-b s" disabled={ocupado} onClick={onAdiantar}><Truck size={15} />Adiantar entrega</button>}
+        {ideias === 0 && <button type="button" className="rt-b s" disabled={ocupado || reserva === 0} title={reserva === 0 ? "A reserva chega com a rodada de segunda" : undefined} onClick={onAdiantar}><Truck size={15} />{reserva > 0 ? `Adiantar entrega (${reserva} na reserva)` : "Sem reserva até segunda"}</button>}
       </div>
     </section>
   );
@@ -118,7 +118,7 @@ export function Ritmo() {
     try {
       const r = await ritmoApi<{ quantidade: number }>("/rodadas/adiantar", "POST");
       if (r.quantidade > 0) { toast.success(`${r.quantidade} ideias de reserva a caminho`); void carregar(); }
-      else { toast("Sem reserva nesta semana. Abrindo o pedido no Claude."); window.open(pedidoNoClaude(""), "_blank", "noopener"); }
+      else toast("Sem reserva ainda. A rodada de segunda, 6h45, chega com 8 na mesa e 8 de reserva.");
     } catch (e) { toast.error(e instanceof Error ? e.message : "Não foi possível adiantar"); }
     finally { setOcupado(false); }
   }
@@ -253,7 +253,7 @@ export function Ritmo() {
         {tela === "numeros" && <NumerosView pautas={pautas} />}
         {tela === "trofeus" && <TrofeusView />}
         {tela === "pautas" && <>
-        <Faixa contagem={dados.contagem} ideias={ideias.length} rodada={dados.rodada} ocupado={ocupado} onCanteiro={() => setTela("torre")} onAdiantar={() => void adiantar()} />
+        <Faixa contagem={dados.contagem} ideias={ideias.length} rodada={dados.rodada} reserva={dados.reserva ?? 0} ocupado={ocupado} onCanteiro={() => setTela("torre")} onAdiantar={() => void adiantar()} />
         <div className="rt-barra">
           {(["todos", "reel", "carrossel"] as const).map((t) => <button key={t} type="button" className={`rt-chip${tipoF === t ? " on" : ""}`} aria-pressed={tipoF === t} onClick={() => setTipoF(t)}>{t === "todos" ? "Todos" : t === "reel" ? "Reels" : "Carrosséis"}</button>)}
           <label className="rt-busca"><Search size={15} aria-hidden /><input value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Buscar pauta…" aria-label="Buscar pauta" /></label>

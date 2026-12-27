@@ -177,6 +177,13 @@ export async function numerosDoRitmo(db: Banco, dono: string, pessoa: string, ag
 }
 
 /** "Adiantar entrega": solta a reserva que o agente deixou, numa rodada nova (o caminhão entra de novo). */
+/** Quantas ideias de reserva esperam pelo "Adiantar entrega". */
+export async function contarReserva(db: Banco, pessoa: string): Promise<number> {
+  const { count, error } = await db.from("ritmo_pautas").select("id", { count: "exact", head: true }).eq("user_id", pessoa).eq("reserva", true).eq("status", "sugerida");
+  if (error) throw new Error(error.message);
+  return count ?? 0;
+}
+
 export async function adiantarReserva(db: Banco, dono: string, pessoa: string): Promise<{ quantidade: number; rodada_id: string | null }> {
   const { data: reserva, error } = await db.from("ritmo_pautas").select("id, rodada_id").eq("user_id", pessoa).eq("reserva", true).eq("status", "sugerida").order("created_at").limit(16);
   if (error) throw new Error(error.message);

@@ -23,7 +23,7 @@ function proximaEntrega(agora = new Date()): Date {
   for (let i = 0; i < 8; i++) { const q = new Date(f.getFullYear(), f.getMonth(), f.getDate() + i, 6, 45, 0, 0); if (q.getDay() === 1 && q.getTime() > f.getTime()) return new Date(q.getTime() + dif); }
   return agora;
 }
-const contagemRegressiva = (ms: number) => { const d = Math.floor(ms / 864e5), h = Math.floor((ms % 864e5) / 36e5), m = Math.floor((ms % 36e5) / 6e4); return d > 0 ? `${d}d ${h}h` : h > 0 ? `${h}h ${String(m).padStart(2, "0")}m` : `${m} min`; };
+const relogio = (ms: number) => { const h = Math.floor(ms / 36e5), m = Math.floor((ms % 36e5) / 6e4), sg = Math.floor((ms % 6e4) / 1e3); return h >= 24 ? `${Math.floor(h / 24)}d ${h % 24}h` : `${h}h ${String(m).padStart(2, "0")}m ${String(sg).padStart(2, "0")}s`; };
 
 interface Cena { canteiro(d: { pautas: Pauta[]; rodada: Dados["rodada"] }): void; mede(): void; vai(): void; pinta(): void; dados(d: unknown): void; olha(w: number): void; filtra(k: number): void; zoom(v: boolean): void; ceu(h: number, ch: number, rap?: boolean): void; encaixa(w: number, k: number, meio: () => void, fim: () => void): void; perto?: boolean }
 
@@ -38,8 +38,9 @@ export function TorreView({ dados, destaque, pecaNova, onAbrirPauta, onAbrirIdei
   const [perto, setPerto] = useState(false);
   const cv = useRef<HTMLCanvasElement>(null);
   const pino = useRef<HTMLButtonElement>(null);
+  const timer = useRef<HTMLDivElement>(null);
   const [falta, setFaltaMs] = useState(() => proximaEntrega().getTime() - Date.now());
-  useEffect(() => { const t = setInterval(() => setFaltaMs(proximaEntrega().getTime() - Date.now()), 30_000); return () => clearInterval(t); }, []);
+  useEffect(() => { const t = setInterval(() => setFaltaMs(proximaEntrega().getTime() - Date.now()), 1000); return () => clearInterval(t); }, []);
   const cena = useRef<Cena | null>(null);
   const antes = useRef<TorreDados | null>(null);
   const encaixada = useRef(0); // a última peça nova já animada (pecaNova.vez)
@@ -68,7 +69,7 @@ export function TorreView({ dados, destaque, pecaNova, onAbrirPauta, onAbrirIdei
     // O canteiro de ideias mora na mesma cena: caixotes, caminhão, timer e o botão de adiantar.
     fazCanteiro(o, {
       cv: canvas,
-      timer: null,
+      timer: timer.current,
       hora: null,
       aoAbrir: (id: string) => vivo.current.abreIdeia(id),
       aoAdiantar: () => vivo.current.adianta(),
@@ -182,7 +183,7 @@ export function TorreView({ dados, destaque, pecaNova, onAbrirPauta, onAbrirIdei
               <i className={`am s${e === 4 ? 5 : e}`} aria-hidden /><span>{PART[i]}</span><small>{e === 4 ? "no ar" : e === 3 ? "gravada" : e === 2 ? "na fila" : e === 1 ? "ideia" : "vazia"}</small>
             </button>); })}</div>}
           {n >= 1 && n <= 52 && resumo && <p className="tv-ano"><b>{n}º de 52 andares</b> · fundação de 3 semanas · sequência: <b>{pl(resumo.seq, "semana", "semanas")}</b> na meta{resumo.rec > resumo.seq ? ` (recorde ${resumo.rec})` : ""}</p>}
-          <p className="tv-prox">{caixotes > 0 ? <><Truck size={14} aria-hidden />{pl(caixotes, "caixote", "caixotes")} no canteiro{dados.rodada?.entregue_em ? ` · rodada de ${dm(new Date(dados.rodada.entregue_em))}` : ""}</> : <><Truck size={14} aria-hidden />Próxima rodada: segunda, 6h45 · em {contagemRegressiva(Math.max(0, falta))}<button type="button" className="tv-lk" disabled={!dados.rodada} onClick={onAdiantar}>Adiantar entrega</button></>}</p>
+          {caixotes > 0 && <p className="tv-prox"><Truck size={14} aria-hidden />{pl(caixotes, "caixote", "caixotes")} no canteiro{dados.rodada?.entregue_em ? ` · rodada de ${dm(new Date(dados.rodada.entregue_em))}` : ""} · toque num caixote pra abrir</p>}
           {n <= 52 && destaque && !fechadaBateu && (
             <button type="button" className="rt-b p tv-gravar" onClick={onGravar}>
               {destaque.tipo === "reel" && destaque.status === "pronta" && <Play size={16} />}
@@ -190,6 +191,11 @@ export function TorreView({ dados, destaque, pecaNova, onAbrirPauta, onAbrirIdei
             </button>
           )}
         </section>}
+        <div ref={timer} className="tv-timer" aria-live="off">
+          <svg viewBox="0 0 100 100" aria-hidden><circle cx="50" cy="50" r="44" fill="none" stroke="rgba(255,255,255,.14)" strokeWidth="7" /><circle cx="50" cy="50" r="44" fill="none" stroke="url(#tv-rosca)" strokeWidth="7" strokeLinecap="round" strokeDasharray={2 * Math.PI * 44} strokeDashoffset={2 * Math.PI * 44 * (1 - Math.min(1, Math.max(0, 1 - falta / (7 * 86_400_000))))} transform="rotate(-90 50 50)" /><defs><linearGradient id="tv-rosca" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#27a3ff" /><stop offset="1" stopColor="#6cbdff" /></linearGradient></defs></svg>
+          <div className="tv-timer-m"><span>Próxima entrega</span><b>{relogio(Math.max(0, falta))}</b><small>segunda, 6h45</small></div>
+          <button type="button" className="rt-b p" disabled={!dados.rodada || !(dados.reserva > 0)} title={dados.reserva > 0 ? undefined : "A reserva chega com a rodada de segunda"} onClick={onAdiantar}><Truck size={15} />{dados.reserva > 0 ? `Adiantar entrega (${dados.reserva})` : "Sem reserva até segunda"}</button>
+        </div>
         <button ref={pino} type="button" className="tv-pino" onClick={() => onAbrirPauta()} title="Abrir a pauta">
           {destaque ? <>{destaque.tipo === "carrossel" ? "Preparando: " : "Gravando: "}<b>{destaque.titulo}</b></> : "Você, sem pauta na fila"}
         </button>
