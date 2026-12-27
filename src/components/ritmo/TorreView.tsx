@@ -171,7 +171,7 @@ export function TorreView({ dados, destaque, onAbrirPauta, onGravar }: { dados: 
             {f.p && <p className="rt-suave tv-k">{pl(f.p[0], "reel", "reels")}, {pl(f.p[1], "carrossel", "carrosséis")}, {pl(f.p[2], "dia", "dias")} de stories</p>}
             {f.w === Math.max(n, 1) && n <= 52 && (
               <div className="tv-vida">
-                <p><b>{pl(torre.comentarios, "comentário", "comentários")}</b><span>{n === 0 ? "A praça enche quando os posts começam" : "Cada comentário da semana traz uma pessoa pra praça"}</span></p>
+                <p><b>{pl(torre?.comentarios ?? 0, "comentário", "comentários")}</b><span>{n === 0 ? "A praça enche quando os posts começam" : "Cada comentário da semana traz uma pessoa pra praça"}</span></p>
                 <p><b>{atual?.x.some((k) => k === 2 || k === 3) ? "Obra andando" : n === 0 ? "A equipe chega na segunda" : "Obra parada"}</b><span>{atual?.x.some((k) => k === 2 || k === 3) ? "Tem post pronto ou planejado" : n === 0 ? "A fundação está feita" : "Marque um post e a equipe volta"}</span></p>
               </div>
             )}
