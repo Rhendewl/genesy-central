@@ -82,7 +82,7 @@ export function TorreView({ dados, destaque, onAbrirPauta, onAbrirIdeia, onAdian
       semanas: torre.semanas, n, vaga: torre.vaga,
       obra: dados.pautas.some((p) => p.status === "pronta" || p.status === "gravada") || [atual, n < 52 ? torre.semanas[n] : null].some((f) => f && f.x.some((k) => k === 2 || k === 3)),
       pessoas: n === 0 ? 0 : Math.min(64, torre.comentarios + (bateu ? 14 : 0)),
-      praca: n > 52 ? 1 : Math.min(1, (4 + partes) / 30),
+      praca: n > 52 ? 1 : Math.max(0.6, Math.min(1, (4 + partes) / 30)), // a praça já nasce arborizada; os posts completam
     };
     const velho = antes.current;
     antes.current = torre;
@@ -99,7 +99,7 @@ export function TorreView({ dados, destaque, onAbrirPauta, onAbrirIdeia, onAdian
     if (!o || !torre) return;
     const poe = (rap?: boolean) => {
       const d = new Date();
-      o.ceu(d.getHours() + d.getMinutes() / 60, domingoEmRisco(new Date(), dados.contagem, torre.n) ? 1 : 0, rap);
+      o.ceu(d.getHours() + d.getMinutes() / 60, domingoEmRisco(new Date(), dados.contagem, torre.n) ? 0.45 : 0, rap);
     };
     poe(true);
     const t = setInterval(() => poe(), 60_000);

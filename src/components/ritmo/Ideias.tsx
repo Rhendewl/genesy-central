@@ -10,7 +10,7 @@ import { quando, ritmoApi } from "./api";
 
 /** Abre uma conversa no Claude com o pedido pronto; as pautas voltam pelo conector Genesy. */
 export const pedidoNoClaude = (tema: string) => `https://claude.ai/new?q=${encodeURIComponent([
-  `Escreva 8 pautas novas (5 reels, 2 carrosséis e 1 stories) para o meu Instagram${tema.trim() ? ` sobre ${tema.trim()}` : ""} e entregue na Obra Digital.`,
+  `Escreva 8 pautas novas (6 reels e 2 carrosséis, sem stories) para o meu Instagram${tema.trim() ? ` sobre ${tema.trim()}` : ""} e entregue na Obra Digital.`,
   "Use o conector Genesy: chame ritmo_sinais, siga o guia que ela traz, pesquise as notícias na web e entregue por ritmo_criar_pautas.",
 ].join(" "))}`;
 
