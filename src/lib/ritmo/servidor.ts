@@ -177,6 +177,20 @@ export async function numerosDoRitmo(db: Banco, dono: string, pessoa: string, ag
 }
 
 /** "Adiantar entrega": solta a reserva que o agente deixou, numa rodada nova (o caminhão entra de novo). */
+/** Puxa os posts novos da conta escolhida no Instagram, para a pauta recém-postada casar com o post na hora. Falha em silêncio. */
+export async function sincronizarInstagram(db: Banco, dono: string, pessoa: string): Promise<void> {
+  try {
+    const config = await lerConfig(db, pessoa);
+    if (!config.instagram) return;
+    const { data } = await db.from("marketing_instagram_connections").select("id,organization_id,instagram_user_id,encrypted_access_token,token_expires_at,last_sync_at").eq("organization_id", dono).eq("username", config.instagram).maybeSingle();
+    if (!data) return;
+    if (data.last_sync_at && Date.now() - new Date(data.last_sync_at as string).getTime() < 2 * 60_000) return; // já sincronizou há pouco
+    const { syncInstagramConnection } = await import("@/lib/instagram-sync");
+    const { last_sync_at: _u, ...conexao } = data; void _u;
+    await syncInstagramConnection(db as never, conexao as never);
+  } catch { /* a sincronização diária cobre */ }
+}
+
 /** Quantas ideias de reserva esperam pelo "Adiantar entrega". */
 export async function contarReserva(db: Banco, pessoa: string): Promise<number> {
   const { count, error } = await db.from("ritmo_pautas").select("id", { count: "exact", head: true }).eq("user_id", pessoa).eq("reserva", true).eq("status", "sugerida");

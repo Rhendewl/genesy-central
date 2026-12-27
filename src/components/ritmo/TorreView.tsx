@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Info, Loader2, Play, Truck } from "lucide-react";
+import { Info, Loader2, Package, Play, Truck } from "lucide-react";
 import { domingoEmRisco, inicioDaSemana, PECAS, pecasDe, resumoDoAno, type SemanaTorre, type Trofeu, type Vaga } from "@/lib/ritmo/torre";
 import { faltas, META, type Pauta } from "@/lib/ritmo/regras";
 import { quando, ritmoApi, type Dados } from "./api";
@@ -25,7 +25,7 @@ function proximaEntrega(agora = new Date()): Date {
 }
 const relogio = (ms: number) => { const h = Math.floor(ms / 36e5), m = Math.floor((ms % 36e5) / 6e4), sg = Math.floor((ms % 6e4) / 1e3); return h >= 24 ? `${Math.floor(h / 24)}d ${h % 24}h` : `${h}h ${String(m).padStart(2, "0")}m ${String(sg).padStart(2, "0")}s`; };
 
-interface Cena { canteiro(d: { pautas: Pauta[]; rodada: Dados["rodada"] }): void; mede(): void; vai(): void; pinta(): void; dados(d: unknown): void; olha(w: number): void; filtra(k: number): void; zoom(v: boolean): void; ceu(h: number, ch: number, rap?: boolean): void; encaixa(w: number, k: number, meio: () => void, fim: () => void): void; perto?: boolean }
+interface Cena { canteiro(d: { pautas: Pauta[]; rodada: Dados["rodada"] }): void; focoCanteiro?(v: boolean): void; mede(): void; vai(): void; pinta(): void; dados(d: unknown): void; olha(w: number): void; filtra(k: number): void; zoom(v: boolean): void; ceu(h: number, ch: number, rap?: boolean): void; encaixa(w: number, k: number, meio: () => void, fim: () => void): void; perto?: boolean }
 
 export interface PecaNova { tipo: Pauta["tipo"]; vez: number }
 
@@ -36,6 +36,7 @@ export function TorreView({ dados, destaque, pecaNova, onAbrirPauta, onAbrirIdei
   const [legenda, setLegenda] = useState(false);
   const [foco, setFoco] = useState(-1);
   const [perto, setPerto] = useState(false);
+  const [focoCanteiro, setFocoCanteiro] = useState(false);
   const cv = useRef<HTMLCanvasElement>(null);
   const pino = useRef<HTMLButtonElement>(null);
   const timer = useRef<HTMLDivElement>(null);
@@ -75,6 +76,7 @@ export function TorreView({ dados, destaque, pecaNova, onAbrirPauta, onAbrirIdei
       aoAdiantar: () => vivo.current.adianta(),
       apresentou: (id: string) => { void ritmoApi(`/rodadas/${id}`, "PATCH").catch(() => undefined); },
       livre: () => !vivo.current.cartao && !vivo.current.leg && !vivo.current.perto,
+      aoFocar: (v: boolean) => setFocoCanteiro(v),
     });
     cena.current = o;
     const d0 = new Date();
@@ -201,7 +203,8 @@ export function TorreView({ dados, destaque, pecaNova, onAbrirPauta, onAbrirIdei
         </button>
         <div className="tv-botoes">
           <button type="button" className="rt-b tv-info" aria-pressed={legenda} aria-label="Legenda" title="Legenda" onClick={() => { setLegenda((v) => !v); setSel(0); }}><Info size={17} /></button>
-          <button type="button" className="rt-b" onClick={() => { const v = !perto; setPerto(v); cena.current?.zoom(v); }}>{perto ? "Ver tudo" : "Aproximar"}</button>
+          <button type="button" className="rt-b tv-info" aria-pressed={focoCanteiro} aria-label="Ver o canteiro" title="Girar até o canteiro" onClick={() => { const v = !focoCanteiro; setFocoCanteiro(v); if (v && perto) { setPerto(false); cena.current?.zoom(false); } cena.current?.focoCanteiro?.(v); }}><Package size={17} /></button>
+          <button type="button" className="rt-b" onClick={() => { const v = !perto; setPerto(v); if (v && focoCanteiro) { setFocoCanteiro(false); cena.current?.focoCanteiro?.(false); } cena.current?.zoom(v); }}>{perto ? "Ver tudo" : "Aproximar"}</button>
         </div>
         {legenda && (
           <div className="rt-cartao tv-leg" role="group" aria-label="Legenda da torre">

@@ -45,9 +45,9 @@ export function fazCanteiro(o,ui){
  // próxima rodada dos agentes: segunda, 6h45 (relógio de Fortaleza)
  function proxEntrega(){const ag=new Date(),f=new Date(ag.toLocaleString('en-US',{timeZone:'America/Fortaleza'})),dif=ag-f;for(let i=0;i<8;i++){const q=new Date(f.getFullYear(),f.getMonth(),f.getDate()+i,6,45,0);if(q>f&&q.getDay()===1)return new Date(q.getTime()+dif)}return ag}
  // o timer e o botão são HTML (ui.timer, ui.hora), presos à posição do palete; nítidos e baratos
- let mostraTimer=false,ultTimer='';const VT=new H.Vector3();
+ let mostraTimer=false,ultTimer='',forcado=false;o.focoCanteiro=v=>{forcado=!!v;if(forcado)o.vai?.()};o.canteiroEmFoco=()=>forcado;const VT=new H.Vector3();
  function pintaTimer(){if(!ui.hora)return;const ms=Math.max(0,proxEntrega()-new Date()),d=Math.floor(ms/864e5),h=Math.floor(ms%864e5/36e5),m=Math.floor(ms%36e5/6e4),sg=Math.floor(ms%6e4/1e3);const txt=d>0?`${d}d ${String(h).padStart(2,'0')}h ${String(m).padStart(2,'0')}m`:`${h}h ${String(m).padStart(2,'0')}m ${String(sg).padStart(2,'0')}s`;if(txt!==ultTimer){ultTimer=txt;ui.hora.textContent=txt}}
- function poeTimer(){const e=ui.timer;if(!e)return;e.style.opacity=mostraTimer?'1':'0';e.style.pointerEvents=mostraTimer?'':'none';if(!mostraTimer)return;VT.set(0,.75,0);area.localToWorld(VT);const atras=VT.clone().sub(c.position).dot(c.getWorldDirection(new H.Vector3()))<0;VT.project(c);const w=cv.clientWidth,h=cv.clientHeight;if(atras||Math.abs(VT.x)>1.2){e.style.opacity='0';return}e.style.transform=`translate(${(VT.x+1)/2*w}px,${(1-VT.y)/2*h}px) translate(-50%,-100%)`}
+ function poeTimer(){const e=ui.timer;if(!e)return;e.style.opacity=mostraTimer?'1':'0';e.style.pointerEvents=mostraTimer?'':'none';if(!mostraTimer)return;VT.set(0,.42,0);area.localToWorld(VT);const dir=c.getWorldDirection(new H.Vector3()),atras=VT.clone().sub(c.position).dot(dir)<0,prof=VT.clone().sub(c.position).dot(dir),profT=new H.Vector3(0,0,0).sub(c.position).dot(dir),escondido=prof>profT+.9&&!forcado;VT.project(c);const w=cv.clientWidth,h=cv.clientHeight;if(atras||escondido||Math.abs(VT.x)>1.2){e.style.opacity='0';e.style.pointerEvents='none';return}e.style.transform=`translate(${(VT.x+1)/2*w}px,${(1-VT.y)/2*h}px) translate(-50%,-100%)`}
  /* ---------- caminhão ---------- */
  const truck=new H.Group();{const bau=new H.Mesh(new RoundedBoxGeometry(1.5,.62,.62,2,.04),new H.MeshStandardMaterial({color:0x2b3442,roughness:.5}));bau.position.set(-.25,.47,0);bau.castShadow=true;
   const cab=new H.Mesh(new RoundedBoxGeometry(.5,.44,.56,2,.05),new H.MeshStandardMaterial({color:0x2d6fb4,roughness:.35,metalness:.25}));cab.position.set(.78,.38,0);
@@ -85,7 +85,8 @@ export function fazCanteiro(o,ui){
   {const wp=area.getWorldPosition(new H.Vector3()),dc=c.position.distanceTo(wp),f=Math.min(1,Math.max(.55,dc/9.5));for(const q of CX.values()){const tg=q.userData.tag;if(tg?.visible)tg.scale.set(.5*f,.16*f,1)}}
   pend=pendentes().length;aro.material.opacity=pend?(.4+.3*Math.sin(now*2.6)):Math.max(0,aro.material.opacity-.02);
   // com caixote pendente ou caminhão na pista, a cena desacelera e olha pro canteiro
-  if((pend||entregando)&&!livre&&ui.livre()){const alvoAl=AL_AREA+Math.round((o.al-AL_AREA)/(Math.PI*2))*(Math.PI*2);o.al+=(alvoAl-o.al)*.03;const mob=o.guts.mob();o.alvoExt=entregando?{y:-.14,d:mob?13.8:11.2,s:1.0}:{y:-.06,d:mob?10.6:8.8,s:1.25}}
+  if(forcado&&livre&&!o.agitado())ui.aoFocar?.(forcado=false);
+  if((pend||entregando||forcado)&&!livre&&ui.livre()){const alvoAl=AL_AREA+Math.round((o.al-AL_AREA)/(Math.PI*2))*(Math.PI*2);o.al+=(alvoAl-o.al)*.03;const mob=o.guts.mob();o.alvoExt=entregando?{y:-.14,d:mob?13.8:11.2,s:1.0}:{y:-.06,d:mob?10.6:8.8,s:1.25}}
   else if(o.alvoExt)o.alvoExt=null;
   if(mostraTimer)pintaTimer();poeTimer();
   for(let k=efeitos.length-1;k>=0;k--)if(efeitos[k](dt))efeitos.splice(k,1);
