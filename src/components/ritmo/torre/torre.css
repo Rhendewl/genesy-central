@@ -1,0 +1,96 @@
+/* A Torre do Ritmo: cena 3D, missão da semana, legenda, faixa do ano e troféus. */
+.tv { display: grid; gap: 14px; --tv-fio: color-mix(in srgb, var(--text-title) 14%, transparent); --tv-luz: #f7d9a0; --tv-mal: #a3473c; --tv-vidro: #d7e6f2; }
+
+.tv-palco { position: relative; overflow: hidden; min-height: min(72vh, 680px); }
+.tv-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: pan-y; cursor: grab; }
+.tv-canvas:active { cursor: grabbing; }
+
+.tv-missao { position: absolute; top: 18px; left: 18px; max-width: min(430px, calc(100% - 36px)); display: grid; gap: 7px; pointer-events: none; }
+.tv-missao > * { pointer-events: auto; }
+.tv-k { font-size: 12.5px; font-weight: 600; letter-spacing: .02em; color: var(--muted-foreground); }
+.tv-missao h2 { font-size: clamp(24px, 3.4vw, 36px); line-height: 1.08; letter-spacing: -.02em; font-weight: 700; color: var(--text-title); text-wrap: balance; }
+.tv-d { font-size: 14px; max-width: 44ch; color: var(--muted-foreground); }
+.tv-pecas { display: flex; gap: 5px; margin-top: 2px; }
+.tv-gravar { margin-top: 8px; justify-self: start; }
+.rt-cores .tv-gravar.p, .tv .rt-b.p { color: #fff; background: var(--rt-azul); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .28); }
+
+.tv-pino { position: absolute; top: 0; left: 0; min-height: 40px; padding: 0 14px; border-radius: 20px; font-size: 12.5px; font-weight: 600; color: var(--text-title); background: color-mix(in srgb, var(--background) 62%, transparent); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); box-shadow: inset 0 0 0 1px var(--tv-fio); transition: opacity .3s; white-space: nowrap; }
+.tv-botoes { position: absolute; right: 16px; bottom: 16px; display: flex; gap: 8px; }
+.tv-botoes .rt-b { min-height: 40px; padding: 0 16px; backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); background: color-mix(in srgb, var(--background) 55%, transparent); }
+
+.tv-leg { position: absolute; left: 16px; bottom: 16px; max-width: min(360px, calc(100% - 32px)); max-height: 62%; overflow: auto; padding: 10px; display: grid; gap: 2px; }
+.tv-leg button { display: flex; align-items: center; gap: 10px; padding: 7px 9px; border-radius: 12px; text-align: left; font-size: 13px; color: var(--text-title); }
+.tv-leg button[aria-pressed="true"], .tv-leg button:hover { background: color-mix(in srgb, var(--text-title) 7%, transparent); }
+.tv-leg small { display: block; color: var(--muted-foreground); font-size: 11.5px; }
+.tv-leg b { margin-left: auto; font-weight: 600; color: var(--muted-foreground); }
+
+.tv-andar { position: absolute; right: 16px; top: 16px; width: min(330px, calc(100% - 32px)); padding: 16px 18px; display: grid; gap: 7px; }
+.tv-andar h3 { font-size: 20px; font-weight: 700; color: var(--text-title); }
+.tv-vida { display: grid; gap: 6px; margin-top: 4px; }
+.tv-vida p { display: grid; font-size: 12.5px; }
+.tv-vida b { color: var(--text-title); font-weight: 600; }
+.tv-vida span { color: var(--muted-foreground); }
+.tv-fecha { margin-top: 6px; width: 100%; min-height: 40px; }
+
+/* estados das peças, iguais ao protótipo aprovado */
+.tv .am { width: 28px; height: 16px; border-radius: 4px; display: inline-block; }
+.tv .s0 { box-shadow: inset 0 0 0 1px var(--tv-fio); }
+.tv .s1 { box-shadow: inset 0 0 0 1px var(--tv-fio); background: radial-gradient(circle, var(--rt-elo) 0 3px, transparent 4px); }
+.tv .s2 { background: rgba(39, 163, 255, .28); box-shadow: inset 0 0 0 1.5px #27a3ff; }
+.tv .s3 { background: linear-gradient(120deg, var(--tv-vidro), #6d8296); }
+.tv .s4 { background: linear-gradient(90deg, var(--tv-luz) 50%, var(--tv-vidro) 50%); }
+.tv .s5 { background: var(--tv-luz); }
+.tv .s6 { background: linear-gradient(0deg, #4f7d4a 0 34%, var(--tv-luz) 34%); }
+.tv .s7 { background: repeating-linear-gradient(0deg, var(--tv-mal) 0 2px, transparent 2px 5px); box-shadow: inset 0 0 0 1px var(--tv-fio); }
+
+.tv-faixa { padding: 14px 16px 10px; }
+.tv-fx { display: grid; grid-template-columns: repeat(52, 1fr); gap: 2px; }
+.tv-fx button { height: 30px; position: relative; border-radius: 4px; }
+.tv-fx i { position: absolute; inset: auto 0 0; height: 16px; border-radius: 2px; display: block; }
+.tv-fx .s6 { height: 22px; }
+.tv-fx button[aria-pressed="true"] i { height: 28px; outline: 2px solid var(--rt-elo); }
+.tv-fx button:focus-visible { outline: 2px solid var(--ring); }
+.tv-meses { display: grid; grid-template-columns: repeat(12, 1fr); margin-top: 4px; font-size: 10.5px; color: var(--muted-foreground); }
+
+/* troféus */
+.tv-trofeus { align-items: start; }
+@media (min-width: 1024px) { .tv-trofeus { grid-template-columns: minmax(0, 1.5fr) minmax(320px, 1fr); } }
+.tv-tcol { display: grid; gap: 14px; }
+.tv-resumo { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; padding: 16px 18px; }
+.tv-resumo b { display: block; font-size: 22px; font-weight: 700; color: var(--text-title); letter-spacing: -.01em; }
+.tv-resumo span { font-size: 12.5px; }
+.tv-cat { padding: 16px 18px; }
+.tv-k2 { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 10px; }
+.tv-k2 h3 { font-size: 16px; font-weight: 700; color: var(--text-title); }
+.tv-grade { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 8px; }
+.tv-grade button { display: grid; justify-items: center; gap: 3px; padding: 10px 6px 12px; border-radius: 14px; font-size: 13px; }
+.tv-grade button:hover, .tv-grade button[aria-pressed="true"] { background: color-mix(in srgb, var(--text-title) 7%, transparent); }
+.tv-grade button[aria-pressed="true"] { box-shadow: inset 0 0 0 1.5px var(--rt-elo); }
+.tv-grade img { width: 72px; height: 72px; border-radius: 12px; }
+.tv-grade .x img { filter: grayscale(1) brightness(.6); opacity: .8; }
+.tv-grade b { font-weight: 600; color: var(--text-title); text-align: center; line-height: 1.2; }
+.tv-grade span { font-size: 11.5px; }
+.tv-palanque { position: sticky; top: 14px; overflow: hidden; display: grid; }
+.tv-palanque canvas { width: 100%; height: 330px; display: block; touch-action: pan-y; cursor: grab; opacity: 0; transition: opacity .5s; }
+.tv-palanque.pronto canvas { opacity: 1; }
+.tv-palanque.x canvas { filter: saturate(.25) brightness(.8); }
+.tv-tinfo { padding: 0 20px 20px; display: grid; gap: 5px; }
+.tv-tinfo h3 { font-size: 19px; font-weight: 700; color: var(--text-title); }
+.tv-tst { font-size: 13px; font-weight: 600; }
+.tv-barra { height: 6px; border-radius: 3px; background: color-mix(in srgb, var(--text-title) 10%, transparent); overflow: hidden; }
+.tv-barra b { display: block; height: 100%; border-radius: 3px; background: var(--rt-azul); }
+
+/* abas do módulo */
+.rt-abas { display: flex; gap: 4px; padding: 6px 16px 0; }
+@media (min-width: 640px) { .rt-abas { padding: 6px 24px 0; } }
+.rt-abas button { min-height: 38px; padding: 0 16px; border-radius: 19px; font-size: 14px; font-weight: 600; color: var(--muted-foreground); }
+.rt-abas button[aria-selected="true"] { color: var(--text-title); background: color-mix(in srgb, var(--text-title) 8%, transparent); box-shadow: inset 0 0 0 1px var(--tv-fio); }
+.rt-abas button:focus-visible { outline: 2px solid var(--ring); }
+
+@media (max-width: 760px) {
+  .tv-palco { min-height: 74vh; }
+  .tv-missao h2 { font-size: 23px; }
+  .tv-andar { top: auto; bottom: 16px; right: 16px; }
+  .tv-fx { grid-template-columns: repeat(26, 1fr); grid-auto-rows: 26px; }
+  .tv-meses { display: none; }
+}

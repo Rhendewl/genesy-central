@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import dynamic from "next/dynamic";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Bell, Check, CircleDashed, Lightbulb, GalleryHorizontalEnd, Loader2, Play, Plus } from "lucide-react";
 import { toast } from "sonner";
@@ -13,6 +14,9 @@ import { Ideias } from "./Ideias";
 import { EditorPauta } from "./EditorPauta";
 import { Teleprompter } from "./Teleprompter";
 import "./ritmo.css";
+
+const TorreView = dynamic(() => import("./TorreView").then((m) => m.TorreView), { ssr: false, loading: () => <div className="grid min-h-[40vh] place-items-center"><Loader2 className="animate-spin text-[var(--muted-foreground)]" /></div> });
+const TrofeusView = dynamic(() => import("./TrofeusView").then((m) => m.TrofeusView), { ssr: false, loading: () => <div className="grid min-h-[40vh] place-items-center"><Loader2 className="animate-spin text-[var(--muted-foreground)]" /></div> });
 
 const MOTIVOS = ["Não é meu assunto", "Eu não falo assim", "Já falei disso", "Não confio na fonte"];
 const ICONE = { reel: Play, carrossel: GalleryHorizontalEnd, stories: CircleDashed } as const;
@@ -43,6 +47,7 @@ export function Ritmo() {
   const [gravando, setGravando] = useState<Pauta | null>(null);
   const [editor, setEditor] = useState<{ pauta: Pauta | null } | null>(null);
   const [avisos, setAvisos] = useState(false);
+  const [tela, setTela] = useState<"pautas" | "torre" | "trofeus">(() => (params.get("tela") === "torre" ? "torre" : params.get("tela") === "trofeus" ? "trofeus" : "pautas"));
   const [apagar, setApagar] = useState<Pauta | null>(null);
   const [descartando, setDescartando] = useState(false);
   const [ocupado, setOcupado] = useState(false);
@@ -132,12 +137,24 @@ export function Ritmo() {
 
   const cabecalho = <Header title="Ritmo" subtitle="A próxima pauta, pronta para gravar" actions={<div className="rt-cores flex gap-2"><button type="button" className="rt-b" onClick={() => setAvisos(true)} disabled={!dados} aria-label="Avisos no celular"><Bell size={17} /><span className={dados && !dados.config.ativo ? "" : "max-sm:hidden"}>{dados && !dados.config.ativo ? "Ligar avisos" : "Avisos"}</span></button><button type="button" className="rt-b" onClick={() => setEditor({ pauta: null })} disabled={!dados} aria-label="Nova pauta"><Plus size={17} /><span className="max-sm:hidden">Nova pauta</span></button></div>} />;
 
+  const abas = (
+    <div className="rt-abas rt-cores" role="tablist" aria-label="Telas do Ritmo">
+      {([["pautas", "Pautas"], ["torre", "Torre"], ["trofeus", "Troféus"]] as const).map(([k, nome]) => (
+        <button key={k} type="button" role="tab" aria-selected={tela === k} onClick={() => setTela(k)}>{nome}</button>
+      ))}
+    </div>
+  );
+
   if (!dados) return <>{cabecalho}<div className="rt min-h-[50vh] place-items-center">{falha ? <button type="button" className="rt-b" onClick={() => void carregar()}>Tentar de novo</button> : <Loader2 className="animate-spin text-[var(--muted-foreground)]" />}</div></>;
 
   return (
     <>
       {cabecalho}
+      {abas}
       <div className="rt">
+        {tela === "torre" && <TorreView dados={dados} destaque={destaque} onAbrirPauta={() => { setTela("pautas"); if (destaque) escolher(destaque.id); }} onGravar={() => { if (destaque && destaque.tipo === "reel" && (destaque.status === "pronta" || destaque.status === "gravada")) setGravando(destaque); else { setTela("pautas"); if (destaque) escolher(destaque.id); } }} />}
+        {tela === "trofeus" && <TrofeusView />}
+        {tela === "pautas" && <>
         <Semana contagem={dados.contagem} ideias={ideias.length} onIdeias={() => ideias[0] && escolher(ideias[0].id)} />
         <div className="rt-colunas">
           <section ref={foco} className="rt-cartao rt-foco" aria-label="Pauta em destaque">
@@ -180,6 +197,7 @@ export function Ritmo() {
             <Ideias rodada={dados.rodada} ligadas={dados.config.ideias} onMudou={(parte) => setDados((d) => d && { ...d, ...parte, config: { ...d.config, ...(parte.config ?? {}) } })} />
           </div>
         </div>
+        </>}
       </div>
       {gravando && <Teleprompter titulo={gravando.titulo} texto={textoFalado(gravando)} onFechar={() => setGravando(null)} onGravei={gravando.status === "pronta" ? () => { void status(gravando, "gravada", gravando.publicar_em ? "Boa. Aviso você na hora de postar." : "Boa. Falta postar."); setGravando(null); setLendo(false); } : undefined} />}
       {editor && <EditorPauta pauta={editor.pauta} onFechar={() => setEditor(null)} onSalvou={(nova) => { trocar(nova); setEscolhida(nova.id); setLendo(false); setEditor(null); void carregar(); }} />}

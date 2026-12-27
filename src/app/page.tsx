@@ -10,6 +10,7 @@ import { Agenda } from "@/components/inicio/Agenda";
 import { SUAVE } from "@/components/inicio/base";
 import { Criar } from "@/components/inicio/Criar";
 import { CustoPorLead, FunilDoMes, LeadsPorDia, ReceitaFixa } from "@/components/inicio/Graficos";
+import { RitmoCard } from "@/components/inicio/RitmoCard";
 import { Tarefas } from "@/components/inicio/Tarefas";
 import { useEntradaLiberada } from "@/components/inicio/useEntradaLiberada";
 import { FinancialPrivacyButton } from "@/components/ui/FinancialPrivacyButton";
@@ -126,6 +127,7 @@ export default function InicioPage() {
           <Tarefas hook={tarefas} sinais={sinais} hoje={hoje} abrir={abrirTarefa} podeDisparar={admin} ordem={3} className="order-2 xl:order-1" />
           <div className="order-1 grid content-start gap-3 sm:gap-4 xl:order-2">
             <Agenda hoje={hoje} recebimentos={recebimentos} ordem={4} />
+            {admin && <RitmoCard ordem={6} />}
             {verTrafego && <CustoPorLead dados={anuncios.dados} carregando={anuncios.carregando} ordem={5} className="hidden xl:flex" />}
           </div>
           {verTrafego && <CustoPorLead dados={anuncios.dados} carregando={anuncios.carregando} ordem={5} className="order-3 xl:!hidden" />}

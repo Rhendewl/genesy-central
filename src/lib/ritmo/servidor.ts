@@ -3,7 +3,8 @@ import { createServerSupabaseClient } from "@/lib/supabase-server";
 import { createAdminSupabaseClientSemCache } from "@/lib/supabase-admin";
 import { isAdministrativeMember } from "@/lib/user-access";
 import { dispatchPushToUser } from "@/lib/notifications/push-dispatcher";
-import { avisosDaHora, CONFIG_PADRAO, contarSemana, diaDe, EntradaInvalida, ligarPosts, type Aviso, type ConfigAvisos, type Pauta, type PostInstagram, type Rodada } from "./regras";
+import { avisosDaHora, CONFIG_PADRAO, contarSemana, diaDe, EntradaInvalida, ligarPosts, semanaDe, type Aviso, type ConfigAvisos, type Pauta, type PostInstagram, type Rodada } from "./regras";
+import { ANO_COMECA, anoDaTorre, trofeus } from "./torre";
 
 export type Banco = ReturnType<typeof createAdminSupabaseClientSemCache>;
 export const erro = (mensagem: string, status: number) => NextResponse.json({ error: mensagem }, { status });
@@ -105,4 +106,45 @@ export async function rodarAvisos(db: Banco, agora = new Date()) {
     }
   }
   return { pessoas: pessoas?.length ?? 0, enviados, falhas };
+}
+
+/** Tudo o que a Torre mostra: as 52 semanas reais, a vaga, os comentários da semana e os troféus. */
+export async function dadosDaTorre(db: Banco, dono: string, pessoa: string, agora = new Date()) {
+  const [pautas, config] = await Promise.all([lerPautas(db, pessoa), lerConfig(db, pessoa)]);
+  let conexao: string | null = null;
+  if (config.instagram) {
+    const { data } = await db.from("marketing_instagram_connections").select("id").eq("organization_id", dono).eq("username", config.instagram).maybeSingle();
+    conexao = (data?.id as string | undefined) ?? null;
+  }
+  const posts: PostInstagram[] = [];
+  let maiorCurtidas = 0;
+  if (conexao) {
+    const { data, error } = await db.from("marketing_instagram_media")
+      .select("instagram_media_id, media_type, media_product_type, permalink, published_at, likes")
+      .eq("connection_id", conexao).gte("published_at", new Date(ANO_COMECA - 7 * 86_400_000).toISOString()).order("published_at").limit(1000);
+    if (error) throw new Error(error.message);
+    for (const m of data ?? []) {
+      if (new Date(m.published_at as string).getTime() >= ANO_COMECA) maiorCurtidas = Math.max(maiorCurtidas, Number(m.likes ?? 0));
+      const tipo = m.media_product_type === "REELS" ? ("reel" as const) : m.media_type === "CAROUSEL_ALBUM" ? ("carrossel" as const) : null;
+      if (tipo) posts.push({ id: m.instagram_media_id as string, tipo, publicado_em: m.published_at as string, permalink: (m.permalink as string | null) ?? null });
+    }
+  }
+  let comentarios = 0;
+  if (conexao) {
+    const { inicio, fim } = semanaDe(agora);
+    const { count } = await db.from("marketing_instagram_automation_events").select("id", { count: "exact", head: true })
+      .eq("connection_id", conexao).eq("event_type", "comment").gte("occurred_at", inicio.toISOString()).lt("occurred_at", fim.toISOString());
+    comentarios = count ?? 0;
+  }
+  const { data: doCrm } = await db.from("gideon_lead_origem").select("is_won").eq("owner_id", dono).ilike("canal", "%insta%").limit(2000);
+  const { semanas, n, vaga } = anoDaTorre(agora, pautas, posts);
+  return {
+    semanas, n, vaga, comentarios,
+    trofeus: trofeus(semanas, n, {
+      reelsProntos: pautas.filter((p) => p.tipo === "reel" && p.status === "gravada").length,
+      maiorCurtidas,
+      leadsInstagram: doCrm?.length ?? 0,
+      vendasInstagram: (doCrm ?? []).filter((l) => l.is_won).length,
+    }),
+  };
 }
