@@ -118,11 +118,12 @@ export const FERRAMENTAS_RITMO: McpFerramenta[] = [
   {
     name: "ritmo_criar_pautas",
     title: "Entregar pautas do Instagram para o dono escolher",
-    description: "Entrega de 1 a 8 pautas prontas para gravar. Elas aparecem no Ritmo como ideias novas e o dono escolhe quais usar; não precisa pedir aprovação antes. O Revisor recusa texto com cara de IA, número sem fonte, link que não abre, tema repetido e tamanho fora do formato: as boas são gravadas e as recusadas voltam com o motivo, para corrigir e mandar de novo só elas. Chame ritmo_sinais antes.",
+    description: "Entrega de 1 a 8 pautas prontas para gravar (a rodada semanal manda 8 principais e, em seguida, 8 de reserva com reserva: true). Elas aparecem no Ritmo como ideias novas e o dono escolhe quais usar; não precisa pedir aprovação antes. O Revisor recusa texto com cara de IA, número sem fonte, link que não abre, tema repetido e tamanho fora do formato: as boas são gravadas e as recusadas voltam com o motivo, para corrigir e mandar de novo só elas. Chame ritmo_sinais antes.",
     inputSchema: {
       type: "object",
       properties: {
-        rodada_id: { type: "string", description: "Só para reenviar pautas corrigidas: o rodada_id que a primeira entrega devolveu." },
+        rodada_id: { type: "string", description: "Para reenviar pautas corrigidas ou para mandar a reserva: o rodada_id que a primeira entrega devolveu." },
+        reserva: { type: "boolean", description: "true = estas pautas ficam guardadas, escondidas do dono, e só aparecem quando ele toca em \"Adiantar entrega\". Toda rodada semanal tem 8 principais (reserva ausente) e depois 8 de reserva, na segunda chamada, com o mesmo rodada_id." },
         pautas: {
           type: "array", minItems: 1, maxItems: 8,
           items: {
@@ -177,15 +178,15 @@ export const FERRAMENTAS_RITMO: McpFerramenta[] = [
         rodada = data;
       }
       if (boas.length) {
-        const { error: e } = await db.from("ritmo_pautas").insert(boas.map((p) => ({ ...p, owner_id: ctx.ownerId, user_id: ctx.ownerId, status: "sugerida", origem: "claude", rodada_id: rodada?.id ?? null })));
+        const { error: e } = await db.from("ritmo_pautas").insert(boas.map((p) => ({ ...p, owner_id: ctx.ownerId, user_id: ctx.ownerId, status: "sugerida", origem: "claude", rodada_id: rodada?.id ?? null, reserva: args.reserva === true })));
         if (e) throw new Error(e.message);
       }
       const descartes = (Array.isArray(args.descartes) ? args.descartes : []).map((d) => ({ assunto: corta((d as { assunto?: string })?.assunto, 160), motivo: corta((d as { motivo?: string })?.motivo, 200) })).filter((d) => d.assunto && d.motivo).slice(0, 8);
-      if (rodada && boas.length) {
+      if (rodada && boas.length && args.reserva !== true) {
         const { error: e } = await db.from("ritmo_rodadas").update({ entregue_em: new Date().toISOString(), quantidade: rodada.quantidade + boas.length, ...(corta(args.resumo, 400) ? { resumo: corta(args.resumo, 400) } : {}), ...(descartes.length ? { descartes } : {}) }).eq("id", rodada.id);
         if (e) throw new Error(e.message);
       }
-      return { rodada_id: rodada?.id ?? null, gravadas: boas.map(nomeDa), recusadas, avisos, proximo_passo: recusadas.length ? "Corrija só as recusadas e chame ritmo_criar_pautas de novo, com o rodada_id acima, se ele veio preenchido." : "Pronto. O dono recebe o aviso e escolhe na Obra Digital." };
+      return { rodada_id: rodada?.id ?? null, gravadas: boas.map(nomeDa), recusadas, avisos, proximo_passo: recusadas.length ? "Corrija só as recusadas e chame ritmo_criar_pautas de novo, com o rodada_id acima, se ele veio preenchido." : args.reserva === true ? "Reserva guardada. Ela só aparece quando o dono adiantar a entrega." : "Pronto. O dono recebe o aviso e escolhe na Obra Digital. Se esta é a rodada semanal, mande agora as 8 de reserva com reserva: true e este rodada_id." };
     },
   },
 ];

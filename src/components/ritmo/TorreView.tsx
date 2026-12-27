@@ -31,6 +31,8 @@ export function TorreView({ dados, destaque, pecaNova, onAbrirPauta, onAbrirIdei
   const [perto, setPerto] = useState(false);
   const cv = useRef<HTMLCanvasElement>(null);
   const pino = useRef<HTMLButtonElement>(null);
+  const timer = useRef<HTMLDivElement>(null);
+  const hora = useRef<HTMLElement>(null);
   const cena = useRef<Cena | null>(null);
   const antes = useRef<TorreDados | null>(null);
   const encaixada = useRef(0); // a última peça nova já animada (pecaNova.vez)
@@ -59,6 +61,8 @@ export function TorreView({ dados, destaque, pecaNova, onAbrirPauta, onAbrirIdei
     // O canteiro de ideias mora na mesma cena: caixotes, caminhão, timer e o botão de adiantar.
     fazCanteiro(o, {
       cv: canvas,
+      timer: timer.current,
+      hora: hora.current,
       aoAbrir: (id: string) => vivo.current.abreIdeia(id),
       aoAdiantar: () => vivo.current.adianta(),
       apresentou: (id: string) => { void ritmoApi(`/rodadas/${id}`, "PATCH").catch(() => undefined); },
@@ -169,6 +173,11 @@ export function TorreView({ dados, destaque, pecaNova, onAbrirPauta, onAbrirIdei
             </button>
           )}
         </section>}
+        <div ref={timer} className="tv-timer" aria-live="off">
+          <span>Próxima entrega</span>
+          <b ref={hora}>—</b>
+          <button type="button" className="rt-b p" disabled={!dados.rodada} onClick={onAdiantar}>Adiantar entrega</button>
+        </div>
         <button ref={pino} type="button" className="tv-pino" onClick={() => onAbrirPauta()} title="Abrir a pauta">
           Você, {destaque?.tipo === "carrossel" ? "preparando o carrossel" : destaque?.tipo === "stories" ? "preparando os stories" : "gravando o próximo reel"}
         </button>

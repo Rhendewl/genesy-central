@@ -99,6 +99,17 @@ export function Ritmo() {
     finally { setOcupado(false); }
   }
   const status = (alvo: Pauta, para: StatusPauta, aviso: string) => mudar(alvo, { status: para }, aviso);
+  /** "Adiantar entrega": solta as 8 de reserva; sem reserva, abre o pedido pronto no Claude. */
+  async function adiantar() {
+    if (ocupado) return;
+    setOcupado(true);
+    try {
+      const r = await ritmoApi<{ quantidade: number }>("/rodadas/adiantar", "POST");
+      if (r.quantidade > 0) { toast.success(`${r.quantidade} ideias de reserva a caminho`); void carregar(); }
+      else { toast("Sem reserva nesta semana. Abrindo o pedido no Claude."); window.open(pedidoNoClaude(""), "_blank", "noopener"); }
+    } catch (e) { toast.error(e instanceof Error ? e.message : "Não foi possível adiantar"); }
+    finally { setOcupado(false); }
+  }
   /** Peça no ar, de qualquer aba: fecha a carta, vai pra Torre e a grua encaixa o andar. */
   async function postou(alvo: Pauta) {
     setOcupado(true);
@@ -236,7 +247,7 @@ export function Ritmo() {
       {cabecalho}
       {abas}
       <div className="rt">
-        {tela === "torre" && <TorreView dados={dados} destaque={destaque} pecaNova={pecaNova} onAbrirIdeia={(id) => escolher(id)} onAdiantar={() => window.open(pedidoNoClaude(""), "_blank", "noopener")} onAbrirPauta={() => { setTela("pautas"); if (destaque) escolher(destaque.id); }} onGravar={() => { if (destaque && destaque.tipo === "reel" && (destaque.status === "pronta" || destaque.status === "gravada")) setGravando(destaque); else { setTela("pautas"); if (destaque) escolher(destaque.id); } }} />}
+        {tela === "torre" && <TorreView dados={dados} destaque={destaque} pecaNova={pecaNova} onAbrirIdeia={(id) => escolher(id)} onAdiantar={() => void adiantar()} onAbrirPauta={() => { setTela("pautas"); if (destaque) escolher(destaque.id); }} onGravar={() => { if (destaque && destaque.tipo === "reel" && (destaque.status === "pronta" || destaque.status === "gravada")) setGravando(destaque); else { setTela("pautas"); if (destaque) escolher(destaque.id); } }} />}
         {tela === "semana" && <SemanaView onVerPautas={() => { setTela("pautas"); if (destaque) escolher(destaque.id); }} />}
         {tela === "numeros" && <NumerosView />}
         {tela === "trofeus" && <TrofeusView />}
