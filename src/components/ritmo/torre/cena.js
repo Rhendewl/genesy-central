@@ -116,7 +116,7 @@ function fazBrilho(r){const VS='varying vec2 v;void main(){v=uv;gl_Position=vec4
  const fim=S('uniform sampler2D t;uniform float f;varying vec2 v;void main(){gl_FragColor=vec4(texture2D(t,v).rgb*f,1.);}',{t:{value:null},f:{value:.42}});fim.blending=H.AdditiveBlending;fim.transparent=true;
  const q=new FullScreenQuad(hp);
  const run=(m,alvo)=>{q.material=m;r.setRenderTarget(alvo);q.render(r)};
- return{forca:v=>{fim.uniforms.f.value=v},limiar:v=>{hp.uniforms.k.value=v},aplica(){const w=r.domElement.width,h=r.domElement.height;if(!w||!h)return;if(w!==W||h!==Hh){W=w;Hh=h;tex?.dispose();tex=new H.FramebufferTexture(w,h);tex.minFilter=H.LinearFilter;ra.setSize(w>>2,h>>2);rb.setSize(w>>2,h>>2)}
+ return{noite(n){hp.uniforms.k.value=.92-.2*n;fim.uniforms.f.value=.16+.3*n},aplica(){const w=r.domElement.width,h=r.domElement.height;if(!w||!h)return;if(w!==W||h!==Hh){W=w;Hh=h;tex?.dispose();tex=new H.FramebufferTexture(w,h);tex.minFilter=H.LinearFilter;ra.setSize(w>>2,h>>2);rb.setSize(w>>2,h>>2)}
   r.copyFramebufferToTexture(tex,px.set(0,0));hp.uniforms.t.value=tex;run(hp,ra);
   for(let i=0;i<3;i++){bl.uniforms.t.value=ra.texture;bl.uniforms.d.value.set((1+i*1.5)/ra.width,0);run(bl,rb);bl.uniforms.t.value=rb.texture;bl.uniforms.d.value.set(0,(1+i*1.5)/ra.height);run(bl,ra)}
   fim.uniforms.t.value=ra.texture;const ac=r.autoClear;r.autoClear=false;run(fim,null);r.autoClear=ac},
@@ -124,13 +124,13 @@ function fazBrilho(r){const VS='varying vec2 v;void main(){v=uv;gl_Position=vec4
  let brilho=null;
  o.des=()=>{if(calmo)ga=o.al;g.rotation.y=ga;U.uG.value=ga;U.uE.value=C1.noite;cam();U.uZ.value=Math.min(1,Math.max(0,(cd-7)/6));if(cv.clientWidth){r.render(s,c);brilho?.aplica()}marca()};
  // brilho (bloom): sol, luminárias, janelas acesas e reflexos do vidro vazam luz; meia resolução, desligado no celular
- o.brilho=v=>{if(!!v===!!brilho)return;if(!v){brilho.dispose();brilho=null}else brilho=fazBrilho(r);o.des()};o.brilhoOn=()=>!!brilho;
+ o.brilho=v=>{if(!!v===!!brilho)return;if(!v){brilho.dispose();brilho=null}else{brilho=fazBrilho(r);brilho.noite(C1.noite)}o.des()};o.brilhoOn=()=>!!brilho;
  // rótulos presos à cena
  const VV=new H.Vector3(),poeR=(e,x,y,z,on)=>{if(!e)return;e.style.opacity=on?1:0;e.style.pointerEvents=on?'':'none';e.tabIndex=on?0:-1;if(!on)return;const w=cv.clientWidth,h=cv.clientHeight;VV.set(x,y,z).project(c);const X=(VV.x+1)/2*w,mx=e.offsetWidth/2+8;e.style.transform=`translate(${Math.min(w-mx,Math.max(mx,X))}px,${(1-VV.y)/2*h}px) translate(-50%,-50%)`};
  const marca=()=>{g.updateMatrixWorld();VV.set(0,.07,.12).applyMatrix4(sala.matrixWorld);const x=VV.x,y=VV.y,z=VV.z,livre=!cena&&UI.livre();poeR(UI.pino,x+(mob()?.75:1.75),y-(mob()?.5:.12),z,livre&&sala.visible&&z>.15);poeR(UI.bas,0,-.3,1.95,livre&&N<2&&!o.perto&&!mob())};
  // céu
  let C1=hora(12,0,1),hA=null,cA=0,hB=0,cB=0,h0=0,c0=0,tC=1,ultA=0;
- const pinceu=(h,ch,tudoN)=>{const e=escuro();C1=hora(h,ch,e);U.cT.value.set(...C1.top);U.cH.value.set(...C1.hor);U.cG.value.set(...C1.chao);U.cS.value.set(...C1.cor);U.pS.value.set(...C1.pos);U.uN.value=C1.noite;U.uK.value=C1.crep;U.uC.value=ch;U.uB.value=C1.brilho;U.uM.value=C1.sol?1:0;U.uE.value=C1.noite;chuva.visible=ch>.02;holoF.intensity=1.5*C1.noite;holoP.intensity=5.5*C1.noite;praca.noite(C1.noite);
+ const pinceu=(h,ch,tudoN)=>{const e=escuro();C1=hora(h,ch,e);U.cT.value.set(...C1.top);U.cH.value.set(...C1.hor);U.cG.value.set(...C1.chao);U.cS.value.set(...C1.cor);U.pS.value.set(...C1.pos);U.uN.value=C1.noite;U.uK.value=C1.crep;U.uC.value=ch;U.uB.value=C1.brilho;U.uM.value=C1.sol?1:0;U.uE.value=C1.noite;chuva.visible=ch>.02;holoF.intensity=1.5*C1.noite;holoP.intensity=5.5*C1.noite;praca.noite(C1.noite);brilho?.noite(C1.noite);
   const a=Math.PI*Math.min(1,Math.max(0,C1.s));const dS=new H.Vector3(-7*Math.cos(a),2+8*Math.sin(a),5).normalize();sol.position.copy(dS).multiplyScalar(16);sol.position.y+=4;sol.color.setRGB(...(C1.sol?C1.cor:[.6,.72,1]));sol.intensity=(C1.sol?.7+2.1*C1.dia:.5)*(1-.65*ch);
   if(tudoN){amb(C1.noite,C1.hor.map(x=>x*(1.1+.8*C1.crep)),Math.max(C1.crep*.75,ch*.5),C1.top,C1.hor,[-7*Math.cos(a),1+7*Math.sin(a),5],C1.cor.map(x=>x*(C1.sol?1:.12)*(1-.9*ch)));UI.esquema?.(e||C1.noite>.55?'dark':'light');const m=.32+.35*C1.dia*(e?.6:1);pd.color.setRGB(m,m*1.02,m*1.04);o.pinta()}};
  o.ceu=(h,ch,rap)=>{h=h??hB;if(hA===null||calmo||rap||Math.abs(h-hA)<.06&&ch===cA){hA=hB=h;cA=cB=ch;tC=1;pinceu(h,ch,true);return}h0=hA;c0=cA;hB=h<hA-.02?h+24:h;cB=ch;tC=0;o.vai()};
