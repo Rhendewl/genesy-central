@@ -69,7 +69,7 @@ async function conferirFonte(f: Fonte): Promise<{ falha?: string; aviso?: string
 
 function lerPautaDoAgente(v: unknown, i: number): PautaDoAgente {
   const p = (v && typeof v === "object" ? v : {}) as Record<string, unknown>;
-  if (!(String(p.tipo) in TIPOS)) throw new ErroFerramenta(`Pauta ${i + 1}: "tipo" precisa ser reel, carrossel ou stories.`);
+  if (p.tipo !== "reel" && p.tipo !== "carrossel") throw new ErroFerramenta(`Pauta ${i + 1}: "tipo" precisa ser reel ou carrossel (stories ele faz por conta própria).`);
   const titulo = corta(p.titulo, 160), roteiro = corta(p.roteiro, 8000);
   if (!titulo || !roteiro) throw new ErroFerramenta(`Pauta ${i + 1}: faltou "titulo" ou "roteiro".`);
   const segundos = Math.round(Number(p.segundos));
@@ -128,7 +128,7 @@ export const FERRAMENTAS_RITMO: McpFerramenta[] = [
           items: {
             type: "object",
             properties: {
-              tipo: { type: "string", enum: ["reel", "carrossel", "stories"] },
+              tipo: { type: "string", enum: ["reel", "carrossel"] },
               titulo: { type: "string", maxLength: 160, description: "Título de trabalho, curto. É o que aparece no aviso do celular." },
               aberturas: { type: "array", items: { type: "string", maxLength: 400 }, minItems: 3, maxItems: 3, description: "3 primeiras frases diferentes, para ele escolher." },
               roteiro: { type: "string", maxLength: 8000, description: "O que vem DEPOIS da abertura. Falas separadas por linha em branco. Carrossel: \"1. ...\". Stories: \"Tela 1. ...\"." },

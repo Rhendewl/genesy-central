@@ -7,7 +7,7 @@
 import * as H from 'three';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
 const calmo=typeof matchMedia!=='undefined'&&matchMedia('(prefers-reduced-motion:reduce)').matches;
-const COR={reel:0x2496e8,carrossel:0xdba14e,stories:0x8a6cf0},HEX={reel:'#2496e8',carrossel:'#b97f2e',stories:'#8a6cf0'},NOME={reel:'REEL',carrossel:'CARROSSEL',stories:'STORIES'};
+const COR={reel:0x1d7fd6,carrossel:0xd18f2a,stories:0x7c5ce6},HEX={reel:'#0f5fae',carrossel:'#9a5f12',stories:'#5a3fc4'},NOME={reel:'REEL',carrossel:'CARROSSEL',stories:'STORIES'};
 const AL_AREA=-Math.PI/2; // a área fica no ângulo 0 do mundo; a cena gira até pô-la de frente
 const su=(a,b,t)=>{const u=Math.min(1,Math.max(0,(t-a)/(b-a)));return u*u*(3-2*u)};
 const curto=(s,n)=>s.length>n?s.slice(0,n-1).trimEnd()+'…':s;
@@ -20,10 +20,11 @@ function texMadeira(rotulo,carimbo,escuro){const cv=document.createElement('canv
  if(rotulo){x.globalAlpha=.8;x.fillStyle='#3c270e';x.font='800 40px system-ui,sans-serif';x.textAlign='center';x.textBaseline='middle';x.save();x.translate(128,96);x.rotate(-.015);x.fillText(rotulo,0,0);x.font='700 15px system-ui,sans-serif';x.globalAlpha=.55;x.fillText(carimbo,0,150);x.restore()}
  x.globalAlpha=.1;for(let i=0;i<340;i++){x.fillStyle=i%2?'#000':'#fff';x.fillRect((i*97)%256,(i*61)%256,1.4,1.4)}
  const t=new H.CanvasTexture(cv);t.colorSpace=H.SRGBColorSpace;return t}
-function texTag(categoria,cor){const cv=document.createElement('canvas');cv.width=256;cv.height=80;const x=cv.getContext('2d');
- x.fillStyle=cor;x.beginPath();x.roundRect(4,8,248,52,26);x.fill();x.globalAlpha=.9;x.fillStyle='#fff';x.font='800 30px system-ui,sans-serif';x.textAlign='center';x.textBaseline='middle';x.fillText(categoria,128,35);
- x.globalAlpha=1;x.fillStyle=cor;x.beginPath();x.moveTo(116,58);x.lineTo(140,58);x.lineTo(128,76);x.fill();
- const t=new H.CanvasTexture(cv);t.colorSpace=H.SRGBColorSpace;t.anisotropy=4;return t}
+function texTag(categoria,cor){const cv=document.createElement('canvas');cv.width=512;cv.height=160;const x=cv.getContext('2d');
+ x.fillStyle=cor;x.beginPath();x.roundRect(8,14,496,104,52);x.fill();x.strokeStyle='rgba(255,255,255,.22)';x.lineWidth=3;x.stroke();
+ x.fillStyle='#fff';x.font='600 54px system-ui,-apple-system,"Segoe UI",sans-serif';x.textAlign='center';x.textBaseline='middle';try{x.letterSpacing='5px'}catch(e){}x.fillText(categoria,258,68);
+ x.fillStyle=cor;x.beginPath();x.moveTo(232,116);x.lineTo(280,116);x.lineTo(256,152);x.fill();
+ const t=new H.CanvasTexture(cv);t.colorSpace=H.SRGBColorSpace;t.anisotropy=8;t.generateMipmaps=true;t.minFilter=H.LinearMipmapLinearFilter;return t}
 
 export function fazCanteiro(o,ui){
  const {s,g,c,YC}=o.guts,cv=ui.cv;
@@ -105,7 +106,7 @@ export function fazCanteiro(o,ui){
  function fimTalvez(){const n=pendentes().length;tmSp.visible=btSp.visible=n===0&&!entregando&&!!rodada;if(tmSp.visible){ultTimer='';pintaTimer()}}
 
  /* ---------- dados: as ideias sugeridas viram caixotes ---------- */
- o.canteiro=({pautas,rodada:r})=>{const ideias=pautas.filter(p=>p.status==='sugerida').slice(0,8);const porId=new Map(pautas.map(p=>[p.id,p]));
+ o.canteiro=({pautas,rodada:r})=>{const ideias=pautas.filter(p=>p.status==='sugerida'&&p.tipo!=='stories').slice(0,8);const porId=new Map(pautas.map(p=>[p.id,p]));
   if(r&&r.id!==rodada?.id){rodada=r;apresentou=!!r.apresentada_em;carimbo=carimboDe(r.entregue_em)}else if(!r)rodada=null;
   // quem saiu da mesa: decidida (fila ou lixo) ou apagada
   for(const[id,q]of CX){if(ideias.some(p=>p.id===id)||q.userData.fim)continue;const p=porId.get(id);if(p&&(p.status==='pronta'||p.status==='gravada'||p.status==='publicada'))usada(q);else some(q)}
