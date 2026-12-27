@@ -39,7 +39,10 @@ export const TIPOS: Record<TipoPauta, { nome: string; um: string; varios: string
   carrossel: { nome: "Carrossel", um: "carrossel", varios: "carrosséis" },
   stories: { nome: "Stories", um: "dia de stories", varios: "dias de stories" },
 };
-export const META: Contagem = { reel: 2, carrossel: 1, stories: 3 };
+/** Meta da semana: 2 reels e 1 carrossel. Stories ficaram fora da meta e das rodadas em 27/12/2026 (ele faz por conta própria). */
+export const META: Contagem = { reel: 2, carrossel: 1, stories: 0 };
+/** Os tipos que contam para a meta e para as peças do andar. */
+export const TIPOS_META: TipoPauta[] = ["reel", "carrossel"];
 export const CONFIG_PADRAO: ConfigAvisos = { ativo: true, hora: "09:00", tom: "direto", relembrar: true, domingo: true, ideias: true, instagram: null };
 export const MAX_POR_DIA = 3;
 
@@ -69,7 +72,7 @@ export function contarSemana(agora: Date, pautas: Pauta[], posts: PostInstagram[
 }
 
 export function faltas(c: Contagem): string[] {
-  return (Object.keys(META) as TipoPauta[]).flatMap((t) => {
+  return TIPOS_META.flatMap((t) => {
     const n = META[t] - c[t];
     return n > 0 ? [`${n} ${n === 1 ? TIPOS[t].um : TIPOS[t].varios}`] : [];
   });
@@ -175,7 +178,7 @@ export function avisosDaHora({ agora, config, pautas, contagem, enviados, enviad
     const falta = faltas(contagem), pronta = pautas.find((p) => p.status === "gravada") ?? pautas.find((p) => p.status === "pronta");
     agenda.push({ em: instante(hoje, "18:00"), aviso: falta.length
       ? { chave: `fechar:${hoje}`, titulo: `Falta${falta[0].startsWith("1 ") ? "" : "m"} ${falta[0]} para fechar a semana`, corpo: `${falta.length > 1 ? `E mais ${falta.slice(1).join(" e ")}. ` : ""}${pronta ? `Pauta pronta: ${curto(pronta.titulo, 60)}.` : "Acaba hoje, à meia-noite."}`, url: pronta ? `/ritmo?pauta=${pronta.id}` : "/ritmo" }
-      : { chave: `fechar:${hoje}`, titulo: "Semana fechada", corpo: "2 reels, 1 carrossel e 3 dias de stories no ar.", url: "/ritmo" } });
+      : { chave: `fechar:${hoje}`, titulo: "Semana fechada", corpo: "2 reels e 1 carrossel no ar.", url: "/ritmo" } });
   }
 
   const t = agora.getTime();
