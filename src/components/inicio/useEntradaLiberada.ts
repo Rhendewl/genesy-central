@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 
 const EVENTO_ABERTURA_SAIU = "genesy:abertura-saiu"; // ver PlatformLoaderVisual
-const LIMITE_MS = 3800;
+const LIMITE_MS = 4800;
 
 /**
  * Segura a animação de entrada enquanto a abertura da plataforma cobre a tela
