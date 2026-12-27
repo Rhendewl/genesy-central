@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useCallback, useMemo } from "react";
 import { getSupabaseClient } from "@/lib/supabase";
+import { CLIENTE_CAMPOS, comMensalidade, lerMensalidades } from "@/lib/clientes/mensalidade";
 import { format } from "date-fns";
 import type {
   NpsRecord, NewNpsRecord, UpdateNpsRecord,
@@ -117,22 +118,23 @@ export function useNps(year: number, month: number): UseNpsReturn {
       setError(null);
       const supabase = getSupabaseClient();
 
-      const [npsRes, clientsRes] = await Promise.all([
+      const [npsRes, clientsRes, valores] = await Promise.all([
         supabase
           .from("nps_records")
-          .select("*, client:agency_clients(id, name, status, monthly_fee, contract_start, contract_end, company_type, contact_name, contact_email, contact_phone, notes, payment_day, user_id, created_at, updated_at)")
+          .select("*, client:agency_clients(id, name, status, contract_start, contract_end, company_type, contact_name, contact_email, contact_phone, notes, payment_day, user_id, created_at, updated_at)")
           .order("created_at", { ascending: false }),
         supabase
           .from("agency_clients")
-          .select("*")
+          .select(CLIENTE_CAMPOS)
           .order("name"),
+        lerMensalidades(supabase),
       ]);
 
       if (npsRes.error) throw npsRes.error;
       if (clientsRes.error) throw clientsRes.error;
 
-      setRecords(npsRes.data ?? []);
-      setClients(clientsRes.data ?? []);
+      setRecords((npsRes.data ?? []).map(r => (r.client ? { ...r, client: { ...r.client, monthly_fee: valores.get(r.client.id) ?? 0 } } : r)));
+      setClients(comMensalidade((clientsRes.data ?? []) as unknown as Omit<AgencyClient, "monthly_fee">[], valores));
     } catch (e: unknown) {
       setError(e instanceof Error ? e.message : "Erro ao buscar NPS");
     } finally {

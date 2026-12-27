@@ -5,6 +5,7 @@ import { useState, useEffect, useCallback } from "react";
 import { format, eachDayOfInterval, parseISO, startOfMonth, endOfMonth } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import { getSupabaseClient } from "@/lib/supabase";
+import { CLIENTE_CAMPOS } from "@/lib/clientes/mensalidade";
 import type {
   TrafficDashboardData, ClientTrafficPerformance,
   CampaignMetric, Campaign, TrafficClientSettings,
@@ -76,10 +77,10 @@ export function useTrafegoMetrics(
         campaignsQuery,
         supabase
           .from("traffic_client_settings")
-          .select("*, client:agency_clients(id, name, status, monthly_fee)"),
+          .select("*, client:agency_clients(id, name, status)"),
         supabase
           .from("agency_clients")
-          .select("*")
+          .select(CLIENTE_CAMPOS)
           .eq("status", "ativo"),
       ]);
 

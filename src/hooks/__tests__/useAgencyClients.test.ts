@@ -2,7 +2,7 @@ import {act,createElement} from 'react';
 import {createRoot,type Root} from 'react-dom/client';
 import {beforeEach,afterEach,describe,it,expect,vi} from 'vitest';
 const mocks=vi.hoisted(()=>({rows:[{id:'client',name:'Teste'}],error:null as {message:string}|null,empty:false,hold:false,release:undefined as undefined|((r:unknown)=>void)}));
-vi.mock('@/lib/supabase',()=>({getSupabaseClient:()=>({from:()=>({
+vi.mock('@/lib/supabase',()=>({getSupabaseClient:()=>({rpc:async()=>({data:[],error:null}),from:()=>({
  select:()=>({order:()=>{if(mocks.hold){mocks.hold=false;return new Promise(resolve=>{mocks.release=resolve;});}return Promise.resolve({data:[...mocks.rows],error:null});}}),
  delete:()=>({eq:(_key:string,id:string)=>({select:async()=>{if(mocks.error)return {data:null,error:mocks.error};if(mocks.empty)return{data:[],error:null};mocks.rows=mocks.rows.filter(r=>r.id!==id);return{data:[{id}],error:null};}})}),
 })})}));
