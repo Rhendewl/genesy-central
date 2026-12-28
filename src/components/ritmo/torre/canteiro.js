@@ -113,7 +113,7 @@ export function fazCanteiro(o,ui){
   novas.forEach(p=>{const i=[...CX.values()].filter(q=>!q.userData.fim).length;const q=caixote(p,i);q.visible=false;area.add(q);CX.set(p.id,q);if(!chega)colocaParado(q,i)});
   // caixotes já decididos saem do mapa quando a animação deles acabou e a lista mudou de novo
   for(const[id,q]of CX)if(q.userData.fim&&!q.visible)CX.delete(id);
-  if(chega&&!entregando){entregando=true;truck.visible=true;tE=performance.now()/1000;mostraTimer=false;poeTimer()}
+  if(chega&&!entregando){entregando=true;truck.visible=true;tE=o.agora();mostraTimer=false;poeTimer()}
   if(!chega)fimTalvez();
   if(calmo)o.des();else o.vai()};
  o.canteiroPendentes=()=>pendentes().length;

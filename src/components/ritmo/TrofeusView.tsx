@@ -12,7 +12,7 @@ import "./torre/torre.css";
 const CATEGORIAS = ["Constância", "Produção", "Alcance"];
 const pl = (n: number, a: string, b: string) => `${n} ${n === 1 ? a : b}`;
 
-interface Giro { vai(): void; carrega(id: string, ok: boolean): void }
+interface Giro { solta(): void; vai(): void; carrega(id: string, ok: boolean): void }
 
 export function TrofeusView() {
   const [torre, setTorre] = useState<TorreDados | null>(null);
@@ -33,7 +33,7 @@ export function TrofeusView() {
     if (!canvas || giro.current || !torre) return;
     giro.current = fazGiro(canvas, { ativo: () => true, pronto: (ok: boolean) => setPronto(ok) }) as unknown as Giro;
     giro.current.vai();
-    return () => { giro.current = null; };
+    return () => { giro.current?.solta(); giro.current = null; };
   }, [torre]);
 
   const t = torre?.trofeus.find((x) => x.id === atual) ?? null;

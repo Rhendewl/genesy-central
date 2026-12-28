@@ -8,7 +8,7 @@ import { inicioDaSemana, PECAS, pecasDe } from "@/lib/ritmo/torre";
 import { quando } from "./api";
 import "./torre/torre.css";
 
-type Andar = { dados: (estados: number[], extra: boolean) => void; pulsa: (i: number) => void; pinta: () => void; mede: () => void; vai: () => void };
+type Andar = { solta(): void; dados: (estados: number[], extra: boolean) => void; pulsa: (i: number) => void; pinta: () => void; mede: () => void; vai: () => void };
 type Semana = { w: number; s: number; x: number[] };
 type Torre = { semanas: Semana[]; n: number; vaga: { w: number; k: number } | null; comentarios: number };
 export type PostNumeros = { t: string; tipo: "reel" | "carrossel" | "foto"; curtidas: number; comentarios: number; views: number; legenda: string | null; link: string | null };
@@ -50,7 +50,7 @@ export function SemanaView({ pautas, posts, onAbrir, onGravar, onCanteiro, onNov
       obs = new MutationObserver(() => o.pinta());
       obs.observe(document.documentElement, { attributes: true, attributeFilter: ["class", "data-theme"] });
     });
-    return () => { vivo = false; obs?.disconnect(); andar.current = null; };
+    return () => { vivo = false; obs?.disconnect(); andar.current?.solta(); andar.current = null; };
   }, []);
 
   const agora = new Date();

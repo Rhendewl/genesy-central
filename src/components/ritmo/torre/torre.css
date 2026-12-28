@@ -173,6 +173,7 @@
 .tv-fx button[data-atual] i { outline: 2px solid var(--rt-elo); outline-offset: 1px; animation: tv-pulsa 2.2s ease-in-out infinite; }
 .tv-fx button[aria-pressed="true"] i { height: 30px; outline: 2px solid var(--text-title); }
 @keyframes tv-pulsa { 0%, 100% { box-shadow: 0 0 0 0 rgba(39, 163, 255, .45); } 50% { box-shadow: 0 0 0 5px rgba(39, 163, 255, 0); } }
+.tv[data-pausa] .tv-fx button[data-atual] i { animation-play-state: paused; }
 @media (prefers-reduced-motion: reduce) { .tv-fx button[data-atual] i { animation: none; } }
 .tv-fx-leg { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 8px; font-size: 11.5px; color: var(--muted-foreground); }
 .tv-fx-leg span { display: inline-flex; align-items: center; gap: 5px; }
@@ -192,6 +193,8 @@
 .tv-topo { display: none; }
 @media (min-width: 768px) {
   .painel-modulo:has(.rt-im) { height: var(--modulo-altura); }
+  /* A cena é opaca e cobre o painel inteiro: desfocar o papel de parede atrás dela só gasta a placa de vídeo. */
+  .painel-modulo:has(.rt-im .tv-canvas[data-pronta]) > .modulo-vidro { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
   .painel-modulo:has(.rt-im) > :is(header, .rt-abas) { display: none; }
   .rt-im { position: absolute; inset: 0; padding: 0; display: block; }
   .rt-im .tv { height: 100%; gap: 0; }
