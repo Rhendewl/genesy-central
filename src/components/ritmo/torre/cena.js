@@ -100,7 +100,7 @@ for(let i=0;i<10&&Math.max(...desloca(B,forma(av)(1)).map(p=>Math.hypot(p[0],p[1
  // plantas: sorteio próprio de cada varanda (semente pela altura e direção), várias espécies, tamanhos, vasos e alguns ramos pendentes
  const M=new H.Matrix4(),co=new H.Color(),Qt=new H.Quaternion(),Eu=new H.Euler();let sd=Math.floor(y*9973+th*7919+av*1013)>>>0;const rnd=()=>{sd=(sd+0x6D2B79F5)>>>0;let t=sd;t=Math.imul(t^t>>>15,t|1);t^=t+Math.imul(t^t>>>7,t|61);return((t^t>>>14)>>>0)/4294967296};
  const GVa=geoVaranda(),fol=new H.Group();fol.name='folhas';const lotes=GVa.tipos.map(()=>[]),vasos=[],flores=[],pend=[];
- const N0=Math.round((esc>1?260:200)*(.75+.5*rnd()));for(let j=0;j<N0*2&&lotes.reduce((a,l)=>a+l.length,0)<N0;j++){const s=rnd()*72,P0=em(B,s),P1=em(F,s),lg=Math.hypot(P1[0]-P0[0],P1[1]-P0[1]);if(lg<av*.3&&rnd()<.85)continue;const p=mix(P0,P1,.2+.68*rnd());
+ const N0=Math.round((esc>1?110:60)*(.7+.6*rnd()));for(let j=0;j<N0*2&&lotes.reduce((a,l)=>a+l.length,0)<N0;j++){const s=rnd()*72,P0=em(B,s),P1=em(F,s),lg=Math.hypot(P1[0]-P0[0],P1[1]-P0[1]);if(lg<av*.3&&rnd()<.85)continue;const p=mix(P0,P1,.2+.68*rnd());
   const r=rnd(),k=r<.34?0:r<.52?1:r<.66?2:r<.82?3:r<.93?4:5,big=rnd(),q=h*(esc>1?.55:1)*(.08+.16*big*big+.03*rnd());const vaso=rnd()<.22,yv=vaso?q*.55:0;
   const sx=q*(.75+.5*rnd()),sz=q*(.75+.5*rnd()),sy=q*GVa.alt[k]*(.75+.6*rnd());Eu.set((rnd()-.5)*.25,rnd()*Math.PI*2,(rnd()-.5)*.25);Qt.setFromEuler(Eu);
   M.compose(new H.Vector3(p[0],y+.016*esc+yv+sy*GVa.base[k],p[1]),Qt,new H.Vector3(sx,sy,sz));lotes[k].push([M.clone(),co.setHSL(GVa.mat[k]+.07*(rnd()-.5),.28+.22*rnd(),.13+.17*rnd()).clone()]);
