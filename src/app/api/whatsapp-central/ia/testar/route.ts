@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { normalizarFicha, normalizarIaConfig, type FalaDaConversa } from "@/lib/whatsapp-central/ia";
+import { normalizarFicha, normalizarIaConfig, perguntasFeitas, type FalaDaConversa } from "@/lib/whatsapp-central/ia";
 import { carregarConhecimento, gerarResposta, iaTemChave } from "@/lib/whatsapp-central/ia-server";
 import { erro, requireWaAdmin } from "@/lib/whatsapp-central/server";
 import { WA_IA_FICHA_VAZIA } from "@/lib/whatsapp-central/types";
@@ -31,6 +31,7 @@ export async function POST(req: NextRequest) {
         ficha: normalizarFicha(body.ficha, WA_IA_FICHA_VAZIA),
         estado: body.nutricao === true ? "nutricao" : "ativa",
         primeiraResposta: !falas.some((f) => f.de === "nos"),
+        perguntasFeitas: perguntasFeitas(falas),
       },
       falas,
       // O teste usa os documentos e as observações já salvos e ativos, como na conversa real.
