@@ -10,7 +10,6 @@ const semAcento = (t: string) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, 
 /** Sem acento e em minúsculas. */
 const CARA_DE_IA: Array<[RegExp, string]> = [
   [/no cenario atual|nos dias de hoje|no mundo de hoje|em um mundo (em )?que/, "abertura genérica de época"],
-  [/cada vez mais/, "\"cada vez mais\""],
   [/\be (fundamental|essencial|crucial|imprescindivel)\b/, "\"é fundamental\" e parecidos"],
   [/\balavan(c|qu)|\bpotencializ|\bimpulsione\b|\brevolucion/, "verbo de anúncio (alavancar, potencializar, revolucionar)"],
   [/\bdesbloque(ie|ar) (o|a|os|as|seu|sua|todo)\b|\bjornada\b|game.?changer|virada de chave|proximo nivel|outro patamar/, "clichê de coach"],
@@ -18,10 +17,11 @@ const CARA_DE_IA: Array<[RegExp, string]> = [
   [/nao (e|se trata) (so |apenas )?(sobre|de) .{3,60}[,.;] ?(e|mas|se trata) (sim )?(sobre|de)\b/, "\"não é sobre X, é sobre Y\""],
   [/[—–]/, "travessão"],
   [/na mesma proporcao|\bconta(m)? contra\b/, "expressão que ninguém diz em voz alta"],
-  [/na minha (opiniao|visao)|\beu acho que\b|\bpra mim\b/, "amaciador de opinião: afirme direto"],
+  [/na minha (opiniao|visao)|\beu acho que\b/, "amaciador de opinião: afirme direto"],
   [/\becossistema\b|gerar valor|solucao personalizada|estrategia assertiva|\bassertiv/, "jargão de agência"],
   [/isso muda tudo|muda tudo quando|quando (eu )?entendi isso|depois que (eu )?percebi/, "frase-gatilho de transformação"],
-  [/me segue (pra|para) mais|curta e compartilhe|gostou\? (curta|segue|comenta)/, "CTA genérico"],
+  [/curta e compartilhe|gostou\? (curta|segue|comenta)/, "CTA genérico"],
+  [/aplaus|aplaude|plateia|outro departamento|placar favorito/, "metáfora vazia de copy (ele rejeitou: aplauso, plateia, \"outro departamento\"); diga o literal"],
   [/mergulh(e|ar) (no|na|em)|vamos explorar|em resumo|em suma|vale ressaltar|cabe destacar|e importante destacar|no final do dia|a grande questao e|nesse contexto|diante disso/, "frase de texto escrito"],
 ];
 
@@ -43,6 +43,9 @@ const BORDOES: Array<[RegExp, string]> = [
   [/dinheiro na mesa/, "\"dinheiro na mesa\""],
   [/queima(r|ndo)? (o )?lead/, "\"queimar lead\""],
   [/lead barato tambem nao paga boleto/, "\"lead barato não paga boleto\""],
+  [/tente me convencer do contrario/, "\"tente me convencer do contrário\""],
+  [/me segue (pra|para) mais/, "\"me segue pra mais\""],
+  [/comenta aqui/, "\"comenta aqui\""],
 ];
 
 export const palavras = (t: string) => t.trim().split(/\s+/).filter(Boolean).length;
