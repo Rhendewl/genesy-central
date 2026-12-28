@@ -296,7 +296,7 @@
 .sm-ic.frase { color: #fff; background: #c98a24; box-shadow: 0 6px 16px rgba(201, 138, 36, .45); }
 .rt-caderno { margin: 14px 0 12px; padding: 22px 26px 20px 46px; border-radius: 6px 14px 14px 6px; position: relative; max-width: 560px;
   background: repeating-linear-gradient(180deg, transparent 0 31px, rgba(60, 90, 140, .22) 31px 32px), linear-gradient(180deg, #f6f0e2, #efe6d2);
-  box-shadow: 0 1px 0 rgba(0, 0, 0, .06), 0 14px 34px rgba(0, 0, 0, .28); color: #2a2118; }
+  background-position: 0 18px, 0 0; box-shadow: 0 1px 0 rgba(0, 0, 0, .06), 0 14px 34px rgba(0, 0, 0, .28); color: #2a2118; }
 .rt-caderno::before { content: ""; position: absolute; top: 0; bottom: 0; left: 30px; width: 1.5px; background: rgba(200, 70, 70, .45); }
 .rt-caderno p { margin: 0; font-size: clamp(20px, 2.6vw, 27px); line-height: 32px; font-weight: 500; font-style: italic; letter-spacing: -.01em; text-wrap: balance; }
 
