@@ -25,7 +25,7 @@ function proximaEntrega(agora = new Date()): Date {
 }
 const relogio = (ms: number) => { const h = Math.floor(ms / 36e5), m = Math.floor((ms % 36e5) / 6e4), sg = Math.floor((ms % 6e4) / 1e3); return h >= 24 ? `${Math.floor(h / 24)}d ${h % 24}h` : `${h}h ${String(m).padStart(2, "0")}m ${String(sg).padStart(2, "0")}s`; };
 
-interface Cena { foto?(w: number, h: number): string | null; canteiro(d: { pautas: Pauta[]; rodada: Dados["rodada"] }): void; focoCanteiro?(v: boolean): void; mede(): void; vai(): void; pinta(): void; dados(d: unknown): void; olha(w: number): void; filtra(k: number): void; zoom(v: boolean): void; ceu(h: number, ch: number, rap?: boolean): void; encaixa(w: number, k: number, meio: () => void, fim: () => void): void; perto?: boolean }
+interface Cena { solta(): void; foto?(w: number, h: number): string | null; canteiro(d: { pautas: Pauta[]; rodada: Dados["rodada"] }): void; focoCanteiro?(v: boolean): void; mede(): void; vai(): void; pinta(): void; dados(d: unknown): void; olha(w: number): void; filtra(k: number): void; zoom(v: boolean): void; ceu(h: number, ch: number, rap?: boolean): void; encaixa(w: number, k: number, meio: () => void, fim: () => void): void; perto?: boolean }
 
 export interface PecaNova { tipo: Pauta["tipo"]; vez: number }
 
@@ -83,9 +83,10 @@ export function TorreView({ dados, destaque, pecaNova, onAbrirPauta, onAbrirIdei
     o.ceu(d0.getHours() + d0.getMinutes() / 60, 0, true);
     (o as unknown as { chao?: (t: string) => void }).chao?.("ruas");
     o.mede();
+    canvas.dataset.pronta = ""; // já cobre o painel: o vidro de trás para de desfocar (torre.css)
     const tema = new MutationObserver(() => o.pinta());
     tema.observe(document.documentElement, { attributes: true, attributeFilter: ["class", "data-theme"] });
-    return () => { tema.disconnect(); cena.current = null; };
+    return () => { tema.disconnect(); cena.current = null; o.solta(); };
   }, []);
 
   // Os dados reais entram na cena; peça nova no ar chega pela grua.
