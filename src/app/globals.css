@@ -2108,6 +2108,16 @@
   pointer-events: none;
 }
 
+/* Central do WhatsApp, faixa de abas que rola para o lado (celular e tablet): o contorno da
+   cápsula feito com máscara vira um retângulo escuro atrás das abas dentro de uma área com
+   rolagem no Safari do iPhone. Ali o contorno é uma sombra interna, sem máscara. */
+@media (max-width: 1023px) {
+  .wa-tema .lc-capsula.wa-abas::before { content: none; }
+  .wa-tema .lc-capsula.wa-abas {
+    box-shadow: inset 0 -1px 0 color-mix(in srgb, var(--text-title) 22%, transparent), inset 0 0 0 1px color-mix(in srgb, var(--text-title) 7%, transparent) !important;
+  }
+}
+
 /* Central do WhatsApp: etiquetas por tom. No tema escuro, texto claro sobre fundo escuro do
    mesmo tom; no claro, texto escuro sobre fundo pastel (os tons claros sumiam no fundo branco). */
 .wa-etiqueta { color: var(--muted-foreground); background: color-mix(in srgb, var(--text-title) 7%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text-title) 14%, transparent); }

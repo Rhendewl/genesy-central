@@ -72,7 +72,8 @@ export function CentralWhatsapp() {
         </div>
         {/* Uma linha só. No celular ela rola para o lado, vai até a borda da tela e usa os nomes curtos. */}
         <nav ref={faixa} aria-label="Seções da Central do WhatsApp" className="relative -mx-4 overflow-x-auto px-4 pb-1 sm:-mx-1 sm:px-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-          <div className="lc-capsula inline-flex gap-1 rounded-full p-1">
+          {/* w-max: a cápsula tem a largura das abas (sem isso ela parava na largura da tela e as últimas abas ficavam de fora). */}
+          <div className="lc-capsula wa-abas flex w-max gap-0.5 rounded-full p-1">
           {ABAS.map((a) => {
             const ativa = a.id === aba;
             return (
@@ -82,13 +83,13 @@ export function CentralWhatsapp() {
                 onClick={() => abrir(a.id)}
                 aria-current={ativa ? "page" : undefined}
                 data-ativa={ativa || undefined}
-                className={`relative inline-flex h-10 shrink-0 items-center gap-2 rounded-full px-3.5 text-[13px] font-semibold transition-colors duration-200 sm:px-4 ${ativa ? "" : "hover:text-[var(--text-title)]"}`}
+                className={`relative inline-flex h-10 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3 text-[13px] font-semibold transition-colors duration-200 lg:px-2.5 ${ativa ? "" : "hover:text-[var(--text-title)]"}`}
                 style={{ color: ativa ? "var(--text-title)" : "var(--muted-foreground)" }}
               >
                 {ativa && <motion.span layoutId="wa-aba-ativa" aria-hidden="true" className="lc-selecao absolute inset-0 rounded-full" transition={semMovimento ? { duration: 0 } : { type: "spring", stiffness: 420, damping: 36, mass: 0.9 }} />}
                 <a.icone size={16} className="relative" style={ativa ? { color: VERDE } : undefined} />
-                <span className="relative sm:hidden">{a.curto}</span>
-                <span className="relative hidden sm:inline">{a.rotulo}</span>
+                <span className="relative lg:hidden">{a.curto}</span>
+                <span className="relative hidden lg:inline">{a.rotulo}</span>
               </button>
             );
           })}
