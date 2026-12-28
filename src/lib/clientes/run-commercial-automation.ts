@@ -157,7 +157,8 @@ async function processClient(db: SupabaseClient, settings: AutomationSettings, t
     .select("id,account_id,client_id,status,include_in_expenses")
     .in("id", accountIds)
     .eq("user_id", settings.user_id);
-  if (!accounts || accounts.length !== accountIds.length || accounts.some((account) => account.status !== "connected")) {
+  // Conta apagada da plataforma não trava a automação; conta existente e desconectada, sim.
+  if (!accounts?.length || accounts.some((account) => account.status !== "connected")) {
     return defer("Uma ou mais contas Meta precisam ser reconectadas.");
   }
 

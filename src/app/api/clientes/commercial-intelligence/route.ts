@@ -23,6 +23,16 @@ function normalizeSlug(value: string) {
   return value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 }
 
+/** Tira da seleção as contas que não existem mais na plataforma. Se a consulta falhar, mantém tudo. */
+async function existingAccountIds(supabase: Awaited<ReturnType<typeof createServerSupabaseClient>>, ids: string[]) {
+  const unique = Array.from(new Set(ids));
+  if (!unique.length) return unique;
+  const { data, error } = await supabase.from("ad_platform_accounts").select("id").in("id", unique);
+  if (error || !data) return unique;
+  const existing = new Set(data.map((account) => account.id as string));
+  return unique.filter((id) => existing.has(id));
+}
+
 async function authenticated() {
   const supabase = await createServerSupabaseClient();
   const { data: { user } } = await supabase.auth.getUser();
@@ -48,6 +58,14 @@ export async function GET(request: NextRequest) {
     .map((result) => result.error)
     .find((error) => error?.code === "42P01" || error?.code === "42703");
   if (schemaError) return NextResponse.json({ error: "A migração da nova Análise Comercial ainda não foi aplicada.", migrationRequired: true }, { status: 503 });
+
+  // Conta selecionada que foi desvinculada do cliente continua valendo na coleta: precisa aparecer para poder ser desmarcada.
+  const linkedAccounts = accountsResult.data ?? [];
+  const linkedAccountIds = new Set(linkedAccounts.map((account) => account.id));
+  const unlinkedSelectedIds = ((settingsResult.data?.meta_account_ids ?? []) as string[]).filter((id) => !linkedAccountIds.has(id));
+  const { data: unlinkedAccounts } = unlinkedSelectedIds.length
+    ? await supabase.from("ad_platform_accounts").select("id,account_name,account_id,status,last_sync_at").in("id", unlinkedSelectedIds).order("account_name")
+    : { data: [] };
 
   const allBrokers = brokersResult.data ?? [];
   const brokers = allBrokers.filter((broker) => broker.is_active);
@@ -118,7 +136,10 @@ export async function GET(request: NextRequest) {
   return NextResponse.json({
     settings: settingsResult.data ?? null,
     brokers,
-    accounts: accountsResult.data ?? [],
+    accounts: [
+      ...linkedAccounts.map((account) => ({ ...account, linked: true })),
+      ...(unlinkedAccounts ?? []).map((account) => ({ ...account, linked: false })),
+    ],
     // Modelo único: o padrão do código, ou a versão editada dele (ativa).
     templates: DEFAULT_COMMERCIAL_TEMPLATES.map((template) => {
       const override = (templatesResult.data ?? []).find((item) => item.is_system && item.week_number === template.week && item.is_active !== false);
@@ -162,11 +183,13 @@ export async function PUT(request: NextRequest) {
   if (!client) return NextResponse.json({ error: "Cliente não encontrado" }, { status: 404 });
   const publicSlug = existingSettings?.public_slug || `${normalizeSlug(client.name) || "cliente"}-${body.client_id.slice(0, 6)}`;
 
+  const metaAccountIds = await existingAccountIds(supabase, body.meta_account_ids ?? []);
+
   const { error: settingsError } = await supabase.from("commercial_intelligence_settings").upsert({
     user_id: user.id,
     client_id: body.client_id,
     frequency: body.frequency,
-    meta_account_ids: body.meta_account_ids ?? [],
+    meta_account_ids: metaAccountIds,
     parser_pattern: body.parser_pattern || DEFAULT_CAMPAIGN_PARSER,
     parser_group: body.parser_group ?? 1,
     public_slug: publicSlug,
@@ -186,7 +209,7 @@ export async function PUT(request: NextRequest) {
   }
   for (const broker of brokers) {
     const email = broker.email?.trim().toLowerCase() || null;
-    const payload = { user_id: user.id, client_id: body.client_id, name: broker.name.trim(), email, phone: broker.phone?.trim() || null, meta_account_ids: (broker.meta_account_ids ?? []).filter((id) => (body.meta_account_ids ?? []).includes(id)), is_active: true };
+    const payload = { user_id: user.id, client_id: body.client_id, name: broker.name.trim(), email, phone: broker.phone?.trim() || null, meta_account_ids: (broker.meta_account_ids ?? []).filter((id) => metaAccountIds.includes(id)), is_active: true };
     const query = broker.id
       ? supabase.from("commercial_brokers").update(payload).eq("id", broker.id)
       : email
@@ -306,7 +329,7 @@ export async function POST(request: NextRequest) {
     ]);
     if (!account) return NextResponse.json({ error: "A conta Meta não foi vinculada a este cliente" }, { status: 400 });
     if (!client) return NextResponse.json({ error: "Cliente não encontrado" }, { status: 404 });
-    const accountIds = Array.from(new Set([...(settings?.meta_account_ids as string[] ?? []), accountId]));
+    const accountIds = await existingAccountIds(supabase, [...(settings?.meta_account_ids as string[] ?? []), accountId]);
     const { error } = settings
       ? await supabase.from("commercial_intelligence_settings").update({ meta_account_ids: accountIds }).eq("client_id", clientId)
       : await supabase.from("commercial_intelligence_settings").insert({ user_id: user.id, client_id: clientId, meta_account_ids: accountIds, public_slug: `${normalizeSlug(client.name) || "cliente"}-${clientId.slice(0, 6)}` });
