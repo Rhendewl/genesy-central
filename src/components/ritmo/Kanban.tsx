@@ -4,7 +4,7 @@
 // Arrastar entre colunas muda o status; tocar na carta abre os detalhes. No celular, uma coluna por vez, com deslize.
 import { useEffect, useRef, useState } from "react";
 import { motion, useReducedMotion } from "framer-motion";
-import { Check, Eye, GalleryHorizontalEnd, Heart, MessageCircle, Package, Play, Truck } from "lucide-react";
+import { Check, Eye, GalleryHorizontalEnd, Heart, MessageCircle, NotebookPen, Package, Play, Truck } from "lucide-react";
 import { TIPOS, type Pauta, type StatusPauta } from "@/lib/ritmo/regras";
 import { quando } from "./api";
 
@@ -18,7 +18,7 @@ export const COLUNAS: Array<{ st: StatusPauta; nome: string; dica: string }> = [
   { st: "publicada", nome: "No ar", dica: "Acendem o andar. Números da conta." },
 ];
 const ORDEM: StatusPauta[] = ["sugerida", "pronta", "gravada", "publicada"];
-const ICONE = { reel: Play, carrossel: GalleryHorizontalEnd, stories: GalleryHorizontalEnd } as const;
+const ICONE = { reel: Play, carrossel: GalleryHorizontalEnd, stories: GalleryHorizontalEnd, frase: NotebookPen } as const;
 const fmt = (n: number) => (n >= 1000 ? `${(n / 1000).toFixed(n >= 10_000 ? 0 : 1).replace(".", ",")} mil` : String(n));
 
 export interface AcoesKanban {

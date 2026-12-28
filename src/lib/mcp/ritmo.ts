@@ -165,7 +165,7 @@ async function conferirFonte(f: Fonte): Promise<{ falha?: string; aviso?: string
 
 function lerPautaDoAgente(v: unknown, i: number): PautaDoAgente {
   const p = (v && typeof v === "object" ? v : {}) as Record<string, unknown>;
-  if (p.tipo !== "reel" && p.tipo !== "carrossel") throw new ErroFerramenta(`Pauta ${i + 1}: "tipo" precisa ser reel ou carrossel (stories ele faz por conta própria).`);
+  if (p.tipo !== "reel" && p.tipo !== "carrossel" && p.tipo !== "frase") throw new ErroFerramenta(`Pauta ${i + 1}: "tipo" precisa ser reel, carrossel ou frase (stories ele faz por conta própria).`);
   const titulo = corta(p.titulo, 160), roteiro = corta(p.roteiro, 8000);
   if (!titulo || !roteiro) throw new ErroFerramenta(`Pauta ${i + 1}: faltou "titulo" ou "roteiro".`);
   const segundos = Math.round(Number(p.segundos));
@@ -244,10 +244,10 @@ export const FERRAMENTAS_RITMO: McpFerramenta[] = [
           items: {
             type: "object",
             properties: {
-              tipo: { type: "string", enum: ["reel", "carrossel"] },
+              tipo: { type: "string", enum: ["reel", "carrossel", "frase"], description: "frase = foto de um caderno com uma frase escrita à mão (1 por lote)." },
               titulo: { type: "string", maxLength: 160, description: "Título de trabalho, curto. É o que aparece no aviso do celular." },
-              aberturas: { type: "array", items: { type: "string", maxLength: 400 }, minItems: 3, maxItems: 3, description: "3 primeiras frases diferentes, para ele escolher." },
-              roteiro: { type: "string", maxLength: 8000, description: "O que vem DEPOIS da abertura. Falas separadas por linha em branco. Carrossel: \"1. ...\". Stories: \"Tela 1. ...\"." },
+              aberturas: { type: "array", items: { type: "string", maxLength: 400 }, minItems: 3, maxItems: 8, description: "Reel e carrossel: exatamente 3 primeiras frases diferentes, para ele escolher. Frase: de 5 a 8 frases diferentes para o caderno (ele troca entre elas)." },
+              roteiro: { type: "string", maxLength: 8000, description: "O que vem DEPOIS da abertura. Falas separadas por linha em branco. Carrossel: \"1. ...\". Frase: a legenda do post." },
               porque: { type: "string", maxLength: 600, description: "Por que agora, em uma frase." },
               observacao: { type: "string", maxLength: 1000, description: "O que conferir, trocar por exemplo real ou deixar pronto antes de gravar." },
               segundos: { type: "integer", description: "Duração falada, só no reel (30 a 45)." },
@@ -284,7 +284,7 @@ export const FERRAMENTAS_RITMO: McpFerramenta[] = [
       const recusadas: Array<{ titulo: string; corrigir: string[] }> = [], avisos: string[] = [], boas: PautaDoAgente[] = [];
       const links = await Promise.all(pautas.map((p) => Promise.all(p.fontes.map(conferirFonte))));
       for (const [i, p] of Array.from(pautas.entries())) {
-        const falhas = revisar(p, [...recentes, ...boas.map((b) => b.titulo)]);
+        const falhas = revisar(p, [...recentes, ...boas.map((b) => b.titulo)], [...boas, ...((atuais ?? []) as Array<Pauta & { rodada_id?: string | null }>).filter((a) => rodada && a.rodada_id === rodada.id)].map((b) => [...b.aberturas, b.roteiro].join("\n")));
         for (const r of links[i]) { if (r.falha) falhas.push(r.falha); if (r.aviso) avisos.push(r.aviso); }
         if (falhas.length) recusadas.push({ titulo: nomeDa(p), corrigir: falhas }); else boas.push(p);
       }

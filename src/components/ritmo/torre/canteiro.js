@@ -7,7 +7,7 @@
 import * as H from 'three';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
 const calmo=typeof matchMedia!=='undefined'&&matchMedia('(prefers-reduced-motion:reduce)').matches;
-const COR={reel:0x1d7fd6,carrossel:0x2f9e62,stories:0x7c5ce6},HEX={reel:'#0f5fae',carrossel:'#176e3f',stories:'#5a3fc4'},NOME={reel:'REEL',carrossel:'CARROSSEL',stories:'STORIES'};
+const COR={reel:0x1d7fd6,carrossel:0x2f9e62,stories:0x7c5ce6,frase:0xd99a2b},HEX={reel:'#0f5fae',carrossel:'#176e3f',stories:'#5a3fc4',frase:'#8a5a12'},NOME={reel:'REEL',carrossel:'CARROSSEL',stories:'STORIES',frase:'FRASE'};
 const AL_AREA=-Math.PI/2; // a área fica no ângulo 0 do mundo; a cena gira até pô-la de frente
 const su=(a,b,t)=>{const u=Math.min(1,Math.max(0,(t-a)/(b-a)));return u*u*(3-2*u)};
 const curto=(s,n)=>s.length>n?s.slice(0,n-1).trimEnd()+'…':s;
@@ -70,8 +70,8 @@ export function fazCanteiro(o,ui){
   ge.setAttribute('position',new H.BufferAttribute(ps,3));const pt=new H.Points(ge,new H.PointsMaterial({color:0xb9a381,size:.05,transparent:true,depthWrite:false}));s.add(pt);poeiras.push({pt,ge,ps,vs,t:0})}
 
  /* ---------- estado ---------- */
- let CX=new Map(),rodada=null,entregando=false,tE=0,apresentou=false,pend=0,efeitos=[],pilha={reel:0,carrossel:0,stories:0};
- const PIL={reel:new H.Vector3(1.65,.285,.25),carrossel:new H.Vector3(2.05,.285,.25),stories:new H.Vector3(1.85,.285,.55)};
+ let CX=new Map(),rodada=null,entregando=false,tE=0,apresentou=false,pend=0,efeitos=[],pilha={reel:0,carrossel:0,stories:0,frase:0};
+ const PIL={reel:new H.Vector3(1.65,.285,.25),carrossel:new H.Vector3(2.05,.285,.25),stories:new H.Vector3(1.85,.285,.55),frase:new H.Vector3(1.85,.285,.55)};
  const pendentes=()=>[...CX.values()].filter(q=>q.visible&&!q.userData.fim);
  function colocaParado(q,i){q.visible=true;q.position.copy(GRID[i]);q.rotation.y=Math.PI/2;q.userData.chao=-1}
 

@@ -20,6 +20,18 @@ describe("Revisor", () => {
     ["Pra mim, a roleta é injusta.", "amaciador"],
     ["Cliente que não atendeu não conta contra ninguém.", "voz alta"],
   ])("recusa: %s", (frase, parte) => expect(revisar(boa({ aberturas: [frase, "b", "c"] }), []).join(" ")).toContain(parte));
+  it("molde do guia é recusado e bordão só vale uma vez por lote", () => {
+    expect(revisar(boa({ aberturas: ["Se tem uma coisa que eu odeio no mercado é roleta.", "b", "c"] }), []).join(" ")).toContain("molde");
+    const comBordao = boa({ aberturas: ["Só que tem um problema na roleta.", "b", "c"] });
+    expect(revisar(comBordao, [])).toEqual([]);
+    expect(revisar(comBordao, [], ["Só que tem um problema no CRM."]).join(" ")).toContain("bordão");
+  });
+  it("frase pede de 5 a 8 frases diferentes e uma legenda", () => {
+    const legenda = "Escrevi isso numa terça qualquer, depois de olhar o relatório de leads da semana. Qual dessas você colaria na parede do seu time?";
+    const frases = ["Disciplina fecha venda que talento abre.", "Lead não esfria sozinho, alguém esquece dele.", "Quem mede, corrige. Quem não mede, reclama.", "O CRM lembra do que o corretor esquece.", "Venda grande nasce de follow-up pequeno."];
+    expect(revisar(boa({ tipo: "frase", segundos: null, aberturas: frases, roteiro: legenda }), [])).toEqual([]);
+    expect(revisar(boa({ tipo: "frase", segundos: null, aberturas: frases.slice(0, 3), roteiro: legenda }), []).join(" ")).toContain("5 a 8");
+  });
   it("número pede fonte; hora e numeração de tela não", () => {
     expect(revisar(boa({ aberturas: ["Distrato subiu 45%.", "b", "c"] }), [])).toEqual(["tem número e nenhuma fonte"]);
     expect(revisar(boa({ aberturas: ["O lead chegou às 22h.", "b", "c"] }), [])).toEqual([]);

@@ -286,3 +286,31 @@
 .rt-insp a, .rt-insp span { font-weight: 600; color: var(--text-title); text-decoration: none; }
 .rt-insp a:hover { text-decoration: underline; }
 .rt-insp small { color: var(--ini-texto-2, var(--text-body)); }
+
+/* Frase: foto de caderno com uma frase (fora da meta). Âmbar, como a foto nos Números. */
+.rt-carta.frase .rt-carta-capa { background: linear-gradient(120deg, #6b4410, #e0a23a); }
+.rt-carta-aberta.frase::before { background: linear-gradient(90deg, #6b4410, #e0a23a); }
+.rt-kcarta.frase { background: radial-gradient(90% 60% at 100% 0%, rgba(224, 162, 58, .26), transparent 60%), var(--glass-bg); }
+.rt-kcarta.frase .rt-carta-capa { color: #f2bd5c; } .light .rt-kcarta.frase .rt-carta-capa { color: #9a6210; }
+.sm2-ev.frase { box-shadow: inset 3px 0 0 #e0a23a, inset 0 0 0 1px color-mix(in srgb, var(--text-title) 8%, transparent); }
+.sm-ic.frase { color: #fff; background: #c98a24; box-shadow: 0 6px 16px rgba(201, 138, 36, .45); }
+.rt-caderno { margin: 14px 0 12px; padding: 22px 26px 20px 46px; border-radius: 6px 14px 14px 6px; position: relative; max-width: 560px;
+  background: repeating-linear-gradient(180deg, transparent 0 31px, rgba(60, 90, 140, .22) 31px 32px), linear-gradient(180deg, #f6f0e2, #efe6d2);
+  box-shadow: 0 1px 0 rgba(0, 0, 0, .06), 0 14px 34px rgba(0, 0, 0, .28); color: #2a2118; }
+.rt-caderno::before { content: ""; position: absolute; top: 0; bottom: 0; left: 30px; width: 1.5px; background: rgba(200, 70, 70, .45); }
+.rt-caderno p { margin: 0; font-size: clamp(20px, 2.6vw, 27px); line-height: 32px; font-weight: 500; font-style: italic; letter-spacing: -.01em; text-wrap: balance; }
+
+/* Setas da carta aberta: anda pelas ideias do canteiro sem fechar. */
+.rt-nav-wrap { position: relative; width: min(780px, 100%); }
+.rt-nav-wrap .rt-carta-aberta { width: 100%; }
+.rt-nav-lado { position: absolute; top: 50%; transform: translateY(-50%); width: 48px; height: 48px; border-radius: 999px; display: grid; place-items: center; color: #fff;
+  background: rgba(255, 255, 255, .12); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .24); transition: background .2s, transform .2s; }
+.rt-nav-lado:hover { background: rgba(255, 255, 255, .24); transform: translateY(-50%) scale(1.06); }
+.rt-nav-lado:active { transform: translateY(-50%) scale(.96); }
+.rt-nav-lado.ant { left: -66px; } .rt-nav-lado.prox { right: -66px; }
+.rt-nav-baixo { display: none; }
+@media (max-width: 939px) {
+  .rt-nav-lado { display: none; }
+  .rt-nav-baixo { display: flex; align-items: center; justify-content: center; gap: 14px; padding: 4px 12px 12px; font-size: 13px; color: var(--muted-foreground); font-variant-numeric: tabular-nums; }
+  .rt-nav-baixo .rt-b { padding: 8px 12px; }
+}
