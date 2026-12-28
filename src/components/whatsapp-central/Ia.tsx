@@ -134,7 +134,7 @@ function Simulador({ config, produtos }: { config: WaIaConfig; produtos: Produto
       </div>
       {!parou && pagamento && pagamento !== "confirmado" && (
         <div className="mt-3 flex flex-wrap items-center gap-2 rounded-xl border border-[var(--border)] px-3 py-2">
-          <span className="min-w-0 flex-1 text-[11px] leading-4 text-[var(--muted-foreground)]">{pagamento === "em_validacao" ? "O comprovante chegou. Na conversa real você recebe um aviso e confere o pagamento:" : "Ela está aguardando o comprovante. Simule o lead mandando a foto:"}</span>
+          <span className="min-w-0 flex-1 text-[11px] leading-4 text-[var(--muted-foreground)]">{pagamento === "em_validacao" ? "O lead avisou que pagou. Na conversa real você recebe a notificação e responde se o valor entrou:" : "Ela está aguardando o pagamento. Escreva que pagou ou simule o comprovante:"}</span>
           {pagamento === "em_validacao" ? (
             <>
               <Botao variante="sucesso" disabled={pensando} onClick={() => void enviar(undefined, "confirmado")}>Pagamento confirmado</Botao>
@@ -160,7 +160,7 @@ function Simulador({ config, produtos }: { config: WaIaConfig; produtos: Produto
             <Etiqueta tom={decisao.tom}>{linha && ultima.decisao === "qualificado" ? "Aceitou o produto" : decisao.rotulo}</Etiqueta>
             {vendaveis.length > 0 && <Etiqueta tom="azul">Linha: {nomeDaLinha}</Etiqueta>}
           </div>
-          <p className="mt-1.5 text-[11px] leading-4 text-[var(--muted-foreground)]">{linha && ultima.decisao === "qualificado" ? (pagamento && pagamento !== "confirmado" ? "Ela segue na conversa até o comprovante chegar e você confirmar o pagamento. Só depois fala de horário." : continua ? "Ela segue na conversa para o lead escolher o horário. No teste nada é marcado." : "Na conversa real: avisa você para combinar horário e pagamento, e ela para de responder.") : ultima.decisao === "qualificado" && continua ? "Ela segue na conversa para o lead escolher o horário da reunião. No teste nada é marcado." : decisao.efeito}</p>
+          <p className="mt-1.5 text-[11px] leading-4 text-[var(--muted-foreground)]">{linha && ultima.decisao === "qualificado" ? (pagamento && pagamento !== "confirmado" ? "Ela segue na conversa até o lead avisar que pagou e você confirmar. Só depois fala de horário." : continua ? "Ela segue na conversa para o lead escolher o horário. No teste nada é marcado." : "Na conversa real: avisa você para combinar horário e pagamento, e ela para de responder.") : ultima.decisao === "qualificado" && continua ? "Ela segue na conversa para o lead escolher o horário da reunião. No teste nada é marcado." : decisao.efeito}</p>
           {ultima.reuniao && <p className="mt-1.5 text-[11px] font-medium leading-4 text-[var(--text-title)]">Na conversa real ela marcaria agora: {ultima.reuniao.inicio.replace("T", " às ")} ({ultima.reuniao.formato === "meet" ? "Google Meet" : "presencial"}).</p>}
           {ultima.motivo && <p className="mt-1.5 text-[11px] leading-4 text-[var(--muted-foreground)]">Motivo: {ultima.motivo}</p>}
           <div className="mt-2">

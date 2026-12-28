@@ -305,6 +305,8 @@ export interface WaIaResposta {
   reuniao: { inicio: string; formato: "meet" | "presencial"; email: string | null } | null;
   /** O lead pediu os dados de pagamento outra vez: a plataforma reenvia o texto do cadastro. */
   reenviarPagamento?: boolean;
+  /** O lead disse que pagou: uma pessoa é avisada para verificar se o valor entrou. */
+  informouPagamento?: boolean;
 }
 
 export const IA_ESTADO_ROTULO: Record<WaIaEstado, string> = { ativa: "Em qualificação", nutricao: "Em nutrição", transferida: "Passado para uma pessoa" };

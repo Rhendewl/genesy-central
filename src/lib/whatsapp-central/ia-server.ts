@@ -108,6 +108,14 @@ async function avisarQueRespondeu(db: WaDb, contato: Pick<ContatoLinha, "id" | "
   }).catch(() => undefined);
 }
 
+/** O lead avisou que pagou: quem recebe o aviso abre a conversa e responde se o valor entrou. */
+async function avisarParaVerificar(db: WaDb, contato: Pick<ContatoLinha, "id" | "owner_id">, quem: string, produto: string, comComprovante: boolean, agora: Date) {
+  await persistOperationalAlert(db, {
+    ownerUserId: contato.owner_id, roles: ["admin"], eventId: `wa-central-ia-comprovante:${contato.id}:${agora.toISOString().slice(0, 16)}`, source: "whatsapp_central",
+    title: `O pagamento de ${quem} entrou?`, body: `${comComprovante ? "Mandou o comprovante" : "Disse que pagou"} de ${produto}. Toque para confirmar e liberar o agendamento.`, actionUrl: `/whatsapp?aba=conversas&contato=${contato.id}`,
+  }).catch(() => undefined);
+}
+
 export async function moverLead(db: WaDb, ownerId: string, leadId: string, stageId: string, nota: string): Promise<boolean> {
   const { data, error } = await db.rpc("wa_ia_move_lead", { p_owner_id: ownerId, p_lead_id: leadId, p_stage_id: stageId, p_note: nota.slice(0, 2000) });
   const linha = (data as { pipeline_id: string; from_stage_id: string | null }[] | null)?.[0];
@@ -212,10 +220,7 @@ async function responderContato(db: WaDb, contato: ContatoIa, agora: Date): Prom
     if (mandouAnexo(falas)) {
       pagamento = "em_validacao";
       await db.from("wa_contatos").update({ ia_pagamento: pagamento }).eq("id", contato.id);
-      await persistOperationalAlert(db, {
-        ownerUserId: ownerId, roles: ["admin"], eventId: `wa-central-ia-comprovante:${contato.id}:${agora.toISOString().slice(0, 16)}`, source: "whatsapp_central",
-        title: `${quemE} mandou o comprovante de ${produtoAtual.nome}`, body: "Confira se o pagamento entrou e confirme na conversa. Com a confirmação, o horário é marcado.", actionUrl: `/whatsapp?aba=conversas&contato=${contato.id}`,
-      }).catch(() => undefined);
+      await avisarParaVerificar(db, contato, quemE, produtoAtual.nome, true, agora);
     }
   }
 
@@ -257,6 +262,8 @@ async function responderContato(db: WaDb, contato: ContatoIa, agora: Date): Prom
   const cobranca = aplicarPagamento(resposta, produtoDaLinha, produtoDaLinha?.id === produtoAtual?.id ? pagamento : null);
   resposta.mensagens = cobranca.mensagens;
   const pagamentoNovo = cobranca.pagamento;
+  // O lead disse que pagou, sem anexo: o aviso para verificar sai agora.
+  if (pagamentoNovo === "em_validacao" && pagamento !== "em_validacao" && produtoDaLinha) await avisarParaVerificar(db, contato, quemE, produtoDaLinha.nome, false, agora);
   const aceitouAgora = cobranca.aceitouAgora;
   // Aceitou e ainda não tem pagamento confirmado: ela segue na conversa, sem marcar horário.
   const aguardandoPagamento = cobranca.aguardando;
