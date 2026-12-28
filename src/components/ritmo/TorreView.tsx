@@ -124,7 +124,7 @@ export function TorreView({ dados, destaque, pecaNova, onAbrirPauta, onAbrirIdei
   useEffect(() => {
     if (!torre || !cena.current?.foto) return;
     const h = new Date().getHours(), periodo = h >= 6 && h < 18 ? "dia" : "noite";
-    const chave = JSON.stringify([torre.n, torre.semanas.slice(0, Math.min(52, torre.n + 1)).map((s) => [s.s, s.x.join("")])]);
+    const chave = JSON.stringify(["v2", torre.n, torre.semanas.slice(0, Math.min(52, torre.n + 1)).map((s) => [s.s, s.x.join("")])]);
     const k = `rt-foto-${periodo}`;
     try { if (localStorage.getItem(k) === chave) return; } catch { /* sem armazenamento: tira de novo */ }
     const t = setTimeout(async () => {
