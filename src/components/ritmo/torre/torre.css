@@ -10,7 +10,9 @@
 .tv-canvas:active { cursor: grabbing; }
 
 .tv-missao { position: absolute; top: 0; left: 0; max-width: min(490px, 100%); display: grid; gap: 7px; pointer-events: none; padding: 22px 56px 40px 20px; background: radial-gradient(135% 145% at 0% 0%, rgba(4, 8, 13, .85), rgba(4, 8, 13, .5) 55%, transparent 80%); border-top-left-radius: inherit; animation: tv-entra .45s ease both; }
-.tv-missao > * { pointer-events: auto; }
+/* só botões e links da missão recebem toque: o resto deixa o dedo girar a cena (no celular o texto cobre boa parte dela) */
+.tv-missao > * { pointer-events: none; }
+.tv-missao :is(button, a, [role="button"]) { pointer-events: auto; }
 .tv-k { font-size: 12.5px; font-weight: 600; letter-spacing: .02em; color: var(--muted-foreground); }
 .tv-missao h2 { font-size: clamp(24px, 3.4vw, 36px); line-height: 1.08; letter-spacing: -.02em; font-weight: 700; color: #fff; text-shadow: 0 1px 14px rgba(0, 0, 0, .45); text-wrap: balance; }
 .tv-d { font-size: 14px; max-width: 44ch; color: var(--muted-foreground); }
