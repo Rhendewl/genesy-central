@@ -102,6 +102,9 @@ export function ProdutosDaIa({ nomeDaIa, onMudou }: { nomeDaIa: string; onMudou?
         <Field label="Nome do produto"><input value={rascunho.nome} onChange={(e) => mudar("nome", e.target.value)} maxLength={80} placeholder="Ex.: Consultoria Raio-X" className={`${inputClass} w-full`} /></Field>
         <Field label="Preço e formas de pagamento" hint="É o que ela diz quando chega a hora do valor."><input value={rascunho.preco} onChange={(e) => mudar("preco", e.target.value)} maxLength={300} placeholder="Ex.: R$ 200, no Pix ou no cartão em até 6 vezes" className={`${inputClass} w-full`} /></Field>
       </div>
+      <Field label="Valor do negócio no CRM (R$)" hint="Quando a venda fecha, este valor vai para o cartão do lead. Deixe 0 para não gravar.">
+        <input type="number" min={0} step="0.01" value={rascunho.valor} onChange={(e) => mudar("valor", Number(e.target.value) || 0)} className={`${inputClass} w-full sm:max-w-[200px]`} />
+      </Field>
       <Field label="O que é"><textarea value={rascunho.o_que_e} onChange={(e) => mudar("o_que_e", e.target.value)} maxLength={1500} className={areaClass} /></Field>
       <Field label="O que a pessoa recebe"><textarea value={rascunho.entrega} onChange={(e) => mudar("entrega", e.target.value)} maxLength={1500} className={areaClass} /></Field>
       <Field label="Para quem"><textarea value={rascunho.para_quem} onChange={(e) => mudar("para_quem", e.target.value)} maxLength={600} className={`${areaClass} !min-h-[56px]`} /></Field>

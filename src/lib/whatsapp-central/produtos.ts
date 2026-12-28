@@ -35,6 +35,8 @@ export interface WaIaProduto {
   /** O lead paga e manda o comprovante; uma pessoa confirma; só então a IA marca o horário. */
   pagamento_antes: boolean;
   lembretes: WaLembrete[];
+  /** Valor do negócio, em reais, gravado no lead do CRM quando a venda fecha. 0 = não gravar. */
+  valor: number;
 }
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -88,6 +90,7 @@ export function normalizarProduto(v: unknown, id = ""): WaIaProduto {
     stage_agendado_id: uuid(o.stage_agendado_id),
     pagamento_antes: o.pagamento_antes === true,
     lembretes: normalizarLembretes(o.lembretes),
+    valor: Math.min(10_000_000, Math.max(0, Math.round((Number(o.valor) || 0) * 100) / 100)),
   };
 }
 
@@ -143,7 +146,7 @@ export function instrucoesDaLinha(atual: WaIaProduto | null, produtos: WaIaProdu
     return [
       `# Linha desta conversa: ${atual.nome}`,
       `O objetivo aqui é o lead agendar ${atual.nome}. As regras da seção "Qualificação" (verba mínima de anúncios e faixa do serviço mensal) NÃO valem nesta linha: não pergunte verba de anúncios nem fale do serviço mensal.`,
-      "É uma decisão rápida e barata, então a conversa é curta: no máximo duas perguntas para entender o momento dele, depois mostre o que ele leva da chamada ligado ao que ele contou, diga o preço sem rodeio e convide para agendar.",
+      "É uma decisão rápida e barata, então a conversa é curta: no máximo duas perguntas para entender o momento dele. Depois gere valor: diga qual dificuldade que ele contou a chamada resolve e o que muda pra ele ao sair com o plano. Só então diga o preço, sem rodeio, e convide.",
       'Quando ele aceitar, marque aceita_produto como "sim" e use a decisão "qualificado". Se disser que não quer, aceita_produto "nao" e decisão "nao_qualificado". Enquanto não decidiu, "continuar".',
       ...instrucoesDePagamento(atual, pagamento),
       `Se o lead trouxer, por conta própria, uma necessidade que é do serviço mensal (quer que a Genesy cuide do tráfego e do comercial todo mês), mude o campo linha para "servico" e siga a seção "Qualificação". Não puxe esse assunto você.`,
@@ -157,7 +160,7 @@ export function instrucoesDaLinha(atual: WaIaProduto | null, produtos: WaIaProdu
     "# Linha desta conversa: serviço mensal",
     estado === "nutricao"
       ? `Este lead não chegou aos critérios do serviço mensal. Se ainda não ofereceu, ofereça ${nomes} como um caminho que cabe no momento dele; ao oferecer, mude o campo linha para o nome do produto.`
-      : `Se ficar claro que o lead não chega aos critérios do serviço mensal (não tem a verba mínima de anúncios ou a faixa do serviço não cabe), não encerre: ofereça ${nomes} como um caminho que cabe no momento dele. Ao oferecer, mude o campo linha para o nome do produto e use a decisão "continuar".`,
+      : `Se ficar claro que o lead não chega aos critérios do serviço mensal (não tem a verba mínima de anúncios ou a faixa do serviço não cabe), não encerre: ofereça ${nomes} como um caminho que cabe no momento dele. Na oferta, ligue o produto às dificuldades que ele contou e mostre o que muda pra ele antes de dizer o preço. Ao oferecer, mude o campo linha para o nome do produto e use a decisão "continuar".`,
     'Campo linha: "servico", até você oferecer um produto.',
   ].join("\n");
 }
