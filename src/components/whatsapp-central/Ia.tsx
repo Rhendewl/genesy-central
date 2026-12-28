@@ -10,6 +10,7 @@ import { fichaEmLinhas } from "@/lib/whatsapp-central/ia";
 import { WA_IA_FICHA_VAZIA, type WaIaConfig, type WaIaDecisao, type WaIaFicha, type WaIaResposta } from "@/lib/whatsapp-central/types";
 import { numero, waApi, type Opcoes } from "./api";
 import { Cartao, Etiqueta, SeletorMultiplo, VERDE, type Tom } from "./pecas";
+import { ProdutosDaIa, type ProdutoDaTela } from "./ProdutosDaIa";
 
 interface IaPayload { config: WaIaConfig; pendencias: string[]; tem_chave: boolean; modelo: string; numeros: { em_qualificacao: number; em_nutricao: number; com_pessoa: number } }
 interface Fala { de: "lead" | "nos"; texto: string }
@@ -34,7 +35,15 @@ function Secao({ titulo, texto, children }: { titulo: string; texto?: string; ch
   );
 }
 
-function Simulador({ config }: { config: WaIaConfig }) {
+/** Quanto tempo ela "digita" cada mensagem no teste, como numa conversa de verdade. */
+const tempoDeDigitacao = (texto: string) => Math.min(3200, 500 + texto.length * 22);
+
+function Simulador({ config, produtos }: { config: WaIaConfig; produtos: ProdutoDaTela[] }) {
+  // Linha do teste: "" é o serviço mensal; um produto simula o lead que respondeu a um disparo com esse objetivo.
+  const [linhaInicial, setLinhaInicial] = useState("");
+  const [linha, setLinha] = useState<string | null>(null);
+  const [continua, setContinua] = useState(false);
+  const vendaveis = produtos.filter((p) => p.ativo && !p.pendencias.length);
   const [falas, setFalas] = useState<Fala[]>([]);
   const [ficha, setFicha] = useState<WaIaFicha>(WA_IA_FICHA_VAZIA);
   const [ultima, setUltima] = useState<WaIaResposta | null>(null);
@@ -51,6 +60,8 @@ function Simulador({ config }: { config: WaIaConfig }) {
     setFicha(WA_IA_FICHA_VAZIA);
     setUltima(null);
     setTexto("");
+    setLinha(null);
+    setContinua(false);
   }
 
   async function enviar() {
@@ -61,10 +72,19 @@ function Simulador({ config }: { config: WaIaConfig }) {
     setTexto("");
     setPensando(true);
     try {
-      const j = await waApi<{ resposta: WaIaResposta }>("/ia/testar", "POST", { config, falas: conversa, ficha, nome: "Marina", nutricao: ultima?.decisao === "nao_qualificado" });
-      setFalas([...conversa, ...j.resposta.mensagens.map((m) => ({ de: "nos" as const, texto: m }))]);
+      const produtoId = falas.length ? linha : linhaInicial || null;
+      const j = await waApi<{ resposta: WaIaResposta; continua?: boolean }>("/ia/testar", "POST", { config, falas: conversa, ficha, nome: "Marina", nutricao: ultima?.decisao === "nao_qualificado", produto_id: produtoId });
+      // As mensagens entram uma a uma, com o tempo de quem digita.
+      let mostradas = conversa;
+      for (const m of j.resposta.mensagens) {
+        await new Promise((r) => setTimeout(r, tempoDeDigitacao(m)));
+        mostradas = [...mostradas, { de: "nos" as const, texto: m }];
+        setFalas(mostradas);
+      }
       setFicha(j.resposta.ficha);
       setUltima(j.resposta);
+      setLinha(j.resposta.linha ?? null);
+      setContinua(Boolean(j.continua));
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "A IA não respondeu");
       setFalas(falas);
@@ -75,7 +95,9 @@ function Simulador({ config }: { config: WaIaConfig }) {
   }
 
   const decisao = ultima ? DECISAO[ultima.decisao] : null;
-  const parou = ultima?.decisao === "qualificado" || ultima?.decisao === "encaminhar";
+  // Com a agenda ligada ela segue na conversa até o lead escolher o horário.
+  const parou = ultima?.decisao === "encaminhar" || (ultima?.decisao === "qualificado" && !continua);
+  const nomeDaLinha = linha ? produtos.find((p) => p.id === linha)?.nome ?? "Produto" : "Serviço mensal";
 
   return (
     <Cartao cor={VERDE} brilho={0.16} className="flex flex-col p-4 lg:sticky lg:top-4">
@@ -86,6 +108,15 @@ function Simulador({ config }: { config: WaIaConfig }) {
         </div>
         <Botao variante="fantasma" icone={<RotateCcw size={13} />} disabled={!falas.length || pensando} onClick={recomecar}>Recomeçar</Botao>
       </div>
+      {vendaveis.length > 0 && (
+        <label className="mb-3 flex items-center gap-2 text-xs text-[var(--muted-foreground)]">
+          <span className="shrink-0">O lead chega por</span>
+          <select aria-label="Linha do teste" value={linhaInicial} disabled={falas.length > 0} onChange={(e) => setLinhaInicial(e.target.value)} className={`${inputClass} !h-8 min-w-0 flex-1`}>
+            <option value="">Conversa comum (serviço mensal)</option>
+            {vendaveis.map((p) => <option key={p.id} value={p.id}>Disparo com objetivo: {p.nome}</option>)}
+          </select>
+        </label>
+      )}
       <div className="flex h-[340px] flex-col gap-2 overflow-y-auto rounded-2xl p-3" style={{ background: "color-mix(in srgb, var(--text-title) 4%, transparent)" }} aria-live="polite">
         {!falas.length && <p className="m-auto max-w-[240px] text-center text-xs leading-5 text-[var(--muted-foreground)]">Comece com algo como &ldquo;Oi, vi o anúncio de vocês&rdquo; e responda às perguntas dela.</p>}
         {falas.map((f, i) => (
@@ -93,7 +124,7 @@ function Simulador({ config }: { config: WaIaConfig }) {
             {f.texto}
           </div>
         ))}
-        {pensando && <div className="self-end rounded-2xl px-3 py-2 text-xs text-[var(--muted-foreground)]" style={{ background: `color-mix(in srgb, ${VERDE} 12%, transparent)` }}>{config.nome} está escrevendo…</div>}
+        {pensando && <div className="self-end rounded-2xl px-3 py-2 text-xs text-[var(--muted-foreground)]" style={{ background: `color-mix(in srgb, ${VERDE} 12%, transparent)` }}>{config.nome} está digitando…</div>}
         <div ref={fim} />
       </div>
       {parou ? (
@@ -108,9 +139,11 @@ function Simulador({ config }: { config: WaIaConfig }) {
         <div className="mt-4 border-t border-[var(--border)] pt-3">
           <div className="flex flex-wrap items-center gap-2">
             <span className="text-xs font-semibold text-[var(--text-title)]">Decisão dela</span>
-            <Etiqueta tom={decisao.tom}>{decisao.rotulo}</Etiqueta>
+            <Etiqueta tom={decisao.tom}>{linha && ultima.decisao === "qualificado" ? "Aceitou o produto" : decisao.rotulo}</Etiqueta>
+            {vendaveis.length > 0 && <Etiqueta tom="azul">Linha: {nomeDaLinha}</Etiqueta>}
           </div>
-          <p className="mt-1.5 text-[11px] leading-4 text-[var(--muted-foreground)]">{decisao.efeito}</p>
+          <p className="mt-1.5 text-[11px] leading-4 text-[var(--muted-foreground)]">{linha && ultima.decisao === "qualificado" ? (continua ? "Ela segue na conversa para o lead escolher o horário. No teste nada é marcado." : "Na conversa real: avisa você para combinar horário e pagamento, e ela para de responder.") : ultima.decisao === "qualificado" && continua ? "Ela segue na conversa para o lead escolher o horário da reunião. No teste nada é marcado." : decisao.efeito}</p>
+          {ultima.reuniao && <p className="mt-1.5 text-[11px] font-medium leading-4 text-[var(--text-title)]">Na conversa real ela marcaria agora: {ultima.reuniao.inicio.replace("T", " às ")} ({ultima.reuniao.formato === "meet" ? "Google Meet" : "presencial"}).</p>}
           {ultima.motivo && <p className="mt-1.5 text-[11px] leading-4 text-[var(--muted-foreground)]">Motivo: {ultima.motivo}</p>}
           <div className="mt-2">
             {fichaEmLinhas(ultima.ficha).map(([rotulo, valor]) => (
@@ -285,6 +318,7 @@ export function Ia() {
   const [pipelineId, setPipelineId] = useState("");
   const [erro, setErro] = useState<string | null>(null);
   const [salvando, setSalvando] = useState(false);
+  const [produtos, setProdutos] = useState<ProdutoDaTela[]>([]);
 
   useEffect(() => {
     Promise.all([waApi<IaPayload>("/ia"), waApi<Opcoes>("/opcoes")])
@@ -380,6 +414,8 @@ export function Ia() {
 
           <Observacoes nome={config.nome} />
 
+          <ProdutosDaIa nomeDaIa={config.nome} onMudou={setProdutos} />
+
           <Secao titulo="Quem vai para uma pessoa" texto="Os três critérios precisam ser confirmados pelo próprio lead. Quem confere é a plataforma, não a IA: sem os três, o lead não é passado adiante. O mínimo de tráfego é o do perfil de cada lead.">
             <SeletorMultiplo rotulo="Perfis que qualificam" opcoes={[...PERFIS_QUALIFICAVEIS]} valor={config.perfis_qualificados} onChange={(v) => mudar("perfis_qualificados", v)} vazio="Escolha ao menos um" />
             <div>
@@ -436,7 +472,7 @@ export function Ia() {
             </label>
           </Secao>
         </div>
-        <Simulador config={config} />
+        <Simulador config={config} produtos={produtos} />
       </div>
     </div>
   );

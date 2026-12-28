@@ -201,3 +201,33 @@ describe("corretor e ritmo da conversa", () => {
     expect(normalizarFicha({ perfil: "corretor", sem_verba: false }, antes).sem_verba).toBe(false);
   });
 });
+
+describe("linha de um produto", () => {
+  const cfg = { ...WA_IA_CONFIG_PADRAO, perfis_qualificados: ["imobiliaria", "construtora", "corretor"] as typeof WA_IA_CONFIG_PADRAO.perfis_qualificados };
+  const f = (parcial: Partial<ReturnType<typeof normalizarFicha>>) => ({ ...normalizarFicha({}), ...parcial });
+
+  it("na linha do produto decide o aceite, não a verba", () => {
+    const emProduto = { emProduto: true };
+    expect(conferirDecisao("continuar", f({ aceita_produto: "sim" }), cfg, emProduto)).toBe("qualificado");
+    expect(conferirDecisao("qualificado", f({ perfil: "corretor" }), cfg, emProduto)).toBe("continuar");
+    expect(conferirDecisao("nao_qualificado", f({ aceita_produto: "nao" }), cfg, emProduto)).toBe("nao_qualificado");
+    // Os três critérios do serviço não qualificam sozinhos nesta linha.
+    expect(conferirDecisao("qualificado", f({ perfil: "imobiliaria", investe_trafego: "acima", aceita_investimento: "sim" }), cfg, emProduto)).toBe("continuar");
+  });
+
+  it("com um produto de alternativa, ela não encerra antes de oferecer", () => {
+    const semVerba = f({ perfil: "corretor", investe_trafego: "abaixo", sem_verba: true });
+    expect(conferirDecisao("nao_qualificado", semVerba, cfg, { temAlternativa: true })).toBe("continuar");
+    expect(conferirDecisao("nao_qualificado", { ...semVerba, aceita_produto: "nao" }, cfg, { temAlternativa: true })).toBe("nao_qualificado");
+    expect(conferirDecisao("nao_qualificado", semVerba, cfg, { temAlternativa: false })).toBe("nao_qualificado");
+  });
+
+  it("a resposta carrega a linha e o catálogo entra nas instruções", () => {
+    const produto = { id: "p1", nome: "Consultoria Raio-X", o_que_e: "x", entrega: "y", preco: "R$ 200", para_quem: "", conducao: "", nao_dizer: "", mensagem_pagamento: "", oferecer_a_nao_qualificado: true, ativo: true, agenda_ativa: false, agenda_id: null, reuniao_minutos: 60, antecedencia_horas: 24, horarios: {}, stage_agendado_id: null };
+    const r = normalizarResposta({ mensagens: ["ok"], decisao: "continuar", linha: "Consultoria Raio-X", ficha: {} }, normalizarFicha({}), cfg, { lista: [produto], atualId: null });
+    expect(r.linha).toBe("p1");
+    const sistema = montarSistema(cfg, { lead: null, ficha: normalizarFicha({}), estado: "ativa", primeiraResposta: true, produtos: [produto], produtoId: "p1" });
+    expect(sistema).toContain("## Consultoria Raio-X");
+    expect(sistema).toContain("Linha desta conversa: Consultoria Raio-X");
+  });
+});

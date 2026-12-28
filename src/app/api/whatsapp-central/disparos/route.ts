@@ -43,6 +43,14 @@ export async function POST(req: NextRequest) {
     inicio = data;
   }
 
+  // Objetivo do disparo: o produto que a IA vai vender a quem responder.
+  let produtoId: string | null = null;
+  if (typeof body.produto_id === "string" && body.produto_id) {
+    const { data: produto } = await db.from("wa_ia_produtos").select("id").eq("id", body.produto_id).eq("owner_id", ownerId).eq("ativo", true).maybeSingle();
+    if (!produto) return erro("O produto escolhido como objetivo não existe mais", 400);
+    produtoId = String(produto.id);
+  }
+
   // O que acontece no CRM depois que a mensagem de cada lead sai.
   const acoes = normalizarAcoesDoDisparo(body.acoes);
   if (acoes.mover_para_stage_id) {
@@ -91,7 +99,7 @@ export async function POST(req: NextRequest) {
 
     const { data: disparo, error } = await db
       .from("wa_disparos")
-      .insert({ owner_id: ownerId, nome, filtros, modelo_id: modeloId, corpo, ...midia, status: "agendado", agendado_para: inicio.toISOString(), ritmo_por_minuto: ritmo, criado_por: userId, acoes })
+      .insert({ owner_id: ownerId, nome, filtros, modelo_id: modeloId, corpo, ...midia, status: "agendado", agendado_para: inicio.toISOString(), ritmo_por_minuto: ritmo, criado_por: userId, acoes, produto_id: produtoId })
       .select(DISPARO_COLUNAS)
       .single();
     if (error) return erro(error.message);

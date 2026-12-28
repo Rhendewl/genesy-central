@@ -13,10 +13,10 @@ import {
   MAX_TENTATIVAS, atrasoDeNovaTentativaMs, comNonoDigito, contemPalavra, decidirEnvio, falhaDeEntrega, dentroDoHorario, gatilhoAbreJanela, inicioDoDiaLocal,
   normalizarGatilhoConfig, normalizarPassos, pediuParaParar, renderizar,
 } from "./rules";
-import { MetaErro, apagarModelo, criarModelo, enviarMensagem, lerModelo, problemasDoModelo, type Conexao, type EntradaDoWebhook, type ModeloDoWebhook, type StatusDoWebhook, type VariaveisDaMensagem } from "./meta";
+import { MetaErro, apagarModelo, criarModelo, enviarMensagem, lerModelo, mostrarDigitando, problemasDoModelo, type Conexao, type EntradaDoWebhook, type ModeloDoWebhook, type StatusDoWebhook, type VariaveisDaMensagem } from "./meta";
 import { CONTATO_COLUNAS, conexaoDaLinha, garantirContatos, linhaParaConfig, type ContatoLinha, type Destinatario, type WaDb } from "./server";
 import { marcarParaIa } from "./ia-server";
-import { aplicarAcoesDoDisparo, carregarAcoesDoDisparo, tratarNaoEntregue, type DisparoComAcoes } from "./acoes-server";
+import { aplicarAcoesDoDisparo, carregarAcoesDoDisparo, porNaLinhaDoDisparo, tratarNaoEntregue, type DisparoComAcoes } from "./acoes-server";
 import { PERFIL_ROTULO, WA_CONFIG_PADRAO, type WaConfig, type WaGatilhoTipo, type WaMidia, type WaModeloStatus, type WaPasso } from "./types";
 
 export interface EnvioProvedor {
@@ -33,7 +33,14 @@ export interface Provedor {
   nome: string;
   simulado: boolean;
   enviar(envio: EnvioProvedor): Promise<ResultadoProvedor>;
+  /** Mostra "digitando…" na conversa, a partir da última mensagem do lead. Falha em silêncio. */
+  digitando?(wamidDoLead: string): Promise<void>;
 }
+
+/** Quanto tempo a IA "digita" uma mensagem antes de ela sair: curto para frase curta, até 4 s. */
+export const tempoDeDigitacaoMs = (texto: string): number => Math.min(4000, 700 + texto.length * 25);
+/** Teto de espera por rodada, para a fila não estourar o tempo do servidor. */
+const DIGITACAO_MAX_POR_RODADA_MS = 24_000;
 
 export const provedorSimulacao: Provedor = {
   nome: "simulacao",
@@ -57,6 +64,9 @@ export function provedorMeta(conexao: Conexao): Provedor {
         if (e instanceof MetaErro) return { ok: false, erro: e.message, permanente: e.permanente };
         return { ok: false, erro: e instanceof Error ? e.message : "Falha no envio", permanente: false };
       }
+    },
+    async digitando(wamidDoLead) {
+      await mostrarDigitando(conexao, wamidDoLead).catch(() => undefined);
     },
   };
 }
@@ -440,6 +450,9 @@ export async function runFila(db: WaDb, opcoes: { agora?: Date; limite?: number;
   for (const m of fila) porDono.set(m.owner_id, [...(porDono.get(m.owner_id) ?? []), m]);
   const disparosTocados = new Set<string>();
   const acoesDosDisparos = new Map<string, DisparoComAcoes | null>();
+  const produtoDosDisparos = new Map<string, string | null>();
+  const ultimaDoLead = new Map<string, string | null>();
+  let digitacaoGasta = 0;
 
   for (const [ownerId, mensagens] of Array.from(porDono.entries())) {
     const config = await configDe(ownerId);
@@ -517,6 +530,20 @@ export async function runFila(db: WaDb, opcoes: { agora?: Date; limite?: number;
       }
 
       const comoModelo = decisao.comoModelo && modelo ? { nome: modelo.provedor_nome, idioma: modelo.idioma, corpo: modelo.corpo, variaveis: m.variaveis ?? {} } : null;
+      // Resposta da IA: aparece "digitando…" e a mensagem sai depois do tempo de quem escreve.
+      if (m.origem === "ia" && provedor?.digitando && !provedor.simulado && digitacaoGasta < DIGITACAO_MAX_POR_RODADA_MS) {
+        if (!ultimaDoLead.has(contato.id)) {
+          const { data: ultima } = await db.from("wa_mensagens").select("provedor_msg_id").eq("contato_id", contato.id).eq("direcao", "entrada").not("provedor_msg_id", "is", null).order("created_at", { ascending: false }).limit(1).maybeSingle();
+          ultimaDoLead.set(contato.id, (ultima?.provedor_msg_id as string | null | undefined) ?? null);
+        }
+        const wamid = ultimaDoLead.get(contato.id);
+        if (wamid) {
+          const espera = Math.min(tempoDeDigitacaoMs(m.corpo), DIGITACAO_MAX_POR_RODADA_MS - digitacaoGasta);
+          await provedor.digitando(wamid);
+          await new Promise((r) => setTimeout(r, espera));
+          digitacaoGasta += espera;
+        }
+      }
       const envio = provedor
         ? await provedor.enviar({ phone: contato.phone, corpo: m.corpo, midia: { midia_tipo: m.midia_tipo, midia_url: m.midia_url, midia_nome: m.midia_nome }, modelo: comoModelo }).catch((e: unknown) => ({ ok: false as const, erro: e instanceof Error ? e.message : "Falha no envio", permanente: false }))
         : { ok: false as const, erro: "API oficial não conectada", permanente: true };
@@ -541,6 +568,8 @@ export async function runFila(db: WaDb, opcoes: { agora?: Date; limite?: number;
       await db.from("wa_contatos").update({ last_outbound_at: agora.toISOString(), ultima_previa: previa(m.corpo, m.midia_nome), ultima_em: agora.toISOString() }).eq("id", contato.id);
       if (m.origem === "disparo" || m.origem === "automacao") enviadasHoje.set(contato.id, (enviadasHoje.get(contato.id) ?? 0) + 1);
       resultado.enviadas++;
+      // Disparo com objetivo: quem recebeu entra na linha do produto, para a IA atender por ela.
+      if (m.disparo_id) await porNaLinhaDoDisparo(db, ownerId, m.disparo_id, contato.id, produtoDosDisparos).catch((e) => console.error("[whatsapp-central] linha do disparo", e));
       // Ações do disparo no CRM (mover de etapa, lembrete). Na simulação nada muda no CRM.
       if (m.disparo_id && contato.lead_id && !provedor?.simulado) {
         try {

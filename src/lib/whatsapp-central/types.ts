@@ -125,6 +125,8 @@ export interface WaDisparo extends WaMidia {
   concluido_em: string | null;
   created_at: string;
   acoes: WaDisparoAcoes;
+  /** Objetivo do disparo: o produto que a IA vai vender a quem responder. Null = serviço mensal. */
+  produto_id: string | null;
 }
 
 export interface WaFunil {
@@ -251,12 +253,14 @@ export interface WaIaFicha {
   aceita_investimento: "sim" | "nao" | "desconhecido";
   /** O lead disse, depois de saber o mínimo do perfil, que não tem como chegar a essa verba de anúncios. */
   sem_verba: boolean;
+  /** Na linha de um produto (ex.: consultoria avulsa): o lead aceitou comprar? */
+  aceita_produto: "sim" | "nao" | "desconhecido";
   necessidade: string;
   observacoes: string;
 }
 
 export const WA_IA_FICHA_VAZIA: WaIaFicha = {
-  perfil: "desconhecido", empresa: "", cidade: "", investe_trafego: "desconhecido", investimento_informado: "", investimento_valor: null, aceita_investimento: "desconhecido", sem_verba: false, necessidade: "", observacoes: "",
+  perfil: "desconhecido", empresa: "", cidade: "", investe_trafego: "desconhecido", investimento_informado: "", investimento_valor: null, aceita_investimento: "desconhecido", sem_verba: false, aceita_produto: "desconhecido", necessidade: "", observacoes: "",
 };
 
 export interface WaIaConfig {
@@ -291,6 +295,10 @@ export interface WaIaResposta {
   motivo: string;
   resumo: string;
   ficha: WaIaFicha;
+  /** Em qual linha a conversa ficou: id do produto, ou null para o serviço mensal. */
+  linha: string | null;
+  /** O lead escolheu um horário da agenda: a plataforma marca a reunião. */
+  reuniao: { inicio: string; formato: "meet" | "presencial"; email: string | null } | null;
 }
 
 export const IA_ESTADO_ROTULO: Record<WaIaEstado, string> = { ativa: "Em qualificação", nutricao: "Em nutrição", transferida: "Passado para uma pessoa" };

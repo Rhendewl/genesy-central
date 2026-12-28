@@ -151,6 +151,14 @@ export async function enviarMensagem(conexao: Conexao, envio: EnvioMeta): Promis
   return id;
 }
 
+/**
+ * Mostra "digitando…" para o lead e marca a última mensagem dele como lida. O
+ * indicador some quando a próxima mensagem chega, ou depois de uns 25 segundos.
+ */
+export async function mostrarDigitando(conexao: Conexao, wamidDoLead: string): Promise<void> {
+  await graph(`/${conexao.phoneNumberId}/messages`, conexao.token, { body: { messaging_product: "whatsapp", status: "read", message_id: wamidDoLead, typing_indicator: { type: "text" } } });
+}
+
 // ── Conta e número ────────────────────────────────────────────────────────────
 
 export interface InfoDoNumero { numero: string; nome_verificado: string; qualidade: string | null   /** O número já está registrado na API (pode enviar). */

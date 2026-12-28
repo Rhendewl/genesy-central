@@ -14,7 +14,7 @@ import {
 import { GoogleConnectionRepository } from "@/lib/google-calendar/google-connection-repository";
 import { requestOrigin } from "@/lib/request-origin";
 
-type OAuthState = { userId: string; returnTo: string; ts: number };
+type OAuthState = { userId: string; returnTo: string; ts: number; waAgenda?: { ownerId: string; convite: boolean } };
 
 export async function GET(req: NextRequest) {
   const origin   = requestOrigin(req);
@@ -31,7 +31,31 @@ export async function GET(req: NextRequest) {
     }
 
     // Verify signed state — extracts userId without needing a session cookie
-    const { userId, returnTo } = verifyState<OAuthState>(stateRaw);
+    const { userId, returnTo, waAgenda } = verifyState<OAuthState>(stateRaw);
+
+    // Agenda do atendimento por IA (Central do WhatsApp): conexão própria, guardada à parte.
+    if (waAgenda) {
+      const destino = waAgenda.convite ? `${origin}/api/whatsapp-central/agenda/convite/pronto` : `${origin}/whatsapp?aba=agenda`;
+      const tokens = await exchangeCodeForTokens(code);
+      if (!tokens.refresh_token) return NextResponse.redirect(`${destino}${destino.includes("?") ? "&" : "?"}agenda_erro=sem_permissao`);
+      const info = await fetchUserInfo(tokens.access_token);
+      const db = createAdminSupabaseClient();
+      const { error } = await db.from("wa_agendas").upsert({
+        owner_id: waAgenda.ownerId,
+        nome: info.name ?? info.email,
+        google_email: info.email,
+        access_token: encryptToken(tokens.access_token),
+        refresh_token: encryptToken(tokens.refresh_token),
+        token_expires_at: new Date(Date.now() + tokens.expires_in * 1000).toISOString(),
+        erro: null,
+        criado_por: userId || null,
+      }, { onConflict: "owner_id,google_email" });
+      if (error) console.error("[google/callback] wa_agendas:", error.message);
+      // O link de convite vale uma conexão só.
+      if (waAgenda.convite) await db.from("wa_agenda_config").update({ convite_token: null, convite_expira_em: null }).eq("owner_id", waAgenda.ownerId);
+      return NextResponse.redirect(`${destino}${destino.includes("?") ? "&" : "?"}${error ? "agenda_erro=1" : "agenda_conectada=1"}`);
+    }
+
     const safeReturn = /^\/[a-zA-Z]/.test(returnTo ?? "") ? returnTo : "/agendamentos";
 
     // Exchange authorization code for tokens

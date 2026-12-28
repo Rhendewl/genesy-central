@@ -6,6 +6,9 @@
 
 import { WA_IA_FICHA_VAZIA, type WaIaConfig, type WaIaDecisao, type WaIaFicha, type WaIaPerfil, type WaIaPerfilQualificavel, type WaIaResposta } from "./types";
 
+import { chaveDoHorario, instrucoesDeReuniao, type ContextoDeReuniao } from "./agenda";
+import { catalogoDeProdutos, instrucoesDaLinha, linhaDaResposta, type WaIaProduto } from "./produtos";
+
 export const IA_MAX_MENSAGENS = 3;
 export const IA_MAX_CARACTERES = 600;
 export const IA_MAX_HISTORICO = 40;
@@ -148,6 +151,7 @@ export function normalizarFicha(v: unknown, anterior: WaIaFicha = WA_IA_FICHA_VA
     aceita_investimento: escolha(o.aceita_investimento, ["sim", "nao", "desconhecido"] as const, anterior.aceita_investimento, "desconhecido"),
     // Pode voltar a falso: o lead às vezes diz depois que consegue a verba.
     sem_verba: typeof o.sem_verba === "boolean" ? o.sem_verba : anterior.sem_verba ?? false,
+    aceita_produto: escolha(o.aceita_produto, ["sim", "nao", "desconhecido"] as const, anterior.aceita_produto ?? "desconhecido", "desconhecido"),
     necessidade: campo(o.necessidade, anterior.necessidade, 400),
     observacoes: campo(o.observacoes, anterior.observacoes, 400),
   };
@@ -172,10 +176,20 @@ export function fichaDescarta(ficha: WaIaFicha, config: Pick<WaIaConfig, "perfis
  * A decisão que vale. O modelo propõe; a ficha confirma. "Qualificado" sem os
  * três critérios volta a ser conversa, e "não qualificado" sem motivo também.
  */
-export function conferirDecisao(proposta: WaIaDecisao, ficha: WaIaFicha, config: Pick<WaIaConfig, "perfis_qualificados">): WaIaDecisao {
+export function conferirDecisao(
+  proposta: WaIaDecisao,
+  ficha: WaIaFicha,
+  config: Pick<WaIaConfig, "perfis_qualificados">,
+  linha: { emProduto?: boolean; temAlternativa?: boolean } = {},
+): WaIaDecisao {
   if (proposta === "encaminhar") return "encaminhar";
+  // Na linha de um produto o que decide é o lead ter aceitado ou recusado a compra.
+  if (linha.emProduto) return ficha.aceita_produto === "sim" ? "qualificado" : proposta === "nao_qualificado" && ficha.aceita_produto === "nao" ? "nao_qualificado" : "continuar";
   if (fichaQualifica(ficha, config)) return "qualificado";
-  if (proposta === "nao_qualificado" && fichaDescarta(ficha, config)) return "nao_qualificado";
+  if (proposta === "nao_qualificado" && fichaDescarta(ficha, config)) {
+    // Há um produto para quem não chega ao serviço mensal: antes de encerrar, ela precisa oferecer.
+    return linha.temAlternativa && ficha.aceita_produto === "desconhecido" ? "continuar" : "nao_qualificado";
+  }
   return "continuar";
 }
 
@@ -187,17 +201,33 @@ export function limparMensagens(v: unknown): string[] {
     .slice(0, IA_MAX_MENSAGENS);
 }
 
-export function normalizarResposta(v: unknown, fichaAnterior: WaIaFicha, config: Pick<WaIaConfig, "perfis_qualificados" | "trafego_minimo_por_perfil">): WaIaResposta {
+function lerReuniao(v: unknown): WaIaResposta["reuniao"] {
+  const o = (v && typeof v === "object" ? v : null) as Record<string, unknown> | null;
+  const inicio = chaveDoHorario(o?.inicio);
+  if (!o || !inicio) return null;
+  const email = String(o.email ?? "").trim().toLowerCase();
+  return { inicio, formato: o.formato === "presencial" ? "presencial" : "meet", email: /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ? email.slice(0, 200) : null };
+}
+
+export function normalizarResposta(
+  v: unknown,
+  fichaAnterior: WaIaFicha,
+  config: Pick<WaIaConfig, "perfis_qualificados" | "trafego_minimo_por_perfil">,
+  produtos: { lista: WaIaProduto[]; atualId: string | null } = { lista: [], atualId: null },
+): WaIaResposta {
   const o = (v && typeof v === "object" ? v : {}) as Record<string, unknown>;
   const lida = normalizarFicha(o.ficha, fichaAnterior);
   const ficha = { ...lida, investe_trafego: situarInvestimento(lida, config) };
   const proposta = (["continuar", "qualificado", "nao_qualificado", "encaminhar"] as const).find((d) => d === o.decisao) ?? "continuar";
+  const linha = linhaDaResposta(o.linha, produtos.lista, produtos.atualId);
   return {
     mensagens: limparMensagens(o.mensagens),
-    decisao: conferirDecisao(proposta, ficha, config),
+    decisao: conferirDecisao(proposta, ficha, config, { emProduto: linha !== null, temAlternativa: produtos.lista.some((p) => p.ativo && p.oferecer_a_nao_qualificado) }),
     motivo: texto(o.motivo, 300),
     resumo: texto(o.resumo, 600),
     ficha,
+    linha,
+    reuniao: lerReuniao(o.reuniao),
   };
 }
 
@@ -227,8 +257,13 @@ export interface ContextoDaIa {
   /** "nutricao": já se sabe que este lead não é para reunião agora. */
   estado: "ativa" | "nutricao";
   primeiraResposta: boolean;
+  /** Com a agenda ligada: horários livres e regras para marcar a reunião. */
+  reuniao?: ContextoDeReuniao | null;
   /** Quantas perguntas ela já fez nesta conversa: freia o interrogatório. */
   perguntasFeitas?: number;
+  /** Produtos além do serviço mensal e em qual linha este contato está (null = serviço). */
+  produtos?: WaIaProduto[];
+  produtoId?: string | null;
 }
 
 /**
@@ -269,6 +304,7 @@ export function montarSistemaEmPartes(config: WaIaConfig, ctx: ContextoDaIa, doc
       "A partir da quarta pergunta feita, as únicas perguntas permitidas são a da verba, a da faixa do serviço e a do horário da reunião.",
       "Nem toda resposta precisa terminar em pergunta.",
     ].join("\n"),
+    catalogoDeProdutos(ctx.produtos ?? []),
     [
       "# Decisão (campo decisao)",
       "- continuar: ainda falta confirmar algum ponto, ou a conversa segue.",
@@ -298,6 +334,8 @@ export function montarSistemaEmPartes(config: WaIaConfig, ctx: ContextoDaIa, doc
       `Ficha até agora: ${JSON.stringify(ctx.ficha)}`,
       ctx.estado === "nutricao" ? "Este lead já foi classificado como não qualificado. Responda dúvidas com simpatia, sem insistir na qualificação. Se ele trouxer informação nova que mude a ficha, atualize." : "",
       ctx.primeiraResposta ? "Esta é sua primeira mensagem para ele: apresente-se em uma frase curta." : "Você já se apresentou: não se apresente de novo.",
+      instrucoesDaLinha((ctx.produtos ?? []).find((p) => p.id === ctx.produtoId) ?? null, ctx.produtos ?? [], ctx.estado),
+      ctx.reuniao && (ctx.estado !== "nutricao" || ctx.produtoId) ? `\n${instrucoesDeReuniao(ctx.reuniao)}` : "",
       ctx.estado !== "nutricao" && (ctx.perguntasFeitas ?? 0) > 0
         ? `Você já fez ${ctx.perguntasFeitas} ${ctx.perguntasFeitas === 1 ? "pergunta" : "perguntas"} nesta conversa.${(ctx.perguntasFeitas ?? 0) >= 4 ? " Chega de diagnóstico: daqui em diante só a verba, a faixa do serviço ou o horário, ou então feche a conversa com gentileza." : (ctx.perguntasFeitas ?? 0) >= 2 ? " Antes de perguntar de novo, entregue algo de valor." : ""}`
         : "",
@@ -331,8 +369,19 @@ export const FERRAMENTA_RESPONDER = {
     properties: {
       mensagens: { type: "array", items: { type: "string" }, minItems: 1, maxItems: IA_MAX_MENSAGENS, description: "Mensagens de WhatsApp, na ordem de envio." },
       decisao: { type: "string", enum: ["continuar", "qualificado", "nao_qualificado", "encaminhar"] },
+      linha: { type: "string", description: 'A linha da conversa depois desta resposta: "servico" ou o nome exato de um produto. Veja "Situação deste lead".' },
       motivo: { type: "string", description: "Uma frase explicando a decisão, para a equipe." },
       resumo: { type: "string", description: "Resumo da conversa em até 3 frases, para quem for assumir." },
+      reuniao: {
+        type: "object",
+        description: "Só quando o lead escolheu um horário da lista de horários livres. Sem isso, omita.",
+        properties: {
+          inicio: { type: "string", description: "Início escolhido, no formato AAAA-MM-DDTHH:MM, igual ao da lista." },
+          formato: { type: "string", enum: ["meet", "presencial"] },
+          email: { type: "string", description: "E-mail do lead para o convite, se ele informou." },
+        },
+        required: ["inicio", "formato"],
+      },
       ficha: {
         type: "object",
         properties: {
@@ -343,6 +392,7 @@ export const FERRAMENTA_RESPONDER = {
           investimento_informado: { type: "string", description: "O valor que o lead disse investir em tráfego, com as palavras dele." },
           investimento_valor: { type: "number", description: "O mesmo valor em reais por mês, só o número. Omita se ele não disse um número." },
           aceita_investimento: { type: "string", enum: ["sim", "nao", "desconhecido"] },
+          aceita_produto: { type: "string", enum: ["sim", "nao", "desconhecido"], description: "Só na linha de um produto: o lead aceitou comprar?" },
           sem_verba: { type: "boolean", description: "true só se ele disse que não consegue a verba mínima de anúncios do perfil, depois de saber qual é." },
           necessidade: { type: "string" },
           observacoes: { type: "string" },

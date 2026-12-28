@@ -186,3 +186,27 @@ export async function moverQuemRecebeu(db: WaDb, ownerId: string, disparoId: str
   }
   return r;
 }
+
+// ── Disparo com objetivo: o contato entra na linha do produto ────────────────
+
+/**
+ * O disparo aponta para um produto: quem recebeu passa a ser atendido pela IA na
+ * linha dele, em qualquer etapa do CRM. Uma conversa antiga da IA com este contato
+ * (encerrada ou em nutrição) recomeça, e a resposta dele sobre o produto zera.
+ * `cache` guarda o produto de cada disparo durante a rodada.
+ */
+export async function porNaLinhaDoDisparo(db: WaDb, ownerId: string, disparoId: string, contatoId: string, cache: Map<string, string | null>): Promise<void> {
+  if (!cache.has(disparoId)) {
+    const { data } = await db.from("wa_disparos").select("produto_id").eq("id", disparoId).eq("owner_id", ownerId).maybeSingle();
+    cache.set(disparoId, (data?.produto_id as string | null | undefined) ?? null);
+  }
+  const produtoId = cache.get(disparoId);
+  if (!produtoId) return;
+  const { data: contato } = await db.from("wa_contatos").select("ia_ficha, ia_estado, assumido_por").eq("id", contatoId).maybeSingle();
+  if (!contato) return;
+  const ficha = (contato.ia_ficha && typeof contato.ia_ficha === "object" ? contato.ia_ficha : {}) as Record<string, unknown>;
+  await db
+    .from("wa_contatos")
+    .update({ ia_produto_id: produtoId, ia_ficha: { ...ficha, aceita_produto: "desconhecido" }, ...(contato.ia_estado === "transferida" || contato.ia_estado === "nutricao" ? { ia_estado: null } : {}) })
+    .eq("id", contatoId);
+}
