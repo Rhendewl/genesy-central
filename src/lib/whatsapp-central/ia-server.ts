@@ -3,6 +3,7 @@
 
 import Anthropic from "@anthropic-ai/sdk";
 import { LeadScoreEngine } from "@/lib/crm/lead-score-engine";
+import { LeadService } from "@/lib/crm/lead-service";
 import { getPlatformEventBus } from "@/lib/event-bus/platform";
 import { persistOperationalAlert } from "@/lib/notifications/operational-alert";
 import {
@@ -341,10 +342,28 @@ async function responderContato(db: WaDb, contato: ContatoIa, agora: Date): Prom
     // Venda de um produto: a pessoa do time confirma o pagamento (e o horário, se a agenda do produto estiver desligada).
     const pago = pagamentoNovo === "confirmado";
     const titulo = marcada ? `${produtoDaLinha.nome} marcada para ${marcada.quando} com ${marcada.com}. ${pago ? "Pagamento confirmado" : "Falta confirmar o pagamento"}` : pago ? `Pagou ${produtoDaLinha.nome}. Falta combinar o horário` : `Aceitou ${produtoDaLinha.nome}. Falta combinar horário e pagamento`;
-    if (lead) {
+    // Quem comprou sem ser lead no CRM (escreveu direto no número) ganha o cartão agora, já na etapa do produto.
+    let leadId = lead?.id ?? null;
+    let criadoAgora = false;
+    if (!leadId && produtoDaLinha.stage_agendado_id && (marcada || pago)) {
+      const criado = await new LeadService(db).createLead({
+        user_id: ownerId, stageId: produtoDaLinha.stage_agendado_id, name: contato.nome || contato.phone, contact: contato.phone, email: resposta.reuniao?.email ?? null,
+        source: "whatsapp", deal_value: produtoDaLinha.valor, perfil: perfilCrm,
+      }).catch((e) => (console.error("[whatsapp-central/ia] criar lead", e), null));
+      if (criado?.ok && criado.leadId) {
+        leadId = criado.leadId;
+        criadoAgora = true;
+        await db.from("wa_contatos").update({ lead_id: leadId }).eq("id", contato.id);
+        await db.from("wa_mensagens").update({ lead_id: leadId }).eq("contato_id", contato.id).is("lead_id", null);
+        if (marcada?.id) await db.from("wa_reunioes").update({ lead_id: leadId }).eq("id", marcada.id);
+      } else if (criado?.error) console.error("[whatsapp-central/ia] criar lead", criado.error);
+    }
+    if (leadId) {
       const nota = notaDaFicha(config.nome, titulo, resposta);
-      await anotarNoLead(db, ownerId, lead.id, config.nome, marcada?.meet_url ? `${nota}\n\nLink da reunião: ${marcada.meet_url}` : nota);
-      if (marcada && produtoDaLinha.stage_agendado_id) await moverLead(db, ownerId, lead.id, produtoDaLinha.stage_agendado_id, `${produtoDaLinha.nome} marcada por ${config.nome} para ${marcada.quando}`);
+      await anotarNoLead(db, ownerId, leadId, config.nome, marcada?.meet_url ? `${nota}\n\nLink da reunião: ${marcada.meet_url}` : nota);
+      // O valor do negócio entra no cartão quando a venda fecha (chamada marcada ou pagamento confirmado).
+      if (!criadoAgora && produtoDaLinha.valor > 0 && (marcada || pago)) await db.from("leads").update({ deal_value: produtoDaLinha.valor }).eq("id", leadId).eq("user_id", ownerId).or("deal_value.is.null,deal_value.eq.0"); // um valor já lançado à mão fica
+      if (!criadoAgora && marcada && produtoDaLinha.stage_agendado_id) await moverLead(db, ownerId, leadId, produtoDaLinha.stage_agendado_id, `${produtoDaLinha.nome} marcada por ${config.nome} para ${marcada.quando}`);
     }
     await persistOperationalAlert(db, {
       ownerUserId: ownerId, roles: ["admin"], eventId: `wa-central-ia-produto:${contato.id}:${produtoDaLinha.id}`, source: "whatsapp_central",
