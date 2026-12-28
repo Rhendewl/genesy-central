@@ -31,6 +31,11 @@ const MOLDES: Array<[RegExp, string]> = [
   [/mais alguem (percebeu|reparou|notou)/, "\"mais alguém percebeu\""],
   [/por que .{0,50} virou (aceitavel|normal)/, "\"por que X virou aceitável\""],
 ];
+/** Cena genérica: "o corretor liga", "o gestor olha", "o cliente some"... encenar o comportamento dos outros. */
+const CENA = /\b(o|a|seu|sua|teu|tua|esse|essa) (corretor|corretora|gestor|gestora|dono|dona|cliente|lead|time|equipe|comprador|pessoa|gerente)( dele| dela| da imobiliaria)? (liga|olha|ve|acha|manda|abre|responde|some|sumiu|entra|chega|pergunta|tenta|visualiza|demora|demorou|entende|volta|recebe|conclui|clica|desiste|pede|marca|esquece|esqueceu|abriu|mandou|ligou|olhou|viu|achou)\b/g;
+/** Frase do caderno presa ao imobiliário. */
+const NICHO = /imobili|corretor|\blead|\bcrm\b|\bimove(l|is)\b|\bvgv\b|anuncio|trafego|captacao/;
+
 /** Expressões dele que valem uma vez por rodada: repetidas, viram bordão. */
 const BORDOES: Array<[RegExp, string]> = [
   [/so que tem um problema/, "\"só que tem um problema\""],
@@ -62,6 +67,8 @@ export function revisar(p: PautaDoAgente, recentes: string[], irmas: string[] = 
     if (p.aberturas.some((a, i) => p.aberturas.some((b, j) => j < i && parecidos(a, b)))) falhas.push("frases parecidas demais entre si: cada uma precisa ser outra ideia");
     const n = palavras(p.roteiro);
     if (n < 20 || n > 120) falhas.push(`legenda com ${n} palavras: a frase pede de 20 a 120`);
+    const presas = p.aberturas.filter((a) => NICHO.test(semAcento(a)));
+    if (presas.length > 1) falhas.push(`frases presas ao mercado imobiliário (${presas.length}): a frase fala com qualquer empresário; no máximo 1 pode citar o mercado, nenhuma fala de lead, CRM, corretor ou anúncio`);
   } else {
     if (p.aberturas.length !== 3) falhas.push("mande exatamente 3 aberturas");
     if (p.aberturas.some((a) => palavras(a) > 22)) falhas.push("abertura com mais de 22 palavras: não cabe num fôlego");
@@ -74,6 +81,8 @@ export function revisar(p: PautaDoAgente, recentes: string[], irmas: string[] = 
   if (p.tipo === "carrossel" && (p.roteiro.match(/^\s*\d{1,2}\./gm)?.length ?? 0) < 4) falhas.push("carrossel precisa de pelo menos 4 slides numerados (1., 2., ...)");
   if (p.tipo === "stories" && (p.roteiro.match(/^\s*tela \d/gim)?.length ?? 0) < 2) falhas.push("stories precisa de pelo menos 2 telas (Tela 1., Tela 2., ...)");
   const limpo = semAcento(tudo);
+  const cenas = semAcento(p.roteiro).match(CENA) ?? [];
+  if (cenas.length >= 2) falhas.push(`cena genérica (${cenas.slice(0, 3).map((c) => `"${c}"`).join(", ")}): não encene o que o corretor, o gestor ou o cliente faz; afirme a ideia como visão dele`);
   for (const [m, nome] of MOLDES) if (m.test(limpo)) falhas.push(`molde copiado do guia (${nome}): o exemplo mostra o tom, nunca é fórmula. Escreva a abertura com as palavras desta pauta`);
   const outras = semAcento(irmas.join("\n"));
   for (const [m, nome] of BORDOES) if (m.test(limpo) && m.test(outras)) falhas.push(`bordão repetido no lote (${nome}): já está em outra pauta desta rodada; diga de outro jeito`);
