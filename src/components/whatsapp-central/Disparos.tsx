@@ -1,5 +1,8 @@
 "use client";
 
+import { TimeInput } from "@/components/ui/TimeInput";
+import { DateInput } from "@/components/ui/DateInput";
+import { SearchPicker } from "@/components/ui/SearchPicker";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ArrowLeft, ArrowRightLeft, Ban, BellPlus, ChevronDown, Plus, Send, Tag, Trash2 } from "lucide-react";
 import { toast } from "sonner";
@@ -319,12 +322,8 @@ function NovoDisparo({ onVoltar }: { onVoltar: () => void }) {
               <p className="text-xs text-[var(--muted-foreground)]">Nenhum modelo salvo ainda. Crie um na aba Modelos ou escreva a mensagem.</p>
             ) : (
               <Field label="Modelo" hint={modelo && modelo.status !== "aprovado" ? "Este modelo ainda não foi aprovado: as mensagens esperam na fila até a aprovação." : "Modelo aprovado sai para todos sem esperar."}>
-                <select value={modeloId} onChange={(e) => setModeloId(e.target.value)} className={`${inputClass} w-full`}>
-                  <option value="">Escolha um modelo</option>
-                  {modelos.map((m) => (
-                    <option key={m.id} value={m.id}>{m.nome} ({m.status === "aprovado" ? "aprovado" : m.status === "em_analise" ? "em análise" : "rascunho"})</option>
-                  ))}
-                </select>
+                <SearchPicker aria-label="Modelo" value={modeloId} onChange={setModeloId} placeholder="Escolha um modelo" searchPlaceholder="Buscar modelo…"
+                  items={modelos.map((m) => ({ id: m.id, label: m.nome, badge: m.status === "aprovado" ? "Aprovado" : m.status === "em_analise" ? "Em análise" : "Rascunho" }))} />
               </Field>
             )}
           </Passo>
@@ -337,8 +336,8 @@ function NovoDisparo({ onVoltar }: { onVoltar: () => void }) {
             <div className="grid gap-3 sm:grid-cols-3">
               {quando === "agendar" && (
                 <>
-                  <Field label="Dia"><input type="date" value={dia} onChange={(e) => setDia(e.target.value)} className={`${inputClass} w-full`} /></Field>
-                  <Field label="Hora"><input type="time" value={hora} onChange={(e) => setHora(e.target.value)} className={`${inputClass} w-full`} /></Field>
+                  <Field label="Dia"><DateInput value={dia} onChange={(e) => setDia(e.target.value)} className={`${inputClass} w-full`} /></Field>
+                  <Field label="Hora"><TimeInput aria-label="Hora" value={hora} onChange={setHora} className={`${inputClass} w-full`} /></Field>
                 </>
               )}
               <Field label="Ritmo (mensagens por minuto)"><input type="number" min={1} max={600} value={ritmo} onChange={(e) => setRitmo(Math.min(600, Math.max(1, Number(e.target.value) || 1)))} className={`${inputClass} w-full`} /></Field>

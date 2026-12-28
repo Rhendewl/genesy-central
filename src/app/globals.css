@@ -42,7 +42,7 @@
     --background: #0a0a0a;
     --foreground: #ffffff;
 
-    --card: rgba(0, 0, 0, 0.52);
+    --card: rgba(38, 39, 42, 0.5);
     --card-foreground: #ffffff;
 
     --popover: #0c0c0d;
@@ -77,7 +77,7 @@
 
     /* Lancaster custom tokens */
     --bg-base: #000000;
-    --bg-card: rgba(0, 0, 0, 0.52);
+    --bg-card: rgba(38, 39, 42, 0.5);
     --border-color: rgba(255, 255, 255, 0.07);
     --text-title: #ffffff;
     --text-subtitle: #d1d5db;
@@ -109,10 +109,12 @@
     --gold-border: rgba(39, 163, 255, 0.35);
 
     /* Glassmorphism */
-    --glass-bg: rgba(0, 0, 0, 0.52);
-    --glass-bg-soft: rgba(0, 0, 0, 0.31);
-    --glass-border: rgba(255, 255, 255, 0.09);
-    --glass-shadow: 0 4px 32px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+    /* Vidro: cinza claro uniforme, com a luz vindo de cima e de baixo (--luz-vidro). */
+    --luz-vidro: inset 0 1px 0 rgba(255, 255, 255, 0.17), inset 0 -1px 0 rgba(255, 255, 255, 0.1), inset 0 9px 10px -9px rgba(255, 255, 255, 0.12), inset 0 -9px 10px -9px rgba(255, 255, 255, 0.09);
+    --glass-bg: rgba(38, 39, 42, 0.5);
+    --glass-bg-soft: rgba(38, 39, 42, 0.34);
+    --glass-border: rgba(255, 255, 255, 0.07);
+    --glass-shadow: 0 10px 34px rgba(0, 0, 0, 0.3), var(--luz-vidro);
 
     /* Dock/nav flutuante — bem mais sutil que o glass de card */
     --dock-bg: rgba(12, 12, 12, 0.03);
@@ -155,7 +157,7 @@
     --chart-dot-stroke: rgba(255, 255, 255, 0.70);
 
     /* Modal */
-    --bg-modal: rgba(0, 0, 0, 0.55);
+    --bg-modal: rgba(30, 31, 34, 0.72);
     --border-modal: rgba(255, 255, 255, 0.09);
     --shadow-modal: rgba(0, 0, 0, 0.70);
 
@@ -185,8 +187,6 @@
     --choice-active-border: rgba(255, 255, 255, 0.28);
     --segment-active-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.10), 0 1px 8px rgba(0, 0, 0, 0.30);
 
-    /* Mobile shell */
-    --mobile-overlay-bg: rgba(0, 0, 0, 0.52);
   }
 
   /* ── Lancaster Light Theme ── */
@@ -249,10 +249,11 @@
     --gold-border: rgba(39, 163, 255, 0.35);
 
     /* Glassmorphism — novo padrão claro */
-    --glass-bg: rgba(176, 184, 193, 0.06);
-    --glass-bg-soft: rgba(176, 184, 193, 0.04);
-    --glass-border: rgba(176, 184, 193, 0.25);
-    --glass-shadow: 0 4px 24px rgba(0, 0, 0, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.4);
+    --luz-vidro: inset 0 1px 0 rgba(255, 255, 255, 0.7), inset 0 -1px 0 rgba(84, 96, 112, 0.14), inset 0 9px 10px -9px rgba(70, 82, 98, 0.08), inset 0 -9px 10px -9px rgba(70, 82, 98, 0.1);
+    --glass-bg: rgba(255, 255, 255, 0.52);
+    --glass-bg-soft: rgba(255, 255, 255, 0.36);
+    --glass-border: rgba(110, 122, 138, 0.2);
+    --glass-shadow: 0 10px 30px rgba(30, 40, 60, 0.08), var(--luz-vidro);
 
     /* Dock/nav flutuante — bem mais sutil que o glass de card */
     --dock-bg: rgba(176, 184, 193, 0.02);
@@ -322,8 +323,6 @@
     --choice-active-border: rgba(0, 0, 0, 0.22);
     --segment-active-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.8), 0 1px 6px rgba(0, 0, 0, 0.10);
 
-    /* Mobile shell */
-    --mobile-overlay-bg: rgba(248, 248, 248, 0.62);
   }
 
   * {
@@ -432,8 +431,8 @@
 
 /* Marketing — glass com maior legibilidade e hierarquia operacional. */
 .marketing-shell {
-  backdrop-filter: blur(24px) saturate(160%);
-  -webkit-backdrop-filter: blur(24px) saturate(160%);
+  backdrop-filter: blur(var(--desfoque-painel)) saturate(160%);
+  -webkit-backdrop-filter: blur(var(--desfoque-painel)) saturate(160%);
 }
 
 .marketing-shell .border,
@@ -452,8 +451,8 @@
 .marketing-shell article,
 .marketing-shell a.rounded-2xl,
 .marketing-shell div.rounded-2xl.border {
-  backdrop-filter: blur(18px) saturate(145%);
-  -webkit-backdrop-filter: blur(18px) saturate(145%);
+  backdrop-filter: blur(var(--desfoque-vidro)) saturate(145%);
+  -webkit-backdrop-filter: blur(var(--desfoque-vidro)) saturate(145%);
   box-shadow: inset 0 1px 0 color-mix(in srgb, var(--text-title) 7%, transparent), 0 10px 30px rgba(0, 0, 0, 0.12);
 }
 
@@ -557,14 +556,56 @@
     filter: saturate(1.5) contrast(1.06) drop-shadow(0 8px 9px color-mix(in srgb, var(--folder-icon-color) 28%, transparent));
   }
 
-  .crm-kanban-page {
-    height: calc(100dvh - 6rem - env(safe-area-inset-top, 0px));
+  /* Dock do celular: distância até a base da tela e espaço que ele ocupa no fim do conteúdo. */
+  :root {
+    --topo-celular: calc(56px + env(safe-area-inset-top, 0px));
+    --dock-fim: max(14px, calc(env(safe-area-inset-bottom, 0px) - 10px));
+    --dock-espaco: calc(78px + var(--dock-fim));
+    /* Altura do painel de um módulo (com 12 px de margem em volta) sem rolagem à toa. */
+    --modulo-altura: calc(100dvh - 2rem - var(--topo-celular) - var(--dock-espaco));
+  }
+  @media (min-width: 768px) {
+    :root { --modulo-altura: calc(100dvh - 24px); }
   }
 
+  /* Fundo da plataforma: o claro se funde sobre o escuro na troca de tema (lib/troca-de-tema.ts). */
+  :root { --tema-claro: 0; --selo-fio: #101114; --topo-fundo: rgba(14, 15, 18, 0.62); --topo-fio: rgba(255, 255, 255, 0.1); --vidro-modulo: rgba(24, 25, 28, 0.5); --vidro-modulo-fio: rgba(255, 255, 255, 0.07); }
+  .light { --tema-claro: 1; --selo-fio: #fff; --topo-fundo: rgba(250, 251, 252, 0.74); --topo-fio: rgba(120, 130, 140, 0.24); --vidro-modulo: rgba(255, 255, 255, 0.5); --vidro-modulo-fio: rgba(15, 23, 42, 0.06); }
+  /* Papel de parede escolhido (lib/papel-de-parede.ts); sem escolha, a camada usa a imagem padrão. */
+  :root { --papel-escuro: var(--papel-escuro-computador); --papel-claro: var(--papel-claro-computador); }
+  @media (max-width: 767px) { :root { --papel-escuro: var(--papel-escuro-celular); --papel-claro: var(--papel-claro-celular); } }
+  /* No computador o vidro é um pouco mais transparente (meio-termo escolhido em 25/12/2026), para o papel de
+     parede e a curva da borda aparecerem. No celular segue mais fechado, por leitura. */
+  :root { --desfoque-vidro: 20px; --desfoque-painel: 26px; }
   @media (min-width: 768px) {
-    .crm-kanban-page {
-      height: calc(100dvh - 24px);
+    :root {
+      --desfoque-vidro: 13px; --desfoque-painel: 16px;
+      --glass-bg: rgba(34, 35, 38, 0.34); --glass-bg-soft: rgba(34, 35, 38, 0.23);
+      --card: rgba(36, 37, 40, 0.4); --bg-card: rgba(36, 37, 40, 0.4);
+      --vidro-modulo: var(--glass-bg);
     }
+    .light { --card: rgba(176, 184, 193, 0.06); --bg-card: rgba(176, 184, 193, 0.06); --glass-bg: rgba(255, 255, 255, 0.39); --glass-bg-soft: rgba(255, 255, 255, 0.28); --vidro-modulo: var(--glass-bg); }
+  }
+  .app-background-layer { position: fixed; inset: 0; z-index: 0; pointer-events: none; }
+  .app-background-layer > div,
+  .app-background-copia > div { position: absolute; inset: 0; background: center / cover no-repeat; }
+  /* Fundo em vídeo (FundoEmVideo): cobre a capa quando começa a tocar. */
+  .fundo-em-video { position: absolute; inset: 0; opacity: 0; transition: opacity 0.5s ease; }
+  .fundo-em-video[data-tocando] { opacity: 1; }
+  .fundo-em-video > video { width: 100%; height: 100%; object-fit: cover; }
+  .fundo-em-video > video::-webkit-media-controls { display: none !important; }
+  /* Com vídeo no fundo, o Safari refaz cada desfoque a cada quadro. O que mora num painel já recebe o fundo
+     desfocado: ali o segundo desfoque não aparece, só pesa. Faixas fixas e janelas ficam de fora. */
+  [data-video-leve] :is(.painel-modulo, .module-shell-bg) :is(.lc-card, .lc-card-base, .lc-glass, .lc-capsula, .crm-kanban-column, article, section, nav, button, select, div[class*="rounded-"]):not(.sticky, .fixed, .absolute, .modulo-vidro) {
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+  }
+  .fundo-em-video > span { position: absolute; inset: 0; }
+  .app-background-layer > .claro,
+  .app-background-copia > .claro { opacity: var(--tema-claro); }
+
+  .crm-kanban-page {
+    height: var(--modulo-altura);
   }
 
   /* Painel de vidro atrás de um módulo inteiro: desfoca o desenho de fundo
@@ -574,17 +615,32 @@
     position: absolute;
     inset: 0;
     z-index: -1;
-    margin: 0 !important;
-    border-radius: 28px;
-    background: rgba(0, 0, 0, 0.46);
-    backdrop-filter: blur(26px) saturate(150%);
-    -webkit-backdrop-filter: blur(26px) saturate(150%);
-    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.07);
+    border-radius: inherit;
     pointer-events: none;
   }
-  .light .modulo-vidro {
-    background: rgba(255, 255, 255, 0.58);
-    box-shadow: inset 0 0 0 1px rgba(15, 23, 42, 0.06), 0 20px 60px -30px rgba(15, 23, 42, 0.18);
+  /* Todo módulo mora num painel. .module-shell-bg é o painel que também é pai do conteúdo;
+     .painel-modulo (PainelDoModulo) usa a camada irmã, para telas com janelas position: fixed. */
+  .modulo-vidro,
+  .module-shell-bg {
+    background: var(--vidro-modulo) !important;
+    backdrop-filter: blur(var(--desfoque-painel)) saturate(150%) !important;
+    -webkit-backdrop-filter: blur(var(--desfoque-painel)) saturate(150%) !important;
+    border: 1px solid var(--vidro-modulo-fio) !important;
+    box-shadow: var(--glass-shadow) !important;
+  }
+  .painel-modulo {
+    position: relative;
+    isolation: isolate;
+    margin: 12px;
+    min-height: var(--modulo-altura);
+    border-radius: 20px;
+    /* "clip" recorta igual a "hidden", mas não prende as faixas fixas (sticky) das telas. */
+    overflow: clip;
+  }
+  @media (max-width: 767px) { .painel-modulo { margin: 8px; } }
+  /* Borda que curva o papel de parede, no computador. O filtro vem de LentesDaTela. */
+  [data-lente] {
+    backdrop-filter: var(--lente) saturate(140%) !important;
   }
 
   .dashboard-geral-bg {
@@ -599,14 +655,6 @@
     background: transparent;
   }
 
-  .mobile-brand-logo {
-    transition: filter 0.2s ease, opacity 0.2s ease;
-  }
-
-  .light .mobile-brand-logo {
-    filter: brightness(0) saturate(0);
-    opacity: 0.72 !important;
-  }
 
   @media (max-width: 767px) {
     .light {
@@ -616,13 +664,12 @@
       --glass-bg: rgba(248, 248, 248, 0.74);
       --glass-bg-soft: rgba(248, 248, 248, 0.58);
       --glass-border: rgba(124, 135, 141, 0.24);
-      --glass-shadow: 0 10px 34px rgba(0, 0, 0, 0.10), inset 0 1px 0 rgba(255, 255, 255, 0.72);
+      --glass-shadow: 0 10px 34px rgba(30, 40, 60, 0.1), var(--luz-vidro);
       --dock-bg: rgba(248, 248, 248, 0.72);
       --dock-shadow: 0 12px 34px rgba(0, 0, 0, 0.10), inset 0 1px 0 rgba(255, 255, 255, 0.72);
       --bg-tooltip: rgba(248, 248, 248, 0.88);
       --border-tooltip: rgba(124, 135, 141, 0.24);
       --bg-modal: rgba(248, 248, 248, 0.94);
-      --mobile-overlay-bg: rgba(248, 248, 248, 0.56);
       --bg-lead-card: rgba(248, 248, 248, 0.66);
     }
 
@@ -637,10 +684,6 @@
       box-shadow: var(--glass-shadow) !important;
     }
 
-    .light .module-shell-bg {
-      background: rgba(248, 248, 248, 0.54) !important;
-    }
-
     .light .lc-scrim,
     .light .bg-black\/60,
     .light .bg-black\/50 {
@@ -651,19 +694,8 @@
   }
 
   /* Teste de avaliação: bem mais transparente, só no tema claro */
-  .light .myday-card,
   .light .notes-card {
     background: rgba(176, 184, 193, 0.008) !important;
-  }
-
-  /* Retângulo de fundo dos módulos (Agendamentos/Formulários) — mesma cor e
-     blur do card "Minha atenção hoje", só no tema claro */
-  .light .module-shell-bg {
-    background: rgba(176, 184, 193, 0.008) !important;
-    backdrop-filter: blur(20px) saturate(160%) !important;
-    -webkit-backdrop-filter: blur(20px) saturate(160%) !important;
-    border-color: var(--glass-border) !important;
-    box-shadow: var(--glass-shadow) !important;
   }
 
   /* Scrim de drawers/modais (abrir dia da agenda, tarefa, objetivo, etc.) —
@@ -693,23 +725,19 @@
 
   /* ── Lancaster Card — glassmorphism com massa visual ── */
   .lc-card {
-    background: rgba(0, 0, 0, 0.52);
-    backdrop-filter: blur(20px) saturate(160%);
-    -webkit-backdrop-filter: blur(20px) saturate(160%);
-    border: 1px solid rgba(255, 255, 255, 0.09);
+    background: var(--glass-bg);
+    backdrop-filter: blur(var(--desfoque-vidro)) saturate(160%);
+    -webkit-backdrop-filter: blur(var(--desfoque-vidro)) saturate(160%);
+    border: 1px solid var(--glass-border);
     border-radius: 20px;
-    box-shadow:
-      0 4px 32px rgba(0, 0, 0, 0.45),
-      inset 0 1px 0 rgba(255, 255, 255, 0.06);
+    box-shadow: var(--glass-shadow);
     transition: box-shadow 0.28s ease, transform 0.28s ease, background 0.28s ease, border-color 0.28s ease;
   }
   .lc-card:hover {
     transform: translateY(-2px);
-    background: rgba(0, 0, 0, 0.62);
-    border-color: rgba(255, 255, 255, 0.13);
-    box-shadow:
-      0 8px 40px rgba(0, 0, 0, 0.55),
-      inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    background: rgba(48, 49, 53, 0.55);
+    border-color: rgba(255, 255, 255, 0.11);
+    box-shadow: 0 14px 40px rgba(0, 0, 0, 0.36), var(--luz-vidro);
   }
 
   .light .lc-card {
@@ -718,24 +746,20 @@
     box-shadow: var(--glass-shadow);
   }
   .light .lc-card:hover {
-    background: rgba(176, 184, 193, 0.09);
-    border-color: rgba(176, 184, 193, 0.35);
-    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.10), inset 0 1px 0 rgba(255, 255, 255, 0.5);
+    background: rgba(255, 255, 255, 0.68);
+    border-color: rgba(110, 122, 138, 0.28);
+    box-shadow: 0 14px 34px rgba(30, 40, 60, 0.11), var(--luz-vidro);
   }
 
   .financial-alert-card {
     backdrop-filter: blur(28px) saturate(170%);
     -webkit-backdrop-filter: blur(28px) saturate(170%);
-    box-shadow:
-      0 12px 36px rgba(0, 0, 0, 0.32),
-      inset 0 1px 0 rgba(255, 255, 255, 0.06);
+    box-shadow: 0 12px 36px rgba(0, 0, 0, 0.32), var(--luz-vidro);
     transform: translateZ(0);
   }
 
   .light .financial-alert-card {
-    box-shadow:
-      0 16px 42px rgba(0, 0, 0, 0.10),
-      inset 0 1px 0 rgba(255, 255, 255, 0.65);
+    box-shadow: 0 16px 42px rgba(30, 40, 60, 0.1), var(--luz-vidro);
   }
 
   .crm-form-select {
@@ -779,14 +803,12 @@
 
   /* ── Shadcn Card override ── */
   .lc-card-base {
-    background: rgba(0, 0, 0, 0.52);
-    backdrop-filter: blur(20px) saturate(160%);
-    -webkit-backdrop-filter: blur(20px) saturate(160%);
-    border: 1px solid rgba(255, 255, 255, 0.08) !important;
+    background: var(--glass-bg);
+    backdrop-filter: blur(var(--desfoque-vidro)) saturate(160%);
+    -webkit-backdrop-filter: blur(var(--desfoque-vidro)) saturate(160%);
+    border: 1px solid var(--glass-border) !important;
     border-radius: 16px;
-    box-shadow:
-      0 4px 24px rgba(0, 0, 0, 0.42),
-      inset 0 1px 0 rgba(255, 255, 255, 0.05);
+    box-shadow: var(--glass-shadow);
     transition: box-shadow 0.25s ease, transform 0.25s ease, background 0.25s ease;
   }
   .light .lc-card-base {
@@ -797,11 +819,9 @@
 
   @media (hover: hover) and (pointer: fine) {
     .lc-card-base:hover {
-      background: rgba(0, 0, 0, 0.62);
-      border-color: rgba(255, 255, 255, 0.12) !important;
-      box-shadow:
-        0 6px 32px rgba(0, 0, 0, 0.52),
-        inset 0 1px 0 rgba(255, 255, 255, 0.07);
+      background: rgba(48, 49, 53, 0.55);
+      border-color: rgba(255, 255, 255, 0.11) !important;
+      box-shadow: 0 14px 38px rgba(0, 0, 0, 0.36), var(--luz-vidro);
       transform: translateY(-1px);
     }
 
@@ -812,8 +832,8 @@
     }
 
     .light .lc-card-base:hover {
-      background: rgba(176, 184, 193, 0.09);
-      border-color: rgba(176, 184, 193, 0.35) !important;
+      background: rgba(255, 255, 255, 0.68);
+      border-color: rgba(110, 122, 138, 0.28) !important;
     }
   }
 
@@ -821,11 +841,9 @@
   .lc-glass {
     backdrop-filter: blur(40px) saturate(180%);
     -webkit-backdrop-filter: blur(40px) saturate(180%);
-    background: rgba(0, 0, 0, 0.65);
-    border: 1px solid rgba(255, 255, 255, 0.10);
-    box-shadow:
-      0 8px 48px rgba(0, 0, 0, 0.50),
-      inset 0 1px 0 rgba(255, 255, 255, 0.07);
+    background: rgba(30, 31, 34, 0.66);
+    border: 1px solid var(--glass-border);
+    box-shadow: 0 12px 48px rgba(0, 0, 0, 0.4), var(--luz-vidro);
   }
 
   .light .lc-glass {
@@ -974,13 +992,13 @@
 
   /* ── Lista suspensa (seletores) — preto translúcido com blur ── */
   .lc-glass-popover {
-    background: rgba(0, 0, 0, 0.66);
+    background: rgba(28, 29, 32, 0.78);
     backdrop-filter: blur(28px) saturate(160%);
     -webkit-backdrop-filter: blur(28px) saturate(160%);
     border: 1px solid rgba(255, 255, 255, 0.1);
     box-shadow:
-      0 24px 64px rgba(0, 0, 0, 0.6),
-      inset 0 1px 0 rgba(255, 255, 255, 0.06);
+      0 24px 64px rgba(0, 0, 0, 0.5),
+      var(--luz-vidro);
   }
 
   .light .lc-glass-popover {
@@ -991,19 +1009,19 @@
 
   /* ── Modal panel — glass escuro com blur ── */
   .lc-modal-panel {
-    background: rgba(0, 0, 0, 0.78);
+    background: rgba(30, 31, 34, 0.82);
     backdrop-filter: blur(28px) saturate(160%);
     -webkit-backdrop-filter: blur(28px) saturate(160%);
     border: 1px solid rgba(255, 255, 255, 0.09) !important;
     box-shadow:
-      0 24px 64px rgba(0, 0, 0, 0.65),
-      inset 0 1px 0 rgba(255, 255, 255, 0.06);
+      0 24px 64px rgba(0, 0, 0, 0.5),
+      var(--luz-vidro);
   }
 
   .light .lc-modal-panel {
     background: var(--bg-modal);
     border-color: var(--border-modal) !important;
-    box-shadow: 0 24px 56px var(--shadow-modal), inset 0 1px 0 rgba(255, 255, 255, 0.6);
+    box-shadow: 0 24px 56px var(--shadow-modal), var(--luz-vidro);
   }
 
   .nps-module {
@@ -1391,20 +1409,14 @@
 
   /* ── Lead Card (Kanban) — glassmorphism real ── */
   .lc-lead-card {
-    background: rgba(0, 0, 0, 0.48);
-    backdrop-filter: blur(18px) saturate(150%);
-    -webkit-backdrop-filter: blur(18px) saturate(150%);
-    border: 1px solid rgba(255, 255, 255, 0.08) !important;
-    box-shadow:
-      0 2px 16px rgba(0, 0, 0, 0.38),
-      inset 0 1px 0 rgba(255, 255, 255, 0.05);
+    background: rgba(255, 255, 255, 0.055);
+    border: 1px solid rgba(255, 255, 255, 0.06) !important;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.13), inset 0 -1px 0 rgba(255, 255, 255, 0.06);
   }
   .lc-lead-card:not(.is-dragging):hover {
-    background: rgba(0, 0, 0, 0.60);
-    border-color: rgba(255, 255, 255, 0.13) !important;
-    box-shadow:
-      0 6px 24px rgba(0, 0, 0, 0.50),
-      inset 0 1px 0 rgba(255, 255, 255, 0.07);
+    background: rgba(255, 255, 255, 0.085);
+    border-color: rgba(255, 255, 255, 0.11) !important;
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.17), inset 0 -1px 0 rgba(255, 255, 255, 0.08);
   }
 
   .light .lc-lead-card {
@@ -2074,6 +2086,9 @@
 /* Cápsula que abriga as abas: sem fundo, com um contorno que aparece embaixo e some para
    cima, de onde vem a luz da aba selecionada. O contorno é um pseudo-elemento mascarado,
    então o interior continua transparente sobre o vidro do módulo. */
+.scrollbar-none { scrollbar-width: none; }
+.scrollbar-none::-webkit-scrollbar { display: none; }
+
 .lc-capsula {
   position: relative;
   background: transparent !important;
@@ -2135,6 +2150,10 @@
 .light .ig-studio { --selecao-luz: 190, 24, 93; --selecao-topo: 0.3; --selecao-meio: 0.09; }
 
 
+/* Na Central do WhatsApp, nenhuma coluna de grade cresce além da tela por causa
+   de um texto longo sem quebra (prévia de mensagem, nome, link). */
+.wa-tema .grid > * { min-width: 0; }
+
 /* ── Central do WhatsApp no celular ──────────────────────────────────────────
    Textos pequenos ganham um ponto de leitura, e campos ficam com 16px para o
    iPhone não dar zoom na tela ao tocar neles. */
@@ -2148,4 +2167,10 @@
   .wa-tema select,
   .wa-tema textarea { font-size: 16px; }
   .wa-tema input[type="checkbox"] { width: 1.15rem; height: 1.15rem; }
+}
+
+@property --tema-claro {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 0;
 }

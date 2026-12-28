@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
@@ -15,14 +15,15 @@ import { GideonOrb } from "./GideonOrb";
 import { GideonEtapasReview } from "./GideonEtapasReview";
 import { GideonChat } from "./GideonChat";
 import { useGideonChat } from "@/hooks/useGideonChat";
+import { useGideonDockStore } from "@/store/gideon-dock";
 import { chaveConvite, useGideonContextoStore } from "@/store/gideon-contexto";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // GideonLauncher
 //
-// Botão flutuante no canto inferior direito, só para administradores. Mostra
-// quantos alertas novos existem e abre um painel com os sinais da operação.
-// No celular o painel vira uma folha que sobe da base da tela.
+// Painel do Gideon e o convite "Posso ler esses dados", só para administradores.
+// O botão é o orbe do dock (GideonNoDock), no computador e no celular: daqui vão
+// o estado dele e a ação de abrir. No celular o painel é uma folha que sobe da base.
 // ─────────────────────────────────────────────────────────────────────────────
 
 const MODULO_LABEL: Record<GideonModulo, string> = {
@@ -175,78 +176,66 @@ function GideonLauncherInner() {
     }
   }
 
+  const definirNoDock = useGideonDockStore(s => s.definir);
+  const alternar = useCallback(() => {
+    setOpen(v => !v);
+    if (convite) { setAba("chat"); setConvite(false); }
+  }, [convite]);
+  // Só pulsa ao se oferecer para ler os dados. Alerta e resposta nova aparecem no número.
+  const aceso = !open && convite && !!contexto;
+  const avisos = naoVistos + (novidade ? 1 : 0);
+  useEffect(() => {
+    definirNoDock({ avisos, urgente: urgentes > 0, aceso, pensando: chat.enviando, alternar });
+  }, [definirNoDock, avisos, urgentes, aceso, chat.enviando, alternar]);
+  useEffect(() => () => definirNoDock(null), [definirNoDock]);
+
   if (!mounted) return null;
   const now = Date.now();
 
+  const balaoConvite = (
+    <AnimatePresence>
+      {convite && !open && contexto && (
+        <motion.div
+          key="gideon-convite"
+          initial={{ opacity: 0, scale: 0.94 }}
+          animate={{ opacity: 1, scale: 1 }}
+          exit={{ opacity: 0, scale: 0.96 }}
+          transition={{ duration: 0.2 }}
+          className="gideon-convite dk-convite flex w-max max-w-[260px] cursor-pointer items-center gap-2 rounded-2xl py-2.5 pl-3 pr-2 text-left text-[13px] font-medium leading-snug"
+          onClick={alternar}
+          onKeyDown={e => { if (e.key === "Enter") alternar(); }}
+          role="button"
+          tabIndex={0}
+          style={{
+            background: escuro ? "rgba(0,0,0,0.6)" : "rgba(255,255,255,0.9)",
+            color: escuro ? "#ffffff" : "var(--text-title)",
+            backdropFilter: "blur(18px) saturate(160%)",
+            WebkitBackdropFilter: "blur(18px) saturate(160%)",
+          }}
+        >
+          <span className="gideon-borda" />
+          <span className="dk-reflexo pointer-events-none absolute inset-0" style={{ borderRadius: "inherit" }}><span className="luz" /><span className="gideon-borda azul" /></span>
+          <Sparkles size={15} className="flex-none" style={{ color: "#25bbff" }} />
+          <span>Posso ler esses dados para você{primeiroNome ? `, ${primeiroNome}` : ""}.</span>
+          <span
+            role="button"
+            tabIndex={0}
+            aria-label="Dispensar"
+            onClick={e => { e.stopPropagation(); setConvite(false); if (chaveAtual) dispensarConvite(chaveAtual); }}
+            onKeyDown={e => { if (e.key === "Enter") { e.stopPropagation(); setConvite(false); if (chaveAtual) dispensarConvite(chaveAtual); } }}
+            className="flex h-5 w-5 flex-none items-center justify-center rounded-full"
+            style={{ color: "var(--muted-foreground)" }}
+          >
+            <X size={12} />
+          </span>
+        </motion.div>
+      )}
+    </AnimatePresence>
+  );
+
   return createPortal(
     <>
-      <motion.button
-        type="button"
-        onClick={() => { setOpen(v => !v); if (convite) { setAba("chat"); setConvite(false); } }}
-        aria-label={naoVistos > 0 ? `Gideon: ${naoVistos} notificações novas` : "Abrir Gideon"}
-        aria-expanded={open}
-        whileHover="hover"
-        whileTap="tap"
-        className="fixed z-[95] rounded-full"
-        style={{
-          right: "calc(env(safe-area-inset-right, 0px) + clamp(20px, 2.5vw, 32px))",
-          bottom: "calc(env(safe-area-inset-bottom, 0px) + clamp(20px, 2.5vw, 32px))",
-          background: "transparent",
-          padding: 0,
-          border: 0,
-        }}
-      >
-        {/* Só o orbe cresce no hover; o convite ao lado fica parado. */}
-        <motion.span
-          className="relative block rounded-full"
-          variants={{ hover: { scale: 1.12 }, tap: { scale: 0.95 } }}
-          transition={{ type: "spring", stiffness: 380, damping: 22 }}
-        >
-          {!open && (novidade || naoVistos > 0 || convite) && <span className="gideon-pulso" aria-hidden="true" />}
-          <GideonOrb variante="botao" size={67} pensando={chat.enviando} />
-        </motion.span>
-        <AnimatePresence>
-          {convite && !open && contexto && (
-            <motion.span
-              key="gideon-convite"
-              initial={{ opacity: 0, x: 8, scale: 0.96 }}
-              animate={{ opacity: 1, x: 0, scale: 1 }}
-              exit={{ opacity: 0, x: 8, scale: 0.96 }}
-              transition={{ duration: 0.2 }}
-              className="absolute bottom-2 right-[78px] flex w-max max-w-[260px] items-center gap-2 rounded-2xl rounded-br-md py-2.5 pl-3 pr-2 text-left text-[13px] font-medium leading-snug"
-              style={{
-                background: escuro ? "rgba(0,0,0,0.72)" : "rgba(255,255,255,0.97)",
-                color: escuro ? "#ffffff" : "var(--text-title)",
-                boxShadow: escuro ? "0 10px 30px rgba(0,0,0,0.45), 0 0 24px rgba(37,187,255,0.22)" : "0 10px 30px rgba(0,0,0,0.18)",
-                backdropFilter: "blur(16px)",
-              }}
-            >
-              <span className="gideon-borda" style={{ ["--gideon-borda" as string]: "linear-gradient(135deg, rgba(37,187,255,0.75), rgba(255,255,255,0.25) 50%, rgba(107,175,255,0.6))" }} />
-              <Sparkles size={15} className="flex-none" style={{ color: "#25bbff" }} />
-              <span>Posso ler esses dados para você{primeiroNome ? `, ${primeiroNome}` : ""}.</span>
-              <span
-                role="button"
-                tabIndex={0}
-                aria-label="Dispensar"
-                onClick={e => { e.stopPropagation(); setConvite(false); if (chaveAtual) dispensarConvite(chaveAtual); }}
-                onKeyDown={e => { if (e.key === "Enter") { e.stopPropagation(); setConvite(false); if (chaveAtual) dispensarConvite(chaveAtual); } }}
-                className="flex h-5 w-5 flex-none items-center justify-center rounded-full"
-                style={{ color: "var(--muted-foreground)" }}
-              >
-                <X size={12} />
-              </span>
-            </motion.span>
-          )}
-        </AnimatePresence>
-        {naoVistos > 0 && (
-          <span
-            className="absolute -right-0.5 -top-0.5 flex h-5 min-w-5 items-center justify-center rounded-full px-1 text-[11px] font-semibold text-white"
-            style={{ background: urgentes > 0 ? SEVERIDADE.alta.color : SEVERIDADE.media.color, border: "2px solid var(--bg-modal, #111)" }}
-          >
-            {naoVistos > 9 ? "9+" : naoVistos}
-          </span>
-        )}
-      </motion.button>
+      {balaoConvite}
 
       <AnimatePresence>
         {open && (
@@ -270,7 +259,7 @@ function GideonLauncherInner() {
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={{ opacity: 0, y: 24, scale: 0.98 }}
               transition={{ type: "spring", stiffness: 420, damping: 36 }}
-              className="fixed inset-x-3 bottom-[calc(env(safe-area-inset-bottom,0px)+12px)] z-[97] mx-auto flex h-[min(82dvh,720px)] max-w-[480px] flex-col overflow-hidden rounded-3xl outline-none sm:inset-x-auto sm:bottom-[120px] sm:right-8 sm:mx-0 sm:h-[min(660px,calc(100dvh-152px))] sm:w-[420px]"
+              className="fixed inset-x-3 bottom-[calc(env(safe-area-inset-bottom,0px)+12px)] z-[97] mx-auto flex h-[min(82dvh,720px)] max-w-[480px] flex-col overflow-hidden rounded-3xl outline-none sm:inset-x-auto sm:left-[86px] sm:bottom-3 sm:mx-0 sm:h-[min(700px,calc(100dvh-24px))] sm:w-[420px]"
               style={{
                 background: escuro ? "linear-gradient(155deg, rgba(42,42,44,0.70) 0%, rgba(20,20,21,0.73) 45%, rgba(4,4,4,0.75) 100%)" : "var(--bg-modal)",
                 backdropFilter: "blur(32px) saturate(170%)",

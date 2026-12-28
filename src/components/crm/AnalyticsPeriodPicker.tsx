@@ -4,9 +4,14 @@ import { Popover } from "@base-ui/react/popover";
 import { CalendarDays, ChevronDown, Check } from "lucide-react";
 import { DateRangeCalendar, localDate } from "@/components/ui/DateInput";
 import { crmDate } from "@/lib/crm/operation-analytics";
+import "./crm-analysis.css";
 
-export function AnalyticsPeriodPicker({ start, end, onChange }: {
+export function AnalyticsPeriodPicker({ start, end, onChange, rotulo = "Período de chegada", comHistorico = true }: {
   start: string; end: string; onChange: (start: string, end: string) => void;
+  /** Texto pequeno acima do período escolhido. */
+  rotulo?: string;
+  /** false tira o atalho "Todo o histórico" (telas que sempre precisam de um período). */
+  comHistorico?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const today = crmDate(new Date().toISOString());
@@ -18,15 +23,15 @@ export function AnalyticsPeriodPicker({ start, end, onChange }: {
     { label: "Últimos 30 dias", start: before(29), end: today },
     { label: "Este mês", start: `${today.slice(0, 7)}-01`, end: today },
     { label: "Todo o histórico", start: "", end: "" },
-  ];
+  ].filter(p => comHistorico || p.start);
   const selected = presets.find(p => p.start === start && p.end === end);
   const formatted = (value: string) => day(value).toLocaleDateString("pt-BR", { day: "2-digit", month: "short" }).replace(".", "");
   const label = !start && !end ? "Todo o histórico" : `${formatted(start)} — ${formatted(end)} ${end.slice(0, 4)}`;
   const apply = (from: string, to: string) => { onChange(from, to); setOpen(false); };
   return <Popover.Root open={open} onOpenChange={setOpen}>
-    <Popover.Trigger aria-label={`Período de chegada: ${label}`} className="crm-analysis-filter">
+    <Popover.Trigger aria-label={`${rotulo}: ${label}`} className="crm-analysis-filter">
       <CalendarDays size={17} className="text-[var(--muted-foreground)]"/>
-      <span className="min-w-0 flex-1 text-left"><span className="crm-analysis-filter-label">Período de chegada</span><span className="block truncate text-sm font-medium">{selected?.label ?? label}</span></span>
+      <span className="min-w-0 flex-1 text-left"><span className="crm-analysis-filter-label">{rotulo}</span><span className="block truncate text-sm font-medium">{selected?.label ?? label}</span></span>
       <span className="hidden text-xs text-[var(--muted-foreground)] 2xl:inline">{selected?.start && label}</span><ChevronDown size={14}/>
     </Popover.Trigger>
     <Popover.Portal><Popover.Positioner sideOffset={10} className="app-date-positioner"><Popover.Popup className="crm-analysis-period-popup">

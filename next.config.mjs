@@ -18,8 +18,9 @@ const nextConfig = {
   eslint: { ignoreDuringBuilds: true },
   // lucide-react 1.x ships .mjs icon files; SWC loader needs .mjs support
   transpilePackages: ["lucide-react"],
-  // unpdf (leitura de PDF dos documentos da IA) roda direto do node_modules, sem passar pelo webpack.
-  experimental: { serverComponentsExternalPackages: ["unpdf"] },
+  // unpdf (leitura de PDF dos documentos da IA) e tesseract.js (OCR dos criativos, com worker e
+  // arquivos de idioma próprios) rodam direto do node_modules, sem passar pelo webpack.
+  experimental: { serverComponentsExternalPackages: ["unpdf", "tesseract.js"] },
   images: {
     formats: ["image/avif", "image/webp"],
     minimumCacheTTL: 86400,

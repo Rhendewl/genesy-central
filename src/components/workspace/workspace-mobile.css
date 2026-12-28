@@ -1,7 +1,7 @@
 .workspace-notes-create{display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;flex-shrink:0;padding:0;border:0;border-radius:0;background:transparent;box-shadow:none;color:var(--text-title)}
 .workspace-notes-create:focus-visible{outline:2px solid #38bdf8;outline-offset:2px}
 @media(max-width:767px){
-  .workspace-module{min-height:calc(100dvh - env(safe-area-inset-top,0px) - 6rem)!important}
+  .workspace-module{min-height:var(--modulo-altura)!important}
   .workspace-subnav{padding-top:8px;padding-bottom:0;margin-bottom:8px}
   .workspace-subnav nav>div:last-child:not(:first-child){padding-bottom:6px}
   .workspace-subnav a{font-size:12px;min-height:40px;padding:0 10px 6px}

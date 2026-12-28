@@ -1,7 +1,6 @@
 import { jsPDF } from 'jspdf';
+import { formatFlowMoney, type FlowCurrency } from '@/lib/flowCurrency';
 
-const formatCurrency = (val: number) =>
-  new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(val);
 const formatPct = (val: number) => new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 4 }).format(val);
 
 export type FlowPaymentPdfRow = {
@@ -20,10 +19,12 @@ export type FlowPaymentPdfPayload = {
   creci?: string;
   valorTotal: number;
   rows: FlowPaymentPdfRow[];
+  currency?: FlowCurrency;
 };
 
 /** Builds the same document used by the download, allowing visual verification. */
 export function createFlowPaymentPDF(payload: FlowPaymentPdfPayload): jsPDF {
+  const formatCurrency = (val: number) => formatFlowMoney(val, payload.currency);
   const doc = new jsPDF('p', 'mm', 'a4');
   const width = doc.internal.pageSize.getWidth();
   const margin = 19;

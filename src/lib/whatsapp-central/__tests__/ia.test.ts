@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { conferirDecisao, fichaDescarta, fichaQualifica, limparMensagens, montarSistema, montarTranscricao, normalizarFicha, normalizarIaConfig, normalizarResposta, pendenciasDaIa, situarInvestimento, valorEmReais, WA_IA_CONFIG_PADRAO } from "../ia";
+import { conferirDecisao, fichaDescarta, fichaQualifica, limparMensagens, montarSistema, perguntasFeitas, montarTranscricao, normalizarFicha, normalizarIaConfig, normalizarResposta, pendenciasDaIa, situarInvestimento, valorEmReais, WA_IA_CONFIG_PADRAO } from "../ia";
 import { decidirEnvio } from "../rules";
 import { WA_CONFIG_PADRAO, WA_IA_FICHA_VAZIA, type WaIaFicha } from "../types";
 
@@ -25,7 +25,12 @@ describe("qualificação", () => {
   it("não qualificado precisa de motivo na ficha", () => {
     expect(conferirDecisao("nao_qualificado", ficha({}), config)).toBe("continuar");
     expect(conferirDecisao("nao_qualificado", ficha({ perfil: "corretor" }), config)).toBe("nao_qualificado");
-    expect(conferirDecisao("nao_qualificado", ficha({ perfil: "imobiliaria", investe_trafego: "nao_investe" }), config)).toBe("nao_qualificado");
+    // Não anunciar hoje, ou investir pouco hoje, não descarta: ela ainda precisa perguntar se há verba.
+    expect(conferirDecisao("nao_qualificado", ficha({ perfil: "imobiliaria", investe_trafego: "nao_investe" }), config)).toBe("continuar");
+    expect(conferirDecisao("nao_qualificado", ficha({ perfil: "imobiliaria", investe_trafego: "abaixo" }), config)).toBe("continuar");
+    // Descarta por verba só quem disse que não chega ao mínimo.
+    expect(conferirDecisao("nao_qualificado", ficha({ perfil: "imobiliaria", investe_trafego: "abaixo", sem_verba: true }), config)).toBe("nao_qualificado");
+    expect(fichaDescarta(ficha({ perfil: "imobiliaria", investe_trafego: "acima", sem_verba: true }), config)).toBe(false);
     expect(fichaDescarta(ficha({ perfil: "imobiliaria", aceita_investimento: "nao" }), config)).toBe(true);
     expect(fichaDescarta(ficha({ perfil: "imobiliaria" }), config)).toBe(false);
   });
@@ -155,5 +160,44 @@ describe("mínimo de tráfego por perfil", () => {
     const sistema = montarSistema({ ...comCorretor, sobre: "Gabi cuida do primeiro contato." }, { lead: null, ficha: WA_IA_FICHA_VAZIA, estado: "ativa", primeiraResposta: true });
     expect(sistema).toContain("corretores: R$ 2.000 por mês");
     expect(sistema).toContain("Gabi cuida do primeiro contato.");
+  });
+});
+
+describe("corretor e ritmo da conversa", () => {
+  const comCorretor = { ...WA_IA_CONFIG_PADRAO, perfis_qualificados: ["imobiliaria", "construtora", "corretor"] as typeof WA_IA_CONFIG_PADRAO.perfis_qualificados };
+  const f = (parcial: Partial<ReturnType<typeof normalizarFicha>>) => ({ ...normalizarFicha({}), ...parcial });
+
+  it("corretor na lista de perfis não é descartado pelo perfil e qualifica com os três pontos", () => {
+    expect(fichaDescarta(f({ perfil: "corretor" }), comCorretor)).toBe(false);
+    expect(conferirDecisao("nao_qualificado", f({ perfil: "corretor" }), comCorretor)).toBe("continuar");
+    expect(conferirDecisao("continuar", f({ perfil: "corretor", investe_trafego: "acima", aceita_investimento: "sim" }), comCorretor)).toBe("qualificado");
+  });
+
+  it("as instruções não descartam corretor e pedem a verba disponível", () => {
+    const sistema = montarSistema(comCorretor, { lead: null, ficha: normalizarFicha({}), estado: "ativa", primeiraResposta: true });
+    expect(sistema).not.toContain("corretor autônomo");
+    expect(sistema).toContain("DISPONÍVEL");
+    expect(sistema).toMatch(/1\. É de [^\n]*corretor/i);
+    expect(sistema).toContain("não interrogatório");
+  });
+
+  it("conta as perguntas dela e avisa quando passou do ponto", () => {
+    const falas = [
+      { de: "nos" as const, texto: "Oii! Você é corretora ou tem imobiliária?" },
+      { de: "lead" as const, texto: "Corretora. E vocês, atendem corretor?" },
+      { de: "nos" as const, texto: "Simm!" },
+      { de: "nos" as const, texto: "Qual a maior dificuldade hoje? E a cidade?" },
+    ];
+    expect(perguntasFeitas(falas)).toBe(2);
+    const ctx = { lead: null, ficha: normalizarFicha({}), estado: "ativa" as const, primeiraResposta: false };
+    expect(montarSistema(comCorretor, { ...ctx, perguntasFeitas: 2 })).toContain("entregue algo de valor");
+    expect(montarSistema(comCorretor, { ...ctx, perguntasFeitas: 4 })).toContain("Chega de diagnóstico");
+    expect(montarSistema(comCorretor, { ...ctx, perguntasFeitas: 0 })).not.toContain("Você já fez");
+  });
+
+  it("sem_verba pode voltar atrás quando o lead diz que consegue", () => {
+    const antes = normalizarFicha({ perfil: "corretor", sem_verba: true });
+    expect(normalizarFicha({ perfil: "corretor" }, antes).sem_verba).toBe(true);
+    expect(normalizarFicha({ perfil: "corretor", sem_verba: false }, antes).sem_verba).toBe(false);
   });
 });

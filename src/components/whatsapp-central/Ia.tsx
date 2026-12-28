@@ -1,5 +1,6 @@
 "use client";
 
+import { SearchPicker } from "@/components/ui/SearchPicker";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { FileText, MessageSquarePlus, RotateCcw, Send, Trash2, Upload } from "lucide-react";
 import { toast } from "sonner";
@@ -325,10 +326,8 @@ export function Ia() {
 
   const seletorEtapa = (rotulo: string, campo: "stage_em_contato_id" | "stage_qualificado_id" | "stage_nutricao_id", vazio: string, dica: string) => (
     <Field label={rotulo} hint={dica}>
-      <select value={config[campo] ?? ""} onChange={(e) => mudar(campo, e.target.value || null)} className={`${inputClass} w-full`}>
-        <option value="">{vazio}</option>
-        {etapas.map((e) => <option key={e.id} value={e.id}>{e.nome}</option>)}
-      </select>
+      <SearchPicker aria-label={rotulo} value={config[campo] ?? ""} onChange={(v) => mudar(campo, v || null)} allOption={{ label: vazio, value: "" }}
+        searchPlaceholder="Buscar etapa…" items={etapas.map((e) => ({ id: e.id, label: e.nome }))} />
     </Field>
   );
   const valor = (campo: "servico_minimo" | "servico_maximo") => (
@@ -406,9 +405,8 @@ export function Ia() {
           <Secao titulo="Etapas do CRM" texto="Ela só responde leads que estão nas etapas marcadas. Saiu delas, a conversa é de uma pessoa.">
             {opcoes.pipelines.length > 1 && (
               <Field label="Pipeline">
-                <select value={pipelineId} onChange={(e) => trocarPipeline(e.target.value)} className={`${inputClass} w-full`}>
-                  {opcoes.pipelines.map((p) => <option key={p.id} value={p.id}>{p.nome}</option>)}
-                </select>
+                <SearchPicker aria-label="Pipeline" value={pipelineId} onChange={trocarPipeline} searchPlaceholder="Buscar pipeline…"
+                  items={opcoes.pipelines.map((p) => ({ id: p.id, label: p.nome }))} />
               </Field>
             )}
             <SeletorMultiplo rotulo="Etapas em que ela atende" opcoes={etapas} valor={config.stage_ids} onChange={(v) => mudar("stage_ids", v)} vazio="Nenhuma" />

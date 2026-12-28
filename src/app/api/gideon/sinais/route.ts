@@ -25,11 +25,12 @@ export async function GET() {
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
 
   const taskIds = (data ?? []).map(s => s.task_id).filter((id): id is string => !!id);
-  const tarefas = new Map<string, { status: string; due_date: string | null; responsavel: string | null }>();
+  const tarefas = new Map<string, { id: string; status: string; due_date: string | null; responsavel: string | null }>();
   if (taskIds.length > 0) {
     const admin = createAdminSupabaseClient();
     const [{ data: tasks }, { data: assignees }] = await Promise.all([
-      admin.from("workspace_tasks").select("id,status,due_date").eq("user_id", acesso.ownerId).in("id", taskIds),
+      // Os ids vêm dos sinais desta conta; a tarefa pode estar no Workspace do responsável do pipeline.
+      admin.from("workspace_tasks").select("id,status,due_date").in("id", taskIds),
       admin.from("workspace_task_assignees").select("task_id,assignee_id").in("task_id", taskIds),
     ]);
     const perfilIds = Array.from(new Set((assignees ?? []).map(a => a.assignee_id as string)));
@@ -40,6 +41,7 @@ export async function GET() {
     for (const task of tasks ?? []) {
       const quem = (assignees ?? []).find(a => a.task_id === task.id);
       tarefas.set(task.id as string, {
+        id: task.id as string,
         status: STATUS_TAREFA[task.status as string] ?? (task.status as string),
         due_date: (task.due_date as string | null) ?? null,
         responsavel: quem ? nome.get(quem.assignee_id as string) ?? null : null,

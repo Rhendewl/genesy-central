@@ -1,0 +1,70 @@
+/* Docks. O do celular vale abaixo de 768 px; o do computador usa as cores e o vidro daqui.
+   Medidas compartilhadas em globals.css: --dock-fim. */
+/* --dk-vidro: barra, que curva o fundo. --dk-liso: painel e cápsula de módulos, só desfocados. */
+.dk-cores{--dk-icone:#a3a9b1;--dk-brilho:1.05;--dk-vidro:rgba(255,255,255,.075);--dk-liso:rgba(38,39,42,.5);--dk-fio:rgba(255,255,255,.07);--dk-fio-item:rgba(255,255,255,.12);--dk-ativo:rgba(255,255,255,.1);--dk-luz:#fff;--dk-luz-suave:rgba(255,255,255,.13);--dk-fundo-cor:rgba(0,0,0,.22);--dk-sombra:rgba(0,0,0,.5)}
+.light .dk-cores{--dk-icone:#4c5561;--dk-brilho:1;--dk-vidro:rgba(255,255,255,.42);--dk-liso:rgba(255,255,255,.52);--dk-fio:rgba(96,108,124,.2);--dk-fio-item:rgba(110,122,138,.26);--dk-ativo:rgba(20,30,45,.08);--dk-luz:#5b6675;--dk-luz-suave:rgba(70,82,98,.1);--dk-fundo-cor:rgba(225,230,236,.3);--dk-sombra:rgba(240,242,245,.6)}
+/* No computador o dock tem o mesmo preenchimento dos cards e painéis. */
+@media (min-width:768px){.dk-cores,.light .dk-cores{--dk-brilho:1;--dk-vidro:var(--glass-bg);--dk-liso:var(--glass-bg)}}
+.dk{position:relative;z-index:94}
+.dk button{color:var(--text-body);-webkit-tap-highlight-color:transparent}
+.dk button:focus-visible{outline:2px solid #38bdf8;outline-offset:2px}
+.dk-fundo{position:fixed;inset:0;background:var(--dk-fundo-cor)}
+.dk-esmaece{position:fixed;inset:auto 0 0;height:110px;pointer-events:none;background:linear-gradient(transparent,var(--dk-sombra));opacity:calc(1 - .55*var(--dk-recolhido,0));transition:opacity .2s}
+.dk-base{position:fixed;left:12px;right:12px;bottom:var(--dock-fim);max-width:460px;margin:0 auto;transition:transform .28s cubic-bezier(.32,.72,0,1),opacity .2s}
+
+/* Some com janela ou teclado, e quando a tela tem barra, painel ou aviso fixo próprio. */
+.dk[data-escondido=true] .dk-base,
+body:has(main :is([class*="fixed inset-0"],[class*="fixed inset-x-"],[class*="fixed bottom-"])) .dk-base{transform:translateY(calc(100% + 60px));opacity:0;pointer-events:none;visibility:hidden;transition:transform .28s cubic-bezier(.32,.72,0,1),opacity .2s,visibility 0s .28s}
+.dk[data-escondido=true] .dk-esmaece,
+body:has(main :is([class*="fixed inset-0"],[class*="fixed inset-x-"],[class*="fixed bottom-"])) .dk-esmaece{opacity:0}
+
+.dk-painel{position:absolute;left:0;right:0;overflow:hidden;border-radius:26px;box-shadow:inset 0 9px 10px -9px var(--dk-luz-suave),inset 0 -9px 10px -9px var(--dk-luz-suave);transition:opacity .12s}
+.dk-painel-corpo{position:absolute;left:0;right:0;bottom:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px 4px;padding:16px 10px}
+.dk-mod{display:flex;flex-direction:column;align-items:center;gap:7px;font-size:11px;font-weight:500;line-height:1.2;text-align:center}
+.dk-mod span{width:50px;height:50px;border-radius:17px;display:grid;place-items:center;background:var(--dk-ativo);border:1px solid var(--dk-fio-item);color:var(--text-title)}
+.dk-mod[data-ativo=true]{color:var(--text-title)}
+.dk-mod[data-ativo=true] span{background:linear-gradient(160deg,#25bbff,#1458b8);color:#fff}
+
+.dk-barra{position:relative}
+/* .dk-vidro: vidro liso do painel e da cápsula de módulos, e da barra onde não há distorção. */
+.dk-vidro{position:absolute;pointer-events:none;background:var(--dk-vidro);-webkit-backdrop-filter:blur(20px) saturate(180%) brightness(1.18);backdrop-filter:blur(20px) saturate(180%) brightness(1.18)}
+.light .dk-vidro{-webkit-backdrop-filter:blur(20px) saturate(170%);backdrop-filter:blur(20px) saturate(170%)}
+.dk-vidro.dk-vidro-liso{background:var(--dk-liso)}
+.dk-vidro-barra,.dk-luz{left:0;top:0}
+/* Luz da beirada: o desenho é a máscara (lib/vidro.ts) e a cor vem do tema. */
+.dk-luz{position:absolute;pointer-events:none;background:var(--dk-luz);-webkit-mask-size:100% 100%;mask-size:100% 100%}
+/* Safari: a cópia já traz o fundo; o preenchimento vai por cima dela. A camada própria evita refazer
+   o filtro a cada quadro enquanto só o recorte muda (barra recolhendo). */
+.dk-vidro-barra[data-modo=copia]{will-change:transform;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;background:none}
+.dk-vidro-barra[data-modo=copia]::after{content:"";position:absolute;inset:0;background:var(--dk-vidro)}
+.dk-fio{position:absolute;inset:0;overflow:visible;pointer-events:none}
+.dk-itens{position:absolute;inset:0;display:grid;grid-template-columns:1fr 1fr;gap:84px;padding:0 9px}
+.dk-itens>div{display:flex;align-items:center;justify-content:space-around}
+.dk-item{position:relative;z-index:0;flex:1;max-width:64px;height:56px;display:grid;place-items:center;color:var(--dk-icone)!important}
+.dk-item[data-ativo=true]{color:var(--text-title)!important}
+.dk-item[data-ativo=true]::before{content:"";position:absolute;z-index:-1;left:50%;top:50%;width:42px;height:42px;margin:-21px 0 0 -21px;border-radius:50%;background:var(--dk-ativo);box-shadow:inset 0 0 0 1px var(--dk-fio-item)}
+
+.dk-centro{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%)}
+.dk-criar{width:100%;height:100%;border-radius:50%;display:grid;place-items:center;background:linear-gradient(160deg,#f4f6f8,#aeb7c0);color:#111!important;box-shadow:inset 0 1px 0 #fff,0 4px 14px rgba(0,0,0,.3)}
+
+/* Módulos entrando em cascata: saem do desfoque e crescem até o lugar. */
+.dk-cascata{animation:dk-cascata .42s cubic-bezier(.22,1.25,.36,1) both}
+.dk-cascata[data-eixo=x]{animation-name:dk-cascata-x}
+@keyframes dk-cascata{from{opacity:0;transform:translateY(24px) scale(.72);filter:blur(5px)}60%{opacity:1}to{opacity:1;transform:none;filter:none}}
+@keyframes dk-cascata-x{from{opacity:0;transform:translateX(-22px) scale(.6);filter:blur(5px)}60%{opacity:1}to{opacity:1;transform:none;filter:none}}
+
+/* Mesmo relógio do .gideon-pulso: o contorno acende e apaga com o orbe, como reflexo. */
+.dk-reflexo{animation:dk-reflexo 2.6s ease-in-out infinite}
+@keyframes dk-reflexo{0%,100%{opacity:.08}50%{opacity:1}}
+
+/* Convite do Gideon: acima do dock no celular, ao lado dele no computador. */
+.dk-convite{position:fixed;z-index:93;left:0;right:0;margin:0 auto;bottom:calc(var(--dock-fim) + 80px)}
+@media (min-width:768px){.dk-convite{z-index:60;left:94px;right:auto;margin:0;bottom:auto;top:var(--gideon-y,60vh);translate:0 -50%}}
+body:has(.dk[data-escondido=true]) .dk-convite,
+body:has(main :is([class*="fixed inset-0"],[class*="fixed inset-x-"],[class*="fixed bottom-"])) .dk-convite{display:none}
+/* Troca de tema: contorno e ícones passam junto com o orbe (TROCA_DE_TEMA_S). O vidro troca na
+   hora, com a página: esmaecido, ficaria cinza no meio do caminho. */
+.dk-fio path{transition:stroke .7s ease}
+.dk-fio stop{transition:stop-color .7s ease}
+.dk-cores :is(.dk-item,.lucide){transition:color .7s ease}
+@media (prefers-reduced-motion:reduce){.dk-base,.dk-esmaece{transition:none}.dk-fio *,.dk-cores :is(.dk-item,.lucide){transition:none}.dk-cascata{animation:none}.dk-reflexo{animation:none;opacity:.7}}

@@ -338,7 +338,7 @@ function TemplateGallery({ onChoose }: { onChoose: (template: PostTemplate) => v
         <div className="mb-7 flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
           <div>
             <p className="text-[10px] font-semibold uppercase tracking-[.18em] text-[var(--accent-blue)]">Criação visual</p>
-            <h1 className="mt-1 text-2xl font-bold tracking-tight text-[var(--text-title)] sm:text-3xl">Gerador de Posts</h1>
+            <h1 className="mt-1 text-2xl max-md:sr-only font-bold tracking-tight text-[var(--text-title)] sm:text-3xl">Gerador de Posts</h1>
             <p className="mt-1 max-w-xl text-sm text-[var(--muted-foreground)]">Escolha um modelo, crie sua sequência e exporte tudo pronto para publicar.</p>
           </div>
           <span className="inline-flex w-fit items-center gap-2 rounded-full border px-3 py-1.5 text-[11px] text-[var(--muted-foreground)]" style={{ background: "var(--glass-bg-soft)", borderColor: "var(--glass-border)" }}><Layers3 size={13} /> PNG em alta qualidade</span>

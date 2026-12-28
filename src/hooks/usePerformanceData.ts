@@ -501,8 +501,9 @@ export function usePerformanceData(): UsePerformanceDataReturn {
   useEffect(() => {
     if (memberLoading) return;
     const supabase = getSupabaseClient();
+    // Nome único: a tela usa este hook duas vezes (pódio e painel), e canal repetido derruba a página.
     const channel = supabase
-      .channel(`performance-task-completions-${member?.owner_id ?? "owner"}`)
+      .channel(`performance-task-completions-${crypto.randomUUID()}`)
       .on(
         "postgres_changes",
         { event: "INSERT", schema: "public", table: "workspace_task_completion_history" },
@@ -511,7 +512,7 @@ export function usePerformanceData(): UsePerformanceDataReturn {
       .subscribe();
 
     return () => { void supabase.removeChannel(channel); };
-  }, [fetchData, member?.owner_id, memberLoading]);
+  }, [fetchData, memberLoading]);
 
   return { team, collaborators, isLoading, error, refetch: fetchData };
 }

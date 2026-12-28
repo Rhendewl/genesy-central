@@ -23,6 +23,8 @@ Um único servidor MCP, dentro do próprio app (`/api/mcp`), dá ao Alfred, ao B
 | `ver_landing_page` | A copy atual de uma página nos campos do guia e o que falta no painel. |
 | `criar_landing_page` | Cria a página em rascunho na pasta do cliente, com a copy aplicada num dos três modelos. Nunca publica. Herda o padrão do cliente. |
 | `editar_landing_page` | Troca só os textos enviados. Em página publicada exige `confirmado=true`. |
+| `ritmo_sinais` | O que o agente precisa para escrever pautas do Instagram do dono: guia da fala dele, dores do público (sem identificação), o que rendeu, concorrentes, temas que não repetem e o que ele mudou ou descartou. |
+| `ritmo_criar_pautas` | Entrega pautas como ideias para o dono escolher no Ritmo. O Revisor (`src/lib/ritmo/revisor.ts`) recusa cara de IA, número sem fonte, link que não abre, tema repetido e tamanho errado. |
 
 ## Acesso
 

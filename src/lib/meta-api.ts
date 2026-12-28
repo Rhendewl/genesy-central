@@ -69,6 +69,45 @@ async function metaGet<T>(path: string, token: string): Promise<T> {
   return res.json() as Promise<T>;
 }
 
+/** Erro da Meta com o código dela, para a tela explicar o que houve. */
+export class MetaApiError extends Error {
+  constructor(message: string, public code: number | null) {
+    super(message);
+    this.name = "MetaApiError";
+  }
+}
+
+export interface MetaObjectState {
+  id: string;
+  name?: string;
+  status?: string;
+  effective_status?: string;
+  daily_budget?: string;
+  lifetime_budget?: string;
+}
+
+/** Situação atual de uma campanha, conjunto ou anúncio na Meta. */
+export async function getMetaObjectState(externalId: string, token: string, comOrcamento: boolean): Promise<MetaObjectState> {
+  const campos = ["id", "name", "status", "effective_status", ...(comOrcamento ? ["daily_budget", "lifetime_budget"] : [])].join(",");
+  const res = await fetch(`${GRAPH}/${encodeURIComponent(externalId)}?fields=${campos}`, { headers: { Authorization: `Bearer ${token}` }, cache: "no-store", signal: AbortSignal.timeout(20000) });
+  const body = (await res.json().catch(() => ({}))) as MetaObjectState & { error?: { message?: string; code?: number } };
+  if (!res.ok || body.error) throw new MetaApiError(body.error?.message ?? `Meta API ${res.status}`, body.error?.code ?? null);
+  return body;
+}
+
+/** Altera campos de uma campanha, conjunto ou anúncio (status, orçamento em centavos). */
+export async function updateMetaObject(externalId: string, token: string, campos: Record<string, string>): Promise<void> {
+  const res = await fetch(`${GRAPH}/${encodeURIComponent(externalId)}`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams(campos).toString(),
+    cache: "no-store",
+    signal: AbortSignal.timeout(20000),
+  });
+  const body = (await res.json().catch(() => ({}))) as { success?: boolean; error?: { message?: string; code?: number; error_user_msg?: string } };
+  if (!res.ok || body.error) throw new MetaApiError(body.error?.error_user_msg || body.error?.message || `Meta API ${res.status}`, body.error?.code ?? null);
+}
+
 // ── Ad accounts ───────────────────────────────────────────────────────────────
 
 export async function getAdAccounts(token: string): Promise<MetaAdAccount[]> {
@@ -253,6 +292,21 @@ export async function getInsightsGeo(
   return rows;
 }
 
+export interface MetaAgeInsightRow { age: string; spend?: string; actions?: MetaInsightAction[] }
+
+/** Investimento e leads por faixa de idade, só das campanhas informadas. A Meta não guarda isso por dia aqui: é lido na hora. */
+export async function getInsightsPorIdade(adAccountId: string, token: string, since: string, until: string, campaignIds: string[]): Promise<MetaAgeInsightRow[]> {
+  const cleanId = adAccountId.replace(/^act_/, "");
+  const timeRange = encodeURIComponent(JSON.stringify({ since, until }));
+  const rows: MetaAgeInsightRow[] = [];
+  for (let i = 0; i < campaignIds.length; i += 50) {
+    const filtering = encodeURIComponent(JSON.stringify([{ field: "campaign.id", operator: "IN", value: campaignIds.slice(i, i + 50) }]));
+    const page = await metaGet<{ data: MetaAgeInsightRow[] }>(`/act_${cleanId}/insights?fields=spend,actions&time_range=${timeRange}&level=account&breakdowns=age&filtering=${filtering}&limit=50`, token);
+    rows.push(...(page.data ?? []));
+  }
+  return rows;
+}
+
 // ── Page webhook subscription ─────────────────────────────────────────────────
 
 /**
@@ -393,13 +447,19 @@ export interface MetaAdInsightRow {
   actions?: MetaInsightAction[];
 }
 
+type CallToAction = { type?: string };
+
 export type AdStorySpec = {
   link_data?: {
     picture?: string;
     image_url?: string;
-    child_attachments?: Array<{ picture?: string; image_url?: string; video_id?: string }>;
+    message?: string;
+    name?: string;
+    description?: string;
+    call_to_action?: CallToAction;
+    child_attachments?: Array<{ picture?: string; image_url?: string; video_id?: string; name?: string; description?: string }>;
   };
-  video_data?: { image_url?: string; thumbnail_url?: string; video_id?: string };
+  video_data?: { image_url?: string; thumbnail_url?: string; video_id?: string; message?: string; title?: string; link_description?: string; call_to_action?: CallToAction };
   photo_data?: { images?: Array<{ url?: string }> };
   template_data?: { link_data?: { picture?: string; image_url?: string } };
 };
@@ -407,6 +467,10 @@ export type AdStorySpec = {
 export type AssetFeedSpec = {
   images?: Array<{ hash?: string; url?: string }>;
   videos?: Array<{ thumbnail_url?: string; video_id?: string }>;
+  bodies?: Array<{ text?: string }>;
+  titles?: Array<{ text?: string }>;
+  descriptions?: Array<{ text?: string }>;
+  call_to_action_types?: string[];
 };
 
 // Shared creative shape — used for nested creative in /ads AND standalone /{creative_id}
@@ -415,6 +479,9 @@ export interface MetaCreativeExtended {
   thumbnail_url?: string;
   image_url?: string;
   image_hash?: string;
+  /** Texto principal e título do criativo, quando a Meta os devolve fora do object_story_spec. */
+  body?: string;
+  title?: string;
   object_type?: string;
   object_story_spec?: AdStorySpec;
   asset_feed_spec?: AssetFeedSpec;
@@ -472,7 +539,7 @@ export async function getAdsWithCreatives(
   const cleanId = adAccountId.replace(/^act_/, "");
   // effective_object_story_spec cannot be fetched as a nested field in /ads — causes #100.
   // effective_object_story_id, degrees_of_freedom_spec, instagram_permalink_url added for diagnostic coverage.
-  const fields = "id,name,status,effective_status,campaign_id,adset_id,creative{id,thumbnail_url,image_url,image_hash,object_story_spec,asset_feed_spec{images,videos},object_type,effective_object_story_id,degrees_of_freedom_spec,instagram_permalink_url}";
+  const fields = "id,name,status,effective_status,campaign_id,adset_id,creative{id,thumbnail_url,image_url,image_hash,body,title,object_story_spec,asset_feed_spec{images,videos,bodies,titles,descriptions,call_to_action_types},object_type,effective_object_story_id,degrees_of_freedom_spec,instagram_permalink_url}";
   // Include all effective statuses so archived/deleted ads from the insight period are captured
   const filtering = encodeURIComponent(JSON.stringify([
     { field: "effective_status", operator: "IN", value: ["ACTIVE", "PAUSED", "DELETED", "ARCHIVED", "IN_PROCESS", "WITH_ISSUES"] },

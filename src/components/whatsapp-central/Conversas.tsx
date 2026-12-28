@@ -1,5 +1,6 @@
 "use client";
 
+import { SearchPicker } from "@/components/ui/SearchPicker";
 import dynamic from "next/dynamic";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowLeft, BadgeCheck, BellRing, Bot, ChevronDown, Paperclip, Zap, ExternalLink, FileText, Hand, IdCard, MessagesSquare, Search, Send, Undo2, type LucideIcon } from "lucide-react";
@@ -122,8 +123,8 @@ export function Conversas() {
 
   // No desktop as três colunas têm a mesma altura fixa, com ou sem conteúdo; o que não couber rola dentro do cartão.
   return (
-    <div className={`grid items-start gap-3 lg:grid-cols-[320px_minmax(0,1fr)] xl:items-stretch xl:h-[clamp(580px,calc(100vh-300px),860px)]`}>
-      <div className={`min-h-0 xl:h-full ${abertoId ? "hidden lg:block" : ""}`}>
+    <div className={`grid grid-cols-[minmax(0,1fr)] items-start gap-3 lg:grid-cols-[320px_minmax(0,1fr)] xl:items-stretch xl:h-[clamp(580px,calc(100vh-300px),860px)]`}>
+      <div className={`min-h-0 min-w-0 xl:h-full ${abertoId ? "hidden lg:block" : ""}`}>
       <Cartao brilho={0} cheio className="flex flex-col p-3">
         <div role="tablist" aria-label="Filtrar conversas" className="lc-capsula mb-2.5 grid shrink-0 grid-cols-4 gap-1 rounded-[18px] p-1">
           {FILTROS.map((f) => {
@@ -317,7 +318,7 @@ function Conversa({ id, onVoltar, onMudou }: { id: string; onVoltar: () => void;
   }
 
   return (
-    <div className="grid min-h-0 items-start gap-3 xl:h-full xl:grid-cols-[minmax(0,1fr)_280px] xl:items-stretch">
+    <div className="grid min-h-0 min-w-0 grid-cols-[minmax(0,1fr)] items-start gap-3 xl:h-full xl:grid-cols-[minmax(0,1fr)_280px] xl:items-stretch">
       <div className="min-h-0 min-w-0 xl:h-full">
       <Cartao brilho={0} cheio className="flex flex-col gap-3 p-4">
         <div className="flex items-center justify-between gap-3 border-b border-[var(--border)] pb-3">
@@ -410,10 +411,9 @@ function Conversa({ id, onVoltar, onMudou }: { id: string; onVoltar: () => void;
           <div className="space-y-2">
             <p className="text-xs leading-5 text-[var(--muted-foreground)]">A janela de 24h está fechada. Até o lead escrever de novo, só é possível enviar um modelo aprovado pela Meta.</p>
             <div className="flex flex-wrap gap-2">
-              <select value={modeloId} onChange={(e) => setModeloId(e.target.value)} aria-label="Modelo aprovado" className={`${inputClass} min-w-0 flex-1`}>
-                <option value="">{aprovados.length ? "Escolha um modelo aprovado" : "Nenhum modelo aprovado ainda"}</option>
-                {aprovados.map((m) => <option key={m.id} value={m.id}>{m.nome}</option>)}
-              </select>
+              <SearchPicker aria-label="Modelo aprovado" className="min-w-0 flex-1" value={modeloId} onChange={setModeloId} disabled={!aprovados.length}
+                placeholder={aprovados.length ? "Escolha um modelo aprovado" : "Nenhum modelo aprovado ainda"} searchPlaceholder="Buscar modelo…"
+                items={aprovados.map((m) => ({ id: m.id, label: m.nome }))} />
               <Botao variante="sucesso" tamanho="md" icone={<Send size={14} />} carregando={ocupado} disabled={!modeloId} onClick={() => void enviar()}>Enviar modelo</Botao>
             </div>
           </div>

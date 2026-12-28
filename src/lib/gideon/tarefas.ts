@@ -1,10 +1,14 @@
 // ─────────────────────────────────────────────────────────────────────────────
 // Tarefas automáticas do Gideon
 //
-// - Sinal aberto com tarefa prevista → cria a tarefa no Workspace, já com o
-//   responsável (o responsável padrão do pipeline, ou o dono da conta).
+// - Sinal aberto com tarefa prevista → cria a tarefa no Workspace.
+//   · Leads (sem atendimento, parados): só no Workspace do responsável do
+//     pipeline. Sem responsável (ou se ele for o dono), não cria tarefa —
+//     não vai para o dono nem para os administradores.
+//   · Demais (tráfego, financeiro, queda de volume): no Workspace do dono.
 // - Sinal resolvido ou descartado → fecha a tarefa sozinho, com uma nota.
-// - Tarefa vencida com o problema ainda aberto → avisa os administradores, uma vez.
+// - Tarefa vencida com o problema ainda aberto → avisa uma vez (leads: só o
+//   responsável; demais: os administradores).
 // - No máximo LIMITE_DIARIO tarefas novas por dia, para não virar ruído.
 // ─────────────────────────────────────────────────────────────────────────────
 
@@ -47,7 +51,7 @@ interface SinalRow {
   entity_id: string | null;
 }
 
-interface TaskRow { id: string; status: string; due_date: string | null; title: string; notes: string | null }
+interface TaskRow { id: string; status: string; due_date: string | null; title: string; notes: string | null; user_id?: string }
 
 export interface ResultadoTarefas { criadas: number; fechadas: number; escaladas: number; limitadas: number }
 
@@ -90,15 +94,50 @@ async function perfilDoDono(db: Db, ownerId: string): Promise<string | null> {
   return (data?.id as string | undefined) ?? null;
 }
 
-export async function responsavelDoPipeline(db: Db, ownerId: string, pipelineId: string | null): Promise<string | null> {
+export interface ResponsavelPipeline {
+  perfilId: string;
+  authUserId: string | null;
+  /** Pode ter tarefas no Workspace (admin ou com a permissão "workspace"). */
+  podeWorkspace: boolean;
+}
+
+/** Responsável padrão (ativo) do pipeline. */
+export async function responsavelDoPipelineCompleto(db: Db, ownerId: string, pipelineId: string | null): Promise<ResponsavelPipeline | null> {
   if (!pipelineId) return null;
   const { data: pipeline } = await db.from("crm_pipelines").select("default_assignee_id").eq("id", pipelineId).eq("user_id", ownerId).maybeSingle();
   const perfilId = pipeline?.default_assignee_id as string | null | undefined;
   if (!perfilId) return null;
-  const { data: perfil } = await db.from("user_profiles").select("id,role,permissions,is_active").eq("id", perfilId).eq("owner_id", ownerId).maybeSingle();
+  const { data: perfil } = await db.from("user_profiles").select("id,role,permissions,is_active,auth_user_id").eq("id", perfilId).eq("owner_id", ownerId).maybeSingle();
   if (!perfil?.is_active) return null;
   const permissoes = Array.isArray(perfil.permissions) ? perfil.permissions as string[] : [];
-  return perfil.role === "admin" || permissoes.includes("workspace") ? perfil.id as string : null;
+  return {
+    perfilId: perfil.id as string,
+    authUserId: (perfil.auth_user_id as string | null) ?? null,
+    podeWorkspace: perfil.role === "admin" || permissoes.includes("workspace"),
+  };
+}
+
+export async function responsavelDoPipeline(db: Db, ownerId: string, pipelineId: string | null): Promise<string | null> {
+  const responsavel = await responsavelDoPipelineCompleto(db, ownerId, pipelineId);
+  return responsavel?.podeWorkspace ? responsavel.perfilId : null;
+}
+
+/**
+ * Para quem vão a tarefa e os avisos de um sinal de leads: só o responsável do
+ * pipeline, desde que tenha login e não seja o dono da conta. Senão, ninguém.
+ */
+export async function destinatarioDeLeads(db: Db, ownerId: string, pipelineId: string | null): Promise<ResponsavelPipeline | null> {
+  const responsavel = await responsavelDoPipelineCompleto(db, ownerId, pipelineId);
+  if (!responsavel?.authUserId || responsavel.authUserId === ownerId) return null;
+  return responsavel;
+}
+
+/** Sinal de leads de um pipeline: tarefa e avisos só para o responsável. */
+export const soDoResponsavel = (sinal: Pick<GideonSinalCalculado, "tarefa">) => sinal.tarefa?.para === "pipeline";
+
+function soDoResponsavelFp(comTarefa: Map<string, GideonSinalCalculado>, fingerprint: string) {
+  const calc = comTarefa.get(fingerprint);
+  return calc ? soDoResponsavel(calc) : fingerprint.startsWith("crm.lead_sem_atendimento:") || fingerprint.startsWith("crm.leads_parados:");
 }
 
 export async function sincronizarTarefas(db: Db, ownerId: string, calculados: GideonSinalCalculado[], now = new Date()): Promise<ResultadoTarefas> {
@@ -121,45 +160,93 @@ export async function sincronizarTarefas(db: Db, ownerId: string, calculados: Gi
   const paraFechar = [...((encerrados.data ?? []) as SinalRow[]), ...sinais.filter(s => s.status === "descartado")].filter(s => s.task_id);
   result.fechadas = await fecharTarefas(db, paraFechar, now);
 
-  // 2. Criar tarefas para sinais abertos que ainda não têm
+  // 2a. Tarefas de leads que ficaram no Workspace do dono (regra antiga): fecha e
+  //     desliga do sinal, para a tarefa ir só para o responsável do pipeline.
+  const deLeadsComTarefa = sinais.filter(s => (s.status === "aberto" || s.status === "visto") && s.task_id && soDoResponsavelFp(comTarefa, s.fingerprint));
+  if (deLeadsComTarefa.length > 0) {
+    const { data: antigas, error } = await db.from("workspace_tasks").select("id,status,notes,user_id")
+      .in("id", deLeadsComTarefa.map(s => s.task_id as string)).eq("user_id", ownerId);
+    if (error) throw new Error(`Erro ao ler tarefas: ${error.message}`);
+    for (const task of (antigas ?? []) as TaskRow[]) {
+      if (task.status !== "concluido") {
+        const { error: updateError } = await db.from("workspace_tasks")
+          .update({ status: "concluido", completed_at: now.toISOString(), notes: anexarNota(task.notes, "Fechada pelo Gideon: tarefas de leads agora vão só para o responsável do pipeline.") })
+          .eq("id", task.id);
+        if (updateError) throw new Error(`Erro ao fechar tarefa: ${updateError.message}`);
+        result.fechadas++;
+      }
+      const sinal = deLeadsComTarefa.find(s => s.task_id === task.id)!;
+      const { error: unlinkError } = await db.from("gideon_sinais").update({ task_id: null }).eq("id", sinal.id);
+      if (unlinkError) throw new Error(`Erro ao desligar tarefa: ${unlinkError.message}`);
+      sinal.task_id = null;
+    }
+  }
+
+  // 2b. Criar tarefas para sinais abertos que ainda não têm
   const semTarefa = sinais.filter(s => (s.status === "aberto" || s.status === "visto") && !s.task_id && comTarefa.has(s.fingerprint));
   if (semTarefa.length > 0) {
-    const tag = (await etiquetaGideon(db, ownerId)) as string;
-    const { count, error: countError } = await db.from("workspace_tasks").select("id", { count: "exact", head: true })
-      .eq("user_id", ownerId).contains("tags", [tag]).gte("created_at", inicioDoDia(now));
-    if (countError) throw new Error(`Erro ao contar tarefas: ${countError.message}`);
-    let restantes = Math.max(0, LIMITE_DIARIO - (count ?? 0));
-    const dono = await perfilDoDono(db, ownerId);
-    const { data: ultima } = await db.from("workspace_tasks").select("position").eq("user_id", ownerId).eq("status", "a_fazer")
-      .order("position", { ascending: false }).limit(1).maybeSingle();
-    let position = Number(ultima?.position ?? 0);
+    let restantes: number | null = null;
+    let tagDono: string | null = null;
+    let dono: string | null = null;
+    const posicoes = new Map<string, number>();
+    const proximaPosicao = async (workspaceId: string) => {
+      if (!posicoes.has(workspaceId)) {
+        const { data: ultima } = await db.from("workspace_tasks").select("position").eq("user_id", workspaceId).eq("status", "a_fazer")
+          .order("position", { ascending: false }).limit(1).maybeSingle();
+        posicoes.set(workspaceId, Number(ultima?.position ?? 0));
+      }
+      const proxima = posicoes.get(workspaceId)! + 1;
+      posicoes.set(workspaceId, proxima);
+      return proxima;
+    };
 
     for (const sinal of semTarefa) {
-      if (restantes <= 0) { result.limitadas++; continue; }
       const calc = comTarefa.get(sinal.fingerprint)!;
       const spec = calc.tarefa!;
-      const responsavel = (spec.para === "pipeline" ? await responsavelDoPipeline(db, ownerId, calc.entityId ?? null) : null) ?? dono;
-      position += 1;
+      let workspaceId: string, tag: string, responsavel: string | null;
+
+      if (soDoResponsavel(calc)) {
+        // Leads: só no Workspace do responsável; sem responsável, sem tarefa.
+        const destino = await destinatarioDeLeads(db, ownerId, calc.entityId ?? null);
+        if (!destino?.podeWorkspace || !destino.authUserId) continue;
+        workspaceId = destino.authUserId;
+        tag = (await etiquetaGideon(db, workspaceId)) as string;
+        responsavel = destino.perfilId;
+      } else {
+        if (tagDono === null) {
+          tagDono = (await etiquetaGideon(db, ownerId)) as string;
+          const { count, error: countError } = await db.from("workspace_tasks").select("id", { count: "exact", head: true })
+            .eq("user_id", ownerId).contains("tags", [tagDono]).gte("created_at", inicioDoDia(now));
+          if (countError) throw new Error(`Erro ao contar tarefas: ${countError.message}`);
+          restantes = Math.max(0, LIMITE_DIARIO - (count ?? 0));
+          dono = await perfilDoDono(db, ownerId);
+        }
+        if ((restantes ?? 0) <= 0) { result.limitadas++; continue; }
+        workspaceId = ownerId;
+        tag = tagDono;
+        responsavel = dono;
+        restantes = (restantes ?? 0) - 1;
+      }
+
       const { data: task, error } = await db.from("workspace_tasks").insert({
-        user_id: ownerId,
-        created_by: ownerId,
+        user_id: workspaceId,
+        created_by: workspaceId,
         title: spec.titulo,
         description: descricaoTarefa(calc),
         status: "a_fazer",
         priority: spec.prioridade,
         due_date: shiftDate(today, spec.prazoDias),
         tags: [tag],
-        position,
+        position: await proximaPosicao(workspaceId),
       }).select("id").single();
       if (error || !task) throw new Error(`Erro ao criar tarefa: ${error?.message ?? "sem retorno"}`);
       if (responsavel) {
-        const { error: assignError } = await db.from("workspace_task_assignees").insert({ user_id: ownerId, task_id: task.id, assignee_id: responsavel });
+        const { error: assignError } = await db.from("workspace_task_assignees").insert({ user_id: workspaceId, task_id: task.id, assignee_id: responsavel });
         if (assignError) console.warn("[gideon] responsável da tarefa:", assignError.message);
       }
       const { error: linkError } = await db.from("gideon_sinais").update({ task_id: task.id }).eq("id", sinal.id);
       if (linkError) throw new Error(`Erro ao ligar tarefa: ${linkError.message}`);
       sinal.task_id = task.id as string;
-      restantes--;
       result.criadas++;
     }
   }
@@ -173,10 +260,14 @@ export async function sincronizarTarefas(db: Db, ownerId: string, calculados: Gi
     for (const task of (tasks ?? []) as TaskRow[]) {
       if (task.status === "concluido" || !task.due_date || task.due_date >= today) continue;
       const sinal = comTask.find(s => s.task_id === task.id)!;
+      // Leads: o aviso vai só para o responsável do pipeline (nunca para o dono ou os admins).
+      const deLeads = soDoResponsavelFp(comTarefa, sinal.fingerprint);
+      const destino = deLeads ? await destinatarioDeLeads(db, ownerId, sinal.entity_id) : null;
+      if (deLeads && !destino?.authUserId) continue;
       try {
         await persistOperationalAlert(db, {
           ownerUserId: ownerId,
-          roles: ["admin"],
+          ...(destino?.authUserId ? { recipientAuthUserId: destino.authUserId } : { roles: ["admin"] }),
           eventId: `gideon-escala:${sinal.id}`,
           source: "gideon",
           title: `Gideon · Tarefa vencida: ${task.title}`,

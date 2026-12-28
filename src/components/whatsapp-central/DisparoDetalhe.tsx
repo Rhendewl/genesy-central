@@ -2,6 +2,7 @@
 
 // O que aconteceu num disparo: quem recebeu, quem não recebeu, por quê e o que
 // dá para fazer com cada grupo.
+import { SearchPicker } from "@/components/ui/SearchPicker";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ArrowRightLeft, CalendarClock, CircleAlert, CircleCheck, CircleSlash, FlaskConical, Gauge, MessageSquare, PhoneOff, RotateCw, type LucideIcon } from "lucide-react";
 import { toast } from "sonner";
@@ -111,12 +112,8 @@ export function DisparoDetalhe({ id, opcoes, onMudou }: { id: string; opcoes: Op
           <p className="flex items-center gap-2 text-[13px] font-semibold text-[var(--text-title)]"><CircleCheck size={14} style={{ color: "#22c55e" }} /> {numero(f.enviadas)} {f.enviadas === 1 ? "lead foi abordado" : "leads foram abordados"}</p>
           <p className="mt-0.5 text-[11px] leading-4 text-[var(--muted-foreground)]">{numero(f.respondidas)} já {f.respondidas === 1 ? "respondeu" : "responderam"}. Dá para avançar todos de etapa de uma vez.</p>
           <div className="mt-2.5 flex flex-wrap items-center gap-2">
-            <select aria-label="Etapa de destino" value={etapaId} onChange={(e) => setEtapaId(e.target.value)} className={`${inputClass} !h-8 w-full sm:w-64`}>
-              <option value="">Mover para a etapa…</option>
-              {destinos.map((p) => (
-                <optgroup key={p.id} label={p.nome}>{p.etapas.map((e) => <option key={e.id} value={e.id}>{e.nome}</option>)}</optgroup>
-              ))}
-            </select>
+            <SearchPicker aria-label="Etapa de destino" className="w-full sm:w-72" value={etapaId} onChange={setEtapaId} placeholder="Mover para a etapa…" searchPlaceholder="Buscar etapa…"
+              items={destinos.flatMap((p) => p.etapas.map((e) => ({ id: e.id, label: e.nome, group: p.nome })))} />
             <Botao icone={<ArrowRightLeft size={13} />} disabled={!etapaId || Boolean(ocupado)} carregando={ocupado === "mover"} onClick={() => void mover()}>Mover quem recebeu</Botao>
           </div>
         </div>

@@ -45,7 +45,7 @@ const H = 297;
 const M = 18;
 const CW = W - M * 2;
 
-function base64(buffer: ArrayBuffer) {
+export function base64(buffer: ArrayBuffer) {
   const bytes = new Uint8Array(buffer);
   let bin = "";
   for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, Array.from(bytes.subarray(i, i + 0x8000)));
@@ -76,7 +76,7 @@ async function imagem(src: string, w: number, h: number, cor?: string) {
   }
 }
 
-async function carregarAssets() {
+export async function carregarAssets() {
   const [logo, g, light, medium] = await Promise.all([
     imagem("/brand/genesy-all-preto.svg", 1370, 299, "#f2f2f2"),
     imagem("/g-cinza.svg", 697, 734),

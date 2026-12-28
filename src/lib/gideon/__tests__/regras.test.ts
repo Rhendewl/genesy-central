@@ -124,29 +124,29 @@ describe("crm.queda_volume_leads", () => {
 describe("tráfego", () => {
   it("acusa gasto sem leads nos últimos 3 dias", () => {
     const dados = base();
-    dados.metrics = [0, 1, 2].map(i => ({ campaign_id: "c1", date: shiftDate("2026-11-29", -i), spend: "40", leads: 0, conversions: 0, messaging_results: { total: 0 } }));
+    dados.metrics = [0, 1, 2].map(i => ({ campaign_id: "c1", date: shiftDate("2026-11-29", -i), spend: "40", leads: 0, conversions: 0 }));
     const [sinal] = rodar("trafego.gasto_sem_resultado", dados);
     expect(sinal.metrics.gasto).toBe(120);
   });
 
-  it("conversas contam como resultado", () => {
+  it("conversas contam como resultado (já vêm dentro de leads)", () => {
     const dados = base();
-    dados.metrics = [{ campaign_id: "c1", date: "2026-11-29", spend: 150, leads: 0, conversions: 0, messaging_results: { total: 2 } }];
+    dados.metrics = [{ campaign_id: "c1", date: "2026-11-29", spend: 150, leads: 2, conversions: 0 }];
     expect(rodar("trafego.gasto_sem_resultado", dados)).toHaveLength(0);
   });
 
   it("ignora campanhas de contas não conectadas", () => {
     const dados = base();
     dados.accounts = [];
-    dados.metrics = [{ campaign_id: "c1", date: "2026-11-29", spend: 500, leads: 0, conversions: 0, messaging_results: null }];
+    dados.metrics = [{ campaign_id: "c1", date: "2026-11-29", spend: 500, leads: 0, conversions: 0 }];
     expect(rodar("trafego.gasto_sem_resultado", dados)).toHaveLength(0);
   });
 
   it("compara o CPL da semana com as 3 anteriores", () => {
     const dados = base();
     dados.metrics = [
-      { campaign_id: "c1", date: "2026-11-27", spend: 300, leads: 5, conversions: 0, messaging_results: null },
-      { campaign_id: "c1", date: "2026-11-10", spend: 300, leads: 15, conversions: 0, messaging_results: null },
+      { campaign_id: "c1", date: "2026-11-27", spend: 300, leads: 5, conversions: 0 },
+      { campaign_id: "c1", date: "2026-11-10", spend: 300, leads: 15, conversions: 0 },
     ];
     const [sinal] = rodar("trafego.cpl_subiu", dados);
     expect(sinal.metrics).toMatchObject({ cpl_atual: 60, cpl_base: 20, variacao_pct: 200 });

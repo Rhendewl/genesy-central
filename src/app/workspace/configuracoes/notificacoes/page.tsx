@@ -88,7 +88,7 @@ export default function WorkspaceNotificationSettingsPage() {
 
   return (
     <div className="flex flex-col pb-24">
-      <Header title="Notificações de Tarefas" subtitle="Escolha como você quer ser avisado" />
+      <Header interna title="Notificações de Tarefas" subtitle="Escolha como você quer ser avisado" />
 
       {isLoading || !preferences ? (
         <div className="flex flex-1 items-center justify-center py-24">

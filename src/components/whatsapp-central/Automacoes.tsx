@@ -1,5 +1,6 @@
 "use client";
 
+import { SearchPicker } from "@/components/ui/SearchPicker";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ArrowDown, ArrowLeft, ArrowUp, Clock, Pause, Pencil, Play, Plus, Trash2, Zap } from "lucide-react";
 import { toast } from "sonner";
@@ -185,18 +186,17 @@ function Atraso({ minutos, onChange, primeiro }: { minutos: number; onChange: (m
       <Clock size={13} />
       <span>{primeiro ? "Depois do gatilho, esperar" : "Depois da mensagem anterior, esperar"}</span>
       <input type="number" min={0} max={999} value={valor} onChange={(e) => onChange(Math.max(0, Number(e.target.value) || 0) * u.fator)} aria-label="Tempo de espera" className={`${inputClass} h-8 w-20 text-xs`} />
-      <select
-        value={u.id}
+      <SearchPicker
         aria-label="Unidade"
-        onChange={(e) => {
-          const nova = UNIDADES.find((x) => x.id === e.target.value) ?? UNIDADES[0];
+        className="w-36"
+        value={u.id}
+        onChange={(id) => {
+          const nova = UNIDADES.find((x) => x.id === id) ?? UNIDADES[0];
           setU(nova);
           onChange(valor * nova.fator);
         }}
-        className={`${inputClass} h-8 text-xs`}
-      >
-        {UNIDADES.map((x) => <option key={x.id} value={x.id}>{x.rotulo}</option>)}
-      </select>
+        items={UNIDADES.map((x) => ({ id: x.id, label: x.rotulo }))}
+      />
       <span className="font-semibold text-[var(--text-title)]">({atrasoLegivel(minutos)})</span>
     </div>
   );
@@ -271,9 +271,8 @@ function Editor({ automacao, modelos, onVoltar }: { automacao: AutomacaoComMetri
         <div className="grid gap-3 sm:grid-cols-2">
           <Field label="Nome"><input value={nome} onChange={(e) => setNome(e.target.value)} maxLength={120} className={`${inputClass} w-full`} /></Field>
           <Field label="Gatilho" hint={DESCRICAO_GATILHO[tipo]}>
-            <select value={tipo} onChange={(e) => { setTipo(e.target.value as WaGatilhoTipo); setConfig({}); }} className={`${inputClass} w-full`}>
-              {(Object.keys(GATILHO_ROTULO) as WaGatilhoTipo[]).map((g) => <option key={g} value={g}>{GATILHO_ROTULO[g]}</option>)}
-            </select>
+            <SearchPicker aria-label="Gatilho" value={tipo} onChange={(v) => { setTipo(v as WaGatilhoTipo); setConfig({}); }}
+              items={(Object.keys(GATILHO_ROTULO) as WaGatilhoTipo[]).map((g) => ({ id: g, label: GATILHO_ROTULO[g] }))} />
           </Field>
         </div>
         {!opcoes ? (

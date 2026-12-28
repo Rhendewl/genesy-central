@@ -1,7 +1,7 @@
 "use client";
 
 import { motion } from "framer-motion";
-import { Building2, Users, ShieldCheck, ArrowUpRight, UserRound } from "lucide-react";
+import { Building2, ImageIcon, Users, ShieldCheck, ArrowUpRight, UserRound } from "lucide-react";
 import { Header } from "@/components/layout/Header";
 import { useCurrentMember } from "@/context/CurrentMemberContext";
 import { isAdministrativeMember } from "@/lib/user-access";
@@ -139,6 +139,15 @@ const CARDS: Omit<SettingsCardProps, "delay">[] = [
     href: "/configuracoes/usuarios",
     accentColor: "#27f2e6",
     glowColor: "rgba(39,242,230,0.07)",
+    administrativeOnly: true,
+  },
+  {
+    icon: ImageIcon,
+    title: "Papel de Parede",
+    description: "Imagem de fundo da plataforma, no computador e no celular.",
+    href: "/configuracoes/papel-de-parede",
+    accentColor: "#f0abfc",
+    glowColor: "rgba(240,171,252,0.07)",
     administrativeOnly: true,
   },
   {

@@ -3,6 +3,7 @@
 import { motion } from "framer-motion";
 import { AlertTriangle } from "lucide-react";
 import { Header } from "@/components/layout/Header";
+import { PerformancePodiumCard } from "@/components/dashboard-geral/PerformancePodiumCard";
 import { PerformanceDashboard } from "@/components/performance/PerformanceDashboard";
 import { useCurrentMember } from "@/context/CurrentMemberContext";
 
@@ -26,7 +27,10 @@ export default function PerformancePage() {
           {isLoading ? (
             <div className="lc-card h-72 animate-pulse" style={{ background: "var(--glass-bg-soft)" }} />
           ) : hasAccess ? (
-            <PerformanceDashboard />
+            <div className="space-y-5">
+              <PerformancePodiumCard />
+              <PerformanceDashboard />
+            </div>
           ) : (
             <div className="lc-card p-8 text-center" style={{ background: "var(--glass-bg-soft)" }}>
               <AlertTriangle className="mx-auto mb-3" size={28} style={{ color: "#d97706" }} />

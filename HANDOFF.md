@@ -17,6 +17,43 @@ SaaS multiusuário para gestão de operações de marketing/vendas de uma agênc
 
 ---
 
+## Checkpoint ativo — Inteligência Imobiliária (2026-12-10)
+
+**Fase 1** (PR #188) publicada na `main` em 10/12; migration `20261210120000` aplicada no Supabase de produção.
+**Fase 2** na branch `feat/inteligencia-v2`: redesign, leitura de criativos, prompt de ganchos e resumo em PDF.
+
+### O que foi entregue
+
+- Módulo **Inteligência Imobiliária** em `/marketing/inteligencia` (área Marketing → Mídia e mercado), com 4 abas: Onde vende (mapa real dos 64 bairros de João Pessoa + Cabedelo), O que vende, Quem compra, Como vender.
+- Permissão nova `marketing.inteligencia` (submódulo do Marketing).
+- API `GET /api/marketing/inteligencia`: junta `market_indicators` + vendas do VGV (12 meses) + tráfego (30 dias, por formato, público e objetivo). Agregações puras em `src/lib/inteligencia/agregacao.ts` (testes em `__tests__/agregacao.test.ts`).
+- VGV com campos novos (tipologia, área, cidade/bairro, estágio, origem e idade do comprador, finalidade, pagamento, entrada, canal, motivo): cadastro interno (`CamposVendaPainel`) e formulário público `/venda/[slug]` (6 obrigatórios).
+- Mapa: `src/lib/inteligencia/mapa-jp.ts`, gerado da malha oficial de bairros (Prefeitura de JP) e do limite de Cabedelo (IBGE).
+
+### Fase 2
+
+- Cada aba abre com a **resposta do pilar** em linguagem direta (`src/lib/inteligencia/respostas.ts`), usada também na faixa de abas e no PDF.
+- **Leitura de criativos**: o sync da Meta passa a gravar a copy do anúncio (`meta_ads.copy_*`, `cta_tipo`); `POST /api/marketing/inteligencia/criativos` lê com Claude (`ANTHROPIC_API_KEY`, modelo em `INTELIGENCIA_IA_MODEL`, padrão `claude-sonnet-5-5`) a arte + copy dos anúncios com gasto e grava em `creative_readings`. A aba Como vender dispara a leitura sozinha ao abrir (lotes de 6, os que mais trazem resultado primeiro).
+- Ranking de ganchos, criativos vencedores/piores e o **prompt para IA** (`montarPromptGanchos` em `criativos.ts`, testes em `__tests__/criativos.test.ts`).
+- **Resumo em PDF** (jsPDF, A4, 4 páginas): `src/lib/inteligencia/resumo-pdf.ts`.
+- **Leitura sem IA** (padrão quando a IA falha ou está sem crédito): OCR com Tesseract (`src/lib/inteligencia/ocr.ts`, português do pacote `@tesseract.js-data/por`, layout automático, worker único que desliga após 2 min ocioso) + regras (`leitura-local.ts`, testes em `__tests__/leitura-local.test.ts`). Grava `modelo = 'local-ocr'`; com a IA de volta, a rota refaz essas leituras com IA. Erro de conta da IA pausa a IA por 15 min.
+- Publicação: aplicar `supabase/migrations/20261211120000_inteligencia_criativos.sql` antes do merge. Se o merge vier antes, o sync de anúncios segue sem gravar a copy e a tela avisa o banco pendente.
+
+### Fase 3 (dez/2026)
+
+- **Temperatura dos bairros** (`termometroBairros` em `agregacao.ts`): cinco sinais públicos com peso — vendas de imóveis novos 30% (média mensal nos últimos 6 meses do Creci 360°, descontada quando o bairro aparece em poucos meses), preço do m² 20%, valorização 12m 20% (FipeZAP venda), lançamentos 15% (Creci 360°) e aluguel do m² 15% (FipeZAP locação). Sem dado, os pesos se redistribuem; com menos da metade do peso, a nota é puxada para 50. VGV dos clientes soma até 6 pontos. O painel do bairro mostra cada sinal.
+- Carga de dados: `supabase/migrations/20261220120000_inteligencia_mercado_dez26.sql` (FipeZAP nov/26 venda e out/26 locação; Creci 360° mai–out/26 por bairro). Para atualizar, criar outra migration com os meses novos (idempotente por mês e fonte).
+- Mapa: arrastar, roda do mouse, pinça do touchpad (wheel + ctrlKey), dois dedos no celular, duplo clique e botões +/−/reset (`MapaMercado.tsx`).
+
+### Próximas etapas
+
+- Fala dos primeiros segundos dos vídeos na leitura de criativos (hoje lê a capa + copy).
+- Vendas atribuídas por criativo quando o CRM tiver a origem do lead por anúncio.
+- Carga mensal automática do `market_indicators` (FipeZAP, Creci 360°, notícias) e tela de admin para revisar.
+- Contornos dos bairros de Cabedelo (malha de bairros do IBGE 2022).
+
+---
+
 ## Checkpoint ativo — Conversas / WhatsApp QR (2026-07-09)
 
 **Status:** implementação commitada e enviada para `main`.

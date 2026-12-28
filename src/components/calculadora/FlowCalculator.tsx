@@ -17,6 +17,25 @@ import {
   type FlowPaymentState,
 } from '@/lib/flowPaymentCalculations';
 import { generateFlowPaymentPDF } from '@/services/flowPaymentPdf';
+import { SearchPicker } from '@/components/ui/SearchPicker';
+import { AE, AR, AU, BO, BR, CA, CH, CL, CN, CO, EU, GB, JP, MX, PE, PY, US, UY } from 'country-flag-icons/react/3x2';
+
+const FLAGS = { AE, AR, AU, BO, BR, CA, CH, CL, CN, CO, EU, GB, JP, MX, PE, PY, US, UY };
+import { DEFAULT_FLOW_CURRENCY, FLOW_CURRENCIES, flowCurrencySymbol, formatFlowMoney, isFlowCurrency, type FlowCurrency } from '@/lib/flowCurrency';
+
+const CURRENCY_STORAGE_KEY = 'genesy:calculadora:moeda';
+
+function CurrencyFlag({ code }: { code: string }) {
+  const Flag = FLAGS[code as keyof typeof FLAGS];
+  return Flag ? <Flag className="h-[14px] w-[21px] rounded-[2px] shadow-sm" /> : null;
+}
+
+const CURRENCY_ITEMS = FLOW_CURRENCIES.map((c) => ({
+  id: c.code,
+  label: `${c.label} (${flowCurrencySymbol(c.code)})`,
+  description: `${c.countries} · ${c.code}`,
+  icon: <CurrencyFlag code={c.flag} />,
+}));
 
 const FLOW_SECTIONS = [
   { key: 'entrada' as const, label: 'Entrada' },
@@ -25,9 +44,6 @@ const FLOW_SECTIONS = [
   { key: 'chaves' as const, label: 'Chaves' },
 ];
 
-function formatCurrency(val: number) {
-  return new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(val);
-}
 
 type PhaseKey = (typeof FLOW_SECTIONS)[number]['key'];
 
@@ -42,7 +58,9 @@ function FlowPhaseCard({
   valorTotalOk,
   totalPercent,
   maxPermitido,
+  currencySymbol,
 }: {
+  currencySymbol: string;
   title: string;
   pct: number;
   onPctChange: (n: number) => void;
@@ -121,11 +139,11 @@ function FlowPhaseCard({
           <div className="flex w-full flex-col space-y-2">
             <label htmlFor={`flow-valor-${title}`} className="text-xs font-medium uppercase tracking-wider text-muted-foreground">Valor por parcela</label>
             <div className="relative">
-              <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-xs text-muted-foreground">R$</span>
+              <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-xs text-muted-foreground">{currencySymbol}</span>
               <MoneyInput
                 id={`flow-valor-${title}`}
                 disabled={!valorTotalOk}
-                className="flow-input w-full pl-10 text-right font-bold tabular-nums disabled:opacity-[0.45]"
+                className={`flow-input w-full ${currencySymbol.length > 2 ? 'pl-12' : 'pl-10'} text-right font-bold tabular-nums disabled:opacity-[0.45]`}
                 value={valorTotalOk ? valorParcela : 0}
                 onChange={onValorParcelaChange}
               />
@@ -150,6 +168,17 @@ const Calculadora = ({ publicMode = false }: { publicMode?: boolean }) => {
   const [brokerName, setBrokerName] = useState('');
   const [creci, setCreci] = useState('');
   const [valorTotal, setValorTotal] = useState(0);
+  const [currency, setCurrencyState] = useState<FlowCurrency>(DEFAULT_FLOW_CURRENCY);
+  useEffect(() => {
+    try { const saved = localStorage.getItem(CURRENCY_STORAGE_KEY); if (isFlowCurrency(saved)) setCurrencyState(saved); } catch { /* sem armazenamento */ }
+  }, []);
+  const setCurrency = (value: FlowCurrency) => {
+    setCurrencyState(value);
+    setFlowConfirmed(false);
+    try { localStorage.setItem(CURRENCY_STORAGE_KEY, value); } catch { /* sem armazenamento */ }
+  };
+  const formatCurrency = (val: number) => formatFlowMoney(val, currency);
+  const currencySymbol = flowCurrencySymbol(currency);
   const [flow, setFlow] = useState<FlowPaymentState>(() => ({ ...DEFAULT_FLOW_PAYMENT }));
   const [flowConfirmed, setFlowConfirmed] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -162,7 +191,7 @@ const Calculadora = ({ publicMode = false }: { publicMode?: boolean }) => {
   }, [scrollRequest]);
   const copyTimer = useRef<ReturnType<typeof setTimeout>>();
   useEffect(() => () => { clearTimeout(copyTimer.current); }, []);
-  useEffect(() => { setCopied(false); clearTimeout(copyTimer.current); }, [projectName, unit, clientName, brokerName, creci, valorTotal, flow]);
+  useEffect(() => { setCopied(false); clearTimeout(copyTimer.current); }, [projectName, unit, clientName, brokerName, creci, valorTotal, flow, currency]);
 
   const valorTotalOk = Number.isFinite(valorTotal) && valorTotal > 0;
 
@@ -204,7 +233,7 @@ const Calculadora = ({ publicMode = false }: { publicMode?: boolean }) => {
     let text = `*${projectName.trim()}*\n`;
     if (clientName.trim()) text += `Cliente: ${clientName.trim()}\n`;
     if (unit.trim()) text += `Unidade: ${unit.trim()}\n`;
-    text += `Valor total: ${formatCurrency(Number(valorTotal))}\n\n`;
+    text += `Valor total: ${formatCurrency(Number(valorTotal))}${currency !== 'BRL' ? ` (${currency})` : ''}\n\n`;
     text += `*Fluxo de pagamento*\n\n`;
     const rows: { label: string; b: (typeof buckets)['entrada'] }[] = [
       { label: 'Entrada', b: buckets.entrada },
@@ -289,6 +318,7 @@ const Calculadora = ({ publicMode = false }: { publicMode?: boolean }) => {
         unit,
         valorTotal: Number(valorTotal),
         rows,
+        currency,
       });
       toast.success('PDF exportado.', { id: 'pdf' });
     } catch (err: unknown) {
@@ -350,7 +380,7 @@ const Calculadora = ({ publicMode = false }: { publicMode?: boolean }) => {
             >
               <ArrowLeft className="h-5 w-5" />
             </button>}
-            <h1 className="gradient-silver text-2xl font-normal uppercase tracking-wider">Calculadora de fluxo</h1>
+            <h1 className={`gradient-silver text-2xl font-normal uppercase tracking-wider ${publicMode ? "" : "max-md:sr-only"}`}>Calculadora de fluxo</h1>
           </div>
           <Button
             type="button"
@@ -410,12 +440,25 @@ const Calculadora = ({ publicMode = false }: { publicMode?: boolean }) => {
                   />
                 </div>
                 <div className="space-y-2">
+                  <label htmlFor="flow-currency" className="text-sm font-medium text-muted-foreground">Moeda</label>
+                  <SearchPicker
+                    id="flow-currency"
+                    aria-label="Moeda"
+                    items={CURRENCY_ITEMS}
+                    value={currency}
+                    onChange={(value) => { if (isFlowCurrency(value)) setCurrency(value); }}
+                    searchThreshold={1}
+                    searchPlaceholder="Buscar país ou moeda…"
+                    emptyText="Nenhum país encontrado"
+                  />
+                </div>
+                <div className="space-y-2">
                   <label htmlFor="flow-total" className="text-sm font-medium text-muted-foreground">Valor total do imóvel</label>
                   <div className="relative">
-                    <span className="absolute left-4 top-1/2 -translate-y-1/2 text-muted-foreground">R$</span>
+                    <span className="absolute left-4 top-1/2 -translate-y-1/2 text-muted-foreground">{currencySymbol}</span>
                     <MoneyInput
                       id="flow-total"
-                      className="flow-input w-full pl-12"
+                      className={`flow-input w-full ${currencySymbol.length > 2 ? 'pl-14' : 'pl-12'}`}
                       value={valorTotal}
                       onChange={(value) => {
                         setValorTotal(value);
@@ -468,6 +511,7 @@ const Calculadora = ({ publicMode = false }: { publicMode?: boolean }) => {
                   onValorParcelaChange={(value) => phaseProps[key].onPctChange(percentageForInstallment(valorTotal, phaseProps[key].parcelas, value))}
                   totalPercent={pctConsolidado}
                   maxPermitido={maxPermitido}
+                  currencySymbol={currencySymbol}
                 />
               );
             })}

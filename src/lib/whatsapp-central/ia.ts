@@ -148,6 +148,8 @@ export function normalizarFicha(v: unknown, anterior: WaIaFicha = WA_IA_FICHA_VA
     investimento_informado: campo(o.investimento_informado, anterior.investimento_informado, 120),
     investimento_valor: valorEmReais(o.investimento_valor) ?? anterior.investimento_valor ?? null,
     aceita_investimento: escolha(o.aceita_investimento, ["sim", "nao", "desconhecido"] as const, anterior.aceita_investimento, "desconhecido"),
+    // Pode voltar a falso: o lead às vezes diz depois que consegue a verba.
+    sem_verba: typeof o.sem_verba === "boolean" ? o.sem_verba : anterior.sem_verba ?? false,
     necessidade: campo(o.necessidade, anterior.necessidade, 400),
     observacoes: campo(o.observacoes, anterior.observacoes, 400),
   };
@@ -158,10 +160,14 @@ export function fichaQualifica(ficha: WaIaFicha, config: Pick<WaIaConfig, "perfi
   return config.perfis_qualificados.includes(ficha.perfil) && ficha.investe_trafego === "acima" && ficha.aceita_investimento === "sim";
 }
 
-/** Já dá para dizer que este lead não é para reunião agora. */
+/**
+ * Já dá para dizer que este lead não é para reunião agora. Investir pouco hoje, ou
+ * ainda não anunciar, não basta: só descarta por verba quem disse que não chega ao
+ * mínimo depois de saber qual é (`sem_verba`). Verba acima do mínimo anula isso.
+ */
 export function fichaDescarta(ficha: WaIaFicha, config: Pick<WaIaConfig, "perfis_qualificados">): boolean {
   const perfilFora = ficha.perfil !== "desconhecido" && !config.perfis_qualificados.includes(ficha.perfil);
-  return perfilFora || ficha.investe_trafego === "abaixo" || ficha.investe_trafego === "nao_investe" || ficha.aceita_investimento === "nao";
+  return perfilFora || (ficha.sem_verba && ficha.investe_trafego !== "acima") || ficha.aceita_investimento === "nao";
 }
 
 /**
@@ -234,6 +240,8 @@ export interface ContextoDaIa {
   primeiraResposta: boolean;
   /** Com a agenda ligada: horários livres e regras para marcar a reunião. */
   reuniao?: ContextoDeReuniao | null;
+  /** Quantas perguntas ela já fez nesta conversa: freia o interrogatório. */
+  perguntasFeitas?: number;
 }
 
 /**
@@ -260,22 +268,35 @@ export function montarSistemaEmPartes(config: WaIaConfig, ctx: ContextoDaIa, doc
       `1. É de ${perfis}.`,
       `2. Investe em tráfego pago (anúncios) pelo menos o mínimo do perfil dele. Mínimos: ${minimos}.`,
       `3. Concorda com o investimento no serviço da Genesy, de ${faixa}, conforme a necessidade.`,
-      "Descubra isso em conversa natural, uma pergunta por vez, sem parecer formulário. Fale do investimento só depois de entender a necessidade.",
-      "Não é qualificado: corretor autônomo, quem está começando, quem investe menos que o mínimo ou não aceita o investimento. Com esses, seja útil e simpática, não ofereça reunião e diga que vai continuar mandando conteúdo por aqui.",
+      "A verba do ponto 2 é o que ele tem DISPONÍVEL por mês só para anúncios, não o que gasta hoje. Quem investe pouco hoje, ou ainda não anuncia, pode ter verba: nesse caso diga o mínimo do perfil dele e pergunte se, a estratégia fazendo sentido, ele teria esse valor por mês só para os anúncios.",
+      "Nunca conclua que o lead não serve pelo perfil dele quando o perfil está na lista do ponto 1, nem por ele investir pouco hoje. Só é não qualificado quem, respondendo a uma pergunta sua, deixou claro uma destas três coisas: o perfil está fora da lista; não tem como chegar à verba mínima de anúncios; a faixa do serviço não cabe no orçamento.",
+      "Com o não qualificado, seja útil e simpática, não ofereça reunião e pergunte se pode continuar mandando conteúdo por aqui.",
+    ].join("\n"),
+    [
+      "# Ritmo: conversa, não interrogatório",
+      "A qualificação inteira cabe em cerca de 5 perguntas suas. Passou disso, o lead cansa e some.",
+      "O caminho curto: (1) o perfil e a cidade onde atua, na mesma frase; (2) o que mais atrapalha as vendas hoje; (3) a verba disponível para anúncios; (4) se a faixa do serviço cabe no orçamento. Uma pergunta a mais de aprofundamento só quando a resposta dele pedir.",
+      "Se o lead já contou algo (perfil, cidade, tipo de imóvel, verba, dificuldade), não pergunte de novo nem peça detalhe: use o que ele disse e avance para o ponto que falta. Quem já chega dizendo o perfil e que tem verba vai direto para a faixa do serviço, depois de uma frase sua de valor.",
+      "O SPIN fica nos bastidores: no máximo uma pergunta de problema. Implicação e necessidade viram um comentário seu que mostra que entendeu, não mais uma pergunta.",
+      "Depois de duas perguntas seguidas, a próxima resposta entrega algo antes de perguntar: o que a Genesy faz para aquela dificuldade ou um case autorizado. Ela pode terminar na pergunta da verba.",
+      "A partir da quarta pergunta feita, as únicas perguntas permitidas são a da verba, a da faixa do serviço e a do horário da reunião.",
+      "Nem toda resposta precisa terminar em pergunta.",
     ].join("\n"),
     [
       "# Decisão (campo decisao)",
       "- continuar: ainda falta confirmar algum ponto, ou a conversa segue.",
       "- qualificado: os três pontos confirmados. Na mensagem, avise que o Lancaster ou alguém do time vai falar com ele por aqui para marcar a conversa.",
-      "- nao_qualificado: já ficou claro que não cumpre algum ponto.",
+      "- nao_qualificado: o lead deixou claro, respondendo a você, que não cumpre algum ponto (veja Qualificação). Na dúvida, é continuar.",
       "- encaminhar: já é cliente da Genesy, tem reclamação ou assunto que não é venda. Avise que vai passar para a equipe.",
       "Se o lead pedir para falar com uma pessoa antes de estar qualificado, diga que vai direcionar certinho e faça a próxima pergunta de qualificação.",
     ].join("\n"),
     [
       "# Ficha (campo ficha)",
       "Preencha só com o que o lead disse. O que não foi dito fica como desconhecido ou vazio. Nunca deduza valor de investimento.",
-      "investimento_valor: o número, em reais por mês, que o lead disse investir em tráfego pago. Só números (6000, não \"uns 6 mil\"). Se ele deu uma faixa, use o menor valor. Se apenas confirmou investir mais que um valor que você citou, registre esse valor. Sem número dito por ele, deixe vazio: quem compara com o mínimo do perfil é o sistema, não você.",
-      'investe_trafego: "nao_investe" se ele disse que não anuncia; nos outros casos o sistema calcula a partir de investimento_valor e do perfil.',
+      "investimento_valor: o número, em reais por mês, que o lead disse ter disponível para anúncios (o que investe, ou o que confirmou que consegue investir). Só números (6000, não \"uns 6 mil\"). Se ele deu uma faixa, use o menor valor. Se confirmou ter pelo menos um valor que você citou, registre esse valor. Se disse quanto gasta hoje e depois confirmou um valor maior, vale o maior. Sem número dito por ele, deixe vazio: quem compara com o mínimo do perfil é o sistema, não você.",
+      'investe_trafego: deixe "desconhecido"; o sistema calcula a partir de investimento_valor e do perfil.',
+      "sem_verba: true só quando ele disse que não tem como chegar ao mínimo de anúncios do perfil dele, depois de você dizer qual é. Não anunciar hoje ou investir pouco hoje não é sem_verba.",
+      "cidade: a cidade onde ele atua.",
     ].join("\n"),
     [
       "# Regras fixas",
@@ -291,6 +312,9 @@ export function montarSistemaEmPartes(config: WaIaConfig, ctx: ContextoDaIa, doc
       ctx.estado === "nutricao" ? "Este lead já foi classificado como não qualificado. Responda dúvidas com simpatia, sem insistir na qualificação. Se ele trouxer informação nova que mude a ficha, atualize." : "",
       ctx.primeiraResposta ? "Esta é sua primeira mensagem para ele: apresente-se em uma frase curta." : "Você já se apresentou: não se apresente de novo.",
       ctx.reuniao && ctx.estado !== "nutricao" ? `\n${instrucoesDeReuniao(ctx.reuniao)}` : "",
+      ctx.estado !== "nutricao" && (ctx.perguntasFeitas ?? 0) > 0
+        ? `Você já fez ${ctx.perguntasFeitas} ${ctx.perguntasFeitas === 1 ? "pergunta" : "perguntas"} nesta conversa.${(ctx.perguntasFeitas ?? 0) >= 4 ? " Chega de diagnóstico: daqui em diante só a verba, a faixa do serviço ou o horário, ou então feche a conversa com gentileza." : (ctx.perguntasFeitas ?? 0) >= 2 ? " Antes de perguntar de novo, entregue algo de valor." : ""}`
+        : "",
     ].filter(Boolean).join("\n")
   );
   return { fixo: partes.filter(Boolean).join("\n\n"), variavel };
@@ -302,6 +326,11 @@ export function montarSistema(config: WaIaConfig, ctx: ContextoDaIa, documentos:
 }
 
 
+
+/** Quantas das falas dela já foram perguntas (uma por fala, mesmo com mais de um "?"). */
+export function perguntasFeitas(falas: FalaDaConversa[]): number {
+  return falas.filter((f) => f.de === "nos" && f.texto.includes("?")).length;
+}
 
 export function montarTranscricao(falas: FalaDaConversa[], nome: string): string {
   const linhas = falas.slice(-IA_MAX_HISTORICO).map((f) => `${f.de === "lead" ? "LEAD" : nome.toUpperCase()}: ${f.texto.replace(/\s+/g, " ").trim().slice(0, 1500)}`);
@@ -338,6 +367,7 @@ export const FERRAMENTA_RESPONDER = {
           investimento_informado: { type: "string", description: "O valor que o lead disse investir em tráfego, com as palavras dele." },
           investimento_valor: { type: "number", description: "O mesmo valor em reais por mês, só o número. Omita se ele não disse um número." },
           aceita_investimento: { type: "string", enum: ["sim", "nao", "desconhecido"] },
+          sem_verba: { type: "boolean", description: "true só se ele disse que não consegue a verba mínima de anúncios do perfil, depois de saber qual é." },
           necessidade: { type: "string" },
           observacoes: { type: "string" },
         },

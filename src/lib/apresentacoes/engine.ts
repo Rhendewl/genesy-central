@@ -4,6 +4,8 @@
  * diagnóstico ao vivo e valores calculados.
  */
 import {
+  alinhamento,
+  deckDe,
   MIDIA_MAX,
   brl,
   calcularInvestimento,
@@ -20,15 +22,24 @@ import {
   STATUS_ROTULO,
   statusDaNota,
   tokens,
+  tokensAlinhamento,
   urlSegura,
 } from "./calc";
 import { aplicarPosicoes, Espiral, fotosEspiral, posicoesEspiral } from "./espiral";
 import { LOGO_DEFS } from "./logo";
-import { SLIDES } from "./slides";
+import { SLIDES, type SlideDef } from "./slides";
+import { SLIDES_ALINHAMENTO } from "./slides-alinhamento";
+import { SLIDES_INSTITUCIONAL } from "./slides-institucional";
+import { SLIDES_MOVA } from "./slides-mova";
+import { Carrossel } from "./carrossel";
+import type { ApDeck } from "./types";
 import type { ApDados, ApDiag, ApEdicoes, ApFoto, ApPremissas, ApResultado, Pilar } from "./types";
 
 export interface EngineOpts {
-  modo: "apresentacao" | "modelo";
+  /** publico: assistir pelo link, sem barra de edição nem dados. */
+  modo: "apresentacao" | "modelo" | "publico";
+  /** Gera (ou mostra) o link público para enviar ao cliente. */
+  onLink?: () => void;
   dados: ApDados;
   diag: ApDiag;
   edicoes: ApEdicoes;
@@ -53,6 +64,8 @@ const ICON = {
   full: '<svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>',
   pdf: '<svg viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>',
   calc: '<svg viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="2.5"/><path d="M8.5 7h7M8.5 11h.01M12 11h.01M15.5 11h.01M8.5 14.5h.01M12 14.5h.01M15.5 14.5h.01M8.5 18h.01M12 18h3.5"/></svg>',
+  x: '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>',
+  link: '<svg viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg>',
   move: '<svg viewBox="0 0 24 24"><path d="M12 3v18M3 12h18M12 3l-3 3M12 3l3 3M12 21l-3-3M12 21l3-3M3 12l3-3M3 12l3 3M21 12l-3-3M21 12l-3 3"/></svg>',
   al: (p: string) => `<svg viewBox="0 0 24 24"><path d="${p}"/></svg>`,
 };
@@ -106,10 +119,23 @@ export class ApEngine {
   private previas: Record<string, string[]> = {};
   private fotoTemp: Record<string, ApFoto> = {};
   private off: (() => void)[] = [];
+  /** Slides do tipo desta apresentação (proposta, alinhamento comercial ou institucional). */
+  private slides: SlideDef[];
+  /** Imagem ampliada ([data-lb]) aberta por cima do slide: lista do slide e índice atual. */
+  private lb: { lista: HTMLElement[]; i: number } | null = null;
+  /** Planta 3D (slide [data-planta3d] do Mova), montada na primeira entrada. */
+  private planta3d: { setAtivo(v: boolean): void; destroy(): void } | null = null;
+  private planta3dCarregando = false;
+  private alinhamento: boolean;
+  private deck: ApDeck;
 
   constructor(root: HTMLElement, opts: EngineOpts) {
     this.root = root;
     this.o = opts;
+    this.deck = deckDe(opts.edicoes);
+    this.alinhamento = this.deck === "alinhamento";
+    this.slides =
+      this.deck === "alinhamento" ? SLIDES_ALINHAMENTO : this.deck === "institucional" ? SLIDES_INSTITUCIONAL : this.deck === "mova" ? SLIDES_MOVA : SLIDES;
     this.res = diagnosticar(opts.diag, opts.premissas);
     this.build();
     this.recalc();
@@ -153,6 +179,24 @@ export class ApEngine {
     this.o.onChange("edicoes");
   }
 
+  /** Troca as respostas do diagnóstico (ex.: relidas da Análise Comercial). */
+  setDiag(diag: ApDiag) {
+    Object.assign(this.o.diag, diag);
+    this.syncDiagInputs();
+    this.recalc();
+    this.enterEffects(this.current());
+    this.o.onChange("diag");
+  }
+
+  /** Troca textos editáveis (chave → texto) e salva as edições. */
+  setTextos(textos: Record<string, string>) {
+    for (const [k, t] of Object.entries(textos)) this.patchTexto(k, { t: t || undefined }, false);
+    this.el.canvas.querySelectorAll<HTMLElement>(".ed").forEach((ed) => {
+      if ((ed.dataset.e as string) in textos) this.applyEd(ed);
+    });
+    this.o.onChange("edicoes");
+  }
+
   setPremissas(p: ApPremissas) {
     this.o.premissas = p;
     this.recalc();
@@ -163,6 +207,7 @@ export class ApEngine {
   }
 
   destroy() {
+    this.planta3d?.destroy();
     this.timers.forEach((t) => window.clearTimeout(t));
     window.clearTimeout(this.idleTimer);
     this.ro?.disconnect();
@@ -173,20 +218,26 @@ export class ApEngine {
   // ── Montagem ─────────────────────────────────────────────────────────────
   private build() {
     const modelo = this.o.modo === "modelo";
+    const publico = this.o.modo === "publico";
+    // Alinhamento comercial não tem proposta: sem simulador (o PDF é o guia de atendimento).
+    const proposta = !modelo && this.deck === "proposta";
+    // Institucional e Mova: sem simulador e sem PDF; "Dados" troca só o nome.
+    const temPdf = !modelo && this.deck !== "institucional" && this.deck !== "mova";
     this.root.innerHTML = `${LOGO_DEFS}
-    <div class="ap-root" tabindex="-1">
+    <div class="ap-root${this.alinhamento ? " deck-al" : ""}${this.deck === "institucional" ? " deck-in" : ""}${this.deck === "mova" ? " deck-mv" : ""}" tabindex="-1">
       <div class="ap-bg" aria-hidden="true"></div>
       <div class="stage"><div class="canvas"></div></div>
-      <header class="dbar">
-        <button class="btn-g" data-act="home">${ICON.back}<span class="lbl">Apresentações</span></button>
+      <header class="dbar${publico ? " pub" : ""}">
+        ${publico ? '<span class="btn-g ttl-pub"></span>' : `<button class="btn-g" data-act="home">${ICON.back}<span class="lbl">Apresentações</span></button>`}
         <div class="ttl"></div>
         <div class="grp">
           <span class="save-st"></span>
-          <button class="btn-g" data-act="dados">${modelo ? "Premissas" : "Dados"}</button>
-          ${modelo ? "" : `<button class="btn-g" data-act="sim" title="Simular uma condição com o cliente">${ICON.calc}<span class="lbl">Simular</span></button>`}
-          ${modelo ? "" : `<button class="btn-g" data-act="pdf" title="Baixar o diagnóstico e a proposta em PDF">${ICON.pdf}<span class="lbl">PDF</span></button>`}
-          ${modelo ? "" : '<button class="btn-g lbl" data-act="as-model" hidden>Salvar como modelo</button>'}
-          <button class="btn-g" data-act="edit">${ICON.edit}<span class="lbl">Editar</span></button>
+          ${publico || (modelo && this.deck !== "proposta") ? "" : `<button class="btn-g" data-act="dados">${modelo ? "Premissas" : "Dados"}</button>`}
+          ${!proposta || publico ? "" : `<button class="btn-g" data-act="sim" title="Simular uma condição com o cliente">${ICON.calc}<span class="lbl">Simular</span></button>`}
+          ${!temPdf || publico ? "" : `<button class="btn-g" data-act="pdf" title="${this.alinhamento ? "Baixar o guia de atendimento em PDF" : "Baixar o diagnóstico e a proposta em PDF"}">${ICON.pdf}<span class="lbl">PDF</span></button>`}
+          ${modelo || publico ? "" : '<button class="btn-g lbl" data-act="as-model" hidden>Salvar como modelo</button>'}
+          ${modelo || publico ? "" : `<button class="btn-g" data-act="link" title="Link para enviar ao cliente">${ICON.link}<span class="lbl">Link</span></button>`}
+          ${publico ? "" : `<button class="btn-g" data-act="edit">${ICON.edit}<span class="lbl">Editar</span></button>`}
           <button class="btn-g" data-act="fs" aria-label="Tela cheia">${ICON.full}</button>
         </div>
       </header>
@@ -253,6 +304,12 @@ export class ApEngine {
           </div>
         </form>
       </div>
+      <div class="lb" hidden role="dialog" aria-label="Imagem ampliada">
+        <button class="lb-b lb-x" data-act="lb-x" aria-label="Fechar">${ICON.x}</button>
+        <button class="lb-b lb-p" data-act="lb-prev" aria-label="Anterior">${ICON.back}</button>
+        <figure><img alt=""><figcaption></figcaption></figure>
+        <button class="lb-b lb-n" data-act="lb-next" aria-label="Próxima">${ICON.next}</button>
+      </div>
       <div class="cur" aria-hidden="true"></div>
       <input type="file" accept="image/*" hidden>
       <div class="toast" role="status"></div>
@@ -285,12 +342,12 @@ export class ApEngine {
       phPos: q('[data-ph="pos"]'),
     };
 
-    this.el.canvas.innerHTML = SLIDES.map(
+    this.el.canvas.innerHTML = this.slides.map(
       (s) => `<section class="sl" data-id="${s.id}" aria-label="${esc(s.nome)}"><div class="ph" hidden></div>${s.html}</section>`,
     ).join("");
 
     this.el.canvas.querySelectorAll<HTMLElement>(".ed").forEach((ed) => this.applyEd(ed));
-    SLIDES.forEach((s) => this.applyFoto(s.id));
+    this.slides.forEach((s) => this.applyFoto(s.id));
     this.el.canvas.querySelectorAll<HTMLElement>("[data-midia]").forEach((box) => this.midiaPadrao.set(box, box.innerHTML));
     this.el.wrap.classList.toggle("social", this.o.dados.social);
     this.applyMidias();
@@ -331,6 +388,20 @@ export class ApEngine {
     const ciclo = window.setInterval(() => this.girarCapa(), 3600);
     this.off.push(() => window.clearInterval(ciclo));
 
+    // Cronômetros ([data-relogio]): contam desde que o slide entrou, a partir dos
+    // segundos indicados no atributo, e recomeçam a cada 5 minutos.
+    const relogio = window.setInterval(() => {
+      if (document.hidden) return;
+      const sl = this.slideEl(this.current().id);
+      if (!sl) return;
+      const ini = Number(sl.dataset.ini) || Date.now();
+      sl.querySelectorAll<HTMLElement>("[data-relogio]").forEach((el) => {
+        const t = (Math.floor((Date.now() - ini) / 1000) + (Number(el.dataset.relogio) || 0)) % 300;
+        el.textContent = `${String(Math.floor(t / 60)).padStart(2, "0")}:${String(t % 60).padStart(2, "0")}`;
+      });
+    }, 500);
+    this.off.push(() => window.clearInterval(relogio));
+
     // Capa com 3 ou mais fotos: espiral infinita, girando com o mouse.
     const espiral = new Espiral();
     const semMovimento = window.matchMedia?.("(prefers-reduced-motion: reduce)");
@@ -345,6 +416,99 @@ export class ApEngine {
     };
     rafEsp = requestAnimationFrame(loopEsp);
     this.off.push(() => cancelAnimationFrame(rafEsp));
+
+    // Depoimentos da institucional: carrossel em anel. Gira sozinho, para com o
+    // mouse sobre um cartão, arrasta para frente ou para trás, clique traz para a frente.
+    const carrosseis = new WeakMap<HTMLElement, Carrossel>();
+    const carrosselDe = (box: HTMLElement) => {
+      let c = carrosseis.get(box);
+      if (!c) {
+        c = new Carrossel(box.querySelector<HTMLElement>(".in-car-spin") as HTMLElement, Array.from(box.querySelectorAll<HTMLElement>(".in-card")));
+        carrosseis.set(box, c);
+      }
+      return c;
+    };
+    let rafCar = 0;
+    let boxAtual: HTMLElement | null = null;
+    const loopCar = (t: number) => {
+      rafCar = requestAnimationFrame(loopCar);
+      const box = document.hidden ? null : (this.slideEl(this.current().id)?.querySelector<HTMLElement>(".in-car") ?? null);
+      if (box !== boxAtual) {
+        boxAtual = box;
+        if (box) carrosselDe(box).retomar();
+      }
+      if (box) carrosselDe(box).quadro(t, !this.editing && !semMovimento?.matches);
+    };
+    rafCar = requestAnimationFrame(loopCar);
+    this.off.push(() => cancelAnimationFrame(rafCar));
+    let arrasteCar: { box: HTMLElement; id: number } | null = null;
+    on(canvas, "pointerover", (e: PointerEvent) => {
+      const card = (e.target as HTMLElement).closest?.(".in-card");
+      const box = card?.closest<HTMLElement>(".in-car");
+      if (box) carrosselDe(box).setSobre(true);
+    });
+    on(canvas, "pointerout", (e: PointerEvent) => {
+      const box = (e.target as HTMLElement).closest?.<HTMLElement>(".in-car");
+      if (!box || arrasteCar) return;
+      if (!(e.relatedTarget as HTMLElement | null)?.closest?.(".in-card")) carrosselDe(box).setSobre(false);
+    });
+    // Deslizar com o dedo passa os slides (celular e tablet). Ignora quando o
+    // toque começa num controle próprio (carrossel, planta 3D, imagem ampliada,
+    // campos) ou no modo edição.
+    let swipe: { id: number; x: number; y: number; t: number } | null = null;
+    on(wrap, "pointerdown", (e: PointerEvent) => {
+      if (e.pointerType === "mouse" || this.editing || this.lb) return;
+      const alvo = e.target as HTMLElement;
+      if (alvo.closest(".in-car, .p3d, .lb, .sim, input, textarea, select, button, [contenteditable]")) return;
+      swipe = { id: e.pointerId, x: e.clientX, y: e.clientY, t: e.timeStamp };
+    });
+    on(wrap, "pointerup", (e: PointerEvent) => {
+      if (!swipe || e.pointerId !== swipe.id) return;
+      const dx = e.clientX - swipe.x;
+      const dy = e.clientY - swipe.y;
+      const dt = e.timeStamp - swipe.t;
+      swipe = null;
+      if (Math.abs(dx) < 48 || Math.abs(dx) < Math.abs(dy) * 1.3 || dt > 900) return;
+      if (dx < 0) this.next();
+      else this.go(this.idx - 1);
+    });
+    // Se o navegador tomar o gesto (pointercancel), ainda decide pelo touchend.
+    on(wrap, "pointercancel", () => undefined);
+    on(wrap, "touchend", (e: TouchEvent) => {
+      if (!swipe) return;
+      const t = e.changedTouches[0];
+      if (!t) return;
+      const dx = t.clientX - swipe.x;
+      const dy = t.clientY - swipe.y;
+      const dt = e.timeStamp - swipe.t;
+      swipe = null;
+      if (Math.abs(dx) < 48 || Math.abs(dx) < Math.abs(dy) * 1.3 || dt > 900) return;
+      if (dx < 0) this.next();
+      else this.go(this.idx - 1);
+    });
+    on(canvas, "pointerdown", (e: PointerEvent) => {
+      const box = (e.target as HTMLElement).closest<HTMLElement>(".in-car");
+      if (!box || this.editing) return;
+      e.preventDefault();
+      box.setPointerCapture?.(e.pointerId);
+      arrasteCar = { box, id: e.pointerId };
+      carrosselDe(box).inicio(e.clientX / this.scale, e.timeStamp);
+    });
+    on(canvas, "pointermove", (e: PointerEvent) => {
+      if (arrasteCar && e.pointerId === arrasteCar.id) carrosselDe(arrasteCar.box).mover(e.clientX / this.scale, e.timeStamp);
+    });
+    const soltarCar = (e: PointerEvent) => {
+      if (!arrasteCar || e.pointerId !== arrasteCar.id) return;
+      const c = carrosselDe(arrasteCar.box);
+      if (c.fim()) {
+        const card = document.elementFromPoint(e.clientX, e.clientY)?.closest<HTMLElement>(".in-card");
+        if (card) c.irPara(Number(card.style.getPropertyValue("--c")) || 0);
+      }
+      if (e.pointerType !== "mouse") c.setSobre(false);
+      arrasteCar = null;
+    };
+    on(canvas, "pointerup", soltarCar);
+    on(canvas, "pointercancel", soltarCar);
     // Cursor de vidro
     const cur = this.el.cur;
     let cx = -100;
@@ -399,6 +563,13 @@ export class ApEngine {
         if (e.key === "Escape") this.fecharSim();
         return;
       }
+      if (this.lb) {
+        if (e.key === "Escape") this.fecharLb();
+        else if (["ArrowRight", " ", "PageDown"].includes(e.key)) this.passoLb(1);
+        else if (["ArrowLeft", "PageUp"].includes(e.key)) this.passoLb(-1);
+        e.preventDefault();
+        return;
+      }
       if (e.key === "Escape") {
         if (typing) (t as HTMLElement).blur();
         else if (this.editing) this.toggleEdit(false);
@@ -414,7 +585,15 @@ export class ApEngine {
       } else if (e.key === "Home") this.go(0);
       else if (e.key === "End") this.go(this.order().length - 1);
       else if (e.key.toLowerCase() === "f") this.fullscreen();
-      else if (e.key.toLowerCase() === "e") this.toggleEdit();
+      else if (e.key.toLowerCase() === "e" && this.o.modo !== "publico") this.toggleEdit();
+    });
+
+    // Imagem ampliada: clique numa imagem marcada abre por cima do slide.
+    on(canvas, "click", (e: MouseEvent) => {
+      const alvo = (e.target as HTMLElement).closest<HTMLElement>("[data-lb]");
+      if (!alvo || this.editing) return;
+      e.preventDefault();
+      this.abrirLb(alvo);
     });
 
     // Diagnóstico ao vivo
@@ -607,11 +786,23 @@ export class ApEngine {
       case "home":
         this.o.onHome();
         break;
+      case "lb-x":
+        this.fecharLb();
+        break;
+      case "lb-prev":
+        this.passoLb(-1);
+        break;
+      case "lb-next":
+        this.passoLb(1);
+        break;
       case "dados":
         this.o.onDados();
         break;
       case "as-model":
         this.o.onSalvarModelo?.();
+        break;
+      case "link":
+        this.o.onLink?.();
         break;
       case "edit":
         this.toggleEdit();
@@ -696,7 +887,7 @@ export class ApEngine {
         this.el.file.click();
         break;
       case "md-up": {
-        const slot = SLIDES.find((x) => x.id === id)?.midia;
+        const slot = this.slides.find((x) => x.id === id)?.midia;
         if (!slot) break;
         const indice = b.dataset.i === undefined ? undefined : Number(b.dataset.i);
         this.uploadTarget = { tipo: "midia", slot, indice };
@@ -705,7 +896,7 @@ export class ApEngine {
         break;
       }
       case "md-del": {
-        const slot = SLIDES.find((x) => x.id === id)?.midia;
+        const slot = this.slides.find((x) => x.id === id)?.midia;
         if (!slot) break;
         delete this.o.edicoes.midias[slot];
         this.propria(`midia:${slot}`);
@@ -716,7 +907,7 @@ export class ApEngine {
       }
       case "md-rm": {
         // Remove só uma imagem (criativos, um a um).
-        const slot = SLIDES.find((x) => x.id === id)?.midia;
+        const slot = this.slides.find((x) => x.id === id)?.midia;
         const i = Number(b.dataset.i);
         const lista = slot ? [...(this.o.edicoes.midias[slot] ?? [])] : [];
         if (!slot || !Number.isInteger(i) || i < 0 || i >= lista.length) break;
@@ -754,12 +945,12 @@ export class ApEngine {
 
   // ── Navegação ────────────────────────────────────────────────────────────
   private order() {
-    return SLIDES.filter((s) => this.editing || (!this.o.edicoes.ocultos.includes(s.id) && (!s.social || this.o.dados.social)));
+    return this.slides.filter((s) => this.editing || (!this.o.edicoes.ocultos.includes(s.id) && (!s.social || this.o.dados.social)));
   }
 
   private current() {
     const ord = this.order();
-    return ord[Math.min(this.idx, ord.length - 1)] ?? SLIDES[0];
+    return ord[Math.min(this.idx, ord.length - 1)] ?? this.slides[0];
   }
 
   private slideEl(id: string) {
@@ -767,6 +958,7 @@ export class ApEngine {
   }
 
   go(i: number, instant = false) {
+    if (this.lb) this.fecharLb();
     const ord = this.order();
     const n = Math.max(0, Math.min(ord.length - 1, i));
     const prevId = this.current().id;
@@ -788,6 +980,48 @@ export class ApEngine {
     this.select(null);
     this.syncStool();
     if (prevId !== cur.id || instant) this.enterEffects(cur);
+  }
+
+  // ── Imagem ampliada ──────────────────────────────────────────────────────
+  private abrirLb(el: HTMLElement) {
+    const sl = el.closest<HTMLElement>(".sl");
+    if (!sl) return;
+    const lista = Array.from(sl.querySelectorAll<HTMLElement>("[data-lb]"));
+    this.lb = { lista, i: Math.max(0, lista.indexOf(el)) };
+    this.el.wrap.classList.add("lb-on");
+    this.mostrarLb();
+  }
+
+  private mostrarLb() {
+    if (!this.lb) return;
+    const el = this.lb.lista[this.lb.i];
+    const lb = this.root.querySelector<HTMLElement>(".lb");
+    if (!el || !lb) return;
+    const img = lb.querySelector("img") as HTMLImageElement;
+    const src = el.dataset.lbSrc || el.querySelector("img")?.src || "";
+    img.src = src;
+    const cap = el.dataset.lb || el.querySelector("figcaption, .mv-lg")?.textContent || el.querySelector("img")?.alt || "";
+    (lb.querySelector("figcaption") as HTMLElement).textContent = cap.trim();
+    lb.classList.toggle("so", this.lb.lista.length < 2);
+    lb.hidden = false;
+    lb.classList.remove("in");
+    void lb.offsetWidth;
+    lb.classList.add("in");
+  }
+
+  private passoLb(d: number) {
+    if (!this.lb) return;
+    const n = this.lb.lista.length;
+    this.lb.i = (this.lb.i + d + n) % n;
+    this.mostrarLb();
+  }
+
+  private fecharLb() {
+    this.lb = null;
+    const lb = this.root.querySelector<HTMLElement>(".lb");
+    if (lb) lb.hidden = true;
+    this.el.wrap.classList.remove("lb-on");
+    this.el.wrap.focus();
   }
 
   // ── Simulador de condição ────────────────────────────────────────────────
@@ -898,6 +1132,7 @@ export class ApEngine {
 
   // ── Edição ───────────────────────────────────────────────────────────────
   toggleEdit(force?: boolean) {
+    if (this.o.modo === "publico") return;
     const curId = this.current().id;
     this.editing = force ?? !this.editing;
     this.el.wrap.classList.toggle("editing", this.editing);
@@ -925,7 +1160,7 @@ export class ApEngine {
   private markHidden() {
     this.el.canvas.querySelectorAll<HTMLElement>(".sl").forEach((sl) => {
       const id = sl.dataset.id as string;
-      const soSocial = !!SLIDES.find((x) => x.id === id)?.social && !this.o.dados.social;
+      const soSocial = !!this.slides.find((x) => x.id === id)?.social && !this.o.dados.social;
       sl.classList.toggle("hid-mark", this.editing && this.o.edicoes.ocultos.includes(id));
       sl.classList.toggle("soc-mark", this.editing && soSocial && !this.o.edicoes.ocultos.includes(id));
     });
@@ -1123,7 +1358,7 @@ export class ApEngine {
       this.el.phPos.value = String(f.pos);
       this.el.phCtl.querySelectorAll<HTMLElement>('[data-act="ph-side"]').forEach((b) => b.classList.toggle("on", b.dataset.v === f.lado));
     }
-    const slot = SLIDES.find((x) => x.id === id)?.midia;
+    const slot = this.slides.find((x) => x.id === id)?.midia;
     this.el.mdCtl.hidden = !slot;
     if (slot) {
       const n = this.o.edicoes.midias[slot]?.length ?? 0;
@@ -1177,7 +1412,7 @@ export class ApEngine {
   private recalc() {
     this.applyCond();
     this.res = diagnosticar(this.o.diag, this.o.premissas);
-    this.vals = tokens(this.o.dados, this.res);
+    this.vals = { ...tokens(this.o.dados, this.res), ...tokensAlinhamento(this.o.diag) };
     this.el.canvas.querySelectorAll<HTMLElement>(".ed").forEach((ed) => {
       if (document.activeElement === ed) return;
       if (this.raw(ed).includes("{")) ed.textContent = preencher(this.raw(ed), this.vals);
@@ -1208,6 +1443,8 @@ export class ApEngine {
       box.innerHTML = av ? `<img src="${esc(av)}" alt="" draggable="false">` : box.dataset.padrao;
       box.classList.toggle("com-foto", !!av);
     });
+
+    if (this.alinhamento) this.renderAlinhamento();
 
     // Diagnóstico de tráfego
     this.setV("qual", this.o.diag.qualificados === null ? "—" : String(this.o.diag.qualificados));
@@ -1336,9 +1573,35 @@ export class ApEngine {
     if (animar) this.enterEffects(this.current());
   }
 
+  /** Alinhamento comercial: respostas dos corretores em barras, divisão e anel. */
+  private renderAlinhamento() {
+    const a = alinhamento(this.o.diag);
+    const pct = (v: number | undefined) => (v === undefined ? "—" : `${v}%`);
+    this.setV("al-qual", a.qualidade === null ? "—" : fmtNum(a.qualidade, 1));
+    (["r5", "r30", "r2h", "rmais"] as const).forEach((k) => {
+      this.setV(`al-${k}`, pct(a.tempo?.[k]));
+      this.el.canvas.querySelectorAll<HTMLElement>(`[data-alb="${k}"]`).forEach((n) => n.style.setProperty("--p", `${a.tempo?.[k] ?? 0}%`));
+    });
+    this.setV("al-msg", pct(a.contato?.msg));
+    this.setV("al-lig", pct(a.contato?.lig));
+    const de = (n: number | null) => (a.contato && n !== null ? `${n} de ${a.contato.total} corretores` : "");
+    this.setV("al-msg-n", de(this.o.diag.alMsg));
+    this.setV("al-lig-n", de(this.o.diag.alLig));
+    this.el.canvas.querySelectorAll<HTMLElement>(".al-sb").forEach((n) => {
+      n.style.setProperty("--m", `${a.contato?.msg ?? 50}%`);
+      n.style.setProperty("--l", `${a.contato?.lig ?? 50}%`);
+      n.classList.toggle("vazio", !a.contato);
+    });
+    const st = a.qualidade === null ? "none" : a.qualidade >= 7.5 ? "ok" : a.qualidade >= 5 ? "warn" : "crit";
+    this.el.canvas.querySelectorAll<HTMLElement>("[data-alring]").forEach((n) => (n.className = `al-ring c-${st}`));
+  }
+
   // ── Efeitos de entrada ───────────────────────────────────────────────────
   private leaveEffects(sl: HTMLElement) {
-    sl.querySelectorAll<SVGCircleElement>(".apring .ar").forEach((c) => c.setAttribute("stroke-dashoffset", c.dataset.c as string));
+    if (this.planta3d && sl.querySelector("[data-planta3d]")) this.planta3d.setAtivo(false);
+    // Vídeos só tocam no slide atual (memória no celular).
+    sl.querySelectorAll<HTMLVideoElement>("video").forEach((v) => v.pause());
+    sl.querySelectorAll<SVGCircleElement>(".apring .ar, .al-ring .ar").forEach((c) => c.setAttribute("stroke-dashoffset", c.dataset.c as string));
   }
 
   private enterEffects(s: { id: string }) {
@@ -1347,6 +1610,27 @@ export class ApEngine {
     this.timers.forEach((t) => window.clearTimeout(t));
     this.timers = [];
     this.prepararRevelacao(sl);
+    sl.dataset.ini = String(Date.now());
+    const host3d = sl.querySelector<HTMLElement>("[data-planta3d]");
+    if (host3d) {
+      if (this.planta3d) this.planta3d.setAtivo(true);
+      else if (!this.planta3dCarregando) {
+        this.planta3dCarregando = true;
+        void import("./planta3d").then(({ Planta3D }) => {
+          if (!this.root.isConnected) return;
+          this.planta3d = new Planta3D(host3d);
+          this.planta3d.setAtivo(this.current().id === sl.dataset.id);
+        });
+      }
+    }
+    sl.querySelectorAll<HTMLVideoElement>("video").forEach((v) => {
+      v.muted = true;
+      void v.play().catch(() => undefined);
+    });
+    sl.querySelectorAll<HTMLElement>("[data-relogio]").forEach((el) => {
+      const t = Number(el.dataset.relogio) || 0;
+      el.textContent = `${String(Math.floor(t / 60)).padStart(2, "0")}:${String(t % 60).padStart(2, "0")}`;
+    });
 
     // Anéis de nota
     this.timers.push(
@@ -1359,6 +1643,11 @@ export class ApEngine {
           const c = Number(arc.dataset.c);
           arc.setAttribute("stroke-dashoffset", String(c * (1 - (nota ?? 0) / 100)));
         });
+        const q = this.o.diag.alQualidade;
+        sl.querySelectorAll<SVGCircleElement>(".al-ring .ar").forEach((arc) => {
+          const c = Number(arc.dataset.c);
+          arc.setAttribute("stroke-dashoffset", String(c * (1 - Math.min(10, Math.max(0, q ?? 0)) / 10)));
+        });
       }, 80),
     );
 
@@ -1366,7 +1655,7 @@ export class ApEngine {
 
     // Números que sobem
     const alvos: HTMLElement[] = [
-      ...Array.from(sl.querySelectorAll<HTMLElement>(".stat .v, .huge")),
+      ...Array.from(sl.querySelectorAll<HTMLElement>(".stat .v, .huge, .al-num, .in-num, .mv-n, [data-v=\"al-qual\"], [data-v=\"al-msg\"], [data-v=\"al-lig\"]")),
       ...Array.from(sl.querySelectorAll<HTMLElement>('[data-v^="nota-"], [data-v="mensal"], [data-v="integral"], [data-v="vgv-atual"], [data-v="vgv-pot"], [data-v="perda-ano"]')),
     ];
     alvos.forEach((n, i) => {

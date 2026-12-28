@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { normalizarFicha, normalizarIaConfig, type FalaDaConversa } from "@/lib/whatsapp-central/ia";
+import { normalizarFicha, normalizarIaConfig, perguntasFeitas, type FalaDaConversa } from "@/lib/whatsapp-central/ia";
 import { contextoDeReuniao } from "@/lib/whatsapp-central/agenda-server";
 import { carregarConhecimento, gerarResposta, iaTemChave } from "@/lib/whatsapp-central/ia-server";
 import { erro, requireWaAdmin } from "@/lib/whatsapp-central/server";
@@ -34,6 +34,7 @@ export async function POST(req: NextRequest) {
         primeiraResposta: !falas.some((f) => f.de === "nos"),
         // No teste ela vê os horários de verdade, mas nada é marcado.
         reuniao: (await contextoDeReuniao(auth.db, auth.ownerId, null, new Date()).catch(() => null))?.contexto ?? null,
+        perguntasFeitas: perguntasFeitas(falas),
       },
       falas,
       // O teste usa os documentos e as observações já salvos e ativos, como na conversa real.

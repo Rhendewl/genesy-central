@@ -51,7 +51,7 @@ export function Vazio({ titulo, texto, acao }: { titulo: string; texto: string; 
 }
 
 /** Texto livre, variáveis e anexo: a mesma caixa em disparos, automações, modelos e conversas. */
-export function Compositor({ corpo, midia, onCorpo, onMidia, linhas = 5, placeholder = "Escreva a mensagem", onEnviar, onTecla }: { corpo: string; midia: WaMidia; onCorpo: (v: string) => void; onMidia: (m: WaMidia) => void; linhas?: number; placeholder?: string; /** Com isto, Enter envia e Shift+Enter pula linha (conversa). Sem isto, Enter pula linha (disparo, automação, modelo). */ onEnviar?: () => void; /** Recebe a tecla antes de tudo; devolver true diz que já foi tratada (menu de respostas rápidas). */ onTecla?: (e: React.KeyboardEvent<HTMLTextAreaElement>) => boolean }) {
+export function Compositor({ corpo, midia, onCorpo, onMidia, linhas = 5, placeholder = "Escreva a mensagem", onEnviar, onTecla, upload = enviarArquivo, variaveis = VARIAVEIS, maximo = MAX_CORPO }: { corpo: string; midia: WaMidia; onCorpo: (v: string) => void; onMidia: (m: WaMidia) => void; linhas?: number; placeholder?: string; onEnviar?: () => void; onTecla?: (e: React.KeyboardEvent<HTMLTextAreaElement>) => boolean | void; upload?: (file: File) => Promise<WaMidia>; variaveis?: readonly string[]; maximo?: number }) {
   const input = useRef<HTMLInputElement>(null);
   const area = useRef<HTMLTextAreaElement>(null);
   const [enviando, setEnviando] = useState(false);
@@ -60,7 +60,7 @@ export function Compositor({ corpo, midia, onCorpo, onMidia, linhas = 5, placeho
     if (!file) return;
     setEnviando(true);
     try {
-      onMidia(await enviarArquivo(file));
+      onMidia(await upload(file));
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Não foi possível anexar");
     } finally {
@@ -73,7 +73,7 @@ export function Compositor({ corpo, midia, onCorpo, onMidia, linhas = 5, placeho
     const el = area.current;
     const inicio = el?.selectionStart ?? corpo.length;
     const fim = el?.selectionEnd ?? corpo.length;
-    onCorpo((corpo.slice(0, inicio) + variavel + corpo.slice(fim)).slice(0, MAX_CORPO));
+    onCorpo((corpo.slice(0, inicio) + variavel + corpo.slice(fim)).slice(0, maximo));
     requestAnimationFrame(() => {
       el?.focus();
       el?.setSelectionRange(inicio + variavel.length, inicio + variavel.length);
@@ -82,7 +82,7 @@ export function Compositor({ corpo, midia, onCorpo, onMidia, linhas = 5, placeho
 
   return (
     <div className="space-y-2">
-      <textarea ref={area} value={corpo} onChange={(e) => onCorpo(e.target.value.slice(0, MAX_CORPO))} rows={linhas} placeholder={placeholder} aria-label="Mensagem"
+      <textarea ref={area} value={corpo} onChange={(e) => onCorpo(e.target.value.slice(0, maximo))} rows={linhas} placeholder={placeholder} aria-label="Mensagem"
         onKeyDown={onEnviar || onTecla ? (e) => {
           if (onTecla?.(e)) return;
           if (!onEnviar) return;
@@ -108,12 +108,12 @@ export function Compositor({ corpo, midia, onCorpo, onMidia, linhas = 5, placeho
         )}
         <span className="ml-auto flex flex-wrap items-center gap-1.5 text-[11px] text-[var(--muted-foreground)]">
           Variáveis:
-          {VARIAVEIS.map((v) => (
+          {variaveis.map((v) => (
             <button key={v} type="button" onClick={() => inserir(v)} className="rounded-full px-2 py-0.5 font-mono text-[11px] text-[var(--text-title)] transition hover:brightness-125" style={{ background: "color-mix(in srgb, var(--text-title) 8%, transparent)" }}>
               {v}
             </button>
           ))}
-          <span className="tabular-nums">{corpo.length}/{MAX_CORPO}</span>
+          <span className="tabular-nums">{corpo.length}/{maximo}</span>
         </span>
       </div>
     </div>

@@ -68,8 +68,17 @@ export function useSegmentIndicator(style: CSSProperties, { activeSelector = '[d
     const temFundo = !transparente(estilo.backgroundColor) || estilo.backgroundImage !== "none";
     const temBorda = parseFloat(estilo.borderTopWidth) > 0 && !transparente(estilo.borderTopColor);
     if (!temFundo && !temBorda) return;
-    track.classList.add("lc-capsula");
-    return () => track.classList.remove("lc-capsula");
+    // Quando a própria faixa rola, o contorno (::before) andaria junto com as opções e apareceria
+    // cortado no meio. Nesse caso fica a borda comum, que é fixa.
+    const aplicar = () => {
+      const rola = /auto|scroll/.test(getComputedStyle(track).overflowX) && track.scrollWidth > track.clientWidth + 1;
+      track.classList.toggle("lc-capsula", !rola);
+    };
+    aplicar();
+    const tamanho = new ResizeObserver(aplicar);
+    tamanho.observe(track);
+    Array.from(track.children).forEach(filho => tamanho.observe(filho));
+    return () => { tamanho.disconnect(); track.classList.remove("lc-capsula"); };
   }, [track, luz]);
 
   const indicator = box

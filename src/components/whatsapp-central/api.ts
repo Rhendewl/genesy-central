@@ -40,6 +40,8 @@ export interface VisaoGeralPayload {
   automacoes: { id: string; nome: string; status: string; gatilho_tipo: WaGatilhoTipo }[];
   /** Últimos 14 dias: mensagens que saíram e leads diferentes que escreveram, por dia. */
   serie?: { dia: string; enviadas: number; responderam: number }[];
+  /** Período que a rota usou (dias de Fortaleza) e o passo do gráfico (1 = dia, 7 = semana). */
+  periodo?: { de: string; ate: string; passo: 1 | 7 };
 }
 
 export interface Ambiente { webhook_url: string; tem_segredo_do_app: boolean; tem_token_de_verificacao: boolean; tem_chave_de_cifra: boolean; tem_id_do_app: boolean }

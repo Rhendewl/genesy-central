@@ -4,7 +4,7 @@ import { motion } from "framer-motion";
 import type { ComponentType, SVGProps } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Binoculars, CalendarDays, PanelsTopLeft } from "lucide-react";
+import { Binoculars, CalendarDays, MapPinned, PanelsTopLeft } from "lucide-react";
 import { InstagramGlyph } from "@/components/marketing/InstagramReports";
 import { cn } from "@/lib/utils";
 import { useGlobalStore } from "@/store";
@@ -32,6 +32,7 @@ const ITEMS: Array<{ href: string; label: string; icon: NavIcon; permission: str
   { href: "/marketing/calendario", label: "Calendário Editorial", icon: CalendarDays, permission: "marketing.calendario" },
   { href: "/marketing/gerador", label: "Gerador de Posts", icon: PanelsTopLeft, permission: "marketing.gerador" },
   { href: "/marketing/trafego", label: "Tráfego Pago", icon: MetaGlyph, permission: "marketing.trafego" },
+  { href: "/marketing/inteligencia", label: "Inteligência Imobiliária", icon: MapPinned, permission: "marketing.inteligencia" },
 ];
 
 export function MarketingSubNav() {

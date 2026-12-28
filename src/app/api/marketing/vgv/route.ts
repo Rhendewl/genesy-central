@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { createServerSupabaseClient } from "@/lib/supabase-server";
 import { parseMarketingVgvSaleInput } from "@/lib/marketing/domain";
 import { apiError, getMarketingServerContext } from "@/lib/marketing/server";
+import { numerosDaVenda } from "@/lib/inteligencia/campos-venda";
 import type { MarketingVgvSale } from "@/types/marketing";
 
 export const dynamic = "force-dynamic";
@@ -44,7 +45,7 @@ export async function GET(req: NextRequest) {
       .order("created_at", { ascending: false });
     if (error) throw new Error(error.message);
     const sales = (data ?? []).map((row) => ({
-      ...row,
+      ...numerosDaVenda(row),
       sale_value: Number(row.sale_value),
       commission_percentage: Number(row.commission_percentage),
       agency_share_percentage: Number(row.agency_share_percentage ?? 100),
@@ -81,7 +82,7 @@ export async function POST(req: NextRequest) {
     if (error) throw new Error(error.message);
     return NextResponse.json({
       sale: {
-        ...data,
+        ...numerosDaVenda(data),
         sale_value: Number(data.sale_value),
         commission_percentage: Number(data.commission_percentage),
         agency_share_percentage: Number(data.agency_share_percentage ?? 100),

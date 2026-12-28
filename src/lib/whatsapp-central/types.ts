@@ -249,12 +249,14 @@ export interface WaIaFicha {
   /** Quanto o lead disse investir em tráfego por mês, em reais. É com este número que o servidor compara com o mínimo do perfil. */
   investimento_valor: number | null;
   aceita_investimento: "sim" | "nao" | "desconhecido";
+  /** O lead disse, depois de saber o mínimo do perfil, que não tem como chegar a essa verba de anúncios. */
+  sem_verba: boolean;
   necessidade: string;
   observacoes: string;
 }
 
 export const WA_IA_FICHA_VAZIA: WaIaFicha = {
-  perfil: "desconhecido", empresa: "", cidade: "", investe_trafego: "desconhecido", investimento_informado: "", investimento_valor: null, aceita_investimento: "desconhecido", necessidade: "", observacoes: "",
+  perfil: "desconhecido", empresa: "", cidade: "", investe_trafego: "desconhecido", investimento_informado: "", investimento_valor: null, aceita_investimento: "desconhecido", sem_verba: false, necessidade: "", observacoes: "",
 };
 
 export interface WaIaConfig {

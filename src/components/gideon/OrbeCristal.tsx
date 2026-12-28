@@ -10,6 +10,7 @@ import { ORBE_FRAG, ORBE_VERT } from "./orbe-cristal-shader";
 // O orbe do Gideon em WebGL2: estrela azul, cinco anéis prateados em proporção
 // áurea e um cristal fino em volta. Fundo transparente.
 //   • pensando → a estrela pulsa e uma onda de luz acende os anéis
+//   • tema     → claro e escuro se fundem, sem corte
 //   • hover    → os anéis inclinam em direção ao mouse, com mola suave
 // Pausa sozinho quando a aba some ou o orbe sai da tela.
 // ─────────────────────────────────────────────────────────────────────────────
@@ -30,6 +31,8 @@ interface Props {
 // Mola dos anéis seguindo o mouse: firme o bastante para acompanhar,
 // levemente amortecida para não dar trancos.
 const MOLA_K = 24;
+/** Duração da passagem entre os temas; igual à do dock (dock-celular.css). */
+const TROCA_DE_TEMA_S = 0.7;
 const MOLA_C = 2 * Math.sqrt(MOLA_K) * 0.8;
 
 function criarPrograma(gl: WebGL2RenderingContext) {
@@ -94,6 +97,7 @@ export default function OrbeCristal({ size, raio = 0.96, pensando = false, ativo
       fase: Math.random() * 20,
       energia: 0, alvoEnergia: 0,
       pensa: props.current.pensando ? 1 : 0,
+      claro: props.current.claro ? 1 : 0,
       mx: 0, my: 0, vx: 0, vy: 0, ax: 0, ay: 0,
     };
     const aneis: Aneis = {
@@ -106,18 +110,24 @@ export default function OrbeCristal({ size, raio = 0.96, pensando = false, ativo
     let raf = 0;
     let antes = performance.now();
     const inicio = antes;
+    const semMovimento = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
     const desenhar = (agora: number) => {
       raf = 0;
       const p = props.current;
-      const rodando = (p.ativo || p.pensando) && visivelNaTela && !document.hidden;
+      const rodando = (p.ativo || p.pensando || est.claro !== (p.claro ? 1 : 0)) && visivelNaTela && !document.hidden;
       if (!rodando || !gl || !loc) return;
 
-      const dt = Math.min(0.05, (agora - antes) / 1000);
+      const dt = Math.min(0.05, Math.max(0, (agora - antes) / 1000));
       antes = agora;
       const tempo = (agora - inicio) / 1000;
       est.energia += (est.alvoEnergia - est.energia) * (1 - Math.exp(-dt / 0.35));
       est.pensa += ((p.pensando ? 1 : 0) - est.pensa) * (1 - Math.exp(-dt / 0.9));
+      // Avança pelo tempo de cada quadro (limitado acima): se a página engasgar ao trocar de
+      // tema, a passagem continua de onde estava em vez de pular.
+      const alvoClaro = p.claro ? 1 : 0;
+      const passo = semMovimento ? 1 : dt / TROCA_DE_TEMA_S;
+      est.claro = alvoClaro > est.claro ? Math.min(1, est.claro + passo) : Math.max(0, est.claro - passo);
       est.fase += dt * (1 - 0.25 * est.pensa) * 0.6;
       est.vx += ((est.ax - est.mx) * MOLA_K - est.vx * MOLA_C) * dt; est.mx += est.vx * dt;
       est.vy += ((est.ay - est.my) * MOLA_K - est.vy * MOLA_C) * dt; est.my += est.vy * dt;
@@ -129,7 +139,7 @@ export default function OrbeCristal({ size, raio = 0.96, pensando = false, ativo
       gl.uniform1f(loc.uTempo, tempo);
       gl.uniform1f(loc.uEnergia, est.energia);
       gl.uniform1f(loc.uPensa, est.pensa);
-      gl.uniform1f(loc.uClaro, p.claro ? 1 : 0);
+      gl.uniform1f(loc.uClaro, est.claro * est.claro * (3 - 2 * est.claro));
       gl.uniform1f(loc.uRaio, p.raio);
       gl.uniformMatrix3fv(loc.uM, false, aneis.matrizes);
       gl.uniform1fv(loc.uR, aneis.raios);

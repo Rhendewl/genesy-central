@@ -1,0 +1,156 @@
+/* Início — cartões compactos de vidro sobre a imagem de fundo da plataforma */
+.inicio {
+  --ini-azul: linear-gradient(90deg, #0d2c4d 0%, #27a3ff 100%);
+  --ini-coluna: linear-gradient(0deg, rgba(13, 44, 77, 0.55) 0%, rgba(39, 163, 255, 0.62) 100%);
+  --ini-coluna-hoje: linear-gradient(0deg, #0d4f8c 0%, #5cbcff 100%);
+  --ini-vermelho: linear-gradient(90deg, #5b1613 0%, #ff6b5e 100%);
+  --ini-verde-a: #0c6b41;
+  --ini-verde-b: #4ade96;
+  --ini-fluxo-a: #0d3a68;
+  --ini-trilho: rgba(255, 255, 255, 0.07);
+  --ini-suave: rgba(255, 255, 255, 0.055);
+  --ini-texto-2: #a3abb5;
+  --ini-atraso: #ff8a7d;
+  --ini-atencao: #f5bd55;
+  --ini-ganho: #54cf94;
+  --ini-link: #62b8ff;
+  --ini-luz-azul: 39, 163, 255;
+  --ini-luz-verde: 52, 211, 140;
+  --ini-luz-fio: rgba(255, 255, 255, 0.08);
+  --ini-alerta: 255, 98, 80;
+  --ini-hoje: 245, 180, 70;
+  font-variant-numeric: tabular-nums;
+}
+.light .inicio {
+  --ini-azul: linear-gradient(90deg, color-mix(in srgb, #27a3ff 26%, white) 0%, #27a3ff 100%);
+  --ini-coluna: linear-gradient(0deg, color-mix(in srgb, #27a3ff 14%, white) 0%, color-mix(in srgb, #27a3ff 50%, white) 100%);
+  --ini-coluna-hoje: linear-gradient(0deg, color-mix(in srgb, #27a3ff 45%, white) 0%, #0f86df 100%);
+  --ini-vermelho: linear-gradient(90deg, #ffc9c2 0%, #e0402f 100%);
+  --ini-verde-a: #a7ebc8;
+  --ini-verde-b: #12a562;
+  --ini-fluxo-a: #b9defc;
+  --ini-trilho: rgba(15, 23, 42, 0.07);
+  --ini-suave: rgba(15, 23, 42, 0.045);
+  --ini-texto-2: #525d69;
+  --ini-atraso: #bf3325;
+  --ini-atencao: #875800;
+  --ini-ganho: #0f7a47;
+  --ini-link: #0b6fbd;
+  --ini-luz-azul: 39, 145, 240;
+  --ini-luz-verde: 24, 178, 106;
+  --ini-luz-fio: rgba(124, 135, 141, 0.24);
+  --ini-alerta: 232, 76, 58;
+  --ini-hoje: 222, 150, 20;
+}
+
+/* Vidro da plataforma (mesmos valores do .lc-card) com contorno em gradiente */
+.ini-cartao {
+  position: relative;
+  min-width: 0;
+  border-radius: 22px;
+  background: var(--glass-bg);
+  -webkit-backdrop-filter: blur(var(--desfoque-vidro)) saturate(160%);
+  backdrop-filter: blur(var(--desfoque-vidro)) saturate(160%);
+  box-shadow: var(--glass-shadow);
+  color: var(--text-title);
+}
+.ini-cartao::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  padding: 1px;
+  border-radius: inherit;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.26), rgba(255, 255, 255, 0.055) 26px, rgba(255, 255, 255, 0.055) calc(100% - 26px), rgba(255, 255, 255, 0.24));
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  pointer-events: none;
+}
+.light .ini-cartao::before { background: linear-gradient(180deg, rgba(84, 96, 112, 0.32), rgba(96, 108, 124, 0.13) 26px, rgba(96, 108, 124, 0.13) calc(100% - 26px), rgba(84, 96, 112, 0.3)); }
+
+/* Luz por dentro do vidro: a cor nasce num canto e vem do próprio dado */
+.ini-luz-azul { background: radial-gradient(95% 150% at 100% 100%, rgba(var(--ini-luz-azul), 0.23), rgba(var(--ini-luz-azul), 0.045) 55%, transparent 75%), var(--glass-bg); }
+.ini-luz-azul::before { background: linear-gradient(330deg, rgba(var(--ini-luz-azul), 0.5), var(--ini-luz-fio) 50%) !important; }
+/* --forca vai de 0 a 1: o verde cresce conforme a receita chega na meta */
+.ini-luz-verde { background: radial-gradient(90% 150% at 0% 100%, rgba(var(--ini-luz-verde), calc(0.06 + var(--forca, 0) * 0.19)), rgba(var(--ini-luz-verde), 0.035) 58%, transparent 78%), var(--glass-bg); }
+.ini-luz-verde::before { background: linear-gradient(30deg, rgba(var(--ini-luz-verde), calc(0.14 + var(--forca, 0) * 0.4)), var(--ini-luz-fio) 50%) !important; }
+
+/* A tarefa mais urgente */
+.ini-destaque {
+  --tom: var(--ini-alerta);
+  border-radius: 18px;
+  background: radial-gradient(120% 180% at 0% 0%, rgba(var(--tom), 0.28), rgba(var(--tom), 0.07) 60%);
+  box-shadow: inset 0 0 0 1px rgba(var(--tom), 0.26);
+}
+.ini-destaque[data-tom="hoje"] { --tom: var(--ini-hoje); }
+.ini-botao.ini-prata { background: linear-gradient(135deg, #f3f5f7, #a9b1ba); color: #0b0d10; font-weight: 600; box-shadow: none; }
+.ini-botao.ini-prata:hover { background: linear-gradient(135deg, #fff, #bcc3cb); }
+.ini-botao.ini-texto { background: transparent; box-shadow: none; color: var(--ini-texto-2); }
+.ini-botao.ini-texto:hover, .ini-linha:hover .ini-botao.ini-texto { background: var(--ini-suave); color: var(--text-title); }
+
+/* Menu que abre por cima dos cartões: vidro mais fechado, para o texto não misturar */
+.ini-menu { background: rgba(28, 29, 32, 0.86); }
+.light .ini-menu { background: rgba(250, 250, 251, 0.9); }
+
+.ini-botao {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  height: 36px;
+  padding: 0 14px;
+  border-radius: 18px;
+  background: var(--ini-suave);
+  box-shadow: inset 0 0 0 1px var(--ini-trilho);
+  color: var(--text-title);
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+  transition: background 0.2s ease, transform 0.2s ease;
+}
+.ini-botao:hover { background: var(--ini-trilho); }
+.ini-botao:active { transform: scale(0.97); }
+.ini-botao:focus-visible, .ini-aba:focus-visible, .ini-caixa:focus-visible, .ini-titulo:focus-visible { outline: 2px solid var(--ini-link); outline-offset: 2px; }
+
+.ini-aba {
+  height: 36px;
+  padding: 0 13px;
+  border-radius: 18px;
+  color: var(--ini-texto-2);
+  font-size: 13.5px;
+  font-weight: 500;
+  white-space: nowrap;
+  transition: background 0.2s ease, color 0.2s ease;
+}
+.ini-aba[aria-selected="true"] { background: var(--ini-suave); box-shadow: inset 0 0 0 1px var(--ini-trilho); color: var(--text-title); }
+
+.ini-caixa {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  flex: none;
+  border-radius: 6px;
+  border: 1.5px solid color-mix(in srgb, var(--ini-texto-2) 70%, transparent);
+  color: transparent;
+  transition: background 0.2s ease, border-color 0.2s ease, color 0.2s ease;
+}
+.ini-caixa:not(:disabled):hover { border-color: #27a3ff; color: #27a3ff; }
+.ini-caixa:disabled { opacity: 0.45; }
+
+.ini-lista { overflow-y: auto; scrollbar-width: thin; overscroll-behavior: contain; }
+.ini-esqueleto { border-radius: 10px; background: var(--ini-trilho); animation: ini-pulso 1.4s ease-in-out infinite; }
+@keyframes ini-pulso { 50% { opacity: 0.45; } }
+
+@media (max-width: 767px) {
+  .ini-botao, .ini-aba { height: 44px; border-radius: 22px; }
+  .ini-aba { padding: 0 10px; font-size: 13px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ini-esqueleto { animation: none; }
+}
+
+/* No celular o "Criar" fica só com o sinal de mais, para a foto do perfil caber. */
+@media (max-width: 639px) {
+  .ini-criar button { width: 38px !important; height: 38px !important; min-height: 0 !important; padding: 0 !important; gap: 0 !important; font-size: 0 !important; }
+}

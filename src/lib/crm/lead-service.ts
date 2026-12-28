@@ -83,12 +83,15 @@ export class LeadService {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     db: SupabaseClient<any, any, any>,
     bus?: EventBus<DomainEventType>,
+    /** Quem vende não enxerga clientes nem receitas: o servidor grava os dois em nome da conta. */
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    empresa?: { db: SupabaseClient<any, any, any>; ownerId: string },
   ) {
     this.leads     = new LeadRepository(db);
     this.pipelines = new PipelineRepository(db);
     this.products  = new ProductRepository(db);
-    this.finance   = new FinanceRepository(db);
-    this.clients   = new ClientRepository(db);
+    this.finance   = new FinanceRepository(empresa?.db ?? db, empresa?.ownerId);
+    this.clients   = new ClientRepository(empresa?.db ?? db, empresa?.ownerId);
     this.bus       = bus ?? getPlatformEventBus();
   }
 

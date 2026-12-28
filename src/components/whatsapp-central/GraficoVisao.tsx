@@ -10,11 +10,11 @@ const SERIES = [
 ] as const;
 const diaCurto = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
 
-function Dica({ active, payload, label }: { active?: boolean; payload?: { dataKey?: string | number; value?: number }[]; label?: string }) {
+function Dica({ active, payload, label, semanal }: { active?: boolean; payload?: { dataKey?: string | number; value?: number }[]; label?: string; semanal?: boolean }) {
   if (!active || !payload?.length) return null;
   return (
     <div className="rounded-xl px-3 py-2 text-xs" style={{ background: "var(--chart-tooltip-bg)", border: "1px solid var(--chart-tooltip-border)", boxShadow: "0 8px 24px var(--shadow-md)" }}>
-      <p className="mb-1" style={{ color: "var(--chart-tooltip-label)" }}>{label ? diaCurto(label) : ""}</p>
+      <p className="mb-1" style={{ color: "var(--chart-tooltip-label)" }}>{label ? `${semanal ? "Semana de " : ""}${diaCurto(label)}` : ""}</p>
       {SERIES.map((s) => (
         <p key={s.chave} className="flex items-center gap-2" style={{ color: "var(--chart-tooltip-text)" }}>
           <span className="h-2 w-2 rounded-[2px]" style={{ background: s.cor }} aria-hidden="true" />
@@ -26,8 +26,8 @@ function Dica({ active, payload, label }: { active?: boolean; payload?: { dataKe
   );
 }
 
-/** Enviadas e respostas por dia, no mesmo eixo (as duas são contagens). */
-export function GraficoDiario({ serie }: { serie: Ponto[] }) {
+/** Enviadas e respostas por dia (ou por semana, em períodos longos), no mesmo eixo. */
+export function GraficoDiario({ serie, semanal = false, vazioTexto = "Nenhuma mensagem no período." }: { serie: Ponto[]; semanal?: boolean; vazioTexto?: string }) {
   const vazio = serie.every((p) => p.enviadas === 0 && p.responderam === 0);
   return (
     <div className="wa-grafico">
@@ -40,15 +40,15 @@ export function GraficoDiario({ serie }: { serie: Ponto[] }) {
         ))}
       </div>
       {vazio ? (
-        <p className="grid h-[200px] place-items-center text-center text-xs leading-5 text-[var(--muted-foreground)]">Nenhuma mensagem nos últimos 14 dias.<br />O gráfico aparece com o primeiro envio.</p>
+        <p className="grid h-[200px] place-items-center text-center text-xs leading-5 text-[var(--muted-foreground)]">{vazioTexto}<br />O gráfico aparece com o primeiro envio.</p>
       ) : (
-        <div role="img" aria-label={`Mensagens enviadas e leads que responderam por dia, de ${diaCurto(serie[0].dia)} a ${diaCurto(serie[serie.length - 1].dia)}`}>
+        <div role="img" aria-label={`Mensagens enviadas e leads que responderam por ${semanal ? "semana" : "dia"}, de ${diaCurto(serie[0].dia)} a ${diaCurto(serie[serie.length - 1].dia)}`}>
           <ResponsiveContainer width="100%" height={200}>
-            <BarChart data={serie} margin={{ top: 4, right: 4, left: -18, bottom: 0 }} barGap={2} barCategoryGap="28%">
+            <BarChart data={serie} margin={{ top: 4, right: 4, left: -6, bottom: 0 }} barGap={2} barCategoryGap="28%">
               <CartesianGrid strokeDasharray="3 3" stroke="var(--chart-grid)" vertical={false} />
-              <XAxis dataKey="dia" tickFormatter={diaCurto} tick={{ fontSize: 10, fill: "var(--muted-foreground)" }} axisLine={false} tickLine={false} interval={1} />
+              <XAxis dataKey="dia" tickFormatter={diaCurto} tick={{ fontSize: 10, fill: "var(--muted-foreground)" }} axisLine={false} tickLine={false} interval={serie.length > 16 ? Math.ceil(serie.length / 8) - 1 : serie.length > 8 ? 1 : 0} />
               <YAxis tick={{ fontSize: 10, fill: "var(--muted-foreground)" }} axisLine={false} tickLine={false} allowDecimals={false} width={34} />
-              <Tooltip content={<Dica />} cursor={{ fill: "var(--hover)" }} />
+              <Tooltip content={<Dica semanal={semanal} />} cursor={{ fill: "var(--hover)" }} />
               {SERIES.map((s) => <Bar key={s.chave} dataKey={s.chave} name={s.rotulo} fill={s.cor} radius={[4, 4, 0, 0]} maxBarSize={14} isAnimationActive={false} />)}
             </BarChart>
           </ResponsiveContainer>
@@ -58,7 +58,7 @@ export function GraficoDiario({ serie }: { serie: Ponto[] }) {
   );
 }
 
-/** Do envio à resposta em 7 dias: uma cor só, barras proporcionais às enviadas. */
+/** Do envio à resposta no período: uma cor só, barras proporcionais às enviadas. */
 export function Funil({ enviadas, entregues, lidas, responderam, semEntrega }: { enviadas: number; entregues: number; lidas: number; responderam: number; semEntrega: boolean }) {
   const etapas = [
     { rotulo: "Enviadas", valor: enviadas, de: null as number | null },

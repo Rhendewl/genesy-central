@@ -3,6 +3,9 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import {CLIENTS_CHANGED,notifyClientsChanged,clientError} from "@/lib/client-events";
 import { getSupabaseClient } from "@/lib/supabase";
+import { CLIENTE_CAMPOS, comMensalidade, lerMensalidades } from "@/lib/clientes/mensalidade";
+import { useCurrentMember } from "@/context/CurrentMemberContext";
+import { isAdministrativeMember } from "@/lib/user-access";
 import type { AgencyClient, NewAgencyClient, UpdateAgencyClient } from "@/types";
 
 interface UseAgencyClientsReturn {
@@ -18,36 +21,41 @@ interface UseAgencyClientsReturn {
 
 export function useAgencyClients(): UseAgencyClientsReturn {
   const revision=useRef(0);
+  const { member, isOwner, isLoading: carregandoPerfil } = useCurrentMember();
+  // Clientes da agência são só de administradores; para os outros o banco devolve vazio.
+  const admin = isAdministrativeMember(member, isOwner === true);
   const [clients, setClients] = useState<AgencyClient[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   const fetch = useCallback(async (quiet=false) => {
+    if (!admin) { setClients([]); setIsLoading(false); return; }
     const request=++revision.current;
     try {
       if(!quiet)setIsLoading(true);
       setError(null);
       const supabase = getSupabaseClient();
-      const { data, error: err } = await supabase
-        .from("agency_clients")
-        .select("*")
-        .order("name");
+      const [{ data, error: err }, valores] = await Promise.all([
+        supabase.from("agency_clients").select(CLIENTE_CAMPOS).order("name"),
+        lerMensalidades(supabase),
+      ]);
       if (err) throw err;
-      if(request===revision.current)setClients(data ?? []);
+      if(request===revision.current)setClients(comMensalidade((data ?? []) as unknown as Omit<AgencyClient, "monthly_fee">[], valores));
     } catch (e: unknown) {
       if(request===revision.current)setError(clientError(e,"Erro ao buscar clientes"));
     } finally {
       if(request===revision.current)setIsLoading(false);
     }
-  }, []);
+  }, [admin]);
 
   useEffect(() => {
+    if (carregandoPerfil) return;
     void fetch();
     const refresh=(event:Event)=>{const {id,kind}=(event as CustomEvent).detail;revision.current++;if(kind==='deleted')setClients(rows=>rows.filter(c=>c.id!==id));void fetch(true);};
     window.addEventListener(CLIENTS_CHANGED,refresh);
     const requests=revision; // Stable counter object; invalidate pending requests on cleanup.
     return ()=>{requests.current++;window.removeEventListener(CLIENTS_CHANGED,refresh);};
-  }, [fetch]);
+  }, [fetch, carregandoPerfil]);
 
   const createClient = useCallback(
     async (data: NewAgencyClient): Promise<{ error: string | null; id?: string }> => {
@@ -60,12 +68,10 @@ export function useAgencyClients(): UseAgencyClientsReturn {
         }
 
         const payload = { ...data, user_id: user.id };
-        console.log("[useAgencyClients] createClient payload:", payload);
-
         const { data: inserted, error: err } = await supabase
           .from("agency_clients")
           .insert(payload)
-          .select()
+          .select("id")
           .single();
 
         if (err) {
@@ -73,7 +79,6 @@ export function useAgencyClients(): UseAgencyClientsReturn {
           throw err;
         }
 
-        console.log("[useAgencyClients] createClient sucesso:", inserted);
         await fetch();
         if(inserted?.id)notifyClientsChanged(inserted.id,'created');
         return { error: null, id: inserted?.id };

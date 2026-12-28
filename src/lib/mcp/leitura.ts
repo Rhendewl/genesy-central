@@ -169,7 +169,7 @@ const resumoTrafego: McpFerramenta = {
     const today = todayInFortaleza();
     const [{ data: campanhas }, { data: metricas }] = await Promise.all([
       db.from("campaigns").select("id,name,objective,status,platform_account_id").in("platform_account_id", ids),
-      db.from("campaign_metrics").select("campaign_id,spend,leads,messaging_results").in("platform_account_id", ids).gte("date", shiftDate(today, -(n - 1))).limit(20000),
+      db.from("campaign_metrics").select("campaign_id,spend,leads").in("platform_account_id", ids).gte("date", shiftDate(today, -(n - 1))).limit(20000),
     ]);
     const leads = await origens(ctx.ownerId, n);
     const porCamp = new Map<string, { gasto: number; leads: number; crm: number; vendas: number }>();
@@ -177,8 +177,8 @@ const resumoTrafego: McpFerramenta = {
     for (const m of metricas ?? []) {
       const e = get(m.campaign_id as string);
       e.gasto += Number(m.spend ?? 0);
-      const msg = m.messaging_results && typeof m.messaging_results === "object" ? Number((m.messaging_results as { total?: number }).total ?? 0) : 0;
-      e.leads += Number(m.leads ?? 0) + msg;
+      // `leads` já inclui as conversas iniciadas (extractLeads em meta-api).
+      e.leads += Number(m.leads ?? 0);
     }
     for (const l of leads) if (l.campaign_id) { const e = get(l.campaign_id); e.crm++; if (l.is_won) e.vendas++; }
     const linha = (x: { gasto: number; leads: number; crm: number; vendas: number }) => ({

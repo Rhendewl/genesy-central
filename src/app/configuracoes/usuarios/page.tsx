@@ -33,6 +33,7 @@ import {
   allSubmoduleKeys,
   expandLegacyPermissions,
   normalizePermissions,
+  soAdmin,
   topLevelPermissions,
   type PermissionNode,
 } from "@/lib/module-permissions";
@@ -448,7 +449,7 @@ function PermissionsGrid({
   return (
     <div className="space-y-3">
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
-        {ALL_MODULES.map(({ key, label }) => (
+        {ALL_MODULES.filter(({ key }) => !soAdmin(key)).map(({ key, label }) => (
           <PermissionCheck key={key} active={set.has(key)} label={label} onClick={() => toggleModule(key)} />
         ))}
       </div>
@@ -461,7 +462,7 @@ function PermissionsGrid({
               Submódulos de {moduleLabel}
             </p>
             <div className="space-y-2">
-              {nodes.map((node) => {
+              {nodes.filter((node) => !soAdmin(node.key)).map((node) => {
                 const active = set.has(node.key);
                 return (
                   <div key={node.key} className="space-y-2">
