@@ -286,6 +286,9 @@ export const FERRAMENTAS_RITMO: McpFerramenta[] = [
       for (const [i, p] of Array.from(pautas.entries())) {
         const falhas = revisar(p, [...recentes, ...boas.map((b) => b.titulo)], [...boas, ...((atuais ?? []) as Array<Pauta & { rodada_id?: string | null }>).filter((a) => rodada && a.rodada_id === rodada.id)].map((b) => [...b.aberturas, b.roteiro].join("\n")));
         for (const r of links[i]) { if (r.falha) falhas.push(r.falha); if (r.aviso) avisos.push(r.aviso); }
+        // Matéria e estudo de fora são exceção: no máximo 1 pauta por lote apoiada em fonte (correção dele em 28/12/2026).
+        const comFonte = [...boas, ...((atuais ?? []) as Array<Pauta & { rodada_id?: string | null; reserva?: boolean }>).filter((a) => rodada && a.rodada_id === rodada.id && Boolean(a.reserva) === Boolean(args.reserva))].filter((b) => b.fontes.length).length;
+        if (p.fontes.length && comFonte >= 1) falhas.push("já tem uma pauta apoiada em matéria ou estudo neste lote: o resto é posicionamento, a visão dele, sem depender de fonte de fora");
         if (falhas.length) recusadas.push({ titulo: nomeDa(p), corrigir: falhas }); else boas.push(p);
       }
       // Primeira entrega abre a rodada: é ela que dispara o aviso no celular.
