@@ -433,3 +433,11 @@ export function createInstagramVideo(userId: string, token: string, videoUrl: st
     ...(!options.story ? { caption: options.caption ?? "", share_to_feed: true } : {}),
   });
 }
+
+/** Endereços novos (o CDN expira) do vídeo ou das lâminas de um post, para a Obra Digital decupar. */
+export function getInstagramMediaArquivos(mediaId: string, accessToken: string) {
+  return instagramGet<{ id: string; media_type: string; media_url?: string; thumbnail_url?: string; children?: { data?: Array<{ media_type: string; media_url?: string; thumbnail_url?: string }> } }>(
+    `/${encodeURIComponent(mediaId)}?fields=id,media_type,media_url,thumbnail_url,children{media_type,media_url,thumbnail_url}`,
+    accessToken,
+  );
+}

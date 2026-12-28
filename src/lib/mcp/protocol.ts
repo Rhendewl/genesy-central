@@ -92,10 +92,13 @@ export async function processarMensagem(msg: unknown, ferramentas: McpFerramenta
       const args = typeof params.arguments === "object" && params.arguments !== null && !Array.isArray(params.arguments)
         ? (params.arguments as Record<string, unknown>) : {};
       try {
-        const resultado = await ferramenta.handler(args, ctx);
+        const bruto = await ferramenta.handler(args, ctx);
+        // Ferramentas que mostram imagens ao modelo devolvem { _imagens: [{ data, mimeType }] } junto com o resto.
+        const imagens = bruto && typeof bruto === "object" && Array.isArray((bruto as { _imagens?: unknown })._imagens) ? (bruto as { _imagens: Array<{ data: string; mimeType: string }> })._imagens : [];
+        const resultado = imagens.length ? Object.fromEntries(Object.entries(bruto as Record<string, unknown>).filter(([k]) => k !== "_imagens")) : bruto;
         const estruturado = typeof resultado === "object" && resultado !== null && !Array.isArray(resultado) ? resultado : undefined;
         return ok(id, {
-          content: [{ type: "text", text: textoDoResultado(resultado) }],
+          content: [{ type: "text", text: textoDoResultado(resultado) }, ...imagens.map((i) => ({ type: "image", data: i.data, mimeType: i.mimeType }))],
           ...(estruturado ? { structuredContent: estruturado } : {}),
           isError: false,
         });

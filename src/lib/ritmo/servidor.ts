@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { lerPosts as lerLeitura, type Ficha, type PostLido } from "./leitura";
 import { createServerSupabaseClient } from "@/lib/supabase-server";
 import { createAdminSupabaseClientSemCache } from "@/lib/supabase-admin";
 import { isAdministrativeMember } from "@/lib/user-access";
@@ -160,20 +161,25 @@ export async function numerosDoRitmo(db: Banco, dono: string, pessoa: string, ag
   // 84 dias de leitura e os 84 anteriores, só para comparar.
   const desde = new Date(agora.getTime() - 84 * 86_400_000), antes = new Date(agora.getTime() - 168 * 86_400_000);
   const posts: Array<{ t: string; tipo: "reel" | "carrossel" | "foto"; curtidas: number; comentarios: number; views: number; legenda: string | null; link: string | null }> = [];
+  const lidos: PostLido[] = [];
   if (conexao) {
     const { data, error } = await db.from("marketing_instagram_media")
-      .select("media_type, media_product_type, caption, permalink, published_at, likes, comments, views")
+      .select("id, media_type, media_product_type, caption, permalink, published_at, likes, comments, views, reach, saved, shares, average_watch_time")
       .eq("connection_id", conexao).gte("published_at", antes.toISOString()).order("published_at").limit(1000);
     if (error) throw new Error(error.message);
+    const { data: fichas } = await db.from("ritmo_post_analise").select("media_id, ficha").in("media_id", (data ?? []).map((m) => m.id as string)).not("ficha", "is", null);
+    const fichaDe = new Map((fichas ?? []).map((f) => [f.media_id as string, f.ficha as Ficha]));
     for (const m of data ?? []) {
       const tipo = m.media_product_type === "REELS" ? ("reel" as const) : m.media_type === "CAROUSEL_ALBUM" ? ("carrossel" as const) : ("foto" as const);
+      lidos.push({ id: m.id as string, t: m.published_at as string, tipo, alcance: Number(m.reach ?? 0), views: Number(m.views ?? 0), curtidas: Number(m.likes ?? 0), comentarios: Number(m.comments ?? 0), salvos: Number(m.saved ?? 0), envios: Number(m.shares ?? 0), assistido: Number(m.average_watch_time ?? 0) / 1000, legenda: (m.caption as string | null) ?? null, link: (m.permalink as string | null) ?? null, ficha: fichaDe.get(m.id as string) ?? null });
       posts.push({ t: m.published_at as string, tipo, curtidas: Number(m.likes ?? 0), comentarios: Number(m.comments ?? 0), views: Number(m.views ?? 0), legenda: ((m.caption as string | null) ?? null)?.slice(0, 90) ?? null, link: (m.permalink as string | null) ?? null });
     }
   }
   const { data: doCrm } = await db.from("gideon_lead_origem").select("is_won, created_at").eq("owner_id", dono).ilike("canal", "%insta%").gte("created_at", antes.toISOString()).limit(4000);
   const conta = (l: Array<{ is_won: boolean | null }>) => ({ contatos: l.length, vendas: l.filter((x) => !!x.is_won).length });
   const todos = (doCrm ?? []) as Array<{ is_won: boolean | null; created_at: string }>;
-  return { desde: desde.toISOString(), antes: antes.toISOString(), conectado: !!conexao, posts, leads: { ...conta(todos.filter((l) => l.created_at >= desde.toISOString())), antes: conta(todos.filter((l) => l.created_at < desde.toISOString())) } };
+  const leads = { ...conta(todos.filter((l) => l.created_at >= desde.toISOString())), antes: conta(todos.filter((l) => l.created_at < desde.toISOString())) };
+  return { desde: desde.toISOString(), antes: antes.toISOString(), conectado: !!conexao, posts, leads, leitura: lerLeitura(lidos, conexao ? leads : null, agora) };
 }
 
 /** "Adiantar entrega": solta a reserva que o agente deixou, numa rodada nova (o caminhão entra de novo). */
@@ -208,4 +214,27 @@ export async function adiantarReserva(db: Banco, dono: string, pessoa: string): 
   const { error: e2 } = await db.from("ritmo_pautas").update({ reserva: false, rodada_id: rodada.id, updated_at: agora.toISOString() }).in("id", reserva.map((p) => p.id));
   if (e2) throw new Error(e2.message);
   return { quantidade: reserva.length, rodada_id: rodada.id as string };
+}
+
+/** Posts da conta escolhida na Obra Digital com métricas e ficha (para a leitura e para o agente). */
+export async function postsLidos(db: Banco, dono: string, pessoa: string, dias = 168): Promise<{ conexao: string | null; lidos: PostLido[]; analises: Map<string, { id: string; status: string; transcricao: string | null; folha_url: string | null; duracao: number | null; cortes: number | null }> }> {
+  const config = await lerConfig(db, pessoa);
+  if (!config.instagram) return { conexao: null, lidos: [], analises: new Map() };
+  const { data: con } = await db.from("marketing_instagram_connections").select("id").eq("organization_id", dono).eq("username", config.instagram).maybeSingle();
+  const conexao = (con?.id as string | undefined) ?? null;
+  if (!conexao) return { conexao: null, lidos: [], analises: new Map() };
+  const { data, error } = await db.from("marketing_instagram_media")
+    .select("id, media_type, media_product_type, caption, permalink, published_at, likes, comments, views, reach, saved, shares, average_watch_time")
+    .eq("connection_id", conexao).gte("published_at", new Date(Date.now() - dias * 86_400_000).toISOString()).order("published_at").limit(1000);
+  if (error) throw new Error(error.message);
+  const { data: an } = await db.from("ritmo_post_analise").select("id, media_id, status, ficha, transcricao, folha_url, duracao, cortes").in("media_id", (data ?? []).map((m) => m.id as string));
+  const analises = new Map((an ?? []).map((a) => [a.media_id as string, { id: a.id as string, status: a.status as string, transcricao: (a.transcricao as string | null) ?? null, folha_url: (a.folha_url as string | null) ?? null, duracao: a.duracao === null ? null : Number(a.duracao), cortes: a.cortes === null ? null : Number(a.cortes), ficha: a.ficha as Ficha | null }]));
+  const lidos = (data ?? []).map((m) => ({
+    id: m.id as string, t: m.published_at as string,
+    tipo: m.media_product_type === "REELS" ? ("reel" as const) : m.media_type === "CAROUSEL_ALBUM" ? ("carrossel" as const) : ("foto" as const),
+    alcance: Number(m.reach ?? 0), views: Number(m.views ?? 0), curtidas: Number(m.likes ?? 0), comentarios: Number(m.comments ?? 0),
+    salvos: Number(m.saved ?? 0), envios: Number(m.shares ?? 0), assistido: Number(m.average_watch_time ?? 0) / 1000,
+    legenda: (m.caption as string | null) ?? null, link: (m.permalink as string | null) ?? null, ficha: analises.get(m.id as string)?.ficha ?? null,
+  }));
+  return { conexao, lidos, analises };
 }

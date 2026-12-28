@@ -204,8 +204,10 @@ export function Ritmo() {
         {q.status === "descartada" && <button type="button" onClick={() => setApagar(q)}>Apagar</button>}
       </div>
       {q.status === "sugerida" && descartando && <div className="rt-motivos"><p className="rt-suave">Por quê? Os agentes usam isso na próxima rodada.</p><div>{MOTIVOS.map((m) => <button key={m} type="button" className="rt-b" disabled={ocupado} onClick={() => void decidir(q, { status: "descartada", motivo: m })}>{m}</button>)}<button type="button" className="rt-b" disabled={ocupado} onClick={() => void decidir(q, { status: "descartada" })}>Só descartar</button></div></div>}
+      {q.inspiracao && <div className="rt-insp"><b>Inspirada em</b>{q.inspiracao.link ? <a href={q.inspiracao.link} target="_blank" rel="noopener noreferrer">“{q.inspiracao.legenda}”</a> : <span>“{q.inspiracao.legenda}”</span>}{q.inspiracao.motivo && <small>{q.inspiracao.motivo}</small>}</div>}
       {lendo && <><div className="rt-roteiro">{textoFalado(q)}</div>
-        {(q.observacao || q.fontes.length > 0) && <div className="rt-notas mt-6">
+        {(q.observacao || q.gravacao || q.fontes.length > 0) && <div className="rt-notas mt-6">
+          {q.gravacao && <p><b>Como gravar</b>{q.gravacao}</p>}
           {q.observacao && <p><b>Antes de gravar</b>{q.observacao}</p>}
           {q.fontes.length > 0 && <div><b>Fonte</b>{q.fontes.map((f) => <a key={f.url} className="rt-link block break-words" href={f.url} target="_blank" rel="noopener noreferrer">{f.nome}</a>)}</div>}
         </div>}</>}
@@ -253,7 +255,7 @@ export function Ritmo() {
       <div className={`rt${imersivo ? " rt-im" : ""}`}>
         {tela === "torre" && <TorreView topo={<><div className="tv-marca"><b>Obra Digital</b><small>Cada post é um tijolo da torre</small></div>{pill}<div className="tv-topo-acoes">{acoesCab}</div></>} dados={dados} destaque={destaque} pecaNova={pecaNova} onAbrirIdeia={(id) => escolher(id)} onAdiantar={() => void adiantar()} onAbrirPauta={() => { setTela("pautas"); if (destaque) escolher(destaque.id); }} onGravar={() => { if (destaque && destaque.tipo === "reel" && (destaque.status === "pronta" || destaque.status === "gravada")) setGravando(destaque); else { setTela("pautas"); if (destaque) escolher(destaque.id); } }} />}
         {tela === "semana" && <SemanaView pautas={pautas} posts={posts} onAbrir={(id) => escolher(id)} onGravar={(p) => setGravando(p)} onCanteiro={() => setTela("torre")} onNova={() => setEditor({ pauta: null })} />}
-        {tela === "numeros" && <NumerosView pautas={pautas} />}
+        {tela === "numeros" && <NumerosView pautas={pautas} irPara={(t) => setTela(t)} />}
         {tela === "trofeus" && <TrofeusView />}
         {tela === "pautas" && <>
         <Faixa contagem={dados.contagem} ideias={ideias.length} rodada={dados.rodada} reserva={dados.reserva ?? 0} ocupado={ocupado} onCanteiro={() => setTela("torre")} onAdiantar={() => void adiantar()} />

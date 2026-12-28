@@ -9,11 +9,13 @@ import type { Pauta } from "@/lib/ritmo/regras";
 import { Barra, Cartao, Contador, Rotulo, SUAVE, Titulo } from "@/components/inicio/base";
 import { desenharFluxo } from "@/components/inicio/Graficos";
 import "@/components/inicio/inicio.css";
+import { LeituraView } from "./LeituraView";
+import type { Leitura } from "@/lib/ritmo/leitura";
 import "./numeros.css";
 
 type Post = { t: string; tipo: "reel" | "carrossel" | "foto"; curtidas: number; comentarios: number; views: number; legenda: string | null; link: string | null };
 type Leads = { contatos: number; vendas: number };
-type Dados = { desde: string; antes?: string; conectado: boolean; posts: Post[]; leads: Leads & { antes?: Leads } };
+type Dados = { desde: string; antes?: string; conectado: boolean; posts: Post[]; leads: Leads & { antes?: Leads }; leitura?: Leitura };
 type P = Post & { d: Date; total: number; pauta: Pauta | null };
 
 const NOME = { reel: "Reel", carrossel: "Carrossel", foto: "Foto" } as const;
@@ -41,7 +43,7 @@ function Faisca({ v }: { v: number[] }) {
   return <svg className="nm-faisca" width={w} height={h} viewBox={`0 0 ${w} ${h}`} aria-hidden><polyline points={pts} fill="none" stroke="#27a3ff" strokeWidth="1.8" strokeLinejoin="round" strokeLinecap="round" /></svg>;
 }
 
-export function NumerosView({ pautas }: { pautas: Pauta[] }) {
+export function NumerosView({ pautas, irPara }: { pautas: Pauta[]; irPara?: (t: "pautas" | "torre") => void }) {
   const id = useId().replace(/:/g, "");
   const parado = useReducedMotion();
   const [dados, setDados] = useState<Dados | null>(null);
@@ -117,6 +119,8 @@ export function NumerosView({ pautas }: { pautas: Pauta[] }) {
 
   return (
     <div className="nm inicio rt-cores">
+      {dados?.leitura && <LeituraView leitura={dados.leitura} irPara={irPara} />}
+      {dados?.leitura && (dados.leitura.semana || dados.leitura.achados.length > 0) && <p className="lt-sep nm-c12">Os números dos últimos 84 dias</p>}
       {kpi(0, "Posts em 84 dias", D.length, semanal("n"), [D.length, A.length], `${pl(r.length, "reel", "reels")}, ${pl(c.length, "carrossel", "carrosséis")}${D.length - r.length - c.length ? `, ${pl(D.length - r.length - c.length, "foto", "fotos")}` : ""}`)}
       {kpi(1, "Curtidas e comentários", inter, semanal("total"), [inter, interA], `${F(med(D))} por post · antes ${F(med(A))}`)}
       {kpi(2, "Média por reel", med(r), null, [med(r), med(rA)], med(c) > 0 ? `${F(med(r) / med(c))}× o carrossel (${F(med(c))})${cA.length ? ` · antes ${F(med(cA))}` : ""}` : "curtidas mais comentários", (v) => F(Math.round(v * 10) / 10))}
