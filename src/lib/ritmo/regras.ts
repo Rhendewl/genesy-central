@@ -28,6 +28,10 @@ export interface Pauta {
   origem?: string;
   original?: { aberturas: string[]; roteiro: string } | null;
   motivo_descarte?: string | null;
+  /** Post que deu certo e serviu de base (o agente diz o que se repete). */
+  inspiracao?: { media_id: string; link: string | null; legenda: string; motivo: string } | null;
+  /** Como gravar, tirado das fichas dos melhores posts. */
+  gravacao?: string | null;
 }
 export interface Rodada { id: string; origem: "agenda" | "pedido"; tema: string | null; pedida_em: string; entregue_em: string | null; apresentada_em?: string | null; quantidade: number; resumo: string | null; descartes: Array<{ assunto: string; motivo: string }> }
 export interface ConfigAvisos { ativo: boolean; hora: string; tom: Tom; relembrar: boolean; domingo: boolean; ideias: boolean; instagram: string | null }

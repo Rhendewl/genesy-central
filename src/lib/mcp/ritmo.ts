@@ -2,7 +2,8 @@ import { createAdminSupabaseClientSemCache } from "@/lib/supabase-admin";
 import { GUIA_DAS_PAUTAS } from "@/lib/ritmo/guia";
 import { diaDe, faltas, META, semIdentificacao, TIPOS, type Fonte, type Pauta, type TipoPauta } from "@/lib/ritmo/regras";
 import { nomeDa, revisar, type PautaDoAgente } from "@/lib/ritmo/revisor";
-import { situacao, type Banco } from "@/lib/ritmo/servidor";
+import { postsLidos, situacao, type Banco } from "@/lib/ritmo/servidor";
+import { lerPosts, notas, type Ficha } from "@/lib/ritmo/leitura";
 import { ErroFerramenta, type McpFerramenta } from "./protocol";
 import { conferirDestino, urlPublicaSegura } from "./seguranca";
 
@@ -47,6 +48,101 @@ async function lerConcorrentes(db: Banco, dono: string) {
   return posts.map((p) => ({ dia: String(p.published_at).slice(0, 10), tipo: p.media_type, legenda: corta(p.caption, 220), curtidas: p.like_count, comentarios: p.comments_count, link: p.permalink }));
 }
 
+const COMO_APRENDER = [
+  "Metade das pautas da rodada é variação de um post em aprendizado.melhores: diga qual em inspiracao (post_id + o que se repete). A outra metade testa coisa nova.",
+  "Repita o mecanismo, não o tema: o tipo de gancho, a pergunta, o cenário, o formato de série, o que aparece no primeiro segundo.",
+  "Evite o que aparece em aprendizado.piores, a não ser que a pauta mude justamente o que falhou.",
+  "Use as fichas (cenario, roupa, enquadramento, presenca_inicio, ritmo) para escrever o campo gravacao de cada pauta.",
+  "Atenda os pedidos_do_dono nesta rodada; cada pedido é um botão que ele apertou na aba Números.",
+  "Padrão com 3 posts ou menos é palpite: escreva como teste, não como regra.",
+];
+
+async function lerAprendizado(db: Banco, dono: string) {
+  const { lidos, analises } = await postsLidos(db, dono, dono, 168);
+  const { data: cfg } = await db.from("ritmo_avisos").select("pedidos").eq("user_id", dono).maybeSingle();
+  const l = lerPosts(lidos, null);
+  const ref = (m: (typeof l.melhores)[number]) => {
+    const a = analises.get(m.id), p = lidos.find((x) => x.id === m.id);
+    return { id: m.id, formato: m.tipo, legenda: m.legenda, link: m.link, nota: m.nota, porque: m.porque, numeros: m.selos, ficha: a ? (lidos.find((x) => x.id === m.id)?.ficha ?? null) : null, fala_inicio: a?.transcricao ? a.transcricao.slice(0, 280) : null, duracao: a?.duracao ?? null, cortes: a?.cortes ?? null, publicado: p?.t.slice(0, 10) };
+  };
+  const pendentes = Array.from(analises.values()).filter((a) => a.status === "decupado").length;
+  return {
+    como_usar: COMO_APRENDER,
+    melhores: l.melhores.map(ref), piores: l.piores.map(ref),
+    achados: [...(l.semana ? [`${l.semana.titulo}. ${l.semana.texto}`] : []), ...l.achados.map((a) => `${a.titulo}. ${a.texto}`)],
+    pedidos_do_dono: ((cfg?.pedidos ?? []) as Array<{ texto: string; media_id?: string | null }>).map((p) => ({ texto: p.texto, post_id: p.media_id ?? null })),
+    posts_esperando_analise: pendentes,
+  };
+}
+
+const CAMPOS_FICHA: Array<[keyof Ficha, string]> = [
+  ["resumo", "Em uma frase, por que o post foi bem ou mal (o mecanismo)."],
+  ["cenario", "Onde foi gravado (escritório, carro, rua, obra, estúdio, tela gravada...)."],
+  ["roupa", "O que ele veste e o tom (social, casual, camiseta preta...)."],
+  ["enquadramento", "Plano e câmera (rosto de perto, meio corpo, selfie, tripé, celular na mão)."],
+  ["presenca_inicio", "O que aparece no primeiro segundo (ele falando, texto, imagem, cena)."],
+  ["texto_na_tela", "Tem texto na tela? Qual e como (legenda queimada, título, nenhum)."],
+  ["gancho", "Tipo de gancho (pergunta, número, cena, polêmica, série) e a frase."],
+  ["fala_inicio", "O que ele fala nos 3 primeiros segundos, da transcrição."],
+  ["ritmo", "Ritmo de cortes e duração (ex.: 18 cortes em 40 s, rápido)."],
+  ["fechamento", "Como termina (pergunta, CTA de palavra, convite pro direct...)."],
+  ["repetir", "O que vale repetir nas próximas pautas."],
+  ["evitar", "O que não repetir."],
+];
+
+const FERRAMENTAS_ANALISE: McpFerramenta[] = [
+  {
+    name: "ritmo_posts_para_analisar",
+    title: "Ver os posts decupados que esperam análise",
+    description: "Devolve até 4 posts do Instagram do dono já decupados pela plataforma, cada um com a folha de quadros (imagem: os 3 primeiros segundos em detalhe e depois um quadro a cada poucos segundos; nos carrosséis, as lâminas), a fala transcrita, a legenda, a duração, os cortes e os números. Olhe cada imagem com atenção e grave a ficha de cada um com ritmo_salvar_analise. Rode antes de ritmo_sinais na rodada de segunda.",
+    readOnly: true,
+    inputSchema: { type: "object", properties: { limite: { type: "integer", minimum: 1, maximum: 4 } }, additionalProperties: false },
+    async handler(args, ctx) {
+      const db = createAdminSupabaseClientSemCache();
+      const limite = Math.min(4, Math.max(1, Math.round(Number(args.limite) || 4)));
+      const { lidos, analises } = await postsLidos(db, ctx.ownerId, ctx.ownerId, 200);
+      const nota = notas(lidos.filter((p) => new Date(p.t).getTime() > Date.now() - 84 * 86_400_000));
+      const fila = lidos.filter((p) => analises.get(p.id)?.status === "decupado").sort((a, b) => b.t.localeCompare(a.t)).slice(0, limite);
+      const _imagens: Array<{ data: string; mimeType: string }> = [], posts = [];
+      for (const p of fila) {
+        const a = analises.get(p.id)!;
+        let imagem: number | null = null;
+        if (a.folha_url) {
+          try { const r = await fetch(a.folha_url, { cache: "no-store", signal: AbortSignal.timeout(20_000) }); if (r.ok) { _imagens.push({ data: Buffer.from(await r.arrayBuffer()).toString("base64"), mimeType: "image/jpeg" }); imagem = _imagens.length; } } catch { imagem = null; }
+        }
+        posts.push({ analise_id: a.id, imagem_n: imagem, formato: p.tipo, publicado: p.t.slice(0, 16), link: p.link, legenda: corta(p.legenda, 500), fala: a.transcricao ? corta(a.transcricao, 1500) : null, duracao_s: a.duracao, cortes: a.cortes, nota: nota.get(p.id) ?? null, numeros: { alcance: p.alcance, comentarios: p.comentarios, salvos: p.salvos, envios: p.envios, curtidas: p.curtidas, assistido_s: Math.round(p.assistido) } });
+      }
+      const restantes = Array.from(analises.values()).filter((a) => a.status === "decupado").length - posts.length;
+      return { posts, restantes, como_ler: "imagem_n é a posição da folha de quadros entre as imagens desta resposta. Nota 1 = na mediana do perfil; 2 = o dobro.", campos_da_ficha: Object.fromEntries(CAMPOS_FICHA), _imagens };
+    },
+  },
+  {
+    name: "ritmo_salvar_analise",
+    title: "Gravar a ficha de um post analisado",
+    description: "Grava o que você viu em um post decupado (ritmo_posts_para_analisar). A ficha passa a valer para a leitura da aba Números e para as próximas rodadas de pautas. Descreva o que dá pra ver e ouvir; não invente o que não está na imagem nem na fala.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        analise_id: { type: "string" },
+        ficha: { type: "object", properties: Object.fromEntries(CAMPOS_FICHA.map(([k, d]) => [k, { type: "string", maxLength: 300, description: d }])), required: ["resumo", "cenario", "presenca_inicio", "gancho"], additionalProperties: false },
+      },
+      required: ["analise_id", "ficha"],
+      additionalProperties: false,
+    },
+    async handler(args, ctx) {
+      if (typeof args.analise_id !== "string" || !UUID.test(args.analise_id)) throw new ErroFerramenta("\"analise_id\" inválido.");
+      const bruta = (args.ficha && typeof args.ficha === "object" ? args.ficha : {}) as Record<string, unknown>;
+      const ficha = Object.fromEntries(CAMPOS_FICHA.map(([k]) => [k, corta(bruta[k], 300)]).filter(([, v]) => v));
+      if (!ficha.resumo) throw new ErroFerramenta("A ficha precisa de pelo menos o resumo.");
+      const db = createAdminSupabaseClientSemCache();
+      const { data, error } = await db.from("ritmo_post_analise").update({ ficha, status: "analisado", analisado_em: new Date().toISOString(), updated_at: new Date().toISOString() }).eq("id", args.analise_id).eq("owner_id", ctx.ownerId).select("id").maybeSingle();
+      if (error) throw new Error(error.message);
+      if (!data) throw new ErroFerramenta("Análise não encontrada para este dono.");
+      return { ok: true };
+    },
+  },
+];
+
 /** Link que não existe derruba a pauta; site que barra robô só vira aviso. */
 async function conferirFonte(f: Fonte): Promise<{ falha?: string; aviso?: string }> {
   const ctrl = new AbortController(), t = setTimeout(() => ctrl.abort(), 8000);
@@ -82,6 +178,23 @@ function lerPautaDoAgente(v: unknown, i: number): PautaDoAgente {
   };
 }
 
+/** inspiracao e gravacao de cada pauta (casadas pelo título), com o post de referência conferido. */
+async function extrasDasPautas(db: Banco, dono: string, lista: unknown[]) {
+  const brutos = lista.map((v) => (v && typeof v === "object" ? v : {}) as Record<string, unknown>);
+  const ids = brutos.map((b) => (b.inspiracao as { post_id?: string } | undefined)?.post_id).filter((x): x is string => typeof x === "string" && UUID.test(x));
+  const { data } = ids.length ? await db.from("marketing_instagram_media").select("id, permalink, caption, organization_id").in("id", ids) : { data: [] };
+  const posts = new Map((data ?? []).filter((p) => p.organization_id === dono).map((p) => [p.id as string, p]));
+  const porTitulo = new Map<string, { inspiracao?: unknown; gravacao?: string }>();
+  for (const b of brutos) {
+    const ins = b.inspiracao as { post_id?: string; motivo?: string } | undefined, post = ins?.post_id ? posts.get(ins.post_id) : undefined;
+    porTitulo.set(corta(b.titulo, 160), {
+      ...(post ? { inspiracao: { media_id: post.id, link: post.permalink ?? null, legenda: corta(post.caption, 120), motivo: corta(ins?.motivo, 240) } } : {}),
+      ...(corta(b.gravacao, 600) ? { gravacao: corta(b.gravacao, 600) } : {}),
+    });
+  }
+  return { get: (p: PautaDoAgente) => porTitulo.get(p.titulo) };
+}
+
 const titulosRecentes = (pautas: Pauta[]) => pautas.filter((p) => p.status !== "publicada" && p.status !== "descartada" || new Date(p.publicada_em ?? (p as Pauta & { created_at: string }).created_at).getTime() > Date.now() - 21 * 86_400_000).map((p) => p.titulo);
 
 export const FERRAMENTAS_RITMO: McpFerramenta[] = [
@@ -111,10 +224,12 @@ export const FERRAMENTAS_RITMO: McpFerramenta[] = [
         temas_recentes: titulosRecentes(pautas),
         o_que_ele_mudou: pautas.filter((p) => p.original).slice(-5).map((p) => ({ titulo: p.titulo, antes: p.original, depois: { aberturas: p.aberturas, roteiro: p.roteiro } })),
         o_que_ele_descartou: pautas.filter((p) => p.status === "descartada" && p.origem !== "manual").slice(-15).map((p) => ({ titulo: p.titulo, motivo: p.motivo_descarte ?? "não disse" })),
+        aprendizado: await parte("aprendizado", avisos, () => lerAprendizado(db, ctx.ownerId), null),
         avisos,
       };
     },
   },
+  ...FERRAMENTAS_ANALISE,
   {
     name: "ritmo_criar_pautas",
     title: "Entregar pautas do Instagram para o dono escolher",
@@ -136,6 +251,8 @@ export const FERRAMENTAS_RITMO: McpFerramenta[] = [
               porque: { type: "string", maxLength: 600, description: "Por que agora, em uma frase." },
               observacao: { type: "string", maxLength: 1000, description: "O que conferir, trocar por exemplo real ou deixar pronto antes de gravar." },
               segundos: { type: "integer", description: "Duração falada, só no reel (30 a 45)." },
+              inspiracao: { type: "object", description: "Quando a pauta é variação de um post que deu certo: o id do post (campo id em aprendizado.melhores) e o que está sendo repetido. Metade da rodada deve ter.", properties: { post_id: { type: "string" }, motivo: { type: "string", maxLength: 240, description: "O que se repete do post de referência (formato de gancho, cenário, pergunta, série...)." } }, required: ["post_id", "motivo"], additionalProperties: false },
+              gravacao: { type: "string", maxLength: 600, description: "Como gravar, tirado das fichas dos melhores posts: cenário, roupa, enquadramento, o que aparece no primeiro segundo, ritmo de cortes. Frases curtas." },
               fontes: { type: "array", maxItems: 5, items: { type: "object", properties: { nome: { type: "string", description: "Veículo e data." }, url: { type: "string", description: "Link https da página aberta." } }, required: ["nome", "url"], additionalProperties: false } },
             },
             required: ["tipo", "titulo", "aberturas", "roteiro", "porque", "observacao"],
@@ -178,11 +295,13 @@ export const FERRAMENTAS_RITMO: McpFerramenta[] = [
         rodada = data;
       }
       if (boas.length) {
-        const { error: e } = await db.from("ritmo_pautas").insert(boas.map((p) => ({ ...p, owner_id: ctx.ownerId, user_id: ctx.ownerId, status: "sugerida", origem: "claude", rodada_id: rodada?.id ?? null, reserva: args.reserva === true })));
+        const extras = await extrasDasPautas(db, ctx.ownerId, lista);
+        const { error: e } = await db.from("ritmo_pautas").insert(boas.map((p) => ({ ...p, ...(extras.get(p) ?? {}), owner_id: ctx.ownerId, user_id: ctx.ownerId, status: "sugerida", origem: "claude", rodada_id: rodada?.id ?? null, reserva: args.reserva === true })));
         if (e) throw new Error(e.message);
       }
       const descartes = (Array.isArray(args.descartes) ? args.descartes : []).map((d) => ({ assunto: corta((d as { assunto?: string })?.assunto, 160), motivo: corta((d as { motivo?: string })?.motivo, 200) })).filter((d) => d.assunto && d.motivo).slice(0, 8);
       if (rodada && boas.length && args.reserva !== true) {
+        await db.from("ritmo_avisos").update({ pedidos: [] }).eq("user_id", ctx.ownerId);
         const { error: e } = await db.from("ritmo_rodadas").update({ entregue_em: new Date().toISOString(), quantidade: rodada.quantidade + boas.length, ...(corta(args.resumo, 400) ? { resumo: corta(args.resumo, 400) } : {}), ...(descartes.length ? { descartes } : {}) }).eq("id", rodada.id);
         if (e) throw new Error(e.message);
       }

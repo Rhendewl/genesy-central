@@ -279,3 +279,10 @@
 .sm-ic.reel { box-shadow: 0 6px 16px rgba(29, 127, 214, .45); } .sm-ic.carrossel { box-shadow: 0 6px 16px rgba(31, 157, 90, .45); }
 .sm2-kpi b { background: linear-gradient(180deg, var(--text-title), color-mix(in srgb, var(--text-title) 62%, #6cbdff)); -webkit-background-clip: text; background-clip: text; color: transparent; }
 .sm2-kpi b span { -webkit-text-fill-color: var(--muted-foreground); }
+
+/* Pauta inspirada num post que deu certo */
+.rt-insp { display: grid; gap: 3px; margin-top: 12px; padding: 10px 14px; border-radius: 14px; font-size: 12.5px; background: linear-gradient(160deg, rgba(39, 163, 255, .14), transparent 70%), color-mix(in srgb, var(--text-title) 5%, transparent); box-shadow: inset 0 0 0 1px rgba(39, 163, 255, .25); }
+.rt-insp b { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: #1d7fd6; }
+.rt-insp a, .rt-insp span { font-weight: 600; color: var(--text-title); text-decoration: none; }
+.rt-insp a:hover { text-decoration: underline; }
+.rt-insp small { color: var(--ini-texto-2, var(--text-body)); }
