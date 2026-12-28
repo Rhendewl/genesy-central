@@ -17,7 +17,7 @@ describe("Revisor", () => {
     ["A estratégia assertiva vai gerar valor.", "agência"],
     ["Quando eu entendi isso, tudo mudou.", "transformação"],
     ["Gostou? Curta e compartilhe.", "CTA genérico"],
-    ["Pra mim, a roleta é injusta.", "amaciador"],
+    ["Na minha opinião, a roleta é injusta.", "amaciador"],
     ["Cliente que não atendeu não conta contra ninguém.", "voz alta"],
   ])("recusa: %s", (frase, parte) => expect(revisar(boa({ aberturas: [frase, "b", "c"] }), []).join(" ")).toContain(parte));
   it("molde do guia é recusado e bordão só vale uma vez por lote", () => {
