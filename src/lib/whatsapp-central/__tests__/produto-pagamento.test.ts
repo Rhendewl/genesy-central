@@ -39,6 +39,13 @@ describe("pagamento antes de marcar", () => {
     expect(aplicarPagamento(resposta("qualificado"), comPix, "nao_localizado").aguardando).toBe(true);
     expect(aplicarPagamento(resposta("qualificado"), comPix, "confirmado")).toMatchObject({ pagamento: "confirmado", aguardando: false, aceitouAgora: false });
   });
+  it("o lead dizer que pagou já pede a verificação, sem precisar de anexo", () => {
+    expect(aplicarPagamento(resposta("qualificado", { informouPagamento: true }), comPix, "aguardando_comprovante")).toMatchObject({ pagamento: "em_validacao", aguardando: true });
+    expect(aplicarPagamento(resposta("qualificado", { informouPagamento: true }), comPix, "nao_localizado").pagamento).toBe("em_validacao");
+    // Não vale antes de receber os dados nem depois de confirmado.
+    expect(aplicarPagamento(resposta("qualificado", { informouPagamento: true }), comPix, null).pagamento).toBe("aguardando_comprovante");
+    expect(aplicarPagamento(resposta("qualificado", { informouPagamento: true }), comPix, "confirmado").pagamento).toBe("confirmado");
+  });
   it("desistiu: o pagamento sai da conversa", () => {
     expect(aplicarPagamento(resposta("nao_qualificado"), comPix, "aguardando_comprovante").pagamento).toBeNull();
   });
@@ -63,7 +70,7 @@ describe("pagamento antes de marcar", () => {
   it("as instruções mudam com o passo do pagamento", () => {
     const texto = (pg: Parameters<typeof instrucoesDaLinha>[3]) => instrucoesDaLinha(comPix, [comPix], "ativa", pg);
     expect(texto(null)).toMatch(/vai mandar os dados de pagamento/);
-    expect(texto("aguardando_comprovante")).toMatch(/peça o comprovante/);
+    expect(texto("aguardando_comprovante")).toMatch(/peça um momento para verificar/);
     expect(texto("em_validacao")).toMatch(/Não diga que o pagamento foi confirmado/);
     expect(texto("confirmado")).toMatch(/confirmado pela equipe/);
     expect(texto("aguardando_comprovante")).toMatch(/Nunca escreva chave Pix/);

@@ -229,6 +229,7 @@ export function normalizarResposta(
     linha,
     reuniao: lerReuniao(o.reuniao),
     reenviarPagamento: o.reenviar_pagamento === true,
+    informouPagamento: o.informou_pagamento === true,
   };
 }
 
@@ -376,6 +377,7 @@ export const FERRAMENTA_RESPONDER = {
       linha: { type: "string", description: 'A linha da conversa depois desta resposta: "servico" ou o nome exato de um produto. Veja "Situação deste lead".' },
       motivo: { type: "string", description: "Uma frase explicando a decisão, para a equipe." },
       resumo: { type: "string", description: "Resumo da conversa em até 3 frases, para quem for assumir." },
+      informou_pagamento: { type: "boolean", description: "Só na linha de um produto com pagamento antes do horário: o lead disse que já pagou ou mandou o comprovante. A equipe é avisada para verificar." },
       reenviar_pagamento: { type: "boolean", description: "Só na linha de um produto com pagamento antes do horário: o lead pediu os dados de pagamento outra vez. A plataforma reenvia o texto." },
       reuniao: {
         type: "object",

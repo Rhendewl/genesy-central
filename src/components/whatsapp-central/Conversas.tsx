@@ -3,7 +3,7 @@
 import { SearchPicker } from "@/components/ui/SearchPicker";
 import dynamic from "next/dynamic";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ArrowLeft, BadgeCheck, BellRing, Bot, ChevronDown, Paperclip, Zap, ExternalLink, FileText, Hand, IdCard, MessagesSquare, Search, Send, Undo2, type LucideIcon } from "lucide-react";
+import { ArrowLeft, BadgeCheck, BellRing, Bot, ChevronDown, Paperclip, Zap, ExternalLink, FileText, Hand, IdCard, MessagesSquare, Search, Send, Undo2, type LucideIcon, Wallet } from "lucide-react";
 import { motion, useReducedMotion } from "framer-motion";
 import { toast } from "sonner";
 import { Botao } from "@/components/lp/admin/ui";
@@ -67,9 +67,9 @@ const STATUS_MSG: Record<string, string> = {
 const ORIGEM_MSG: Record<string, string> = { disparo: "Disparo", automacao: "Automação", manual: "Você", ia: "IA", lembrete: "Lembrete" };
 // Produto com pagamento antes de marcar: o que mostrar na conversa em cada passo.
 const PAGAMENTO_FAIXA: Record<string, { titulo: string; texto: string; cor: string }> = {
-  aguardando_comprovante: { titulo: "Aguardando o comprovante", texto: "O lead recebeu os dados de pagamento. Se o valor já entrou, você pode confirmar sem esperar o comprovante.", cor: "#fbbf24" },
+  aguardando_comprovante: { titulo: "Aguardando o pagamento", texto: "O lead recebeu os dados de pagamento. Se o valor já entrou, você pode confirmar sem esperar ele avisar.", cor: "#fbbf24" },
   nao_localizado: { titulo: "Pagamento não localizado", texto: "Foi pedido um novo comprovante ao lead.", cor: "#f87171" },
-  em_validacao: { titulo: "Comprovante recebido: confira o pagamento", texto: "Veja o comprovante na conversa e confira se o valor entrou. Confirmando, o horário é marcado em seguida.", cor: "#38bdf8" },
+  em_validacao: { titulo: "O lead avisou que pagou", texto: "Confira se o valor entrou. Confirmando, ele recebe a confirmação e o agendamento segue.", cor: "#38bdf8" },
   confirmado: { titulo: "Pagamento confirmado", texto: "", cor: "#22c55e" },
 };
 const IA_TOM = { ativa: "neutro", nutricao: "ambar", transferida: "verde" } as const;
@@ -249,6 +249,8 @@ function Conversa({ id, onVoltar, onMudou }: { id: string; onVoltar: () => void;
   const [ocupado, setOcupado] = useState(false);
   const [indice, setIndice] = useState(0);
   const [janelaDoLead, setJanelaDoLead] = useState(false);
+  // Pergunta "o pagamento entrou?": abre sozinha quando o lead avisou que pagou. "Depois" fecha até a próxima visita.
+  const [perguntaAdiada, setPerguntaAdiada] = useState(false);
   const fim = useRef<HTMLDivElement>(null);
   const total = useRef(0);
 
@@ -272,6 +274,12 @@ function Conversa({ id, onVoltar, onMudou }: { id: string; onVoltar: () => void;
     if (n !== total.current) fim.current?.scrollIntoView({ block: "nearest" });
     total.current = n;
   }, [dados]);
+
+  // Outra conversa, ou um novo aviso de pagamento na mesma: a pergunta volta a abrir.
+  const pagamentoAtual = dados?.contato.ia_pagamento ?? null;
+  useEffect(() => {
+    if (pagamentoAtual !== "em_validacao") setPerguntaAdiada(false);
+  }, [id, pagamentoAtual]);
 
   async function executar(acao: () => Promise<void>) {
     setOcupado(true);
@@ -365,6 +373,20 @@ function Conversa({ id, onVoltar, onMudou }: { id: string; onVoltar: () => void;
             <p className="min-w-0 flex-1 text-xs leading-5 text-[var(--muted-foreground)]"><span className="font-semibold text-[var(--text-title)]">{PAGAMENTO_FAIXA[contato.ia_pagamento].titulo}.</span> {PAGAMENTO_FAIXA[contato.ia_pagamento].texto}</p>
             <Botao variante="sucesso" className={BOTAO_MENOR} disabled={ocupado} onClick={() => void acao("pagamento_confirmar", "Pagamento confirmado")}>Pagamento confirmado</Botao>
             {contato.ia_pagamento === "em_validacao" && <Botao className={BOTAO_MENOR} disabled={ocupado} onClick={() => void acao("pagamento_recusar", "Marcado como não localizado")}>Não localizei</Botao>}
+          </div>
+        )}
+        {contato.ia_pagamento === "em_validacao" && !perguntaAdiada && (
+          <div className="lc-modal-backdrop fixed inset-0 z-[70] flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="pergunta-pagamento" onClick={(e) => { if (e.target === e.currentTarget && !ocupado) setPerguntaAdiada(true); }}>
+            <div className="lc-modal-panel w-full max-w-sm rounded-2xl p-5 text-[var(--text-title)]">
+              <span className="grid h-10 w-10 place-items-center rounded-xl" style={{ background: "color-mix(in srgb, #22c55e 16%, transparent)", color: "#22c55e" }}><Wallet size={18} /></span>
+              <h2 id="pergunta-pagamento" className="mt-3 text-base font-semibold">O pagamento de {contato.nome || lead?.nome || "este lead"} realmente entrou?</h2>
+              <p className="mt-1.5 text-xs leading-5 text-[var(--muted-foreground)]">Ele avisou que pagou e está aguardando. Confira na sua conta antes de responder. Se entrou, o lead recebe a confirmação e o agendamento segue em seguida.</p>
+              <div className="mt-4 flex flex-col gap-2">
+                <Botao variante="sucesso" tamanho="md" className="w-full" carregando={ocupado} onClick={() => void acao("pagamento_confirmar", "Pagamento confirmado")}>Sim, entrou</Botao>
+                <Botao tamanho="md" className="w-full" disabled={ocupado} onClick={() => void acao("pagamento_recusar", "Marcado como não localizado")}>Não entrou</Botao>
+                <Botao variante="fantasma" tamanho="md" className="w-full" disabled={ocupado} onClick={() => setPerguntaAdiada(true)}>Ver a conversa antes</Botao>
+              </div>
+            </div>
           </div>
         )}
         {/* No celular os dados do lead ficam lá embaixo, depois da conversa: aqui vai o essencial. */}

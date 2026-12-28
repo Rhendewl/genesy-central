@@ -172,15 +172,15 @@ function instrucoesDePagamento(p: WaIaProduto, pagamento: WaIaPagamento | null):
   const semHorario = 'Não ofereça nem marque horário ainda: mantenha a decisão "qualificado" e deixe "reuniao" vazio.';
   switch (pagamento) {
     case "aguardando_comprovante":
-      return [base, `Situação do pagamento: o lead aceitou e já recebeu os dados de pagamento nesta conversa. Falta pagar e mandar o comprovante (foto ou PDF). Tire as dúvidas dele. Se disser que pagou sem mandar o comprovante, peça o comprovante. Se pedir os dados outra vez, marque reenviar_pagamento como true. ${semHorario}`];
+      return [base, `Situação do pagamento: o lead aceitou e já recebeu os dados de pagamento nesta conversa. Falta ele pagar. Tire as dúvidas dele. Quando ele disser que pagou (com ou sem comprovante), marque informou_pagamento como true e peça um momento para verificar o pagamento: não diga que foi confirmado. Se pedir os dados outra vez, marque reenviar_pagamento como true. ${semHorario}`];
     case "em_validacao":
-      return [base, `Situação do pagamento: o lead mandou o comprovante e a equipe está conferindo. Diga que recebeu e que, assim que a confirmação sair, você passa os horários. Não diga que o pagamento foi confirmado. ${semHorario}`];
+      return [base, `Situação do pagamento: o lead avisou que pagou (ou mandou o comprovante) e a equipe está verificando se o valor entrou. Se você ainda não pediu, peça um momento para verificar. Se ele cobrar, diga que já está sendo verificado e que em seguida você passa os horários. Não diga que o pagamento foi confirmado. ${semHorario}`];
     case "nao_localizado":
-      return [base, `Situação do pagamento: a equipe conferiu e não localizou o pagamento. Se você ainda não avisou, avise com educação e peça para ele conferir se o pagamento saiu e mandar o comprovante de novo. Se pedir os dados outra vez, marque reenviar_pagamento como true. ${semHorario}`];
+      return [base, `Situação do pagamento: a equipe verificou e não localizou o pagamento. Se você ainda não avisou, avise com educação e peça para ele conferir se o pagamento saiu e mandar o comprovante (foto ou PDF). Quando ele mandar ou disser que pagou de novo, marque informou_pagamento como true e peça um momento. Se pedir os dados outra vez, marque reenviar_pagamento como true. ${semHorario}`];
     case "confirmado":
       return [base, `Situação do pagamento: confirmado pela equipe. Se você ainda não avisou o lead, avise agora, agradeça e ${horario}. Mantenha a decisão "qualificado".`];
     default:
-      return [base, `Quando ele aceitar, diga em uma frase que vai mandar os dados de pagamento e que, com o comprovante aqui na conversa, você já agenda. Não fale de horário nessa mensagem e deixe "reuniao" vazio.`];
+      return [base, `Quando ele aceitar, diga em uma frase que vai mandar os dados de pagamento e que, assim que ele pagar e avisar aqui (de preferência com o comprovante), você agenda. Não fale de horário nessa mensagem e deixe "reuniao" vazio.`];
   }
 }
 
@@ -202,7 +202,7 @@ export const falaSemOLead = (pagamento: WaIaPagamento | null) => pagamento === "
  * modelo) e fica aguardando o comprovante; o horário só entra depois da confirmação.
  */
 export function aplicarPagamento(
-  resposta: { decisao: string; mensagens: string[]; reenviarPagamento?: boolean },
+  resposta: { decisao: string; mensagens: string[]; reenviarPagamento?: boolean; informouPagamento?: boolean },
   produtoDaLinha: WaIaProduto | null,
   /** Onde o pagamento estava, se a conversa já estava nesta mesma linha. */
   anterior: WaIaPagamento | null,
@@ -210,7 +210,9 @@ export function aplicarPagamento(
   if (!produtoDaLinha?.pagamento_antes || !pagamentoPronto(produtoDaLinha)) return { pagamento: null, aceitouAgora: false, aguardando: false, mensagens: resposta.mensagens };
   if (resposta.decisao === "nao_qualificado") return { pagamento: null, aceitouAgora: false, aguardando: false, mensagens: resposta.mensagens };
   const aceitouAgora = resposta.decisao === "qualificado" && !anterior;
-  const pagamento = aceitouAgora ? "aguardando_comprovante" : anterior;
+  // O lead disse que pagou: uma pessoa verifica se o valor entrou.
+  const avisou = Boolean(resposta.informouPagamento) && (anterior === "aguardando_comprovante" || anterior === "nao_localizado");
+  const pagamento: WaIaPagamento | null = aceitouAgora ? "aguardando_comprovante" : avisou ? "em_validacao" : anterior;
   const reenviar = Boolean(resposta.reenviarPagamento) && (pagamento === "aguardando_comprovante" || pagamento === "nao_localizado");
   return {
     pagamento,
