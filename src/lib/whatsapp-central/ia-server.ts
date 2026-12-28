@@ -10,6 +10,7 @@ import {
   type ContextoDaIa, type DocumentoDaIa, type FalaDaConversa,
 } from "./ia";
 import { contextoDeReuniao, marcarReuniao, type ReuniaoMarcada } from "./agenda-server";
+import { normalizarProduto, pendenciasDoProduto, type WaIaProduto } from "./produtos";
 import { dentroDoHorario, janelaAberta, proximoHorario } from "./rules";
 import { CONTATO_COLUNAS, linhaParaConfig, type ContatoLinha, type WaDb } from "./server";
 import { WA_IA_FICHA_VAZIA, type WaIaConfig, type WaIaResposta } from "./types";
@@ -44,6 +45,13 @@ export async function carregarObservacoes(db: WaDb, ownerId: string): Promise<st
   return error || !data ? [] : (data as { texto: string }[]).map((o) => o.texto);
 }
 
+/** Produtos ativos e completos que a IA pode vender além do serviço mensal. */
+export async function carregarProdutos(db: WaDb, ownerId: string): Promise<WaIaProduto[]> {
+  const { data, error } = await db.from("wa_ia_produtos").select("*").eq("owner_id", ownerId).eq("ativo", true).order("created_at", { ascending: true });
+  if (error) return [];
+  return ((data ?? []) as { id: string }[]).map((linha) => normalizarProduto(linha, String(linha.id))).filter((p) => pendenciasDoProduto(p).length === 0);
+}
+
 /** O que a IA lê além da configuração: documentos e correções. */
 export async function carregarConhecimento(db: WaDb, ownerId: string): Promise<{ documentos: DocumentoDaIa[]; observacoes: string[] }> {
   const [documentos, observacoes] = await Promise.all([carregarDocumentos(db, ownerId), carregarObservacoes(db, ownerId)]);
@@ -74,7 +82,7 @@ export async function gerarResposta(config: WaIaConfig, ctx: ContextoDaIa, falas
   // Sem a ferramenta, o texto que ela escreveu vira a mensagem e a conversa segue (ficha e decisão não mudam).
   const solto = res.content.filter((b): b is Anthropic.TextBlock => b.type === "text").map((b) => b.text).join("\n").trim();
   if (!uso && !solto) throw new Error("A IA não devolveu uma resposta");
-  const resposta = normalizarResposta(uso ? uso.input : { mensagens: [solto], decisao: "continuar", ficha: ctx.ficha }, ctx.ficha, config);
+  const resposta = normalizarResposta(uso ? uso.input : { mensagens: [solto], decisao: "continuar", ficha: ctx.ficha }, ctx.ficha, config, { lista: ctx.produtos ?? [], atualId: ctx.produtoId ?? null });
   if (!resposta.mensagens.length) throw new Error("A IA devolveu uma resposta vazia");
   return resposta;
 }
@@ -128,7 +136,7 @@ async function anotarNoLead(db: WaDb, ownerId: string, leadId: string, autor: st
 
 export interface IaResultado { respondidas: number; qualificados: number; nutricao: number; encaminhados: number; ignoradas: number; falhas: number }
 
-type ContatoIa = ContatoLinha & { ia_pendente_desde: string | null; ia_tentativas: number };
+type ContatoIa = ContatoLinha & { ia_pendente_desde: string | null; ia_tentativas: number; ia_produto_id: string | null };
 const ENVIADAS_OU_RECEBIDAS = ["simulada", "enviada", "entregue", "lida", "recebida"];
 
 /** Responde um contato. Devolve o que foi feito; lança erro se o modelo falhar. */
@@ -155,10 +163,14 @@ async function responderContato(db: WaDb, contato: ContatoIa, agora: Date): Prom
     await avisarQueRespondeu(db, contato, agora);
     return "ignoradas";
   }
+  // Produtos além do serviço mensal, e a linha em que este contato está (um disparo com objetivo põe ele nela).
+  const produtos = await carregarProdutos(db, ownerId);
+  const produtoAtual = produtos.find((p) => p.id === contato.ia_produto_id) ?? null;
   // A regra principal de transferência: fora das etapas dela, a IA não fala.
   // Na etapa de nutrição ela segue respondendo dúvidas, sem levar para reunião.
+  // Quem está na linha de um produto é atendido em qualquer etapa: o disparo foi para ele.
   const etapasDela = config.stage_nutricao_id ? [...config.stage_ids, config.stage_nutricao_id] : config.stage_ids;
-  if (lead && (!lead.stage_id || !etapasDela.includes(lead.stage_id))) {
+  if (lead && !produtoAtual && (!lead.stage_id || !etapasDela.includes(lead.stage_id))) {
     // Saiu das etapas dela: a conversa volta a aparecer como aguardando uma pessoa.
     if (contato.ia_estado) await db.from("wa_contatos").update({ ia_estado: null }).eq("id", contato.id);
     await avisarQueRespondeu(db, contato, agora);
@@ -192,7 +204,7 @@ async function responderContato(db: WaDb, contato: ContatoIa, agora: Date): Prom
   const fichaAnterior = normalizarFicha(contato.ia_ficha, WA_IA_FICHA_VAZIA);
   const jaFalou = ((msgs ?? []) as { origem: string }[]).some((m) => m.origem === "ia");
   // Com a agenda ligada, ela vê os horários livres e marca a reunião sozinha.
-  const agenda = await contextoDeReuniao(db, ownerId, contato.id, agora).catch((e) => (console.error("[whatsapp-central/ia] agenda", e), null));
+  const agenda = await contextoDeReuniao(db, ownerId, contato.id, agora, produtoAtual).catch((e) => (console.error("[whatsapp-central/ia] agenda", e), null));
   const resposta = await gerarResposta(
     config,
     {
@@ -201,6 +213,8 @@ async function responderContato(db: WaDb, contato: ContatoIa, agora: Date): Prom
       estado: contato.ia_estado === "nutricao" ? "nutricao" : "ativa",
       primeiraResposta: !jaFalou,
       reuniao: agenda?.contexto ?? null,
+      produtos,
+      produtoId: produtoAtual?.id ?? null,
       // Só as perguntas dela contam: a mensagem de um disparo ou de uma pessoa não entra.
       perguntasFeitas: ((msgs ?? []) as { origem: string; corpo: string | null }[]).filter((m) => m.origem === "ia" && (m.corpo ?? "").includes("?")).length,
     },
@@ -213,8 +227,12 @@ async function responderContato(db: WaDb, contato: ContatoIa, agora: Date): Prom
   if (atual?.assumido_por || atual?.opt_out_at) return "ignoradas";
   if (atual?.ia_pendente_desde) return "ignoradas"; // chegou mensagem nova: a próxima rodada responde com tudo
 
-  // Lead qualificado com agenda ligada: ela segue na conversa até marcar. Só então passa para uma pessoa.
-  const podeMarcar = Boolean(agenda && !agenda.contexto.marcada && agenda.contexto.horarios);
+  // A linha em que a conversa ficou depois desta resposta (ela pode ter oferecido um produto, ou voltado ao serviço).
+  const produtoDaLinha = produtos.find((p) => p.id === resposta.linha) ?? null;
+  // A agenda consultada só vale se for a da linha em que a conversa ficou.
+  const agendaDaLinha = agenda && agenda.disponivel.produtoId === (produtoDaLinha?.id ?? null) ? agenda : null;
+  // Lead qualificado (ou que aceitou o produto) com agenda ligada: ela segue na conversa até marcar. Só então passa para uma pessoa.
+  const podeMarcar = Boolean(agendaDaLinha && !agendaDaLinha.contexto.marcada && agendaDaLinha.contexto.horarios);
   let marcada: ReuniaoMarcada | null = null;
   if (resposta.decisao === "qualificado" && podeMarcar && agenda && resposta.reuniao) {
     marcada = await marcarReuniao(db, ownerId, agenda.disponivel, resposta.reuniao, {
@@ -222,13 +240,20 @@ async function responderContato(db: WaDb, contato: ContatoIa, agora: Date): Prom
     }).catch((e) => (console.error("[whatsapp-central/ia] marcar reunião", e), null));
     if (marcada) {
       const local = marcada.formato === "presencial" ? (agenda.disponivel.config.endereco_presencial ? `Endereço: ${agenda.disponivel.config.endereco_presencial}` : "") : marcada.meet_url ? `Link da reunião: ${marcada.meet_url}` : "";
-      resposta.mensagens = [...resposta.mensagens.slice(0, 2), [`Reunião confirmada: ${marcada.quando}.`, local].filter(Boolean).join("\n")];
+      resposta.mensagens = [
+        ...resposta.mensagens.slice(0, 2),
+        [`${produtoDaLinha ? produtoDaLinha.nome : "Reunião"} confirmada: ${marcada.quando}.`, local].filter(Boolean).join("\n"),
+        // Chave Pix ou link do cartão: texto fixo do cadastro do produto, nunca escrito pelo modelo.
+        ...(produtoDaLinha?.mensagem_pagamento ? [produtoDaLinha.mensagem_pagamento] : []),
+      ];
     } else {
       // O horário foi ocupado entre a oferta e a escolha, ou o Google recusou: não confirma o que não marcou.
       resposta.mensagens = ["Esse horário acabou de ser preenchido aqui na agenda. Pode ser em outro? Me diz um dia que fica bom que eu te passo as opções."];
     }
   }
-  const agendando = resposta.decisao === "qualificado" && podeMarcar && !marcada;
+  // Aceitou o produto nesta mesma resposta em que a linha mudou: os horários dele entram na próxima.
+  const aguardaAgendaDoProduto = Boolean(produtoDaLinha?.agenda_ativa && !agendaDaLinha);
+  const agendando = resposta.decisao === "qualificado" && !marcada && (podeMarcar || aguardaAgendaDoProduto);
 
   const linhas = resposta.mensagens.map((corpo, i) => ({
     owner_id: ownerId, contato_id: contato.id, lead_id: contato.lead_id, direcao: "saida", origem: "ia", corpo, status: "fila", agendada_para: new Date(agora.getTime() + i * 1000).toISOString(),
@@ -241,7 +266,7 @@ async function responderContato(db: WaDb, contato: ContatoIa, agora: Date): Prom
   await db
     .from("wa_contatos")
     .update({
-      ia_estado: estado, ia_ficha: resposta.ficha, ia_resumo: resposta.resumo || contato.ia_resumo, ia_motivo: resposta.motivo || null, ia_tentativas: 0,
+      ia_estado: estado, ia_produto_id: produtoDaLinha?.id ?? null, ia_ficha: resposta.ficha, ia_resumo: resposta.resumo || contato.ia_resumo, ia_motivo: resposta.motivo || null, ia_tentativas: 0,
       ...(estado === "transferida" ? { ia_transferida_em: agora.toISOString() } : {}),
     })
     .eq("id", contato.id);
@@ -255,9 +280,23 @@ async function responderContato(db: WaDb, contato: ContatoIa, agora: Date): Prom
     // Avisa uma vez que há um qualificado em agendamento, para ninguém ser pego de surpresa.
     await persistOperationalAlert(db, {
       ownerUserId: ownerId, roles: ["admin"], eventId: `wa-central-ia-agendando:${contato.id}`, source: "whatsapp_central",
-      title: `Lead qualificado: ${quem}`, body: `${config.nome} está combinando o horário da reunião.`, actionUrl: `/whatsapp?aba=conversas&contato=${contato.id}`,
+      title: produtoDaLinha ? `${quem} aceitou ${produtoDaLinha.nome}` : `Lead qualificado: ${quem}`, body: `${config.nome} está combinando o horário${produtoDaLinha ? "" : " da reunião"}.`, actionUrl: `/whatsapp?aba=conversas&contato=${contato.id}`,
     }).catch(() => undefined);
     return "respondidas";
+  }
+  if (decisao === "qualificado" && mudouDeEstado && produtoDaLinha) {
+    // Venda de um produto: a pessoa do time confirma o pagamento (e o horário, se a agenda do produto estiver desligada).
+    const titulo = marcada ? `${produtoDaLinha.nome} marcada para ${marcada.quando} com ${marcada.com}. Falta confirmar o pagamento` : `Aceitou ${produtoDaLinha.nome}. Falta combinar horário e pagamento`;
+    if (lead) {
+      const nota = notaDaFicha(config.nome, titulo, resposta);
+      await anotarNoLead(db, ownerId, lead.id, config.nome, marcada?.meet_url ? `${nota}\n\nLink da reunião: ${marcada.meet_url}` : nota);
+      if (marcada && produtoDaLinha.stage_agendado_id) await moverLead(db, ownerId, lead.id, produtoDaLinha.stage_agendado_id, `${produtoDaLinha.nome} marcada por ${config.nome} para ${marcada.quando}`);
+    }
+    await persistOperationalAlert(db, {
+      ownerUserId: ownerId, roles: ["admin"], eventId: `wa-central-ia-produto:${contato.id}:${produtoDaLinha.id}`, source: "whatsapp_central",
+      title: marcada ? `${produtoDaLinha.nome} marcada: ${quem}, ${marcada.quando}` : `${quem} aceitou ${produtoDaLinha.nome}`, body: marcada ? "Confirme o pagamento na conversa." : "Combine o horário e o pagamento na conversa.", actionUrl: `/whatsapp?aba=conversas&contato=${contato.id}`,
+    }).catch(() => undefined);
+    return "qualificados";
   }
   if (decisao === "qualificado" && mudouDeEstado) {
     if (lead) {
@@ -282,7 +321,7 @@ async function responderContato(db: WaDb, contato: ContatoIa, agora: Date): Prom
   }
   if (decisao === "nao_qualificado" && mudouDeEstado) {
     if (lead) {
-      await anotarNoLead(db, ownerId, lead.id, config.nome, notaDaFicha(config.nome, "Lead não qualificado: segue em nutrição", resposta));
+      await anotarNoLead(db, ownerId, lead.id, config.nome, notaDaFicha(config.nome, produtoDaLinha ? `Não quis ${produtoDaLinha.nome}: segue em nutrição` : "Lead não qualificado: segue em nutrição", resposta));
       if (config.stage_nutricao_id) await moverLead(db, ownerId, lead.id, config.stage_nutricao_id, `Não qualificado por ${config.nome}: segue em nutrição`);
     }
     return "nutricao";
@@ -303,7 +342,7 @@ export async function runIa(db: WaDb, opcoes: { agora?: Date; limite?: number } 
     const corte = new Date(agora.getTime() - Math.max(0, Number(dono.espera_segundos) || 0) * 1000).toISOString();
     const { data } = await db
       .from("wa_contatos")
-      .select(`${CONTATO_COLUNAS}, ia_pendente_desde, ia_tentativas`)
+      .select(`${CONTATO_COLUNAS}, ia_pendente_desde, ia_tentativas, ia_produto_id`)
       .eq("owner_id", dono.owner_id)
       .lte("ia_pendente_desde", corte)
       .order("ia_pendente_desde", { ascending: true })

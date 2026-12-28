@@ -127,15 +127,19 @@ export interface ContextoDeReuniao {
   horarios: string;
   /** Já há reunião marcada com este contato. */
   marcada: string | null;
+  /** Quando a agenda é de um produto (ex.: uma consultoria): o nome dele. */
+  produto?: string | null;
 }
 
 /** O trecho das instruções sobre reunião. Muda a cada conversa (os horários mudam). */
 export function instrucoesDeReuniao(r: ContextoDeReuniao): string {
   if (r.marcada) return `## Reunião\nJá existe reunião marcada com este lead: ${r.marcada}. Não marque outra. Se ele pedir para mudar ou cancelar, diga que a equipe vai ajustar e use a decisão "encaminhar".`;
-  if (!r.horarios) return `## Reunião\nNão há horário livre na agenda nos próximos dias. Se o lead estiver qualificado, diga que a equipe vai combinar o horário e use a decisão "qualificado" sem preencher "reuniao".`;
+  if (!r.horarios) return `## Reunião\nNão há horário livre na agenda nos próximos dias. Se o lead ${r.produto ? "aceitar" : "estiver qualificado"}, diga que a equipe vai combinar o horário e use a decisão "qualificado" sem preencher "reuniao".`;
   return [
     "## Reunião",
-    `Quando o lead estiver qualificado, convide para uma reunião de ${r.minutos} minutos${r.com ? ` com ${r.com}` : ""} e marque você mesma. Isto substitui a orientação de avisar que alguém do time vai falar com ele para marcar: com a agenda ligada, quem marca é você.`,
+    r.produto
+      ? `Quando o lead aceitar ${r.produto}, marque você mesma a chamada de ${r.minutos} minutos${r.com ? ` com ${r.com}` : ""}.`
+      : `Quando o lead estiver qualificado, convide para uma reunião de ${r.minutos} minutos${r.com ? ` com ${r.com}` : ""} e marque você mesma. Isto substitui a orientação de avisar que alguém do time vai falar com ele para marcar: com a agenda ligada, quem marca é você.`,
     "- Ofereça 2 ou 3 horários da lista abaixo, em dias diferentes quando der. Nunca ofereça horário fora da lista.",
     `- O padrão é por Google Meet.${r.endereco ? ` Se fizer sentido ser presencial, o endereço é: ${r.endereco}.` : ""}`,
     "- Peça o e-mail para mandar o convite. Se ele não quiser passar, marque assim mesmo.",

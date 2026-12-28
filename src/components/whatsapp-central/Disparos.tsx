@@ -4,7 +4,7 @@ import { TimeInput } from "@/components/ui/TimeInput";
 import { DateInput } from "@/components/ui/DateInput";
 import { SearchPicker } from "@/components/ui/SearchPicker";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { ArrowLeft, ArrowRightLeft, Ban, BellPlus, ChevronDown, Plus, Send, Tag, Trash2 } from "lucide-react";
+import { ArrowLeft, ArrowRightLeft, Ban, BellPlus, ChevronDown, Plus, Send, Tag, Target, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Botao } from "@/components/lp/admin/ui";
 import { Field, inputClass } from "@/components/membros/admin/shared";
@@ -35,11 +35,13 @@ export function Disparos() {
   const [excluir, setExcluir] = useState<DisparoComFunil | null>(null);
   const [ocupado, setOcupado] = useState(false);
   const [opcoes, setOpcoes] = useState<Opcoes | null>(null);
+  const [nomeDoProduto, setNomeDoProduto] = useState<Map<string, string>>(new Map());
   const [aberto, setAberto] = useState<string | null>(null);
   const nomeDaEtapa = useMemo(() => new Map((opcoes?.pipelines ?? []).flatMap((p) => p.etapas.map((e) => [e.id, e.nome] as const))), [opcoes]);
 
   useEffect(() => {
     void waApi<Opcoes>("/opcoes").then(setOpcoes).catch(() => undefined);
+    void waApi<{ produtos: { id: string; nome: string }[] }>("/ia/produtos").then((r) => setNomeDoProduto(new Map(r.produtos.map((p) => [p.id, p.nome] as const)))).catch(() => undefined);
   }, []);
 
   const carregar = useCallback(async () => {
@@ -98,6 +100,7 @@ export function Disparos() {
                     </div>
                     <p className="mt-1 line-clamp-2 max-w-2xl text-xs leading-5 text-[var(--muted-foreground)]">{d.corpo || d.midia_nome || "Sem texto"}</p>
                     <p className="mt-1 text-[11px] text-[var(--muted-foreground)]">{d.status === "agendado" ? "Começa" : "Início"}: {dataHora(d.agendado_para)} · {numero(d.ritmo_por_minuto)} por minuto</p>
+                    {d.produto_id && <div className="mt-2"><Etiqueta tom="verde"><Target size={11} /> Objetivo: {nomeDoProduto.get(d.produto_id) ?? "produto removido"}</Etiqueta></div>}
                     {(d.acoes?.mover_para_stage_id || d.acoes?.lembrete || d.acoes?.etiqueta) && (
                       <div className="mt-2 flex flex-wrap gap-1.5">
                         {d.acoes.mover_para_stage_id && <Etiqueta tom="azul"><ArrowRightLeft size={11} /> Move para {nomeDaEtapa.get(d.acoes.mover_para_stage_id) ?? "outra etapa"}</Etiqueta>}
@@ -204,6 +207,9 @@ function NovoDisparo({ onVoltar }: { onVoltar: () => void }) {
   const [confirmar, setConfirmar] = useState(false);
   const [ocupado, setOcupado] = useState(false);
   const [config, setConfig] = useState<WaConfig | null>(null);
+  // Objetivo do disparo: o produto que a IA vende a quem responder ("" = serviço mensal).
+  const [produtosDaIa, setProdutosDaIa] = useState<{ id: string; nome: string; ativo: boolean; pendencias: string[] }[]>([]);
+  const [produtoId, setProdutoId] = useState("");
   // Depois do envio: o que muda no CRM para cada lead que recebeu.
   const [acoes, setAcoes] = useState<WaDisparoAcoes>(WA_DISPARO_ACOES_VAZIAS);
   const [problemaDasAcoes, setProblemaDasAcoes] = useState<string | null>(null);
@@ -217,6 +223,7 @@ function NovoDisparo({ onVoltar }: { onVoltar: () => void }) {
   useEffect(() => {
     void waApi<{ config: WaConfig }>("/config").then((j) => setConfig(j.config)).catch(() => undefined);
     void waApi<Opcoes>("/opcoes").then(setOpcoes).catch((e) => toast.error(e instanceof Error ? e.message : "Erro ao carregar os filtros"));
+    void waApi<{ produtos: { id: string; nome: string; ativo: boolean; pendencias: string[] }[] }>("/ia/produtos").then((r) => setProdutosDaIa(r.produtos.filter((p) => p.ativo && !p.pendencias.length))).catch(() => undefined);
     void waApi<{ modelos: WaModelo[] }>("/modelos").then((j) => setModelos(j.modelos.filter((m) => !m.resposta_rapida && m.status !== "recusado" && m.origem === "manual"))).catch(() => undefined);
   }, []);
 
@@ -254,7 +261,7 @@ function NovoDisparo({ onVoltar }: { onVoltar: () => void }) {
     setOcupado(true);
     try {
       const r = await waApi<{ disparo: { total: number }; modelo_em_analise: boolean }>("/disparos", "POST", {
-        nome, filtros, modo, corpo, ...midia, modelo_id: modeloId, quando, ritmo_por_minuto: ritmo, acoes,
+        nome, filtros, modo, corpo, ...midia, modelo_id: modeloId, quando, ritmo_por_minuto: ritmo, acoes, produto_id: produtoId || null,
         agendado_para: quando === "agendar" ? new Date(`${dia}T${hora}:00-03:00`).toISOString() : null,
       });
       toast.success(r.modelo_em_analise ? `Disparo criado para ${numero(r.disparo.total)} leads. O texto foi para aprovação.` : `Disparo criado para ${numero(r.disparo.total)} leads`);
@@ -346,6 +353,16 @@ function NovoDisparo({ onVoltar }: { onVoltar: () => void }) {
           </Passo>
 
           <Passo n={4} titulo="Depois que a mensagem sair">
+            {produtosDaIa.length > 0 && (
+              <div className="mb-4 rounded-2xl p-3.5" style={{ boxShadow: "inset 2px 0 0 #22c55e, inset 0 0 0 1px var(--border)" }}>
+                <Field label="Objetivo do disparo" hint={produtoId ? "Quem responder é atendido pela IA na linha deste produto, em qualquer etapa do CRM, sem a qualificação de verba do serviço mensal." : "Quem responder segue o atendimento de sempre."}>
+                  <select value={produtoId} onChange={(e) => setProdutoId(e.target.value)} className={`${inputClass} w-full sm:max-w-sm`}>
+                    <option value="">Serviço mensal (padrão)</option>
+                    {produtosDaIa.map((p) => <option key={p.id} value={p.id}>{p.nome}</option>)}
+                  </select>
+                </Field>
+              </div>
+            )}
             <AcoesDoDisparo opcoes={opcoes} pipelineIds={filtros.pipeline_ids} etapasFiltradas={filtros.stage_ids.length > 0} inicio={inicioDoDisparo} onChange={aoMudarAcoes} />
           </Passo>
         </div>
@@ -362,6 +379,7 @@ function NovoDisparo({ onVoltar }: { onVoltar: () => void }) {
             <div className="mt-3 space-y-0 text-[13px]">
               <div className="flex justify-between border-t border-[var(--border)] py-2.5"><span className="text-[var(--muted-foreground)]">Destinatários</span><span className="tabular-nums">{resumo ? numero(resumo.destinatarios) : "–"}</span></div>
               <div className="flex justify-between border-t border-[var(--border)] py-2.5"><span className="text-[var(--muted-foreground)]">Duração estimada</span><span>{resumo ? `cerca de ${minutos} min` : "–"}</span></div>
+              {produtoId && <div className="flex justify-between gap-3 border-t border-[var(--border)] py-2.5"><span className="text-[var(--muted-foreground)]">Objetivo</span><span className="truncate text-right">{produtosDaIa.find((p) => p.id === produtoId)?.nome}</span></div>}
               {acoes.mover_para_stage_id && <div className="flex justify-between gap-3 border-t border-[var(--border)] py-2.5"><span className="text-[var(--muted-foreground)]">Move para</span><span className="truncate text-right">{resumoDasAcoes.etapa}</span></div>}
               {acoes.etiqueta && <div className="flex justify-between gap-3 border-t border-[var(--border)] py-2.5"><span className="text-[var(--muted-foreground)]">Etiqueta</span><span className="truncate text-right">{acoes.etiqueta}</span></div>}
               {acoes.lembrete && <div className="flex justify-between gap-3 border-t border-[var(--border)] py-2.5"><span className="text-[var(--muted-foreground)]">Lembrete</span><span className="text-right">{resumoDasAcoes.lembrete}</span></div>}

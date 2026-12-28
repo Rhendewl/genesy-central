@@ -7,6 +7,7 @@ import {
   chaveDoHorario, horariosEmTexto, horariosLivres, normalizarAgendaConfig, quandoLegivel,
   type ContextoDeReuniao, type Horario, type Ocupado, type WaAgendaConfig,
 } from "./agenda";
+import { agendaDoProduto, type WaIaProduto } from "./produtos";
 import type { WaDb } from "./server";
 
 const API = "https://www.googleapis.com/calendar/v3";
@@ -57,13 +58,19 @@ export interface Disponibilidade {
   com: string;
   /** Agendas que não responderam (token recusado ou Google fora do ar). */
   falhas: string[];
+  /** Produto a que esta agenda pertence (null = reunião do serviço mensal). */
+  produtoId: string | null;
 }
 
-/** Junta as agendas que recebem reunião: um horário está livre se alguma delas estiver. */
-export async function disponibilidade(db: WaDb, ownerId: string, agora: Date): Promise<Disponibilidade> {
-  const config = await carregarAgendaConfig(db, ownerId);
-  const vazia: Disponibilidade = { config, porChave: new Map(), livres: [], com: "", falhas: [] };
-  const { data } = await db.from("wa_agendas").select("*").eq("owner_id", ownerId).eq("recebe_reunioes", true).order("created_at", { ascending: true });
+/**
+ * Junta as agendas que recebem reunião: um horário está livre se alguma delas estiver.
+ * Com um produto, valem as regras de horário dele e, se ele apontar uma, só a agenda dele.
+ */
+export async function disponibilidade(db: WaDb, ownerId: string, agora: Date, produto: WaIaProduto | null = null): Promise<Disponibilidade> {
+  const config = produto ? agendaDoProduto(produto) : await carregarAgendaConfig(db, ownerId);
+  const vazia: Disponibilidade = { config, porChave: new Map(), livres: [], com: "", falhas: [], produtoId: produto?.id ?? null };
+  const consulta = db.from("wa_agendas").select("*").eq("owner_id", ownerId);
+  const { data } = await (produto?.agenda_id ? consulta.eq("id", produto.agenda_id) : consulta.eq("recebe_reunioes", true)).order("created_at", { ascending: true });
   const agendas = (data ?? []) as AgendaLinha[];
   if (!agendas.length) return vazia;
   const ate = new Date(agora.getTime() + 11 * 86_400_000);
@@ -85,12 +92,12 @@ export async function disponibilidade(db: WaDb, ownerId: string, agora: Date): P
   }
   const livres = Array.from(porChave.values()).map((v) => v.horario).sort((a, b) => a.inicio.getTime() - b.inicio.getTime());
   const nomes = Array.from(new Set(Array.from(porChave.values()).map((v) => v.agenda.nome.trim()).filter(Boolean)));
-  return { config, porChave, livres, com: nomes.length === 1 ? nomes[0] : "", falhas };
+  return { config, porChave, livres, com: nomes.length === 1 ? nomes[0] : "", falhas, produtoId: produto?.id ?? null };
 }
 
 /** O que a IA precisa saber sobre reunião nesta conversa. Null: a agenda está desligada. */
-export async function contextoDeReuniao(db: WaDb, ownerId: string, contatoId: string | null, agora: Date): Promise<{ contexto: ContextoDeReuniao; disponivel: Disponibilidade } | null> {
-  const disponivel = await disponibilidade(db, ownerId, agora);
+export async function contextoDeReuniao(db: WaDb, ownerId: string, contatoId: string | null, agora: Date, produto: WaIaProduto | null = null): Promise<{ contexto: ContextoDeReuniao; disponivel: Disponibilidade } | null> {
+  const disponivel = await disponibilidade(db, ownerId, agora, produto);
   if (!disponivel.config.ativa) return null;
   let marcada: string | null = null;
   if (contatoId) {
@@ -99,7 +106,7 @@ export async function contextoDeReuniao(db: WaDb, ownerId: string, contatoId: st
   }
   return {
     disponivel,
-    contexto: { com: disponivel.com, minutos: disponivel.config.reuniao_minutos, endereco: disponivel.config.endereco_presencial, horarios: horariosEmTexto(disponivel.livres), marcada },
+    contexto: { com: disponivel.com, minutos: disponivel.config.reuniao_minutos, endereco: disponivel.config.endereco_presencial, horarios: horariosEmTexto(disponivel.livres), marcada, produto: produto?.nome ?? null },
   };
 }
 
@@ -157,7 +164,7 @@ export async function marcarReuniao(
   const criado = (await res.json()) as { id?: string; htmlLink?: string; hangoutLink?: string };
   const { data: linha, error } = await db
     .from("wa_reunioes")
-    .insert({ owner_id: ownerId, contato_id: quem.contatoId, lead_id: quem.leadId, agenda_id: agenda.id, inicio: horario.inicio.toISOString(), fim: horario.fim.toISOString(), formato: pedido.formato, google_event_id: criado.id ?? null, google_event_url: criado.htmlLink ?? null, meet_url: criado.hangoutLink ?? null })
+    .insert({ owner_id: ownerId, contato_id: quem.contatoId, lead_id: quem.leadId, agenda_id: agenda.id, inicio: horario.inicio.toISOString(), fim: horario.fim.toISOString(), formato: pedido.formato, produto_id: disponivel.produtoId, google_event_id: criado.id ?? null, google_event_url: criado.htmlLink ?? null, meet_url: criado.hangoutLink ?? null })
     .select("id")
     .single();
   if (error) console.error("[whatsapp-central/agenda] registro", error.message);
