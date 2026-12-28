@@ -55,6 +55,7 @@ export const ALL_MODULES = [
   { key: "financeiro",    label: "Financeiro" },
   { key: "trafego",       label: "Tráfego" },
   { key: "marketing",     label: "Marketing" },
+  { key: "ritmo",         label: "Obra Digital" },
   { key: "performance",   label: "Performance" },
   { key: "portais",       label: "Portais" },
   { key: "formularios",   label: "Formulários" },

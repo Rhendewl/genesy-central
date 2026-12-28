@@ -17,6 +17,8 @@ import { Avisos } from "./Avisos";
 import { Ideias } from "./Ideias";
 import { EditorPauta } from "./EditorPauta";
 import { Teleprompter } from "./Teleprompter";
+import { useCurrentMember } from "@/context/CurrentMemberContext";
+import { isAdministrativeMember } from "@/lib/user-access";
 import "./ritmo.css";
 
 const TorreView = dynamic(() => import("./TorreView").then((m) => m.TorreView), { ssr: false, loading: () => <div className="grid min-h-[40vh] place-items-center"><Loader2 className="animate-spin text-[var(--muted-foreground)]" /></div> });
@@ -59,6 +61,9 @@ export function Ritmo() {
   const [gravando, setGravando] = useState<Pauta | null>(null);
   const [editor, setEditor] = useState<{ pauta: Pauta | null } | null>(null);
   const [avisos, setAvisos] = useState(false);
+  // Membro com a Obra liberada usa a Obra do dono, mas os avisos e a conta do Instagram ficam com o dono.
+  const { member, isOwner } = useCurrentMember();
+  const podeAvisos = isOwner === null || isAdministrativeMember(member, isOwner === true);
   const [tela, setTela] = useState<"pautas" | "torre" | "semana" | "numeros" | "trofeus">(() => { const t = params.get("tela"); return t === "pautas" || t === "semana" || t === "numeros" || t === "trofeus" ? t : "torre"; });
   const [apagar, setApagar] = useState<Pauta | null>(null);
   const [descartando, setDescartando] = useState(false);
@@ -241,7 +246,7 @@ export function Ritmo() {
   }, [escolhida, ir]);
 
   const acoesCab = (
-    <div className="rt-cores flex gap-2"><button type="button" className="rt-b" onClick={() => setAvisos(true)} disabled={!dados} aria-label="Avisos no celular"><Bell size={17} /><span className={dados && !dados.config.ativo ? "" : "max-sm:hidden"}>{dados && !dados.config.ativo ? "Ligar avisos" : "Avisos"}</span></button><button type="button" className="rt-b" onClick={() => setEditor({ pauta: null })} disabled={!dados} aria-label="Nova pauta"><Plus size={17} /><span className="max-sm:hidden">Nova pauta</span></button></div>
+    <div className="rt-cores flex gap-2">{podeAvisos && <button type="button" className="rt-b" onClick={() => setAvisos(true)} disabled={!dados} aria-label="Avisos no celular"><Bell size={17} /><span className={dados && !dados.config.ativo ? "" : "max-sm:hidden"}>{dados && !dados.config.ativo ? "Ligar avisos" : "Avisos"}</span></button>}<button type="button" className="rt-b" onClick={() => setEditor({ pauta: null })} disabled={!dados} aria-label="Nova pauta"><Plus size={17} /><span className="max-sm:hidden">Nova pauta</span></button></div>
   );
   const cabecalho = <Header title="Obra Digital" subtitle="Cada post é um tijolo da torre" actions={acoesCab} />;
 

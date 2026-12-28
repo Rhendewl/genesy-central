@@ -146,7 +146,7 @@ export default function InicioPage() {
           <div className="order-1 grid content-start gap-3 sm:gap-4 xl:order-2">
             <Agenda hoje={hoje} recebimentos={recebimentos} ordem={4} />
             {equipe && <MinhasAreas acesso={acesso} semRepetir={["tarefas", "calendario-equipe", "crm"]} ordem={5} />}
-            {admin && <RitmoCard ordem={6} />}
+            {(admin || pode("ritmo")) && <RitmoCard ordem={6} />}
             {verTrafego && <CustoPorLead dados={anuncios.dados} carregando={anuncios.carregando} ordem={5} className="hidden xl:flex" />}
           </div>
           {verTrafego && <CustoPorLead dados={anuncios.dados} carregando={anuncios.carregando} ordem={5} className="order-3 xl:!hidden" />}

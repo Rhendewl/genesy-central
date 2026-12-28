@@ -64,7 +64,20 @@ describe("editor helpers", () => {
   });
 
   it("does not expand modules the member lacks", () => {
-    expect(expandLegacyPermissions(["crm"])).toEqual(["crm"]);
+    expect(expandLegacyPermissions(["dashboard"])).toEqual(["dashboard"]);
+  });
+
+  it("keeps old CRM members on Funil and Análise only", () => {
+    expect(expandLegacyPermissions(["crm"])).toEqual(["crm", "crm.funil", "crm.analise"]);
+    expect(hasPermissionKey(["crm"], "crm.funil")).toBe(true);
+    expect(hasPermissionKey(["crm"], "crm.metas")).toBe(false);
+    expect(hasPermissionKey(["crm", "crm.metas"], "crm.metas")).toBe(true);
+    expect(hasPermissionKey(["crm", "crm.metas"], "crm.funil")).toBe(false);
+  });
+
+  it("keeps CRM configuration tabs with administrators", () => {
+    expect(canAccess(["crm", "crm.pipelines"], "crm.pipelines", false)).toBe(false);
+    expect(canAccess(["crm"], "crm.pipelines", true)).toBe(true);
   });
 
   it("drops orphan submodule keys and scopes", () => {

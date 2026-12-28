@@ -38,8 +38,30 @@ export const MARKETING_SUBMODULES: PermissionNode[] = [
   { key: "marketing.inteligencia", label: "Inteligência Imobiliária", description: "Mercado, compradores e o que vende nos anúncios" },
 ];
 
+/** Abas do CRM. As de configuração da conta ficam só com administradores (ver SO_ADMIN). */
+export const CRM_SUBMODULES: PermissionNode[] = [
+  { key: "crm.funil", label: "Funil" },
+  { key: "crm.analise", label: "Análise do CRM" },
+  { key: "crm.metas", label: "Metas" },
+  { key: "crm.relatorios", label: "Relatórios" },
+  { key: "crm.pipelines", label: "Pipelines" },
+  { key: "crm.notificacoes", label: "Notificações" },
+  { key: "crm.formularios-meta", label: "Formulários Meta" },
+  { key: "crm.roletas", label: "Roletas" },
+  { key: "crm.automacoes", label: "Automações" },
+];
+
 export const MODULE_SUBMODULES: Record<string, PermissionNode[]> = {
   marketing: MARKETING_SUBMODULES,
+  crm: CRM_SUBMODULES,
+};
+
+/**
+ * O que um módulo libera quando o membro não tem nenhuma aba marcada (cadastros antigos).
+ * Sem entrada aqui, vale a regra geral: nenhuma aba marcada libera todas.
+ */
+const LEGACY_DEFAULT_CHILDREN: Record<string, string[]> = {
+  crm: ["crm.funil", "crm.analise"],
 };
 
 function isDirectChild(permission: string, parent: string) {
@@ -58,6 +80,8 @@ export function hasPermissionKey(permissions: readonly string[] | null | undefin
     const current = segments.slice(0, depth + 1).join(".");
     if (list.includes(current)) continue;
     if (list.some((permission) => isDirectChild(permission, parent))) return false;
+    const legacy = LEGACY_DEFAULT_CHILDREN[parent];
+    if (legacy && !legacy.includes(current)) return false;
   }
   return true;
 }
@@ -66,7 +90,10 @@ export function hasPermissionKey(permissions: readonly string[] | null | undefin
  * Módulos com informação da empresa (clientes, dinheiro, anúncios, equipe). Só administradores, mesmo
  * que o membro tenha a chave marcada de antes. O banco aplica a mesma regra (política so_admin).
  */
-const SO_ADMIN = ["clientes", "financeiro", "trafego", "portais", "performance", "formularios", "marketing.trafego", "marketing.inteligencia"];
+const SO_ADMIN = [
+  "clientes", "financeiro", "trafego", "portais", "performance", "formularios", "marketing.trafego", "marketing.inteligencia",
+  "crm.pipelines", "crm.notificacoes", "crm.formularios-meta", "crm.roletas", "crm.automacoes",
+];
 export const soAdmin = (key: string) => SO_ADMIN.some(k => key === k || key.startsWith(`${k}.`));
 
 /** Admin e dono da conta sempre passam. */
@@ -106,8 +133,9 @@ export function expandLegacyPermissions(permissions: readonly string[]) {
   const expand = (parentKey: string, nodes: PermissionNode[]) => {
     if (!hasPermissionKey(Array.from(result), parentKey)) return;
     const restricted = nodes.some((node) => result.has(node.key));
+    const legacy = LEGACY_DEFAULT_CHILDREN[parentKey];
     for (const node of nodes) {
-      if (!restricted) result.add(node.key);
+      if (!restricted && (!legacy || legacy.includes(node.key))) result.add(node.key);
       if (node.children?.length && result.has(node.key)) expand(node.key, node.children);
     }
   };
