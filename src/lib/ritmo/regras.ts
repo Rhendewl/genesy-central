@@ -1,7 +1,7 @@
 // Regras do Ritmo sem banco nem tela: semana, meta, avisos e ligação com o Instagram.
 // Tudo no horário de Fortaleza, que não tem horário de verão (UTC-3).
 
-export type TipoPauta = "reel" | "carrossel" | "stories";
+export type TipoPauta = "reel" | "carrossel" | "stories" | "frase";
 export type StatusPauta = "sugerida" | "pronta" | "gravada" | "publicada" | "descartada";
 export type Tom = "leve" | "direto" | "firme";
 
@@ -42,11 +42,13 @@ export const TIPOS: Record<TipoPauta, { nome: string; um: string; varios: string
   reel: { nome: "Reel", um: "reel", varios: "reels" },
   carrossel: { nome: "Carrossel", um: "carrossel", varios: "carrosséis" },
   stories: { nome: "Stories", um: "dia de stories", varios: "dias de stories" },
+  /** Foto de um caderno com uma frase escrita à mão. As frases ficam em "aberturas"; o roteiro é a legenda. Fica fora da meta. */
+  frase: { nome: "Frase", um: "frase", varios: "frases" },
 };
 /** Meta da semana: 2 reels e 1 carrossel. Stories ficaram fora da meta e das rodadas em 27/12/2026 (ele faz por conta própria). */
 export const META: Contagem = { reel: 2, carrossel: 1, stories: 0 };
 /** Os tipos que contam para a meta e para as peças do andar. */
-export const TIPOS_META: TipoPauta[] = ["reel", "carrossel"];
+export const TIPOS_META: Array<"reel" | "carrossel"> = ["reel", "carrossel"];
 export const CONFIG_PADRAO: ConfigAvisos = { ativo: true, hora: "09:00", tom: "direto", relembrar: true, domingo: true, ideias: true, instagram: null };
 export const MAX_POR_DIA = 3;
 
@@ -84,7 +86,7 @@ export function faltas(c: Contagem): string[] {
 
 export const aberturaDe = (p: Pauta) => p.aberturas[p.abertura] ?? p.aberturas[0] ?? "";
 /** O texto falado: a abertura escolhida e o roteiro. */
-export const textoFalado = (p: Pauta) => [aberturaDe(p), p.roteiro].map((t) => t.trim()).filter(Boolean).join("\n\n");
+export const textoFalado = (p: Pauta) => p.tipo === "frase" ? [`Frase do caderno:\n${aberturaDe(p)}`, p.roteiro.trim() ? `Legenda:\n${p.roteiro.trim()}` : ""].filter(Boolean).join("\n\n") : [aberturaDe(p), p.roteiro].map((t) => t.trim()).filter(Boolean).join("\n\n");
 
 /**
  * Liga posts do Instagram às pautas do mesmo tipo com data até 1 dia antes ou depois.
@@ -111,7 +113,7 @@ export function ligarPosts(pautas: Pauta[], posts: PostInstagram[]): Array<{ pau
 // ── Dias de postar e rodada dos agentes ──────────────────────────────────────
 
 /** Dia da semana (0 = domingo) e hora de cada tipo. */
-const VAGAS: Record<TipoPauta, Array<[number, string]>> = { reel: [[2, "20:00"], [5, "20:00"]], carrossel: [[4, "12:00"]], stories: [[1, "10:00"], [3, "10:00"], [6, "10:00"]] };
+const VAGAS: Record<TipoPauta, Array<[number, string]>> = { reel: [[2, "20:00"], [5, "20:00"]], carrossel: [[4, "12:00"]], stories: [[1, "10:00"], [3, "10:00"], [6, "10:00"]], frase: [[1, "12:00"]] };
 
 /** Próximo dia livre para o tipo, com pelo menos 3 horas de folga para gravar. */
 export function proximaVaga(tipo: TipoPauta, pautas: Pauta[], agora: Date): string {
@@ -133,7 +135,7 @@ export interface Aviso { chave: string; titulo: string; corpo: string; url: stri
 
 const curto = (t: string, n: number) => (t.length > n ? `${t.slice(0, n - 1).trimEnd()}…` : t);
 const linkDa = (p: Pauta) => `/ritmo?pauta=${p.id}${p.tipo === "reel" ? "&gravar=1" : ""}`;
-const VERBO: Record<TipoPauta, string> = { reel: "Grave hoje", carrossel: "Carrossel de hoje", stories: "Stories de hoje" };
+const VERBO: Record<TipoPauta, string> = { reel: "Grave hoje", carrossel: "Carrossel de hoje", stories: "Stories de hoje", frase: "Frase de hoje" };
 
 export function avisoDaPauta(p: Pauta, tom: Tom): Aviso {
   const dura = p.segundos ? `${p.segundos} segundos. ` : "";
@@ -205,8 +207,8 @@ export function lerPauta(corpo: unknown, nova: boolean): Record<string, unknown>
   const s: Record<string, unknown> = {};
   if (nova || "tipo" in c) { if (!(String(c.tipo) in TIPOS)) throw new EntradaInvalida("Escolha o tipo da pauta"); s.tipo = c.tipo; }
   if (nova || "titulo" in c) { s.titulo = texto(c.titulo, 160); if (!s.titulo) throw new EntradaInvalida("Dê um título para a pauta"); }
-  if (nova || "aberturas" in c) s.aberturas = (Array.isArray(c.aberturas) ? c.aberturas : []).map((a) => texto(a, 400)).filter(Boolean).slice(0, 5);
-  if ("abertura" in c) { const n = Number(c.abertura); if (!Number.isInteger(n) || n < 0 || n > 4) throw new EntradaInvalida("Abertura inválida"); s.abertura = n; }
+  if (nova || "aberturas" in c) s.aberturas = (Array.isArray(c.aberturas) ? c.aberturas : []).map((a) => texto(a, 400)).filter(Boolean).slice(0, 8);
+  if ("abertura" in c) { const n = Number(c.abertura); if (!Number.isInteger(n) || n < 0 || n > 7) throw new EntradaInvalida("Abertura inválida"); s.abertura = n; }
   if (nova || "roteiro" in c) s.roteiro = texto(c.roteiro, 8000);
   if ("porque" in c) s.porque = texto(c.porque, 600) || null;
   if ("observacao" in c) s.observacao = texto(c.observacao, 1000) || null;

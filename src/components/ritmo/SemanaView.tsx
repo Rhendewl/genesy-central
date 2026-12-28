@@ -105,7 +105,7 @@ export function SemanaView({ pautas, posts, onAbrir, onGravar, onCanteiro, onNov
 
   const linha = (i: Item) => (
     <div key={i.id} className={`sm-item${i.pautaId ? " toca" : ""}`} role={i.pautaId ? "button" : undefined} tabIndex={i.pautaId ? 0 : undefined} onClick={() => i.pautaId && onAbrir(i.pautaId)} onKeyDown={(e) => { if (i.pautaId && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); onAbrir(i.pautaId); } }}>
-      <i className={`sm-ic ${i.tipo}`}>{i.tipo === "reel" ? "R" : "C"}</i>
+      <i className={`sm-ic ${i.tipo}`}>{i.tipo === "reel" ? "R" : i.tipo === "frase" ? "F" : "C"}</i>
       <div className="min-w-0">
         <b>{i.titulo}</b>
         <small>{i.st === "publicada" ? `No ar ${i.em ? quando(i.em.toISOString()).toLowerCase() : ""}` : i.st === "gravada" ? `Gravada · postar ${i.em ? quando(i.em.toISOString()).toLowerCase() : "sem dia"}` : `Na fila · ${i.em ? quando(i.em.toISOString()).toLowerCase() : "sem dia"}`}{i.ig ? " · direto no Instagram" : ""}{i.met ? <span className="sm-met"><Heart size={11} />{fmt(i.met.curtidas)}<MessageCircle size={11} />{fmt(i.met.comentarios)}{i.met.views > 0 && <><Eye size={11} />{fmt(i.met.views)}</>}</span> : null}</small>
@@ -174,7 +174,7 @@ export function SemanaView({ pautas, posts, onAbrir, onGravar, onCanteiro, onNov
           <header className="sm2-cab"><h2>Próxima semana</h2><small className="rt-suave">{f ? `${f.w + 1}º andar · ` : ""}{dm(proxIni)} a {dm(proxFim)}</small></header>
           {prox.map((p) => (
             <div key={p.id} className="sm-item toca" role="button" tabIndex={0} onClick={() => onAbrir(p.id)} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onAbrir(p.id); } }}>
-              <i className={`sm-ic ${p.tipo}`}>{p.tipo === "reel" ? "R" : "C"}</i>
+              <i className={`sm-ic ${p.tipo}`}>{p.tipo === "reel" ? "R" : p.tipo === "frase" ? "F" : "C"}</i>
               <div className="min-w-0"><b>{p.titulo}</b><small>{p.status === "gravada" ? "Gravada" : "Na fila"} · postar {quando(p.publicar_em).toLowerCase()}{p.segundos ? ` · ${p.segundos} s` : ""}</small></div>
               {p.status === "pronta" && p.tipo === "reel" ? <button type="button" className="rt-b p s" onClick={(e) => { e.stopPropagation(); onGravar(p); }}><Play size={14} />Gravar</button> : <span />}
             </div>

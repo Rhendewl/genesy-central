@@ -27,7 +27,7 @@ export const pecasDe = (x: number[]) => PECAS.map((q) => x[q.sextos[0]]);
 /** A peça de um sexto. */
 export const pecaDoSexto = (k: number) => Math.floor(k / 2);
 /** Índices das peças de cada tipo. */
-const SLOTS: Record<TipoPauta, number[]> = { reel: [0, 1], carrossel: [2], stories: [] };
+const SLOTS: Record<TipoPauta, number[]> = { reel: [0, 1], carrossel: [2], stories: [], frase: [] };
 
 function contarNaSemana(w: number, pautas: Pauta[], posts: PostInstagram[]): Contagem {
   const a = ANO_COMECA + (w - 1) * SEMANA, b = a + SEMANA;
@@ -60,7 +60,7 @@ export function anoDaTorre(agora: Date, pautas: Pauta[], posts: PostInstagram[])
     const poe = (tipo: TipoPauta, quantas: number, estado: number) => {
       for (const k of SLOTS[tipo]) { if (quantas <= 0) break; if (xp[k] < estado) { xp[k] = estado; quantas--; } }
     };
-    (Object.keys(SLOTS) as TipoPauta[]).forEach((t) => poe(t, c[t], 4));
+    TIPOS_META.forEach((t) => poe(t, c[t], 4));
     const a = ANO_COMECA + (w - 1) * SEMANA, b = a + SEMANA;
     const marcadas = vivas.filter((p) => p.publicar_em && new Date(p.publicar_em).getTime() >= a && new Date(p.publicar_em).getTime() < b);
     for (const estado of [3, 2] as const) {
