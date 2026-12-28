@@ -7,7 +7,7 @@
 import { WA_IA_FICHA_VAZIA, type WaIaConfig, type WaIaDecisao, type WaIaFicha, type WaIaPerfil, type WaIaPerfilQualificavel, type WaIaResposta } from "./types";
 
 import { chaveDoHorario, instrucoesDeReuniao, type ContextoDeReuniao } from "./agenda";
-import { catalogoDeProdutos, instrucoesDaLinha, linhaDaResposta, type WaIaProduto } from "./produtos";
+import { catalogoDeProdutos, instrucoesDaLinha, linhaDaResposta, type WaIaPagamento, type WaIaProduto } from "./produtos";
 
 export const IA_MAX_MENSAGENS = 3;
 export const IA_MAX_CARACTERES = 600;
@@ -228,6 +228,7 @@ export function normalizarResposta(
     ficha,
     linha,
     reuniao: lerReuniao(o.reuniao),
+    reenviarPagamento: o.reenviar_pagamento === true,
   };
 }
 
@@ -264,6 +265,8 @@ export interface ContextoDaIa {
   /** Produtos além do serviço mensal e em qual linha este contato está (null = serviço). */
   produtos?: WaIaProduto[];
   produtoId?: string | null;
+  /** Produto com pagamento antes de marcar: onde o pagamento deste lead está. */
+  pagamento?: WaIaPagamento | null;
 }
 
 /**
@@ -334,7 +337,7 @@ export function montarSistemaEmPartes(config: WaIaConfig, ctx: ContextoDaIa, doc
       `Ficha até agora: ${JSON.stringify(ctx.ficha)}`,
       ctx.estado === "nutricao" ? "Este lead já foi classificado como não qualificado. Responda dúvidas com simpatia, sem insistir na qualificação. Se ele trouxer informação nova que mude a ficha, atualize." : "",
       ctx.primeiraResposta ? "Esta é sua primeira mensagem para ele: apresente-se em uma frase curta." : "Você já se apresentou: não se apresente de novo.",
-      instrucoesDaLinha((ctx.produtos ?? []).find((p) => p.id === ctx.produtoId) ?? null, ctx.produtos ?? [], ctx.estado),
+      instrucoesDaLinha((ctx.produtos ?? []).find((p) => p.id === ctx.produtoId) ?? null, ctx.produtos ?? [], ctx.estado, ctx.pagamento ?? null),
       ctx.reuniao && (ctx.estado !== "nutricao" || ctx.produtoId) ? `\n${instrucoesDeReuniao(ctx.reuniao)}` : "",
       ctx.estado !== "nutricao" && (ctx.perguntasFeitas ?? 0) > 0
         ? `Você já fez ${ctx.perguntasFeitas} ${ctx.perguntasFeitas === 1 ? "pergunta" : "perguntas"} nesta conversa.${(ctx.perguntasFeitas ?? 0) >= 4 ? " Chega de diagnóstico: daqui em diante só a verba, a faixa do serviço ou o horário, ou então feche a conversa com gentileza." : (ctx.perguntasFeitas ?? 0) >= 2 ? " Antes de perguntar de novo, entregue algo de valor." : ""}`
@@ -358,7 +361,8 @@ export function perguntasFeitas(falas: FalaDaConversa[]): number {
 
 export function montarTranscricao(falas: FalaDaConversa[], nome: string): string {
   const linhas = falas.slice(-IA_MAX_HISTORICO).map((f) => `${f.de === "lead" ? "LEAD" : nome.toUpperCase()}: ${f.texto.replace(/\s+/g, " ").trim().slice(0, 1500)}`);
-  return `Conversa até agora (a última fala é do lead):\n\n${linhas.join("\n")}\n\nEscreva a próxima resposta de ${nome} chamando a ferramenta "responder". Não escreva nada fora da ferramenta.`;
+  const ultima = falas[falas.length - 1]?.de === "lead" ? "a última fala é do lead" : `a última fala é sua: veja em "Situação deste lead" o que mudou desde então`;
+  return `Conversa até agora (${ultima}):\n\n${linhas.join("\n")}\n\nEscreva a próxima resposta de ${nome} chamando a ferramenta "responder". Não escreva nada fora da ferramenta.`;
 }
 
 export const FERRAMENTA_RESPONDER = {
@@ -372,6 +376,7 @@ export const FERRAMENTA_RESPONDER = {
       linha: { type: "string", description: 'A linha da conversa depois desta resposta: "servico" ou o nome exato de um produto. Veja "Situação deste lead".' },
       motivo: { type: "string", description: "Uma frase explicando a decisão, para a equipe." },
       resumo: { type: "string", description: "Resumo da conversa em até 3 frases, para quem for assumir." },
+      reenviar_pagamento: { type: "boolean", description: "Só na linha de um produto com pagamento antes do horário: o lead pediu os dados de pagamento outra vez. A plataforma reenvia o texto." },
       reuniao: {
         type: "object",
         description: "Só quando o lead escolheu um horário da lista de horários livres. Sem isso, omita.",

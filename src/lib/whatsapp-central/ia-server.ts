@@ -10,7 +10,8 @@ import {
   type ContextoDaIa, type DocumentoDaIa, type FalaDaConversa,
 } from "./ia";
 import { contextoDeReuniao, marcarReuniao, type ReuniaoMarcada } from "./agenda-server";
-import { normalizarProduto, pendenciasDoProduto, type WaIaProduto } from "./produtos";
+import { agendarLembretes } from "./lembretes-server";
+import { aplicarPagamento, falaSemOLead, lerPagamento, mandouAnexo, normalizarProduto, pagamentoPronto, pendenciasDoProduto, type WaIaPagamento, type WaIaProduto } from "./produtos";
 import { dentroDoHorario, janelaAberta, proximoHorario } from "./rules";
 import { CONTATO_COLUNAS, linhaParaConfig, type ContatoLinha, type WaDb } from "./server";
 import { WA_IA_FICHA_VAZIA, type WaIaConfig, type WaIaResposta } from "./types";
@@ -136,7 +137,7 @@ async function anotarNoLead(db: WaDb, ownerId: string, leadId: string, autor: st
 
 export interface IaResultado { respondidas: number; qualificados: number; nutricao: number; encaminhados: number; ignoradas: number; falhas: number }
 
-type ContatoIa = ContatoLinha & { ia_pendente_desde: string | null; ia_tentativas: number; ia_produto_id: string | null };
+type ContatoIa = ContatoLinha & { ia_pendente_desde: string | null; ia_tentativas: number };
 const ENVIADAS_OU_RECEBIDAS = ["simulada", "enviada", "entregue", "lida", "recebida"];
 
 /** Responde um contato. Devolve o que foi feito; lança erro se o modelo falhar. */
@@ -198,13 +199,32 @@ async function responderContato(db: WaDb, contato: ContatoIa, agora: Date): Prom
     .reverse()
     .map((m) => ({ de: m.direcao === "entrada" ? ("lead" as const) : ("nos" as const), texto: m.corpo || (m.midia_nome ? `[arquivo: ${m.midia_nome}]` : "") }))
     .filter((f) => f.texto);
-  if (!falas.length || falas[falas.length - 1].de !== "lead") return "ignoradas";
+  if (!falas.length) return "ignoradas";
+  // Produto com pagamento antes de marcar: onde o pagamento deste lead está.
+  const pagaAntes = Boolean(produtoAtual?.pagamento_antes && pagamentoPronto(produtoAtual));
+  let pagamento: WaIaPagamento | null = pagaAntes ? lerPagamento(contato.ia_pagamento) : null;
+  const quemE = contato.nome || lead?.name || "Um contato";
+  if (falas[falas.length - 1].de !== "lead") {
+    // Ela só fala sem o lead ter escrito quando uma pessoa acabou de conferir o pagamento.
+    if (!falaSemOLead(pagamento)) return "ignoradas";
+  } else if (produtoAtual && (pagamento === "aguardando_comprovante" || pagamento === "nao_localizado")) {
+    // Uma foto ou um documento depois dos dados de pagamento é tratado como comprovante: uma pessoa confere.
+    if (mandouAnexo(falas)) {
+      pagamento = "em_validacao";
+      await db.from("wa_contatos").update({ ia_pagamento: pagamento }).eq("id", contato.id);
+      await persistOperationalAlert(db, {
+        ownerUserId: ownerId, roles: ["admin"], eventId: `wa-central-ia-comprovante:${contato.id}:${agora.toISOString().slice(0, 16)}`, source: "whatsapp_central",
+        title: `${quemE} mandou o comprovante de ${produtoAtual.nome}`, body: "Confira se o pagamento entrou e confirme na conversa. Com a confirmação, o horário é marcado.", actionUrl: `/whatsapp?aba=conversas&contato=${contato.id}`,
+      }).catch(() => undefined);
+    }
+  }
 
   const { data: etapa } = lead?.stage_id ? await db.from("crm_stages").select("name").eq("id", lead.stage_id).maybeSingle() : { data: null };
   const fichaAnterior = normalizarFicha(contato.ia_ficha, WA_IA_FICHA_VAZIA);
   const jaFalou = ((msgs ?? []) as { origem: string }[]).some((m) => m.origem === "ia");
   // Com a agenda ligada, ela vê os horários livres e marca a reunião sozinha.
-  const agenda = await contextoDeReuniao(db, ownerId, contato.id, agora, produtoAtual).catch((e) => (console.error("[whatsapp-central/ia] agenda", e), null));
+  // Com pagamento antes de marcar, os horários só aparecem para ela depois da confirmação.
+  const agenda = pagaAntes && pagamento !== "confirmado" ? null : await contextoDeReuniao(db, ownerId, contato.id, agora, produtoAtual).catch((e) => (console.error("[whatsapp-central/ia] agenda", e), null));
   const resposta = await gerarResposta(
     config,
     {
@@ -215,6 +235,7 @@ async function responderContato(db: WaDb, contato: ContatoIa, agora: Date): Prom
       reuniao: agenda?.contexto ?? null,
       produtos,
       produtoId: produtoAtual?.id ?? null,
+      pagamento,
       // Só as perguntas dela contam: a mensagem de um disparo ou de uma pessoa não entra.
       perguntasFeitas: ((msgs ?? []) as { origem: string; corpo: string | null }[]).filter((m) => m.origem === "ia" && (m.corpo ?? "").includes("?")).length,
     },
@@ -231,8 +252,16 @@ async function responderContato(db: WaDb, contato: ContatoIa, agora: Date): Prom
   const produtoDaLinha = produtos.find((p) => p.id === resposta.linha) ?? null;
   // A agenda consultada só vale se for a da linha em que a conversa ficou.
   const agendaDaLinha = agenda && agenda.disponivel.produtoId === (produtoDaLinha?.id ?? null) ? agenda : null;
+  // Pagamento antes de marcar: vale para a linha em que a conversa ficou (se ela mudou de linha agora, começa do zero).
+  const pagaAntesNaLinha = Boolean(produtoDaLinha?.pagamento_antes && pagamentoPronto(produtoDaLinha));
+  const cobranca = aplicarPagamento(resposta, produtoDaLinha, produtoDaLinha?.id === produtoAtual?.id ? pagamento : null);
+  resposta.mensagens = cobranca.mensagens;
+  const pagamentoNovo = cobranca.pagamento;
+  const aceitouAgora = cobranca.aceitouAgora;
+  // Aceitou e ainda não tem pagamento confirmado: ela segue na conversa, sem marcar horário.
+  const aguardandoPagamento = cobranca.aguardando;
   // Lead qualificado (ou que aceitou o produto) com agenda ligada: ela segue na conversa até marcar. Só então passa para uma pessoa.
-  const podeMarcar = Boolean(agendaDaLinha && !agendaDaLinha.contexto.marcada && agendaDaLinha.contexto.horarios);
+  const podeMarcar = Boolean(!aguardandoPagamento && agendaDaLinha && !agendaDaLinha.contexto.marcada && agendaDaLinha.contexto.horarios);
   let marcada: ReuniaoMarcada | null = null;
   if (resposta.decisao === "qualificado" && podeMarcar && agenda && resposta.reuniao) {
     marcada = await marcarReuniao(db, ownerId, agenda.disponivel, resposta.reuniao, {
@@ -243,9 +272,13 @@ async function responderContato(db: WaDb, contato: ContatoIa, agora: Date): Prom
       resposta.mensagens = [
         ...resposta.mensagens.slice(0, 2),
         [`${produtoDaLinha ? produtoDaLinha.nome : "Reunião"} confirmada: ${marcada.quando}.`, local].filter(Boolean).join("\n"),
-        // Chave Pix ou link do cartão: texto fixo do cadastro do produto, nunca escrito pelo modelo.
-        ...(produtoDaLinha?.mensagem_pagamento ? [produtoDaLinha.mensagem_pagamento] : []),
+        // Chave Pix ou link do cartão: texto fixo do cadastro do produto, nunca escrito pelo modelo. Quem pagou antes não recebe de novo.
+        ...(produtoDaLinha && !pagaAntesNaLinha && pagamentoPronto(produtoDaLinha) ? [produtoDaLinha.mensagem_pagamento] : []),
       ];
+      // Os lembretes do produto entram na fila para sair antes da chamada.
+      if (produtoDaLinha?.lembretes.length) {
+        await agendarLembretes(db, ownerId, produtoDaLinha, marcada, { id: contato.id, lead_id: contato.lead_id, nome: lead?.name || contato.nome }, agora).catch((e) => console.error("[whatsapp-central/ia] lembretes", e));
+      }
     } else {
       // O horário foi ocupado entre a oferta e a escolha, ou o Google recusou: não confirma o que não marcou.
       resposta.mensagens = ["Esse horário acabou de ser preenchido aqui na agenda. Pode ser em outro? Me diz um dia que fica bom que eu te passo as opções."];
@@ -253,7 +286,7 @@ async function responderContato(db: WaDb, contato: ContatoIa, agora: Date): Prom
   }
   // Aceitou o produto nesta mesma resposta em que a linha mudou: os horários dele entram na próxima.
   const aguardaAgendaDoProduto = Boolean(produtoDaLinha?.agenda_ativa && !agendaDaLinha);
-  const agendando = resposta.decisao === "qualificado" && !marcada && (podeMarcar || aguardaAgendaDoProduto);
+  const agendando = resposta.decisao === "qualificado" && !marcada && !aguardandoPagamento && (podeMarcar || aguardaAgendaDoProduto);
 
   const linhas = resposta.mensagens.map((corpo, i) => ({
     owner_id: ownerId, contato_id: contato.id, lead_id: contato.lead_id, direcao: "saida", origem: "ia", corpo, status: "fila", agendada_para: new Date(agora.getTime() + i * 1000).toISOString(),
@@ -262,11 +295,13 @@ async function responderContato(db: WaDb, contato: ContatoIa, agora: Date): Prom
   if (erroFila) throw new Error(erroFila.message);
 
   const decisao = resposta.decisao;
-  const estado = agendando ? "ativa" : decisao === "qualificado" || decisao === "encaminhar" ? "transferida" : decisao === "nao_qualificado" ? "nutricao" : contato.ia_estado === "nutricao" ? "nutricao" : "ativa";
+  const estado = agendando || aguardandoPagamento ? "ativa" : decisao === "qualificado" || decisao === "encaminhar" ? "transferida" : decisao === "nao_qualificado" ? "nutricao" : contato.ia_estado === "nutricao" ? "nutricao" : "ativa";
   await db
     .from("wa_contatos")
     .update({
-      ia_estado: estado, ia_produto_id: produtoDaLinha?.id ?? null, ia_ficha: resposta.ficha, ia_resumo: resposta.resumo || contato.ia_resumo, ia_motivo: resposta.motivo || null, ia_tentativas: 0,
+      ia_estado: estado, ia_produto_id: produtoDaLinha?.id ?? null,
+      // Marcou a chamada: o pagamento confirmado foi usado e não vale para uma segunda marcação.
+      ia_pagamento: marcada ? null : pagamentoNovo, ia_ficha: resposta.ficha, ia_resumo: resposta.resumo || contato.ia_resumo, ia_motivo: resposta.motivo || null, ia_tentativas: 0,
       ...(estado === "transferida" ? { ia_transferida_em: agora.toISOString() } : {}),
     })
     .eq("id", contato.id);
@@ -275,7 +310,18 @@ async function responderContato(db: WaDb, contato: ContatoIa, agora: Date): Prom
   if (lead && perfilCrm && !lead.perfil && !lead.perfil_manual) await db.from("leads").update({ perfil: perfilCrm }).eq("id", lead.id);
 
   const mudouDeEstado = estado !== contato.ia_estado;
-  const quem = contato.nome || lead?.name || "Um contato";
+  const quem = quemE;
+  if (aguardandoPagamento && produtoDaLinha) {
+    // Avisa uma vez, quando ele aceita: daqui até o comprovante ela cuida da conversa.
+    if (aceitouAgora) {
+      if (lead) await anotarNoLead(db, ownerId, lead.id, config.nome, notaDaFicha(config.nome, `Aceitou ${produtoDaLinha.nome}. Recebeu os dados de pagamento e falta mandar o comprovante`, resposta));
+      await persistOperationalAlert(db, {
+        ownerUserId: ownerId, roles: ["admin"], eventId: `wa-central-ia-aceitou:${contato.id}:${produtoDaLinha.id}`, source: "whatsapp_central",
+        title: `${quem} aceitou ${produtoDaLinha.nome}`, body: `${config.nome} enviou os dados de pagamento e está aguardando o comprovante.`, actionUrl: `/whatsapp?aba=conversas&contato=${contato.id}`,
+      }).catch(() => undefined);
+    }
+    return "respondidas";
+  }
   if (agendando) {
     // Avisa uma vez que há um qualificado em agendamento, para ninguém ser pego de surpresa.
     await persistOperationalAlert(db, {
@@ -286,7 +332,8 @@ async function responderContato(db: WaDb, contato: ContatoIa, agora: Date): Prom
   }
   if (decisao === "qualificado" && mudouDeEstado && produtoDaLinha) {
     // Venda de um produto: a pessoa do time confirma o pagamento (e o horário, se a agenda do produto estiver desligada).
-    const titulo = marcada ? `${produtoDaLinha.nome} marcada para ${marcada.quando} com ${marcada.com}. Falta confirmar o pagamento` : `Aceitou ${produtoDaLinha.nome}. Falta combinar horário e pagamento`;
+    const pago = pagamentoNovo === "confirmado";
+    const titulo = marcada ? `${produtoDaLinha.nome} marcada para ${marcada.quando} com ${marcada.com}. ${pago ? "Pagamento confirmado" : "Falta confirmar o pagamento"}` : pago ? `Pagou ${produtoDaLinha.nome}. Falta combinar o horário` : `Aceitou ${produtoDaLinha.nome}. Falta combinar horário e pagamento`;
     if (lead) {
       const nota = notaDaFicha(config.nome, titulo, resposta);
       await anotarNoLead(db, ownerId, lead.id, config.nome, marcada?.meet_url ? `${nota}\n\nLink da reunião: ${marcada.meet_url}` : nota);
@@ -294,7 +341,7 @@ async function responderContato(db: WaDb, contato: ContatoIa, agora: Date): Prom
     }
     await persistOperationalAlert(db, {
       ownerUserId: ownerId, roles: ["admin"], eventId: `wa-central-ia-produto:${contato.id}:${produtoDaLinha.id}`, source: "whatsapp_central",
-      title: marcada ? `${produtoDaLinha.nome} marcada: ${quem}, ${marcada.quando}` : `${quem} aceitou ${produtoDaLinha.nome}`, body: marcada ? "Confirme o pagamento na conversa." : "Combine o horário e o pagamento na conversa.", actionUrl: `/whatsapp?aba=conversas&contato=${contato.id}`,
+      title: marcada ? `${produtoDaLinha.nome} marcada: ${quem}, ${marcada.quando}` : `${quem} aceitou ${produtoDaLinha.nome}`, body: marcada ? (pago ? "Pagamento já confirmado. Os lembretes saem sozinhos antes da chamada." : "Confirme o pagamento na conversa.") : pago ? "Pagamento confirmado. Combine o horário na conversa." : "Combine o horário e o pagamento na conversa.", actionUrl: `/whatsapp?aba=conversas&contato=${contato.id}`,
     }).catch(() => undefined);
     return "qualificados";
   }
@@ -342,7 +389,7 @@ export async function runIa(db: WaDb, opcoes: { agora?: Date; limite?: number } 
     const corte = new Date(agora.getTime() - Math.max(0, Number(dono.espera_segundos) || 0) * 1000).toISOString();
     const { data } = await db
       .from("wa_contatos")
-      .select(`${CONTATO_COLUNAS}, ia_pendente_desde, ia_tentativas, ia_produto_id`)
+      .select(`${CONTATO_COLUNAS}, ia_pendente_desde, ia_tentativas`)
       .eq("owner_id", dono.owner_id)
       .lte("ia_pendente_desde", corte)
       .order("ia_pendente_desde", { ascending: true })

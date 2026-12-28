@@ -43,6 +43,8 @@ function Simulador({ config, produtos }: { config: WaIaConfig; produtos: Produto
   const [linhaInicial, setLinhaInicial] = useState("");
   const [linha, setLinha] = useState<string | null>(null);
   const [continua, setContinua] = useState(false);
+  // Produto com pagamento antes de marcar: onde o pagamento do lead de teste está.
+  const [pagamento, setPagamento] = useState<string | null>(null);
   const vendaveis = produtos.filter((p) => p.ativo && !p.pendencias.length);
   const [falas, setFalas] = useState<Fala[]>([]);
   const [ficha, setFicha] = useState<WaIaFicha>(WA_IA_FICHA_VAZIA);
@@ -62,18 +64,20 @@ function Simulador({ config, produtos }: { config: WaIaConfig; produtos: Produto
     setTexto("");
     setLinha(null);
     setContinua(false);
+    setPagamento(null);
   }
 
-  async function enviar() {
-    const mensagem = texto.trim();
-    if (!mensagem || pensando) return;
-    const conversa: Fala[] = [...falas, { de: "lead", texto: mensagem }];
+  /** Manda a fala do lead (ou, sem fala, só o resultado da conferência do pagamento) e mostra a resposta dela. */
+  async function enviar(falaDoLead?: string, pagamentoConferido?: "confirmado" | "nao_localizado") {
+    const mensagem = (falaDoLead ?? (pagamentoConferido ? "" : texto)).trim();
+    if ((!mensagem && !pagamentoConferido) || pensando) return;
+    const conversa: Fala[] = mensagem ? [...falas, { de: "lead", texto: mensagem }] : falas;
     setFalas(conversa);
-    setTexto("");
+    if (!falaDoLead && !pagamentoConferido) setTexto("");
     setPensando(true);
     try {
       const produtoId = falas.length ? linha : linhaInicial || null;
-      const j = await waApi<{ resposta: WaIaResposta; continua?: boolean }>("/ia/testar", "POST", { config, falas: conversa, ficha, nome: "Marina", nutricao: ultima?.decisao === "nao_qualificado", produto_id: produtoId });
+      const j = await waApi<{ resposta: WaIaResposta; continua?: boolean; pagamento?: string | null }>("/ia/testar", "POST", { config, falas: conversa, ficha, nome: "Marina", nutricao: ultima?.decisao === "nao_qualificado", produto_id: produtoId, pagamento: pagamentoConferido ?? pagamento });
       // As mensagens entram uma a uma, com o tempo de quem digita.
       let mostradas = conversa;
       for (const m of j.resposta.mensagens) {
@@ -85,10 +89,11 @@ function Simulador({ config, produtos }: { config: WaIaConfig; produtos: Produto
       setUltima(j.resposta);
       setLinha(j.resposta.linha ?? null);
       setContinua(Boolean(j.continua));
+      setPagamento(j.pagamento ?? null);
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "A IA não respondeu");
       setFalas(falas);
-      setTexto(mensagem);
+      if (!falaDoLead && !pagamentoConferido) setTexto(mensagem);
     } finally {
       setPensando(false);
     }
@@ -127,6 +132,19 @@ function Simulador({ config, produtos }: { config: WaIaConfig; produtos: Produto
         {pensando && <div className="self-end rounded-2xl px-3 py-2 text-xs text-[var(--muted-foreground)]" style={{ background: `color-mix(in srgb, ${VERDE} 12%, transparent)` }}>{config.nome} está digitando…</div>}
         <div ref={fim} />
       </div>
+      {!parou && pagamento && pagamento !== "confirmado" && (
+        <div className="mt-3 flex flex-wrap items-center gap-2 rounded-xl border border-[var(--border)] px-3 py-2">
+          <span className="min-w-0 flex-1 text-[11px] leading-4 text-[var(--muted-foreground)]">{pagamento === "em_validacao" ? "O comprovante chegou. Na conversa real você recebe um aviso e confere o pagamento:" : "Ela está aguardando o comprovante. Simule o lead mandando a foto:"}</span>
+          {pagamento === "em_validacao" ? (
+            <>
+              <Botao variante="sucesso" disabled={pensando} onClick={() => void enviar(undefined, "confirmado")}>Pagamento confirmado</Botao>
+              <Botao variante="fantasma" disabled={pensando} onClick={() => void enviar(undefined, "nao_localizado")}>Não localizei</Botao>
+            </>
+          ) : (
+            <Botao variante="fantasma" disabled={pensando} onClick={() => void enviar("[imagem]")}>Mandar comprovante</Botao>
+          )}
+        </div>
+      )}
       {parou ? (
         <p className="mt-3 text-xs leading-5 text-[var(--muted-foreground)]">Neste ponto ela para de responder e uma pessoa assume. Recomece para testar outro caso.</p>
       ) : (
@@ -142,7 +160,7 @@ function Simulador({ config, produtos }: { config: WaIaConfig; produtos: Produto
             <Etiqueta tom={decisao.tom}>{linha && ultima.decisao === "qualificado" ? "Aceitou o produto" : decisao.rotulo}</Etiqueta>
             {vendaveis.length > 0 && <Etiqueta tom="azul">Linha: {nomeDaLinha}</Etiqueta>}
           </div>
-          <p className="mt-1.5 text-[11px] leading-4 text-[var(--muted-foreground)]">{linha && ultima.decisao === "qualificado" ? (continua ? "Ela segue na conversa para o lead escolher o horário. No teste nada é marcado." : "Na conversa real: avisa você para combinar horário e pagamento, e ela para de responder.") : ultima.decisao === "qualificado" && continua ? "Ela segue na conversa para o lead escolher o horário da reunião. No teste nada é marcado." : decisao.efeito}</p>
+          <p className="mt-1.5 text-[11px] leading-4 text-[var(--muted-foreground)]">{linha && ultima.decisao === "qualificado" ? (pagamento && pagamento !== "confirmado" ? "Ela segue na conversa até o comprovante chegar e você confirmar o pagamento. Só depois fala de horário." : continua ? "Ela segue na conversa para o lead escolher o horário. No teste nada é marcado." : "Na conversa real: avisa você para combinar horário e pagamento, e ela para de responder.") : ultima.decisao === "qualificado" && continua ? "Ela segue na conversa para o lead escolher o horário da reunião. No teste nada é marcado." : decisao.efeito}</p>
           {ultima.reuniao && <p className="mt-1.5 text-[11px] font-medium leading-4 text-[var(--text-title)]">Na conversa real ela marcaria agora: {ultima.reuniao.inicio.replace("T", " às ")} ({ultima.reuniao.formato === "meet" ? "Google Meet" : "presencial"}).</p>}
           {ultima.motivo && <p className="mt-1.5 text-[11px] leading-4 text-[var(--muted-foreground)]">Motivo: {ultima.motivo}</p>}
           <div className="mt-2">

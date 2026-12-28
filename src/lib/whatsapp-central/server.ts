@@ -16,14 +16,14 @@ export type WaDb = SupabaseClient<any, any, any>;
 export const WA_BUCKET = "wa-midia";
 
 export const CONTATO_COLUNAS =
-  "id, owner_id, phone, match_key, nome, lead_id, opt_in_at, opt_in_origem, opt_out_at, opt_out_motivo, last_inbound_at, last_outbound_at, assumido_por, assumido_em, nao_lidas, ultima_previa, ultima_em, ia_estado, ia_ficha, ia_resumo, ia_motivo, ia_transferida_em";
+  "id, owner_id, phone, match_key, nome, lead_id, opt_in_at, opt_in_origem, opt_out_at, opt_out_motivo, last_inbound_at, last_outbound_at, assumido_por, assumido_em, nao_lidas, ultima_previa, ultima_em, ia_estado, ia_ficha, ia_resumo, ia_motivo, ia_transferida_em, ia_produto_id, ia_pagamento";
 export const MODELO_COLUNAS =
   "id, nome, categoria, idioma, corpo, midia_tipo, midia_url, midia_nome, status, motivo_recusa, origem, resposta_rapida, grupo, provedor_id, provedor_nome, enviado_em, created_at, updated_at";
 export const DISPARO_COLUNAS =
   "id, nome, filtros, modelo_id, corpo, midia_tipo, midia_url, midia_nome, status, agendado_para, ritmo_por_minuto, total, iniciado_em, concluido_em, created_at, acoes, produto_id";
 export const AUTOMACAO_COLUNAS = "id, nome, status, gatilho_tipo, gatilho_config, passos, parar_ao_responder, created_at, updated_at";
 export const MENSAGEM_COLUNAS =
-  "id, contato_id, direcao, origem, disparo_id, automacao_id, corpo, midia_tipo, midia_url, midia_nome, status, motivo, agendada_para, enviada_em, created_at";
+  "id, contato_id, direcao, origem, disparo_id, automacao_id, corpo, midia_tipo, midia_url, midia_nome, midia_provedor_id, status, motivo, agendada_para, enviada_em, created_at";
 
 export function erro(mensagem: string, status = 500) {
   return NextResponse.json({ error: mensagem }, { status });
@@ -195,6 +195,8 @@ export interface ContatoLinha {
   ia_resumo: string | null;
   ia_motivo: string | null;
   ia_transferida_em: string | null;
+  ia_produto_id: string | null;
+  ia_pagamento: string | null;
 }
 
 export async function contatosPorNumero(db: WaDb, ownerId: string, matchKeys: string[]): Promise<Map<string, ContatoLinha>> {

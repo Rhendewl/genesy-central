@@ -70,14 +70,16 @@ export function primeiroNome(nome: string | null | undefined): string {
 export const VARIAVEIS = ["{nome}", "{primeiro_nome}", "{perfil}"] as const;
 
 /** Troca as variáveis; a que não tem valor some junto com a vírgula e o espaço antes dela. */
-export function renderizar(corpo: string, dados: { nome?: string | null; perfil?: string | null }): string {
+export function renderizar(corpo: string, dados: { nome?: string | null; perfil?: string | null; horario?: string | null; link?: string | null }): string {
   const valores: Record<string, string> = {
     nome: primeiroNome(dados.nome) || "",
     primeiro_nome: primeiroNome(dados.nome) || "",
     perfil: String(dados.perfil ?? "").trim(),
+    horario: String(dados.horario ?? "").trim(),
+    link: String(dados.link ?? "").trim(),
   };
   return corpo
-    .replace(/(,?\s?)\{(nome|primeiro_nome|perfil)\}/g, (_tudo, antes: string, chave: string) => (valores[chave] ? `${antes}${valores[chave]}` : ""))
+    .replace(/(,?\s?)\{(nome|primeiro_nome|perfil|horario|link)\}/g, (_tudo, antes: string, chave: string) => (valores[chave] ? `${antes}${valores[chave]}` : ""))
     .replace(/^[,\s]+/, "")
     .replace(/ +([,.!?])/g, "$1")
     .trim();

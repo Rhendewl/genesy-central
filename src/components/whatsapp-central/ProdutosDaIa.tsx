@@ -3,16 +3,23 @@
 // Produtos que a IA vende além do serviço mensal (ex.: uma consultoria avulsa).
 // Cada um tem a própria linha de conversa e, se quiser, a própria agenda.
 import { useCallback, useEffect, useState } from "react";
-import { CalendarClock, ChevronDown, Package, Plus, Save, Trash2 } from "lucide-react";
+import { BellRing, CalendarClock, ChevronDown, Package, Plus, Save, Send, Trash2, Wallet } from "lucide-react";
 import { toast } from "sonner";
 import { Botao } from "@/components/lp/admin/ui";
 import { Field, inputClass } from "@/components/membros/admin/shared";
 import { ConfirmActionModal } from "@/components/ui/ConfirmActionModal";
-import { normalizarProduto, type WaIaProduto } from "@/lib/whatsapp-central/produtos";
+import { LEMBRETE_OPCOES, MAX_LEMBRETES, normalizarProduto, quandoDoLembrete, type WaIaProduto, type WaLembrete } from "@/lib/whatsapp-central/produtos";
 import { waApi, type Opcoes } from "./api";
 import { Cartao, Etiqueta } from "./pecas";
 
-export type ProdutoDaTela = WaIaProduto & { pendencias: string[] };
+type LembreteDaTela = WaLembrete & { modelo_status?: string | null; modelo_motivo?: string | null };
+export type ProdutoDaTela = Omit<WaIaProduto, "lembretes"> & { lembretes: LembreteDaTela[]; pendencias: string[]; avisos?: string[] };
+const MODELO_SITUACAO: Record<string, { rotulo: string; tom: "verde" | "ambar" | "vermelho" | "neutro" }> = {
+  aprovado: { rotulo: "Aprovado pela Meta", tom: "verde" },
+  em_analise: { rotulo: "Em análise na Meta", tom: "ambar" },
+  recusado: { rotulo: "Recusado pela Meta", tom: "vermelho" },
+  rascunho: { rotulo: "Texto alterado: reenviar", tom: "ambar" },
+};
 interface AgendaOpcao { id: string; nome: string; google_email: string; erro: string | null }
 interface Payload { produtos: ProdutoDaTela[]; agendas: AgendaOpcao[]; pronto: boolean }
 
@@ -64,11 +71,30 @@ export function ProdutosDaIa({ nomeDaIa, onMudou }: { nomeDaIa: string; onMudou?
     }
   }
 
+  async function enviarLembretes(id: string) {
+    setOcupado(true);
+    try {
+      const r = await waApi<{ enviados: number; avisos: string[] }>("/ia/produtos", "PATCH", { id, acao: "enviar_lembretes" });
+      if (r.avisos.length) toast.error(r.avisos.join(" · "));
+      else toast.success(r.enviados ? "Lembretes enviados para análise da Meta. A resposta costuma sair em minutos." : "Os lembretes já estavam enviados.");
+      await carregar();
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Não foi possível enviar");
+    } finally {
+      setOcupado(false);
+    }
+  }
+
+  const mudarLembrete = (i: number, parte: Partial<WaLembrete>) => setRascunho((r) => (r ? { ...r, lembretes: r.lembretes.map((l, j) => (j === i ? { ...l, ...parte } : l)) } : r));
   const mudar = <K extends keyof WaIaProduto>(chave: K, valor: WaIaProduto[K]) => setRascunho((r) => (r ? { ...r, [chave]: valor } : r));
   const mudarDia = (dia: string, par: [number, number] | null) => setRascunho((r) => (r ? { ...r, horarios: { ...r.horarios, [dia]: par } } : r));
 
   if (!dados) return <div className="lc-card h-24 animate-pulse rounded-2xl" />;
   const etapas = (opcoes?.pipelines ?? []).map((p) => ({ ...p, etapas: p.etapas.filter((e) => !e.final) }));
+  // O produto como está salvo: a situação de cada lembrete na Meta vem dele.
+  const salvo = dados.produtos.find((p) => p.id === aberto) ?? null;
+  const lembretesMudaram = Boolean(rascunho && salvo) && JSON.stringify(rascunho!.lembretes.map((l) => [l.minutos_antes, l.corpo])) !== JSON.stringify(salvo!.lembretes.map((l) => [l.minutos_antes, l.corpo]));
+  const faltaEnviar = Boolean(salvo?.lembretes.some((l) => l.modelo_status !== "aprovado" && l.modelo_status !== "em_analise"));
 
   const editor = rascunho && (
     <div className="space-y-4 border-t border-[var(--border)] pt-4">
@@ -128,9 +154,54 @@ export function ProdutosDaIa({ nomeDaIa, onMudou }: { nomeDaIa: string; onMudou?
             </Field>
           </>
         )}
-        <Field label="Mensagem de pagamento" hint="A plataforma envia este texto, exatamente como está, logo depois de marcar o horário. Coloque aqui a chave Pix e o link do cartão. Sem texto, ela não fala de pagamento depois de marcar e você combina na conversa.">
-          <textarea value={rascunho.mensagem_pagamento} onChange={(e) => mudar("mensagem_pagamento", e.target.value)} maxLength={800} placeholder={"Ex.: Pra garantir seu horário, o pagamento é de R$ 200.\nPix: (sua chave)\nCartão em até 6x: (seu link)"} className={areaClass} />
+      </div>
+
+      <div className="space-y-3 rounded-2xl p-3.5" style={{ boxShadow: "inset 2px 0 0 #22c55e, inset 0 0 0 1px var(--border)" }}>
+        <label className="flex cursor-pointer items-start gap-2.5 text-[13px] text-[var(--text-title)]">
+          <input type="checkbox" checked={rascunho.pagamento_antes} onChange={(e) => mudar("pagamento_antes", e.target.checked)} className="mt-0.5 h-4 w-4 accent-[#22c55e]" />
+          <span><span className="flex items-center gap-1.5 font-medium"><Wallet size={14} style={{ color: "#22c55e" }} /> Pagamento antes de marcar o horário</span><span className="block text-xs text-[var(--muted-foreground)]">Quem aceita recebe a mensagem de pagamento e manda o comprovante na conversa. Você recebe um aviso, confere e confirma. Só então {nomeDaIa} marca o horário. Desligado, a mensagem de pagamento sai depois de marcar.</span></span>
+        </label>
+        <Field label="Mensagem de pagamento" hint="A plataforma envia este texto exatamente como está. Coloque a chave Pix, o link do cartão e as regras de remarcação e cancelamento. Enquanto houver um espaço entre colchetes em maiúsculas, como [CHAVE PIX], ele não é enviado.">
+          <textarea value={rascunho.mensagem_pagamento} onChange={(e) => mudar("mensagem_pagamento", e.target.value)} maxLength={1500} placeholder={"Ex.: Pra garantir seu horário, o pagamento é de R$ 200.\nPix: (sua chave)\nCartão em até 6x: (seu link)\nDepois é só me mandar o comprovante por aqui."} className={`${areaClass} !min-h-[120px]`} />
         </Field>
+      </div>
+
+      <div className="space-y-3 rounded-2xl p-3.5" style={{ boxShadow: "inset 2px 0 0 #fbbf24, inset 0 0 0 1px var(--border)" }}>
+        <div className="flex flex-wrap items-start justify-between gap-2">
+          <div className="min-w-0">
+            <p className="flex items-center gap-1.5 text-[13px] font-medium text-[var(--text-title)]"><BellRing size={14} style={{ color: "#fbbf24" }} /> Lembretes antes da chamada</p>
+            <p className="mt-0.5 max-w-xl text-xs leading-5 text-[var(--muted-foreground)]">Saem sozinhos para quem tem chamada marcada por {nomeDaIa}. Use {"{nome}"}, {"{horario}"} (dia e hora da chamada) e {"{link}"} (o link do Google Meet). O texto não pode começar nem terminar com uma dessas marcações.</p>
+          </div>
+          {rascunho.lembretes.length < MAX_LEMBRETES && (
+            <Botao icone={<Plus size={13} />} onClick={() => {
+              const livre = LEMBRETE_OPCOES.find(([m]) => !rascunho.lembretes.some((l) => l.minutos_antes === m));
+              if (livre) mudar("lembretes", [...rascunho.lembretes, { minutos_antes: livre[0], corpo: "", modelo_id: null }]);
+            }}>Lembrete</Botao>
+          )}
+        </div>
+        {rascunho.lembretes.map((l, i) => {
+          const situacao = salvo?.lembretes.find((s) => s.minutos_antes === l.minutos_antes && s.corpo === l.corpo);
+          const etiqueta = situacao?.modelo_status ? MODELO_SITUACAO[situacao.modelo_status] : null;
+          return (
+            <div key={i} className="space-y-2 rounded-xl p-2.5" style={{ boxShadow: "inset 0 0 0 1px var(--border)" }}>
+              <div className="flex flex-wrap items-center gap-2">
+                <select aria-label="Quando sai" value={l.minutos_antes} onChange={(e) => mudarLembrete(i, { minutos_antes: Number(e.target.value) })} className={`${inputClass} !h-8 w-44`}>
+                  {LEMBRETE_OPCOES.filter(([m]) => m === l.minutos_antes || !rascunho.lembretes.some((o) => o.minutos_antes === m)).map(([m, rotulo]) => <option key={m} value={m}>{rotulo}</option>)}
+                </select>
+                {etiqueta ? <Etiqueta tom={etiqueta.tom}>{etiqueta.rotulo}</Etiqueta> : <Etiqueta>Ainda não enviado à Meta</Etiqueta>}
+                <Botao variante="fantasma" tamanho="icone" className="ml-auto" aria-label={`Remover o lembrete de ${quandoDoLembrete(l.minutos_antes)}`} icone={<Trash2 size={14} />} onClick={() => mudar("lembretes", rascunho.lembretes.filter((_, j) => j !== i))} />
+              </div>
+              <textarea aria-label={`Texto do lembrete de ${quandoDoLembrete(l.minutos_antes)}`} value={l.corpo} onChange={(e) => mudarLembrete(i, { corpo: e.target.value })} maxLength={900} placeholder="Ex.: Oi, {nome}! Passando para lembrar da nossa chamada: {horario}." className={`${areaClass} !min-h-[72px]`} />
+              {situacao?.modelo_status === "recusado" && situacao.modelo_motivo && <p className="text-xs" style={{ color: "#f87171" }}>Motivo da recusa: {situacao.modelo_motivo}</p>}
+            </div>
+          );
+        })}
+        {rascunho.lembretes.length > 0 && (
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="min-w-0 flex-1 text-xs leading-5 text-[var(--muted-foreground)]">Fora da janela de 24 horas o WhatsApp só entrega mensagem de modelo aprovado pela Meta. Sem a aprovação, o lembrete só chega a quem escreveu nas 24 horas anteriores.</p>
+            {salvo && <Botao icone={<Send size={13} />} carregando={ocupado} disabled={lembretesMudaram || !faltaEnviar} title={lembretesMudaram ? "Salve o produto antes de enviar" : undefined} onClick={() => void enviarLembretes(salvo.id)}>{lembretesMudaram ? "Salve para enviar à Meta" : faltaEnviar ? "Enviar para aprovação da Meta" : "Enviados à Meta"}</Botao>}
+          </div>
+        )}
       </div>
 
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -169,11 +240,14 @@ export function ProdutosDaIa({ nomeDaIa, onMudou }: { nomeDaIa: string; onMudou?
               <div className="flex flex-wrap items-center gap-1.5">
                 {!p.ativo ? <Etiqueta>Desligado</Etiqueta> : p.pendencias.length ? <Etiqueta tom="ambar">Incompleto</Etiqueta> : <Etiqueta tom="verde">Ativo</Etiqueta>}
                 {p.agenda_ativa && <Etiqueta tom="azul">Marca sozinha</Etiqueta>}
+                {p.pagamento_antes && <Etiqueta tom="azul">Pagamento antes</Etiqueta>}
+                {p.lembretes.length > 0 && <Etiqueta tom="azul">{p.lembretes.length} {p.lembretes.length === 1 ? "lembrete" : "lembretes"}</Etiqueta>}
                 {p.oferecer_a_nao_qualificado && <Etiqueta tom="azul">Alternativa ao serviço</Etiqueta>}
                 <Botao variante="fantasma" tamanho="icone" aria-label={`Remover ${p.nome}`} icone={<Trash2 size={14} />} onClick={() => setRemover(p)} />
               </div>
             </div>
             {p.pendencias.length > 0 && aberto !== p.id && <p className="mt-2 text-xs" style={{ color: "#fbbf24" }}>{p.pendencias.join(" · ")}</p>}
+            {p.ativo && !p.pendencias.length && (p.avisos ?? []).map((a) => <p key={a} className="mt-2 text-xs leading-5" style={{ color: "#fbbf24" }}>{a}</p>)}
             {aberto === p.id && <div className="mt-3">{editor}</div>}
           </li>
         ))}

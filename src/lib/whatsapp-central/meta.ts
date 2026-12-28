@@ -50,12 +50,13 @@ async function graph<T>(caminho: string, token: string, init: { method?: string;
 
 // ── Variáveis ─────────────────────────────────────────────────────────────────
 
-export const VARIAVEIS_DO_MODELO = ["nome", "primeiro_nome", "perfil"] as const;
+// horario e link só têm valor nos lembretes de reunião.
+export const VARIAVEIS_DO_MODELO = ["nome", "primeiro_nome", "perfil", "horario", "link"] as const;
 export type VariavelDoModelo = (typeof VARIAVEIS_DO_MODELO)[number];
-const EXEMPLOS: Record<VariavelDoModelo, string> = { nome: "Marina", primeiro_nome: "Marina", perfil: "Corretor" };
+const EXEMPLOS: Record<VariavelDoModelo, string> = { nome: "Marina", primeiro_nome: "Marina", perfil: "Corretor", horario: "quinta, 10/12, às 10:00", link: "https://meet.google.com/abc-defg-hij" };
 /** A Meta não aceita parâmetro vazio: sem nome ou perfil, entra um texto neutro. */
-const PADRAO: Record<VariavelDoModelo, string> = { nome: "tudo bem", primeiro_nome: "tudo bem", perfil: "profissional do mercado" };
-const RE_VARIAVEL = /\{(nome|primeiro_nome|perfil)\}/g;
+const PADRAO: Record<VariavelDoModelo, string> = { nome: "tudo bem", primeiro_nome: "tudo bem", perfil: "profissional do mercado", horario: "no horário combinado", link: "o link que te enviei na confirmação" };
+const RE_VARIAVEL = /\{(nome|primeiro_nome|perfil|horario|link)\}/g;
 
 /** Variáveis usadas no texto, sem repetição, na ordem em que aparecem. */
 export function variaveisDoCorpo(corpo: string): VariavelDoModelo[] {
@@ -81,17 +82,17 @@ export function problemasDoModelo(corpo: string, temMidia: boolean): string[] {
     return p;
   }
   if (texto.length > 1024) p.push("O texto passa de 1.024 caracteres");
-  if (/^\{(nome|primeiro_nome|perfil)\}/.test(texto)) p.push("O texto não pode começar com uma variável (a Meta recusa). Comece com uma palavra, como \"Oi, {nome}\"");
-  if (/\{(nome|primeiro_nome|perfil)\}$/.test(texto)) p.push("O texto não pode terminar com uma variável (a Meta recusa). Termine com ponto ou outra palavra");
+  if (/^\{(nome|primeiro_nome|perfil|horario|link)\}/.test(texto)) p.push("O texto não pode começar com uma variável (a Meta recusa). Comece com uma palavra, como \"Oi, {nome}\"");
+  if (/\{(nome|primeiro_nome|perfil|horario|link)\}$/.test(texto)) p.push("O texto não pode terminar com uma variável (a Meta recusa). Termine com ponto ou outra palavra");
   if (/\}\s*\{/.test(texto)) p.push("Duas variáveis não podem ficar coladas uma na outra");
   if (/\n{3,}/.test(texto)) p.push("O texto não pode ter mais de uma linha em branco seguida");
   return p;
 }
 
-export interface VariaveisDaMensagem { nome?: string | null; perfil?: string | null }
+export interface VariaveisDaMensagem { nome?: string | null; perfil?: string | null; horario?: string | null; link?: string | null }
 
 export function valorDaVariavel(v: VariavelDoModelo, dados: VariaveisDaMensagem): string {
-  const valor = v === "perfil" ? String(dados.perfil ?? "").trim() : primeiroNome(dados.nome);
+  const valor = v === "perfil" ? String(dados.perfil ?? "").trim() : v === "horario" ? String(dados.horario ?? "").trim() : v === "link" ? String(dados.link ?? "").trim() : primeiroNome(dados.nome);
   return valor || PADRAO[v];
 }
 
@@ -157,6 +158,19 @@ export async function enviarMensagem(conexao: Conexao, envio: EnvioMeta): Promis
  */
 export async function mostrarDigitando(conexao: Conexao, wamidDoLead: string): Promise<void> {
   await graph(`/${conexao.phoneNumberId}/messages`, conexao.token, { body: { messaging_product: "whatsapp", status: "read", message_id: wamidDoLead, typing_indicator: { type: "text" } } });
+}
+
+/** Abre um arquivo recebido do lead. A Meta guarda por cerca de 30 dias. */
+export async function baixarMidia(conexao: Conexao, mediaId: string): Promise<{ corpo: ReadableStream<Uint8Array> | null; tipo: string } | null> {
+  const cabecalho = { Authorization: `Bearer ${conexao.token}` };
+  const info = await fetch(`${GRAPH}/${encodeURIComponent(mediaId)}`, { headers: cabecalho, signal: AbortSignal.timeout(15000) }).catch(() => null);
+  if (!info?.ok) return null;
+  const { url, mime_type: mime } = (await info.json().catch(() => ({}))) as { url?: string; mime_type?: string };
+  // O endereço do arquivo tem de ser da própria Meta: o token vai junto.
+  if (!url || !/^https:\/\/[a-z0-9.-]+\.(fbcdn\.net|facebook\.com|fbsbx\.com|whatsapp\.net)\//i.test(url)) return null;
+  const arquivo = await fetch(url, { headers: cabecalho, signal: AbortSignal.timeout(30000) }).catch(() => null);
+  if (!arquivo?.ok) return null;
+  return { corpo: arquivo.body, tipo: mime || arquivo.headers.get("content-type") || "application/octet-stream" };
 }
 
 // ── Conta e número ────────────────────────────────────────────────────────────
@@ -304,7 +318,9 @@ export function motivoLegivel(motivo: string | null | undefined): string | null 
 
 // ── Webhook ───────────────────────────────────────────────────────────────────
 
-export interface EntradaDoWebhook { phoneNumberId: string; wamid: string; de: string; nome: string | null; texto: string; em: Date }
+/** Foto, vídeo ou documento recebido: o arquivo fica na Meta e é aberto pelo id. */
+export interface MidiaRecebida { id: string; tipo: WaMidiaTipo; nome: string | null }
+export interface EntradaDoWebhook { phoneNumberId: string; wamid: string; de: string; nome: string | null; texto: string; em: Date; midia: MidiaRecebida | null }
 export interface StatusDoWebhook { phoneNumberId: string; wamid: string; status: "enviada" | "entregue" | "lida" | "falhou"; em: Date; erro: string | null; erroCodigo: number | null; cobravel: boolean | null; categoria: string | null }
 export interface ModeloDoWebhook { wabaId: string; idNaMeta: string; status: WaModeloStatus | null; motivo: string | null; categoria: WaModeloCategoria | null }
 export interface EventosDoWebhook { entradas: EntradaDoWebhook[]; status: StatusDoWebhook[]; modelos: ModeloDoWebhook[] }
@@ -332,6 +348,14 @@ function textoDaMensagem(m: Obj): string {
   return `[${rotulos[tipo] ?? "mensagem não suportada"}]${legenda ? ` ${legenda}` : ""}`;
 }
 
+const TIPO_RECEBIDO: Record<string, WaMidiaTipo> = { image: "imagem", video: "video", document: "documento" };
+
+function midiaDaMensagem(m: Obj): MidiaRecebida | null {
+  const tipo = TIPO_RECEBIDO[txt(m.type)];
+  const id = tipo ? txt(obj(m[txt(m.type)]).id) : "";
+  return tipo && id ? { id, tipo, nome: txt(obj(m[txt(m.type)]).filename).slice(0, 200) || null } : null;
+}
+
 const STATUS: Record<string, StatusDoWebhook["status"]> = { sent: "enviada", delivered: "entregue", read: "lida", played: "lida", failed: "falhou" };
 
 /** Lê o payload do webhook da Meta. Função pura: ignora o que não reconhece. */
@@ -353,7 +377,7 @@ export function lerWebhook(payload: unknown): EventosDoWebhook {
           const wamid = txt(m.id);
           // Reação não é resposta: não abre conversa nem para automação.
           if (!de || !wamid || txt(m.type) === "reaction") continue;
-          eventos.entradas.push({ phoneNumberId, wamid, de, nome: nomes.get(de) ?? null, texto: textoDaMensagem(m), em: quando(m.timestamp) });
+          eventos.entradas.push({ phoneNumberId, wamid, de, nome: nomes.get(de) ?? null, texto: textoDaMensagem(m), em: quando(m.timestamp), midia: midiaDaMensagem(m) });
         }
         for (const s of arr(valor.statuses)) {
           const status = STATUS[txt(s.status)];

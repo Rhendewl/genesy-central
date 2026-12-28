@@ -36,7 +36,8 @@ export async function GET(_req: NextRequest, { params }: { params: { id: string 
   ]);
   return NextResponse.json({
     contato: { ...contato, nao_lidas: 0 },
-    mensagens: (mensagens.data ?? []).reverse(),
+    // Arquivo que o lead mandou: fica na Meta e abre por uma rota nossa.
+    mensagens: ((mensagens.data ?? []) as unknown as (Record<string, unknown> & { id: string })[]).reverse().map(({ midia_provedor_id, ...m }) => (midia_provedor_id && !m.midia_url ? { ...m, midia_url: `/api/whatsapp-central/midia/${m.id}` } : m)),
     modelos: modelos.data ?? [],
     modo: config.modo,
     lead: l
@@ -123,6 +124,7 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
   if (!contato) return erro("Contato não encontrado", 404);
   const body = (await req.json().catch(() => null)) as { acao?: string } | null;
   const agora = new Date().toISOString();
+  let aviso: string | null = null;
   let mudanca: Record<string, unknown>;
   switch (body?.acao) {
     case "assumir": {
@@ -144,10 +146,28 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
     case "reativar":
       mudanca = { opt_out_at: null, opt_out_motivo: null };
       break;
+    case "pagamento_confirmar":
+    case "pagamento_recusar": {
+      // Uma pessoa conferiu o comprovante. A IA volta à conversa para avisar o lead (e marcar o horário, se confirmou).
+      if (!contato.ia_produto_id || !contato.ia_pagamento || contato.ia_pagamento === "confirmado") return erro("Esta conversa não tem pagamento para conferir", 400);
+      const confirmou = body.acao === "pagamento_confirmar";
+      const { data: ia } = await db.from("wa_ia_config").select("ativa").eq("owner_id", ownerId).maybeSingle();
+      const comIa = Boolean(ia?.ativa) && !contato.assumido_por && contato.ia_estado !== "transferida" && janelaAberta(contato.last_inbound_at, new Date());
+      mudanca = { ia_pagamento: confirmou ? "confirmado" : "nao_localizado", ...(comIa ? { ia_pendente_desde: agora } : {}) };
+      if (contato.lead_id) {
+        const [{ data: produto }, { data: perfil }] = await Promise.all([
+          db.from("wa_ia_produtos").select("nome").eq("id", contato.ia_produto_id).maybeSingle(),
+          db.from("user_profiles").select("full_name").eq("auth_user_id", userId).maybeSingle(),
+        ]);
+        await db.from("crm_lead_notes").insert({ lead_id: contato.lead_id, owner_id: ownerId, author_name: String(perfil?.full_name ?? "Equipe"), body: confirmou ? `Pagamento de ${produto?.nome ?? "produto"} confirmado.` : `Pagamento de ${produto?.nome ?? "produto"} não localizado: pedido novo comprovante ao lead.` });
+      }
+      aviso = comIa ? null : confirmou ? "Pagamento confirmado. A IA não está nesta conversa (desligada, assumida por uma pessoa ou fora da janela de 24h): combine o horário com o lead." : "Marcado como não localizado. A IA não está nesta conversa: avise o lead você.";
+      break;
+    }
     default:
       return erro("Ação desconhecida", 400);
   }
   const { data, error } = await db.from("wa_contatos").update(mudanca).eq("id", contato.id).select(CONTATO_COLUNAS).single();
   if (error) return erro(error.message);
-  return NextResponse.json({ contato: data });
+  return NextResponse.json({ contato: data, aviso });
 }
