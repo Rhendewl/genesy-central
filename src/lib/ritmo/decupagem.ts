@@ -29,7 +29,8 @@ async function existe(cmd: string, args: string[] = ["-version"]) {
 let whisperBin: string | null | undefined;
 async function acharWhisper() {
   if (whisperBin !== undefined) return whisperBin;
-  for (const b of ["whisper-cli", "whisper-cpp", "whisper"]) if (await existe(b, ["--help"])) return (whisperBin = b);
+  const locais = [process.env.WHISPER_BIN, join(process.cwd(), ".whisper", "whisper-cli")].filter(Boolean) as string[];
+  for (const b of [...locais, "whisper-cli", "whisper-cpp", "whisper"]) if (await existe(b, ["--help"])) return (whisperBin = b);
   return (whisperBin = null);
 }
 async function baixar(url: string, destino: string, limite = 250_000_000) {

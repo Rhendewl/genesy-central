@@ -1,0 +1,12 @@
+{
+  "$schema": "https://schema.railpack.com",
+  "buildAptPackages": ["cmake", "g++", "make", "curl", "ca-certificates"],
+  "steps": {
+    "build": {
+      "commands": ["...", "sh scripts/whisper-build.sh || echo 'whisper: build falhou, a decupagem segue sem fala'"]
+    }
+  },
+  "deploy": {
+    "aptPackages": ["ffmpeg"]
+  }
+}
