@@ -64,7 +64,14 @@ const STATUS_MSG: Record<string, string> = {
   pulada: "não enviada",
   cancelada: "cancelada",
 };
-const ORIGEM_MSG: Record<string, string> = { disparo: "Disparo", automacao: "Automação", manual: "Você", ia: "IA" };
+const ORIGEM_MSG: Record<string, string> = { disparo: "Disparo", automacao: "Automação", manual: "Você", ia: "IA", lembrete: "Lembrete" };
+// Produto com pagamento antes de marcar: o que mostrar na conversa em cada passo.
+const PAGAMENTO_FAIXA: Record<string, { titulo: string; texto: string; cor: string }> = {
+  aguardando_comprovante: { titulo: "Aguardando o comprovante", texto: "O lead recebeu os dados de pagamento. Se o valor já entrou, você pode confirmar sem esperar o comprovante.", cor: "#fbbf24" },
+  nao_localizado: { titulo: "Pagamento não localizado", texto: "Foi pedido um novo comprovante ao lead.", cor: "#f87171" },
+  em_validacao: { titulo: "Comprovante recebido: confira o pagamento", texto: "Veja o comprovante na conversa e confira se o valor entrou. Confirmando, o horário é marcado em seguida.", cor: "#38bdf8" },
+  confirmado: { titulo: "Pagamento confirmado", texto: "", cor: "#22c55e" },
+};
 const IA_TOM = { ativa: "neutro", nutricao: "ambar", transferida: "verde" } as const;
 
 function Janela({ contato, className }: { contato: Pick<WaContato, "last_inbound_at" | "opt_out_at">; className?: string }) {
@@ -293,8 +300,10 @@ function Conversa({ id, onVoltar, onMudou }: { id: string; onVoltar: () => void;
     toast.success("Mensagem enviada");
   });
   const acao = (a: string, ok: string) => executar(async () => {
-    await waApi(`/conversas/${id}`, "PATCH", { acao: a });
-    toast.success(ok);
+    const r = await waApi<{ aviso?: string | null }>(`/conversas/${id}`, "PATCH", { acao: a });
+    // Aviso: a ação valeu, mas o passo seguinte ficou com uma pessoa (ex.: a IA não está nesta conversa).
+    if (r?.aviso) toast.message(r.aviso, { duration: 9000 });
+    else toast.success(ok);
   });
 
   // Respostas rápidas: pelo cartão ao lado ou digitando "/" e o começo do título.
@@ -330,6 +339,7 @@ function Conversa({ id, onVoltar, onMudou }: { id: string; onVoltar: () => void;
               <div className="mt-1 flex flex-wrap gap-1">
                 <Janela contato={contato} className={ETIQUETA_MENOR} />
                 {contato.ia_estado && !contato.assumido_por && <Etiqueta tom={IA_TOM[contato.ia_estado]} className={ETIQUETA_MENOR}>IA: {IA_ESTADO_ROTULO[contato.ia_estado].toLowerCase()}</Etiqueta>}
+                {contato.ia_pagamento === "confirmado" && <Etiqueta tom="verde" className={ETIQUETA_MENOR}>Pagamento confirmado</Etiqueta>}
               </div>
             </div>
           </div>
@@ -350,6 +360,13 @@ function Conversa({ id, onVoltar, onMudou }: { id: string; onVoltar: () => void;
             )}
           </div>
         </div>
+        {contato.ia_pagamento && PAGAMENTO_FAIXA[contato.ia_pagamento] && contato.ia_pagamento !== "confirmado" && (
+          <div className="-mt-1 flex flex-wrap items-center gap-2 rounded-xl px-3 py-2" style={{ background: "var(--hover)", boxShadow: `inset 2px 0 0 ${PAGAMENTO_FAIXA[contato.ia_pagamento].cor}, inset 0 0 0 1px var(--border)` }}>
+            <p className="min-w-0 flex-1 text-xs leading-5 text-[var(--muted-foreground)]"><span className="font-semibold text-[var(--text-title)]">{PAGAMENTO_FAIXA[contato.ia_pagamento].titulo}.</span> {PAGAMENTO_FAIXA[contato.ia_pagamento].texto}</p>
+            <Botao variante="sucesso" className={BOTAO_MENOR} disabled={ocupado} onClick={() => void acao("pagamento_confirmar", "Pagamento confirmado")}>Pagamento confirmado</Botao>
+            {contato.ia_pagamento === "em_validacao" && <Botao className={BOTAO_MENOR} disabled={ocupado} onClick={() => void acao("pagamento_recusar", "Marcado como não localizado")}>Não localizei</Botao>}
+          </div>
+        )}
         {/* No celular os dados do lead ficam lá embaixo, depois da conversa: aqui vai o essencial. */}
         {lead && (
           <button type="button" onClick={() => setJanelaDoLead(true)} className="-mt-1 flex items-center gap-2 overflow-x-auto rounded-xl px-3 py-2 text-left text-xs xl:hidden [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" style={{ background: "var(--hover)", boxShadow: "inset 0 0 0 1px var(--border)" }}>

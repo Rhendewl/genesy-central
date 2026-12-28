@@ -9,7 +9,7 @@ export type WaAutomacaoStatus = "rascunho" | "ativa" | "pausada";
 export type WaGatilhoTipo = "lead_novo" | "entrou_etapa" | "tag_adicionada" | "mensagem_recebida" | "sem_resposta" | "fora_horario";
 export type WaMensagemStatus =
   | "fila" | "processando" | "aguardando_aprovacao" | "simulada" | "enviada" | "entregue" | "lida" | "recebida" | "falhou" | "pulada" | "cancelada";
-export type WaMensagemOrigem = "disparo" | "automacao" | "manual" | "lead" | "ia";
+export type WaMensagemOrigem = "disparo" | "automacao" | "manual" | "lead" | "ia" | "lembrete";
 
 export interface WaConfig {
   modo: WaModo;
@@ -70,7 +70,7 @@ export interface WaModelo extends WaMidia {
   corpo: string;
   status: WaModeloStatus;
   motivo_recusa: string | null;
-  origem: "manual" | "disparo" | "automacao";
+  origem: "manual" | "disparo" | "automacao" | "produto";
   resposta_rapida: boolean;
   /** Categoria da resposta rápida (ex.: "Objeções"). Só vale para respostas rápidas. */
   grupo?: string | null;
@@ -202,6 +202,10 @@ export interface WaContato {
   ia_resumo?: string | null;
   ia_motivo?: string | null;
   ia_transferida_em?: string | null;
+  /** Linha de produto em que a conversa está (null = serviço mensal). */
+  ia_produto_id?: string | null;
+  /** Produto com pagamento antes de marcar: aguardando_comprovante, em_validacao, nao_localizado ou confirmado. */
+  ia_pagamento?: string | null;
 }
 
 export interface WaMensagem extends WaMidia {
@@ -299,6 +303,8 @@ export interface WaIaResposta {
   linha: string | null;
   /** O lead escolheu um horário da agenda: a plataforma marca a reunião. */
   reuniao: { inicio: string; formato: "meet" | "presencial"; email: string | null } | null;
+  /** O lead pediu os dados de pagamento outra vez: a plataforma reenvia o texto do cadastro. */
+  reenviarPagamento?: boolean;
 }
 
 export const IA_ESTADO_ROTULO: Record<WaIaEstado, string> = { ativa: "Em qualificação", nutricao: "Em nutrição", transferida: "Passado para uma pessoa" };

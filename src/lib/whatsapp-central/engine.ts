@@ -17,7 +17,7 @@ import { MetaErro, apagarModelo, criarModelo, enviarMensagem, lerModelo, mostrar
 import { CONTATO_COLUNAS, conexaoDaLinha, garantirContatos, linhaParaConfig, type ContatoLinha, type Destinatario, type WaDb } from "./server";
 import { marcarParaIa } from "./ia-server";
 import { aplicarAcoesDoDisparo, carregarAcoesDoDisparo, porNaLinhaDoDisparo, tratarNaoEntregue, type DisparoComAcoes } from "./acoes-server";
-import { PERFIL_ROTULO, WA_CONFIG_PADRAO, type WaConfig, type WaGatilhoTipo, type WaMidia, type WaModeloStatus, type WaPasso } from "./types";
+import { PERFIL_ROTULO, WA_CONFIG_PADRAO, type WaConfig, type WaGatilhoTipo, type WaMidia, type WaMidiaTipo, type WaModeloStatus, type WaPasso } from "./types";
 
 export interface EnvioProvedor {
   phone: string;
@@ -280,6 +280,8 @@ export interface Entrada {
   nome?: string | null;
   /** Id da mensagem na Meta: a mesma mensagem nunca entra duas vezes. */
   wamid?: string | null;
+  /** Foto, vídeo ou documento que veio na mensagem (o arquivo fica na Meta). */
+  midia?: { id: string; tipo: WaMidiaTipo; nome: string | null } | null;
 }
 
 /**
@@ -306,6 +308,7 @@ export async function registrarEntrada(db: WaDb, ownerId: string, entrada: Entra
   const parou = pediuParaParar(texto);
   const { error: erroEntrada } = await db.from("wa_mensagens").insert({
     owner_id: ownerId, contato_id: contato.id, lead_id: contato.lead_id, direcao: "entrada", origem: "lead", corpo: texto, status: "recebida", agendada_para: agora.toISOString(), enviada_em: agora.toISOString(), provedor_msg_id: entrada.wamid ?? null,
+    ...(entrada.midia ? { midia_tipo: entrada.midia.tipo, midia_nome: entrada.midia.nome, midia_provedor_id: entrada.midia.id } : {}),
   });
   if (erroEntrada) {
     // 23505: outro processo gravou a mesma mensagem da Meta ao mesmo tempo.
@@ -383,7 +386,8 @@ interface MensagemFila extends WaMidia {
   id: string;
   owner_id: string;
   contato_id: string;
-  origem: "disparo" | "automacao" | "manual" | "lead" | "ia";
+  origem: "disparo" | "automacao" | "manual" | "lead" | "ia" | "lembrete";
+  reuniao_id: string | null;
   disparo_id: string | null;
   automacao_id: string | null;
   execucao_id: string | null;
@@ -408,7 +412,7 @@ export interface FilaResultado {
 const ENVIADAS = ["simulada", "enviada", "entregue", "lida"];
 
 async function passoRespeitaHorario(db: WaDb, m: MensagemFila): Promise<boolean> {
-  if (m.origem === "manual" || m.origem === "ia") return false;
+  if (m.origem === "manual" || m.origem === "ia" || m.origem === "lembrete") return false;
   if (m.origem !== "automacao" || !m.execucao_id || m.passo == null) return true;
   const { data } = await db.from("wa_execucoes").select("passos").eq("id", m.execucao_id).maybeSingle();
   return normalizarPassos(data?.passos)[m.passo]?.respeitar_horario !== false;
@@ -438,7 +442,7 @@ export async function runFila(db: WaDb, opcoes: { agora?: Date; limite?: number;
 
   let consulta = db
     .from("wa_mensagens")
-    .select("id, owner_id, contato_id, origem, disparo_id, automacao_id, execucao_id, passo, modelo_id, corpo, variaveis, midia_tipo, midia_url, midia_nome, status, tentativas")
+    .select("id, owner_id, contato_id, origem, reuniao_id, disparo_id, automacao_id, execucao_id, passo, modelo_id, corpo, variaveis, midia_tipo, midia_url, midia_nome, status, tentativas")
     .in("status", ["fila", "aguardando_aprovacao"])
     .lte("agendada_para", agora.toISOString());
   if (opcoes.apenasId) consulta = consulta.eq("id", opcoes.apenasId);
@@ -489,6 +493,15 @@ export async function runFila(db: WaDb, opcoes: { agora?: Date; limite?: number;
       if (m.disparo_id) disparosTocados.add(m.disparo_id);
       const contato = contatos.get(m.contato_id);
       if (!contato) continue;
+      // Lembrete de uma chamada que foi desmarcada ou já começou não sai.
+      if (m.origem === "lembrete") {
+        const { data: reuniao } = m.reuniao_id ? await db.from("wa_reunioes").select("status, inicio").eq("id", m.reuniao_id).maybeSingle() : { data: null };
+        const motivo = !reuniao || reuniao.status !== "marcada" ? "A chamada foi desmarcada" : new Date(String(reuniao.inicio)).getTime() <= agora.getTime() ? "A chamada já começou" : null;
+        if (motivo) {
+          await db.from("wa_mensagens").update({ status: "cancelada", motivo, processando_ate: null }).eq("id", m.id).eq("status", m.status);
+          continue;
+        }
+      }
       const modelo = m.modelo_id ? modelos.get(m.modelo_id) ?? null : null;
       const decisao = decidirEnvio({
         agora,
@@ -764,7 +777,7 @@ export async function processarWebhook(db: WaDb, eventos: { entradas: EntradaDoW
       r.ignorados++;
       continue;
     }
-    const res = await registrarEntrada(db, ownerId, { phone: e.de, texto: e.texto, nome: e.nome, wamid: e.wamid }, e.em);
+    const res = await registrarEntrada(db, ownerId, { phone: e.de, texto: e.texto, nome: e.nome, wamid: e.wamid, midia: e.midia }, e.em);
     if (res.contatoId) r.entradas++;
     else r.ignorados++;
   }
