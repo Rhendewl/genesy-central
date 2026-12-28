@@ -197,6 +197,8 @@ async function responderContato(db: WaDb, contato: ContatoIa, agora: Date): Prom
       ficha: fichaAnterior,
       estado: contato.ia_estado === "nutricao" ? "nutricao" : "ativa",
       primeiraResposta: !jaFalou,
+      // Só as perguntas dela contam: a mensagem de um disparo ou de uma pessoa não entra.
+      perguntasFeitas: ((msgs ?? []) as { origem: string; corpo: string | null }[]).filter((m) => m.origem === "ia" && (m.corpo ?? "").includes("?")).length,
     },
     falas,
     await carregarConhecimento(db, ownerId),
