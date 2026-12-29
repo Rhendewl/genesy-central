@@ -2184,3 +2184,8 @@
   inherits: true;
   initial-value: 0;
 }
+
+/* Balão do nome do módulo na cápsula do dock: vidro que desfoca o fundo, com seta para o ícone. */
+.dock-balao{transform:translate(-50%,-100%);display:flex;flex-direction:column;align-items:center}
+.dock-balao-corpo{display:block;white-space:nowrap;border-radius:11px;padding:6px 11px;font-size:12px;font-weight:550;letter-spacing:.01em;color:var(--text-title,var(--foreground))}
+.dock-balao-seta{width:12px;height:12px;margin-top:-7px;transform:rotate(45deg);border-radius:0 0 3px 0;border-top-color:transparent!important;border-left-color:transparent!important;clip-path:polygon(100% 0,100% 100%,0 100%)}
