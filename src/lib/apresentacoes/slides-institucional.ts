@@ -120,6 +120,48 @@ function mapaMercado() {
   </div>`;
 }
 
+/** As camadas do produto que a Genesy lê: chave, nome, pergunta e o que muda na campanha. */
+const CAMADAS: [string, string, string, string][] = [
+  ["tipo", "Tipologia", "Apartamento, studio ou casa?", "Público e argumento"],
+  ["quartos", "Quartos", "Quantos quartos o comprador procura?", "Perfil do comprador"],
+  ["obra", "Momento da obra", "Na planta, em obra ou pronto?", "Oferta e prova"],
+  ["preco", "Faixa de preço", "Onde está o volume de compradores?", "Parcela e condição"],
+];
+
+/**
+ * Prédio de vidro em perspectiva isométrica: cada andar é uma camada de
+ * CAMADAS. Os andares acendem um de cada vez (12 s o ciclo), junto com a
+ * lista do slide, e a etiqueta ao lado diz o que aquela leitura muda.
+ */
+function predio() {
+  const cx = 230, w = 150, dy = 75, hh = 76, gap = 16, topo = 160;
+  const pts = (p: [number, number][]) => p.map(([x, y]) => `${x},${y}`).join(" ");
+  const andar = (i: number) => {
+    const t = topo + i * (hh + gap);
+    const caixa = `<polygon class="fe" points="${pts([[cx - w, t], [cx, t + dy], [cx, t + dy + hh], [cx - w, t + hh]])}"/>
+      <polygon class="fd" points="${pts([[cx, t + dy], [cx + w, t], [cx + w, t + hh], [cx, t + dy + hh]])}"/>
+      <polygon class="ft" points="${pts([[cx, t - dy], [cx + w, t], [cx, t + dy], [cx - w, t]])}"/>`;
+    // Caixilhos: linhas verticais nas duas faces visíveis.
+    const linhas = [0.25, 0.5, 0.75]
+      .map((f) => `<line x1="${cx - w + w * f}" y1="${t + dy * f}" x2="${cx - w + w * f}" y2="${t + dy * f + hh}"/><line x1="${cx + w * f}" y1="${t + dy - dy * f}" x2="${cx + w * f}" y2="${t + dy - dy * f + hh}"/>`)
+      .join("");
+    const yEt = t + dy * 0.25 + hh / 2;
+    return `<g class="in-fl" style="--i:${i}">${caixa}<g class="cx">${linhas}</g>
+      <line class="lk" x1="${cx + w * 0.78}" y1="${yEt}" x2="${cx + w + 70}" y2="${yEt}"/><circle class="pt" cx="${cx + w * 0.78}" cy="${yEt}" r="3"/></g>`;
+  };
+  // Desenha de baixo para cima: o andar de cima cobre o teto do de baixo.
+  const andares = [3, 2, 1, 0].map(andar).join("");
+  const etiquetas = CAMADAS.map(([, t, , muda], i) => {
+    const y = topo + i * (hh + gap) + dy * 0.25 + hh / 2;
+    return `<div class="in-flt" style="--i:${i};top:${y}px;left:${cx + w + 74}px"><small>${t}</small><b>${muda}</b></div>`;
+  }).join("");
+  return `<div class="in-pr">
+    <div class="in-prsh"></div>
+    <svg viewBox="0 0 640 660" aria-hidden="true">${andares}<polygon class="in-prt" points="${pts([[cx, topo - dy - 10], [cx + w, topo - 10], [cx, topo + dy - 10], [cx - w, topo - 10]])}"/></svg>
+    ${etiquetas}
+  </div>`;
+}
+
 /** Dado com fonte: número que conta ao entrar, texto curto e a origem. */
 const dado = (k: string, v: string, t: string, f: string, d: number) =>
   `<div class="in-dado" data-a data-r style="--d:${d}">${E(`${k}.v`, v, "in-num sv")}${E(`${k}.t`, t)}${E(`${k}.f`, f, "in-fonte")}</div>`;
@@ -270,27 +312,17 @@ export const SLIDES_INSTITUCIONAL: SlideDef[] = [
     id: "in-oque",
     nome: "O que vende",
     claro: true,
-    html: `<div class="in">
-      ${E("iq.eb", "O que vende", "eb", 0)}
-      ${E("iq.t", "Sabemos o que está saindo agora, em cada praça.", "h2", 1)}
-      ${E("iq.s", "Acompanhamos o que vende mês a mês. Cada resposta muda o anúncio, a oferta e quem a gente procura.", "lead", 2)}
-      <div class="in-oq2">
-        ${[
-          ["tipo", "Tipologia", "Apartamento, studio ou casa?", "Muda o público e o argumento do anúncio."],
-          ["quartos", "Quartos", "Quantos quartos o comprador procura?", "Mostra se quem compra é investidor, casal ou família."],
-          ["obra", "Momento da obra", "Na planta, em obra ou pronto?", "Muda a oferta e a prova que o anúncio precisa mostrar."],
-          ["preco", "Faixa de preço", "Onde está o volume de compradores?", "Define a parcela e a condição que entram no anúncio."],
-        ]
-          .map(
-            ([k, t, q, m], i) => `<div class="g in-oq2c" data-a data-r style="--d:${i + 3}">
-          <div class="in-eq" aria-hidden="true">${Array.from({ length: 7 }, (_, b) => `<i style="--b:${b};--c:${i}"></i>`).join("")}</div>
-          ${E(`iq.${k}`, t, "h3")}${E(`iq.${k}q`, q, "in-oq2q")}${E(`iq.${k}m`, m, "in-oq2m")}
-        </div>`,
-          )
-          .join("")}
+    html: `<div class="in"><div class="two in-two-pr">
+      <div>
+        ${E("iq.eb", "O que vende", "eb", 0)}
+        ${E("iq.t", "Sabemos o que está saindo agora, em cada praça.", "h2", 1)}
+        ${E("iq.s", "Lemos o produto camada por camada, todo mês. Cada leitura muda o anúncio, a oferta e quem a gente procura.", "lead", 2)}
+        <ol class="in-prl">
+          ${CAMADAS.map(([k, t, q], i) => `<li style="--i:${i}" data-a data-r><span>0${i + 1}</span><div>${E(`iq.${k}`, t, "h3")}${E(`iq.${k}q`, q)}</div></li>`).join("")}
+        </ol>
       </div>
-      ${E("iq.f", "Cada praça tem os seus números. É com eles que montamos o anúncio, a oferta e o público.", "in-fonte in-fonte-oq", 7)}
-    </div>`,
+      <div class="p3 deco in-p3pr" data-a style="--d:2">${predio()}</div>
+    </div></div>`,
   },
   {
     id: "in-quem",
