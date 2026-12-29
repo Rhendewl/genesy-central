@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
 
 export default function MarketingDashboardPage() {
-  redirect("/marketing/relatorios");
+  redirect("/marketing/integracoes");
 }

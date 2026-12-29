@@ -16,8 +16,7 @@ export const dynamic = "force-dynamic";
 type InstagramState = Record<string, unknown> & { userId: string; organizationId: string };
 
 function redirectWith(req: NextRequest, key: string, value: string) {
-  const url = new URL("/marketing/relatorios", requestOrigin(req));
-  url.searchParams.set("view", "instagram");
+  const url = new URL("/marketing/integracoes", requestOrigin(req));
   url.searchParams.set(key, value);
   return NextResponse.redirect(url);
 }

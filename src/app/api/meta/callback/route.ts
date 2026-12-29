@@ -18,7 +18,7 @@ type OAuthState = Record<string, unknown> & {
 // Meta redirects here after the user approves the app.
 export async function GET(req: NextRequest) {
   const origin = requestOrigin(req);
-  const errorUrl = `${origin}/marketing/trafego?tab=integracoes&meta_error=1`;
+  const errorUrl = `${origin}/marketing/integracoes?meta_error=1`;
 
   try {
     const code       = req.nextUrl.searchParams.get("code");
@@ -31,7 +31,7 @@ export async function GET(req: NextRequest) {
 
     const { tokenId, clientId, returnTo } = verifyOAuthState<OAuthState>(stateParam);
     // Only allow same-origin paths to prevent open redirect
-    const safeReturn = (returnTo && /^\/[a-zA-Z]/.test(returnTo)) ? returnTo : "/marketing/trafego";
+    const safeReturn = (returnTo && /^\/[a-zA-Z]/.test(returnTo)) ? returnTo : "/marketing/integracoes";
     const redirectUri = `${origin}/api/meta/callback`;
 
     const { access_token: shortToken } = await exchangeCodeForToken(code, redirectUri);
@@ -61,7 +61,7 @@ export async function GET(req: NextRequest) {
     if (error) throw error;
 
     const returnUrl = new URL(safeReturn, origin);
-    if (!returnUrl.searchParams.has("tab")) returnUrl.searchParams.set("tab", "integracoes");
+    if (!returnUrl.pathname.startsWith("/marketing/integracoes") && !returnUrl.searchParams.has("tab")) returnUrl.searchParams.set("tab", "integracoes");
     returnUrl.searchParams.set("meta_pending", tokenId);
     if (clientId) returnUrl.searchParams.set("meta_client", clientId);
 

@@ -2,6 +2,7 @@ import type { ElementType } from "react";
 import { WhatsappIcon } from "@/components/ui/WhatsappIcon";
 import {
   BarChart3,
+  Plug,
   Bot,
   BriefcaseBusiness,
   Calculator,
@@ -39,7 +40,6 @@ import {
   MapPinned,
 } from "lucide-react";
 import { hasPermissionKey, soAdmin } from "@/lib/module-permissions";
-import { InstagramIcon } from "@/lib/navigation/icons";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Navegação por áreas
@@ -125,7 +125,6 @@ export const NAV_AREAS: NavArea[] = [
     tagline: "Atrair e gerar demanda",
     icon: Megaphone,
     modules: [
-      { id: "instagram", label: "Instagram", description: "Painel, planejamento, publicações e automações", href: "/marketing/relatorios", icon: InstagramIcon, permKey: "marketing.instagram", section: "Conteúdo", paths: ["/marketing/relatorios", "/marketing/automacoes"], keywords: ["central do instagram", "direct", "posts"] },
       { id: "ritmo", label: "Obra Digital", description: "Cada post é um tijolo: pautas prontas, teleprompter e a torre do ano", href: "/ritmo", icon: Construction, permKey: "ritmo", section: "Conteúdo", keywords: ["obra", "torre", "ritmo", "pauta", "pautas", "ideias", "reels", "teleprompter", "roteiro", "gravar", "conteúdo", "stories"] },
       { id: "calendario-editorial", label: "Calendário editorial", description: "Tudo que vai ao ar, por data", href: "/marketing/calendario", icon: CalendarDays, permKey: "marketing.calendario", section: "Conteúdo", keywords: ["conteúdo", "posts"] },
       { id: "gerador", label: "Gerador de posts", description: "Criação de posts e carrosséis", href: "/marketing/gerador", icon: PanelsTopLeft, permKey: "marketing.gerador", section: "Conteúdo", keywords: ["carrossel", "criativo"] },
@@ -134,6 +133,7 @@ export const NAV_AREAS: NavArea[] = [
       { id: "whatsapp", label: "WhatsApp", description: "Disparos, automações, modelos e conversas", href: "/whatsapp", icon: WhatsappIcon, adminOnly: true, section: "Conversas", keywords: ["central do whatsapp", "disparo", "automação", "mensagem", "zap", "modelos", "conversas"] },
       { id: "trafego", label: "Tráfego pago", description: "Contas de anúncio e campanhas", href: "/marketing/trafego", icon: TrendingUp, permKey: "marketing.trafego", section: "Mídia e mercado", paths: ["/marketing/trafego", "/trafego"], keywords: ["meta ads", "anúncios", "campanhas"] },
       { id: "inteligencia", label: "Inteligência Imobiliária", description: "Onde vende, o que vende, quem compra e como vender", href: "/marketing/inteligencia", icon: MapPinned, permKey: "marketing.inteligencia", section: "Mídia e mercado", keywords: ["mercado", "mapa", "bairros", "valorização", "tipologia", "comprador", "ganchos", "joão pessoa", "cabedelo", "m2"] },
+      { id: "integracoes", label: "Integrações", description: "Instagram e Meta conectados num lugar só", href: "/marketing/integracoes", icon: Plug, permKey: "marketing.integracoes", section: "Mídia e mercado", keywords: ["conectar", "conexão", "api", "meta", "instagram", "facebook", "token", "contas de anúncio"] },
       { id: "concorrentes", label: "Concorrentes", description: "O que os concorrentes publicam", href: "/marketing/concorrentes", icon: Binoculars, permKey: "marketing.concorrentes", section: "Mídia e mercado" },
       { id: "site", label: "Site Genesy", description: "Acessos, leads e landing pages", href: "/site-analytics", icon: MousePointerClick, adminOnly: true, section: "Mídia e mercado", keywords: ["landing page", "pixel", "analytics"] },
     ],

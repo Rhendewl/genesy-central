@@ -107,7 +107,7 @@ export function MetaLeadForms() {
   return <div className="space-y-6 p-4 sm:p-6">
     <header className="flex flex-wrap items-start justify-between gap-4">
       <div><h1 className="text-2xl font-semibold text-[var(--text-title)]">Formulários Meta</h1><p className="mt-2 max-w-2xl text-sm text-[var(--muted-foreground)]">Receba os leads dos formulários instantâneos do Facebook e Instagram no CRM escolhido, com seus dados e todas as respostas.</p></div>
-      <div className="flex flex-wrap gap-2"><Link href="/marketing/trafego?tab=integracoes" className="rounded-xl border border-[var(--border)] px-4 py-2 text-sm">Conexão Meta</Link><Button variant="outline" icon={<RefreshCw />} loading={syncing} onClick={() => void sync()}>Sincronizar páginas</Button></div>
+      <div className="flex flex-wrap gap-2"><Link href="/marketing/integracoes" className="rounded-xl border border-[var(--border)] px-4 py-2 text-sm">Conexão Meta</Link><Button variant="outline" icon={<RefreshCw />} loading={syncing} onClick={() => void sync()}>Sincronizar páginas</Button></div>
     </header>
     <div className="lc-card-base rounded-2xl p-4 text-sm text-[var(--muted-foreground)]">Escolha a página e, para cada formulário, defina para onde vão os leads: uma etapa fixa de um CRM ou uma fila de distribuição (roleta), que entrega um lead por vez a cada corretor da fila. Depois salve. A configuração vale para novos cadastros. Ao configurar uma página, somente os formulários ativados serão capturados. As respostas aparecem nos detalhes do lead, em dados da integração.</div>
     {error && <p role="alert" className="rounded-xl border border-red-500/30 bg-red-500/10 p-4 text-sm text-red-500">{error}</p>}

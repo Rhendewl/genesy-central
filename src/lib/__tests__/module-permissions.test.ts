@@ -98,13 +98,14 @@ describe("marketing routes", () => {
     expect(marketingPermissionForPath("/marketing/relatorios")).toBe("marketing.instagram");
     expect(marketingPermissionForPath("/marketing/automacoes")).toBe("marketing.instagram.automations");
     expect(marketingPermissionForPath("/marketing/trafego")).toBe("marketing.trafego");
+    expect(marketingPermissionForPath("/marketing/integracoes")).toBe("marketing.integracoes");
     expect(marketingPermissionForPath("/marketing")).toBeNull();
     expect(marketingPermissionForPath("/marketing/relatoriosx")).toBeNull();
   });
 
   it("finds the first allowed home", () => {
-    expect(firstMarketingHome(["marketing"], false)).toBe("/marketing/relatorios");
+    expect(firstMarketingHome(["marketing"], false)).toBe("/marketing/integracoes");
     expect(firstMarketingHome(["marketing", "marketing.gerador"], false)).toBe("/marketing/gerador");
-    expect(firstMarketingHome([], true)).toBe("/marketing/relatorios");
+    expect(firstMarketingHome([], true)).toBe("/marketing/integracoes");
   });
 });

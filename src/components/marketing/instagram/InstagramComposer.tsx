@@ -14,8 +14,10 @@ async function request(url: string, body: unknown) {
   const res = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
   const data = await res.json().catch(() => null); if (!res.ok || !data) throw Object.assign(new Error(data?.error || "Não recebemos a confirmação do servidor. Verifique o envio antes de tentar novamente."), { status: res.status }); return data;
 }
-export function InstagramComposer({ connections, accountId, initialFormat, initialDate, onClose, onSaved }: {
-  connections: StudioConnection[]; accountId: string; initialFormat: InstagramStudioFormat; initialDate?: string; onClose: () => void; onSaved: () => void;
+export function InstagramComposer({ connections, accountId, initialFormat, initialDate, initialCaption = "", onClose, onSaved }: {
+  connections: StudioConnection[]; accountId: string; initialFormat: InstagramStudioFormat; initialDate?: string; initialCaption?: string; onClose: () => void;
+  /** `quando`: horário programado (ISO) ou null quando vai agora. */
+  onSaved: (quando?: string | null) => void;
 }) {
   useModalOpen(true);
   const [connectionId, setConnectionId] = useState(accountId);
@@ -25,11 +27,11 @@ export function InstagramComposer({ connections, accountId, initialFormat, initi
   useEffect(() => () => assetsRef.current.forEach(asset => URL.revokeObjectURL(asset.url)), []);
   const [fit, setFit] = useState<"contain" | "cover">("contain");
   const [ratio, setRatio] = useState<StudioImageRatio>("square");
-  const [caption, setCaption] = useState("");
+  const [caption, setCaption] = useState(initialCaption);
   const [timing, setTiming] = useState(initialDate ? "schedule" : "now");
   const formatSeg = useSegmentIndicator({ background: "color-mix(in srgb,var(--foreground) 10%,transparent)" }, { activeSelector: '[aria-pressed="true"]' });
   const timingSeg = useSegmentIndicator({ background: "var(--primary)", boxShadow: "0 2px 8px color-mix(in srgb,var(--primary) 28%,transparent)" }, { activeSelector: '[aria-pressed="true"]' });
-  const [date, setDate] = useState(initialDate ? `${initialDate}T12:00` : "");
+  const [date, setDate] = useState(initialDate ? (initialDate.includes("T") ? initialDate.slice(0, 16) : `${initialDate}T12:00`) : "");
   const [busy, setBusy] = useState(false), [review, setReview] = useState(false), [error, setError] = useState("");
   const [progress, setProgress] = useState("");
   const ticket = useRef<string | null>(null);
@@ -85,7 +87,7 @@ export function InstagramComposer({ connections, accountId, initialFormat, initi
       setProgress("Confirmando na agenda…");
       await request("/api/marketing/instagram/studio", committedBody.current);
       toast.success(timing === "schedule" ? "Publicação programada." : "Publicação na fila de envio. Acompanhe o status no painel.");
-      window.dispatchEvent(new Event("instagram-publication-updated")); onSaved(); onClose();
+      window.dispatchEvent(new Event("instagram-publication-updated")); onSaved((committedBody.current?.scheduledAt as string | undefined) ?? null); onClose();
     } catch (e) { setError((e as Error).message); if ([400, 403, 404].includes((e as { status?: number }).status ?? 0)) { committedBody.current = null; ticket.current = null; } }
     finally { setBusy(false); setProgress(""); }
   }
