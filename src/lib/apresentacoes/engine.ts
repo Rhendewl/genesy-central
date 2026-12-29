@@ -343,7 +343,7 @@ export class ApEngine {
     };
 
     this.el.canvas.innerHTML = this.slides.map(
-      (s) => `<section class="sl" data-id="${s.id}" aria-label="${esc(s.nome)}"><div class="ph" hidden></div>${s.html}</section>`,
+      (s) => `<section class="sl${s.claro ? " claro" : ""}" data-id="${s.id}" aria-label="${esc(s.nome)}"><div class="ph" hidden></div>${s.html}</section>`,
     ).join("");
 
     this.el.canvas.querySelectorAll<HTMLElement>(".ed").forEach((ed) => this.applyEd(ed));
@@ -402,13 +402,13 @@ export class ApEngine {
     }, 500);
     this.off.push(() => window.clearInterval(relogio));
 
-    // Capa com 3 ou mais fotos: espiral infinita, girando com o mouse.
+    // Capa com 3 ou mais fotos (proposta ou institucional): espiral infinita, girando com o mouse.
     const espiral = new Espiral();
     const semMovimento = window.matchMedia?.("(prefers-reduced-motion: reduce)");
     let rafEsp = 0;
     const loopEsp = (t: number) => {
       rafEsp = requestAnimationFrame(loopEsp);
-      const box = this.current().id === "capa" && !document.hidden ? this.slideEl("capa")?.querySelector<HTMLElement>(".panes.espiral") : null;
+      const box = !document.hidden ? this.slideEl(this.current().id)?.querySelector<HTMLElement>('[data-midia="capa"].espiral') : null;
       if (!box) return espiral.parar();
       const cards = Array.from(box.querySelectorAll<HTMLElement>(".esp-card"));
       const mx = parseFloat(canvas.style.getPropertyValue("--mx")) || 0;
@@ -971,6 +971,8 @@ export class ApEngine {
       sl.classList.toggle("past", k !== undefined && k < n);
       if (sl.dataset.id !== cur.id) this.leaveEffects(sl);
     });
+    // Slides claros: o fundo do palco clareia aos poucos (transição no CSS).
+    this.el.canvas.closest(".ap-root")?.classList.toggle("claro", !!cur.claro);
     if (instant) this.el.canvas.querySelectorAll(".sl").forEach((sl) => ((sl as HTMLElement).style.transition = "none"));
     if (instant) requestAnimationFrame(() => this.el.canvas.querySelectorAll(".sl").forEach((sl) => ((sl as HTMLElement).style.transition = "")));
     this.el.cnt.textContent = `${n + 1} / ${ord.length}`;
@@ -1244,7 +1246,8 @@ export class ApEngine {
         const tmp = document.createElement("div");
         tmp.innerHTML = padrao;
         const panes = Array.from(tmp.querySelectorAll<HTMLElement>(".pane"));
-        html = panes
+        // Capa sem painéis de foto (institucional): com menos de 3 fotos, fica o desenho padrão.
+        html = !panes.length ? null : panes
           .map((pane, i) => {
             const u = m.capa[panes.length - 1 - i];
             return u ? `<div class="pane g p-${i + 1} pfoto">${img(u)}</div>` : pane.outerHTML;

@@ -9,7 +9,7 @@ import type { ApDados, ApDiag, ApEdicoes, ApModelo, ApPremissas, Apresentacao } 
 import { apApi, copiarLink, enviarImagem } from "./api";
 import { AlinhamentoModal, type AlinhamentoSalvar } from "./AlinhamentoModal";
 import { FichaModal, type FichaMidias } from "./FichaModal";
-import { InstitucionalModal } from "./InstitucionalModal";
+import { InstitucionalModal, type InstitucionalExtra } from "./InstitucionalModal";
 import "./apresentacoes.css";
 import "./alinhamento.css";
 import "./institucional.css";
@@ -238,13 +238,15 @@ export function ApresentacaoPlayer({ id, tipo = "apresentacao" }: { id: string; 
     toast.success("Dados atualizados");
   }
 
-  async function salvarInstitucional(nome: string) {
+  async function salvarInstitucional(nome: string, extra: InstitucionalExtra) {
     const s = estado.current;
     if (!s) return;
-    const dados = { ...s.dados, cliente: nome, decisor: nome };
+    const dados = { ...s.dados, cliente: nome, decisor: nome, instagram: extra.instagram };
     await apApi(`/${id}`, "PATCH", { dados });
     s.dados = dados;
     engine.current?.setDados(dados);
+    // Fotos da capa entram pelas edições (salvas pelo próprio engine); [] volta ao G da Genesy.
+    if (extra.capa) engine.current?.setMidias({ capa: extra.capa });
     setFichaInst(false);
   }
 
@@ -267,7 +269,7 @@ export function ApresentacaoPlayer({ id, tipo = "apresentacao" }: { id: string; 
     <>
       <div ref={host} className={movaFontes} />
       {!carregado && <div className="fixed inset-0 z-[200] grid place-items-center bg-[#050607] text-sm text-[#7c878e]">Abrindo apresentação…</div>}
-      <InstitucionalModal open={!!fichaInst} modo="editar" variante={fichaInst || "institucional"} nome={fichaDados?.cliente} onClose={() => setFichaInst(false)} onSalvar={salvarInstitucional} />
+      <InstitucionalModal open={!!fichaInst} modo="editar" variante={fichaInst || "institucional"} nome={fichaDados?.cliente} instagram={fichaDados?.instagram} onClose={() => setFichaInst(false)} onSalvar={salvarInstitucional} />
       <AlinhamentoModal open={fichaAl} modo="editar" dados={fichaDados} diag={fichaDiag} onClose={() => setFichaAl(false)} onSalvar={salvarAlinhamento} />
       {fichaPrem && (
         <FichaModal

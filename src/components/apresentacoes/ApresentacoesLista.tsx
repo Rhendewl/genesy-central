@@ -14,7 +14,7 @@ import type { ApDados, ApModelo, ApPremissas, Apresentacao } from "@/lib/apresen
 import { apApi, copiarLink } from "./api";
 import { AlinhamentoModal, type AlinhamentoSalvar } from "./AlinhamentoModal";
 import { FichaModal, type FichaMidias, type FichaModo } from "./FichaModal";
-import { InstitucionalModal } from "./InstitucionalModal";
+import { InstitucionalModal, type InstitucionalExtra } from "./InstitucionalModal";
 import "./apresentacoes.css";
 
 const COR = { crit: "#ff4d4f", warn: "#ffb020", ok: "#22d07d", none: "#5d666c" } as const;
@@ -104,12 +104,14 @@ export function ApresentacoesLista() {
     router.push(`/apresentacoes/${resp.apresentacao.id}`);
   }
 
-  async function criarInstitucional(nome: string) {
+  async function criarInstitucional(nome: string, extra: InstitucionalExtra) {
     const deck = novoInstitucional || "institucional";
     const modelo = modelos.find((m) => m.deck === deck);
     const resp = await apApi<{ apresentacao: Apresentacao }>("", "POST", {
-      dados: { ...DADOS_VAZIOS, cliente: nome, decisor: nome, modeloId: modelo?.id ?? null },
+      dados: { ...DADOS_VAZIOS, cliente: nome, decisor: nome, instagram: extra.instagram, modeloId: modelo?.id ?? null },
       modeloId: modelo?.id,
+      // Fotos do Instagram para a espiral da capa (3 ou mais; com menos, fica o G da Genesy).
+      ...(extra.capa?.length ? { midias: { capa: extra.capa } } : {}),
     });
     setNovoInstitucional(false);
     router.push(`/apresentacoes/${resp.apresentacao.id}`);

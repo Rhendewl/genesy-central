@@ -307,7 +307,7 @@
 .ap-root .sl.on .in-bar em{width:var(--w)}
 .ap-root .in-oqd{justify-content:center;gap:12px;box-shadow:inset 0 0 0 1px rgba(159,240,197,.3),0 20px 50px rgba(0,0,0,.35)}
 .ap-root .in-oqd .in-num{font-size:78px;color:#c4f5dc}
-.ap-root .in-oqd>.ed:not(.in-num):not(.in-fonte){font-size:17px;line-height:1.45;color:var(--ink)}
+.ap-root .in-oqd>.ed:not(.in-num):not(.in-fonte):not(.in-oqt){font-size:17px;line-height:1.45;color:var(--ink)}
 .ap-root .in-fonte-oq{margin-top:18px}
 
 /* Quem compra: perfis */
@@ -357,6 +357,68 @@
 
 /* Sistema: linha de apoio */
 .ap-root .in-lead-s{max-width:34ch}
+
+/* Valores ocultos: mostram que o dado existe sem expor o número (nítidos no modo edição) */
+.ap-root .in-oc{filter:blur(6px);user-select:none}
+.ap-root.editing .in-oc{filter:none}
+
+/* Capa: fotos do Instagram do cliente na espiral (sem fotos, fica o G de vidro) */
+.ap-root .in-capa-m{display:contents}
+.ap-root .in-capa-m.espiral{display:block;position:absolute;right:16px;top:0;width:640px;height:900px;z-index:1}
+.ap-root .in-capa-m.espiral .esp{position:absolute;inset:0;overflow:hidden;isolation:isolate;-webkit-mask:linear-gradient(transparent,#000 14%,#000 86%,transparent);mask:linear-gradient(transparent,#000 14%,#000 86%,transparent)}
+
+/* Quem somos: gráfico no padrão da plataforma (barras retas, linha fina, sem brilho) */
+.ap-root .in-graf{width:600px;padding:22px 24px 18px;display:flex;flex-direction:column;gap:16px;transform:rotateY(calc(-10deg + var(--mx) * 8deg)) rotateX(calc(4deg - var(--my) * 5deg));transition:transform .7s}
+.ap-root .in-grafh{display:flex;align-items:baseline;justify-content:space-between;font-size:13px}
+.ap-root .in-grafh span{font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--steel);font-size:12px}
+.ap-root .in-grafh small{font-size:12.5px;color:var(--muted)}
+.ap-root .in-grafa{position:relative;height:300px;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:22px;align-items:end;padding:0 6px;border-bottom:1px solid var(--line2)}
+.ap-root .in-gl3{position:absolute;inset:0 0 0 0;display:flex;flex-direction:column;justify-content:space-between;pointer-events:none}
+.ap-root .in-gl3 i{height:0;border-top:1px dashed var(--line)}
+.ap-root .in-gl3 i:last-child{visibility:hidden}
+.ap-root .in-gcol{position:relative;height:0;border-radius:5px 5px 0 0;background:rgba(207,224,234,.12);border-top:2px solid rgba(207,224,234,.5);transition:height 1.2s cubic-bezier(.2,.8,.2,1);transition-delay:calc(var(--k) * 90ms + .5s)}
+.ap-root .in-gcol:last-of-type{background:rgba(159,240,197,.18);border-top-color:#9ff0c5}
+.ap-root .sl.on .in-gcol{height:var(--h)}
+.ap-root .in-grafa svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none}
+.ap-root .in-grafa polyline{fill:none;stroke:#cfe0ea;stroke-width:2;stroke-linejoin:round;stroke-linecap:round;vector-effect:non-scaling-stroke;stroke-dasharray:900;stroke-dashoffset:900}
+.ap-root .sl.on .in-grafa polyline{stroke-dashoffset:0;transition:stroke-dashoffset 1.6s cubic-bezier(.4,0,.2,1) 1.2s}
+.ap-root .in-grafx{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:22px;padding:0 6px;font-size:12.5px;color:var(--steel);text-align:center}
+
+/* Onde vende: o que o painel cruza */
+.ap-root .in-caps{display:flex;flex-direction:column;gap:16px;margin-top:38px}
+.ap-root .in-cap{display:grid;grid-template-columns:22px minmax(0,1fr);gap:14px;align-items:center;font-size:19px;color:var(--ink)}
+.ap-root .in-cap>i{width:22px;height:22px;border-radius:50%;border:1px solid rgba(159,240,197,.55);background:radial-gradient(circle,#9ff0c5 0 3.5px,transparent 4.5px)}
+.ap-root .in-fonte-m{margin-top:30px}
+
+/* Quem compra: o que mapeamos de cada perfil */
+.ap-root .in-pfn2{display:flex;align-items:center;flex-wrap:wrap;gap:18px;margin-top:30px;padding-top:22px;border-top:1px solid var(--line2)}
+
+/* ── Slides claros: o palco clareia aos poucos ───────────────────────────── */
+.ap-root .ap-bg::after{content:"";position:absolute;inset:0;opacity:0;transition:opacity 1.4s cubic-bezier(.4,0,.2,1);
+  background:radial-gradient(60rem 40rem at 85% -10%,rgba(143,182,207,.2),transparent 65%),radial-gradient(44rem 30rem at -10% 90%,rgba(159,240,197,.12),transparent 70%),linear-gradient(rgba(10,20,30,.035) 1px,transparent 0) 0 0/68px 68px,linear-gradient(90deg,rgba(10,20,30,.035) 1px,transparent 0) 0 0/68px 68px,#f2f4f5}
+.ap-root.claro .ap-bg::after{opacity:1}
+.ap-root.claro .dbar{background:linear-gradient(rgba(242,244,245,.92),transparent)}
+.ap-root.claro .dnav{background:linear-gradient(transparent,rgba(242,244,245,.92))}
+.ap-root.claro .dbar,.ap-root.claro .dnav{--ink:#0e1114;--steel:#5b656d;--line2:rgba(10,20,30,.14);color:#0e1114}
+.ap-root.claro .btn-g,.ap-root.claro .nb{background:rgba(10,20,30,.04)}
+.ap-root.claro .prog{background:rgba(10,20,30,.08)}
+.ap-root .sl.claro{--ink:#0e1114;--soft:#47515a;--steel:#68727a;--muted:#8a939a;--line:rgba(10,20,30,.08);--line2:rgba(10,20,30,.14);color:var(--ink)}
+.ap-root .sl.claro .sv{background:linear-gradient(130deg,#0e1114,#2f383f 55%,#5b656d);-webkit-background-clip:text;background-clip:text;color:transparent}
+.ap-root .sl.claro .g{background:linear-gradient(160deg,#fff,rgba(255,255,255,.78));box-shadow:inset 0 1px 0 #fff,0 18px 44px rgba(20,35,50,.08);-webkit-backdrop-filter:none;backdrop-filter:none}
+.ap-root .sl.claro .g::before{background:linear-gradient(155deg,rgba(10,20,30,.14),rgba(10,20,30,.06) 50%,rgba(10,20,30,.12))}
+.ap-root .sl.claro .ico{background:rgba(39,140,230,.08);border-color:rgba(39,140,230,.25)}
+.ap-root .sl.claro .ico svg{stroke:#1f6fb5}
+.ap-root .sl.claro .in-tick{background:rgba(255,255,255,.7)}
+.ap-root .sl.claro .in-tickl{color:#139a5b}
+.ap-root .sl.claro .in-tickl::before{background:#139a5b;box-shadow:0 0 10px rgba(19,154,91,.5)}
+.ap-root .sl.claro .in-bar i{background:rgba(10,20,30,.07)}
+.ap-root .sl.claro .in-bar em{background:linear-gradient(90deg,#9cb7c9,#4d7690)}
+.ap-root .sl.claro .in-bar.on em{background:linear-gradient(90deg,#55c995,#16865a);box-shadow:none}
+.ap-root .sl.claro .in-oqd{box-shadow:inset 0 0 0 1px rgba(19,154,91,.3),0 18px 44px rgba(20,35,50,.08)}
+.ap-root .sl.claro .in-oqd .in-num{color:#16865a}
+.ap-root .sl.claro .in-pfe{color:color-mix(in srgb,var(--pc) 62%,#0e1114)}
+.ap-root .sl.claro .in-pf::after{box-shadow:none}
+.ap-root .sl.claro .in-chips span{background:rgba(10,20,30,.04)}
 
 /* Celular e tablet: menos camadas para não estourar a memória do navegador. */
 @media (hover: none), (max-width: 900px){

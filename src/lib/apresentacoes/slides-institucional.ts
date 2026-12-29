@@ -4,8 +4,8 @@
  * pago). Sequência: capa, o iceberg (o anúncio é a parte que aparece), quem
  * somos, clientes, as quatro perguntas da Inteligência Imobiliária (onde vende,
  * o que vende, quem compra, como vender), casos, ciclo de dados, Sistema
- * Genesy, plataforma, depoimentos e próximo passo. Sem diagnóstico, preço ou
- * compromisso. 15 slides.
+ * Genesy, depoimentos e próximo passo. Sem diagnóstico, preço ou compromisso.
+ * 14 slides.
  *
  * Ilustrações desenhadas em código (SVG e CSS), no estilo de vidro da
  * plataforma — G de vidro em camadas (símbolo de public/g-cinza.svg), colunas
@@ -16,14 +16,15 @@
  * Fatos (informados pelo usuário em 09/12/2026 e do site): marketing desde
  * 2017, só mercado imobiliário desde 2024, +R$ 150 milhões em VGV, +R$ 1 milhão
  * em anúncios. Casos: briefing de posicionamento (sem nome de cliente).
- * Mercado: os mesmos dados públicos do módulo Inteligência Imobiliária
- * (FipeZAP nov/2026, Índice Creci 360° set e out/2026, IVV Paraíba), com a
- * fonte em cada slide; o mapa é o do módulo (src/lib/inteligencia/mapa-jp.ts).
- * Os perfis de comprador e o passo a passo de abordagem vêm de
- * src/lib/inteligencia/perfis.ts. Todos os textos são editáveis no modo edição.
+ * Inteligência Imobiliária (pedido do usuário em 29/12/2026): mostrar que a
+ * Genesy tem os dados, sem expor os números nem prender a apresentação a
+ * João Pessoa. Os valores dos slides de mercado são ilustrativos e aparecem
+ * desfocados (.in-oc); o mapa é o do módulo (src/lib/inteligencia/mapa-jp.ts)
+ * sem nome de bairro. Slides claros (claro: true): o palco clareia aos poucos.
+ * Capa: com o Instagram do cliente, as fotos entram na espiral (mesma da
+ * proposta); sem fotos, fica o G de vidro. Todos os textos são editáveis.
  */
 import { BAIRROS_JP, CABEDELO_PATH } from "@/lib/inteligencia/mapa-jp";
-import { PERFIS } from "@/lib/inteligencia/perfis";
 import { E, LOGO, svg, type SlideDef } from "./slides";
 
 const IMG = "/brand/institucional";
@@ -33,9 +34,6 @@ const A = {
   predio: svg('<path d="M4 21V7l8-4 8 4v14M9 21v-4h6v4M8 10h1M12 10h1M16 10h-.01M8 14h1M12 14h1M16 14h-.01"/>'),
   pessoas: svg('<circle cx="9" cy="8" r="3.2"/><path d="M3.5 19.5a5.5 5.5 0 0111 0M16 5.2a3 3 0 010 5.6M17.5 14.2a5.5 5.5 0 013 5.3"/>'),
   megafone: svg('<path d="M3 10v4h3l7 4V6L6 10H3zM16.5 8.5a5 5 0 010 7M19 6a8.5 8.5 0 010 12"/>'),
-  painel: svg('<rect x="3" y="4" width="18" height="14" rx="2.5"/><path d="M7 14v-3M11 14V9M15 14v-5M8 21h8"/>'),
-  sino: svg('<path d="M6 16V11a6 6 0 0112 0v5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 004 0"/>'),
-  olho: svg('<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>'),
 };
 
 /** Símbolo G da Genesy (public/g-cinza.svg). */
@@ -73,7 +71,7 @@ const PILARES: [string, string][] = [
   ["Dados de volta", "Cada visita e venda volta para a campanha e orienta a próxima decisão."],
 ];
 
-/** Valorização em 12 meses por bairro (FipeZAP, nov/2026), a mesma carga do módulo. */
+/** Intensidade de cor por bairro (só visual: os valores não aparecem no slide). */
 const VALORIZACAO: Record<string, number> = {
   aeroclube: 15.4, "jardim-cidade-universitaria": 14.4, "altiplano-cabo-branco": 13.1, "jardim-oceania": 10.4, manaira: 9.9,
   brisamar: 9.3, bessa: 9.2, "portal-do-sol": 6, torre: 5.5, "cabo-branco": 4.3,
@@ -106,25 +104,26 @@ function mapaMercado() {
     return `<g class="in-mp" style="--k:${k}">
       <line x1="${b.lx}" y1="${b.ly}" x2="${b.lx + dx}" y2="${b.ly + dy}"/>
       <circle class="pu" cx="${b.lx}" cy="${b.ly}" r="4"/><circle class="pt" cx="${b.lx}" cy="${b.ly}" r="2.6"/>
-      <text x="${b.lx + dx + (dx >= 0 ? 4 : -4)}" y="${b.ly + dy - 2}" text-anchor="${lado}" class="v">${valor}</text>
+      <text x="${b.lx + dx + (dx >= 0 ? 4 : -4)}" y="${b.ly + dy - 2}" text-anchor="${lado}" class="v" filter="url(#in-oc)">${valor}</text>
       <text x="${b.lx + dx + (dx >= 0 ? 4 : -4)}" y="${b.ly + dy + 9}" text-anchor="${lado}" class="r">${rotulo}</text>
     </g>`;
   };
   return `<div class="in-mapa">
     <svg viewBox="${MAPA_VB.x} ${MAPA_VB.y} ${MAPA_VB.w} ${MAPA_VB.h}" aria-hidden="true">
+      <defs><filter id="in-oc" x="-20%" y="-60%" width="140%" height="220%"><feGaussianBlur stdDeviation="2.4"/></filter></defs>
       <path class="in-mcab" d="${CABEDELO_PATH}"/>
       ${bairros}
-      ${pino("aeroclube", 0, 78, -38, "+15,4%", "Aeroclube · valorização em 12 meses")}
-      ${pino("altiplano-cabo-branco", 1, 104, 22, "66 vendas", "Altiplano · out/2026")}
-      ${pino("cabo-branco", 2, 48, -40, "R$ 12.424/m²", "Cabo Branco · o m² mais caro")}
+      ${pino("aeroclube", 0, 78, -38, "+12,7%", "Valorização em 12 meses")}
+      ${pino("altiplano-cabo-branco", 1, 104, 22, "58 vendas", "Vendas no mês")}
+      ${pino("cabo-branco", 2, 48, -40, "R$ 10.980/m²", "Preço do m²")}
     </svg>
-    <div class="in-mleg"><span>Valorização em 12 meses</span><i></i><small>4%</small><small>15%</small></div>
+    <div class="in-mleg"><span>Valorização em 12 meses</span><i></i><small>menor</small><small>maior</small></div>
   </div>`;
 }
 
 /** Barra de participação: rótulo, percentual e barra de vidro que cresce. */
 const barra = (rotulo: string, pct: number, k: number, forte = false) =>
-  `<div class="in-bar${forte ? " on" : ""}" style="--w:${pct}%;--k:${k}"><span>${rotulo}</span><b>${pct.toLocaleString("pt-BR")}%</b><i><em></em></i></div>`;
+  `<div class="in-bar${forte ? " on" : ""}" style="--w:${pct}%;--k:${k}"><span>${rotulo}</span><b class="in-oc">${pct.toLocaleString("pt-BR")}%</b><i><em></em></i></div>`;
 
 /** Dado com fonte: número que conta ao entrar, texto curto e a origem. */
 const dado = (k: string, v: string, t: string, f: string, d: number) =>
@@ -134,6 +133,7 @@ export const SLIDES_INSTITUCIONAL: SlideDef[] = [
   {
     id: "in-capa",
     nome: "Capa",
+    midia: "capa",
     html: `<div class="floor"></div><div class="in-aura"><i></i><i></i><i></i></div>
     <div class="in">
       <div class="brandrow" data-a style="--d:0">${LOGO}</div>
@@ -142,11 +142,11 @@ export const SLIDES_INSTITUCIONAL: SlideDef[] = [
       ${E("inc.s", "Preparado para {cliente}.", "lead", 3)}
       ${E("inc.d", "{hoje}", "muted foot", 4)}
     </div>
-    <div class="in-capa-g deco" data-a style="--d:2">
+    <div class="in-capa-m" data-midia="capa"><div class="in-capa-g deco" data-a style="--d:2">
       <div class="in-halo"></div>
       <div class="in-ring r1"></div><div class="in-ring r2"><i></i></div><div class="in-ring r3"><i></i></div>
       ${gVidro("gcapa", "in-g")}
-    </div>`,
+    </div></div>`,
   },
   {
     id: "in-iceberg",
@@ -194,9 +194,14 @@ export const SLIDES_INSTITUCIONAL: SlideDef[] = [
           <div class="in-n" data-a style="--d:4">${E("inn.v2", "R$ 1 mi+", "in-num sv")}${E("inn.k2", "investido em anúncios sob a nossa gestão")}</div>
         </div>
       </div>
-      <div class="p3 deco" data-a style="--d:2"><div class="in-chart">
-        ${[22, 34, 30, 48, 62, 84].map((h, i) => `<div class="in-col" style="--h:${h}%;--k:${i}"><i></i></div>`).join("")}
-        <svg class="in-arrow" viewBox="0 0 600 420" preserveAspectRatio="none" aria-hidden="true"><path class="ln" d="M20 360 L130 300 L230 320 L330 230 L430 170 L560 50"/><path class="hd" d="M518 46 L564 46 L564 92"/></svg>
+      <div class="p3 deco" data-a style="--d:2"><div class="g in-graf">
+        <div class="in-grafh"><span>Crescimento</span><small>2017 → hoje</small></div>
+        <div class="in-grafa">
+          <div class="in-gl3"><i></i><i></i><i></i></div>
+          ${[18, 26, 24, 40, 58, 82].map((h, i) => `<div class="in-gcol" style="--h:${h}%;--k:${i}"></div>`).join("")}
+          <svg viewBox="0 0 600 300" preserveAspectRatio="none" aria-hidden="true"><polyline points="50,246 150,222 250,228 350,180 450,126 550,54"/></svg>
+        </div>
+        <div class="in-grafx"><span>2017</span><span></span><span></span><span>2024</span><span></span><span>Hoje</span></div>
       </div></div>
     </div></div>`,
   },
@@ -220,6 +225,7 @@ export const SLIDES_INSTITUCIONAL: SlideDef[] = [
   {
     id: "in-intel",
     nome: "Inteligência Imobiliária",
+    claro: true,
     html: `<div class="in">
       ${E("ii.eb", "Inteligência Imobiliária", "eb", 0)}
       ${E("ii.t", "Antes do primeiro real em anúncio, a gente responde quatro perguntas.", "h2 in-h2w", 1)}
@@ -234,14 +240,13 @@ export const SLIDES_INSTITUCIONAL: SlideDef[] = [
           .join("")}
       </div>
       <div class="in-tick" data-a style="--d:6">
-        <span class="in-tickl">Ao vivo no nosso painel</span>
+        <span class="in-tickl">Sinais que acompanhamos</span>
         <div class="in-tickw">
-          <p style="--t:0">${E("ii.a1", "Altiplano Cabo Branco vendeu 66 unidades novas em outubro: 23% da capital.")}</p>
-          <p style="--t:1">${E("ii.a2", "Aeroclube valorizou 15,4% em 12 meses, com m² de R$ 9.012.")}</p>
-          <p style="--t:2">${E("ii.a3", "45% das compras acima de R$ 3 milhões em João Pessoa foram de quem não mora na Paraíba.")}</p>
+          <p style="--t:0">${E("ii.a1", "Bairro que valoriza acima da média, com o m² ainda abaixo dela.")}</p>
+          <p style="--t:1">${E("ii.a2", "A tipologia e a faixa de preço que mais venderam no mês, por região.")}</p>
+          <p style="--t:2">${E("ii.a3", "De onde vêm os compradores de cada produto, e o que pesou na compra.")}</p>
         </div>
       </div>
-      ${E("ii.f", "Fontes: Índice Creci 360° (out/2026), FipeZAP (nov/2026), Jornal do Brás (1º tri/2026).", "in-fonte in-fonte-ii", 7)}
     </div>`,
   },
   {
@@ -251,11 +256,17 @@ export const SLIDES_INSTITUCIONAL: SlideDef[] = [
       <div>
         ${E("io.eb", "Onde vende", "eb", 0)}
         ${E("io.t", "Sabemos em que bairro o imóvel vende, e por quanto.", "h2", 1)}
-        ${E("io.s", "Cruzamos FipeZAP, Índice Creci 360° e as vendas dos nossos clientes, bairro a bairro. É daí que saem a praça e o público de cada campanha.", "lead", 2)}
-        <div class="in-mdados">
-          ${dado("io.d1", "R$ 8.459", "é o m² médio anunciado em João Pessoa, com valorização de 6,5% em 12 meses.", "Índice FipeZAP, nov/2026", 3)}
-          ${dado("io.d2", "282", "unidades novas vendidas na capital em outubro, somando R$ 199 milhões.", "Índice Creci 360° (Creci-PB), out/2026", 4)}
+        ${E("io.s", "Cruzamos índices de preço e de vendas com as vendas dos nossos clientes, bairro a bairro, na praça onde a campanha vai rodar.", "lead", 2)}
+        <div class="in-caps">
+          ${[
+            ["io.c1", "Preço do m² e valorização de cada bairro"],
+            ["io.c2", "Vendas e lançamentos por região, mês a mês"],
+            ["io.c3", "Onde estão os compradores de cada produto"],
+          ]
+            .map(([k, t], i) => `<div class="in-cap" data-a style="--d:${i + 3}"><i></i>${E(k, t)}</div>`)
+            .join("")}
         </div>
+        ${E("io.f", "Exemplo do nosso painel. Os números de cada praça ficam com a gente.", "in-fonte in-fonte-m", 6)}
       </div>
       <div class="p3 deco in-p3m" data-a style="--d:2">${mapaMercado()}</div>
     </div></div>`,
@@ -263,42 +274,43 @@ export const SLIDES_INSTITUCIONAL: SlideDef[] = [
   {
     id: "in-oque",
     nome: "O que vende",
+    claro: true,
     html: `<div class="in">
       ${E("iq.eb", "O que vende", "eb", 0)}
-      ${E("iq.t", "Sabemos o que está saindo agora.", "h2", 1)}
+      ${E("iq.t", "Sabemos o que está saindo agora, em cada praça.", "h2", 1)}
       ${E("iq.s", "Produto, faixa de preço e momento da obra mudam o anúncio, a oferta e quem a gente procura.", "lead", 2)}
       <div class="in-oq">
         <div class="g in-oqc" data-a style="--d:3">${E("iq.c1", "Tipologia", "in-oqt")}
-          ${barra("Apartamento", 63, 0, true)}${barra("Studio", 27, 1)}
+          ${barra("Apartamento", 61, 0, true)}${barra("Studio", 24, 1)}${barra("Casa", 15, 2)}
         </div>
         <div class="g in-oqc" data-a style="--d:4">${E("iq.c2", "Quartos", "in-oqt")}
-          ${barra("2 quartos", 37, 0, true)}${barra("1 quarto", 35, 1)}${barra("3 quartos", 25, 2)}
+          ${barra("2 quartos", 39, 0, true)}${barra("1 quarto", 33, 1)}${barra("3 quartos", 28, 2)}
         </div>
         <div class="g in-oqc" data-a style="--d:5">${E("iq.c3", "Momento da obra", "in-oqt")}
-          ${barra("Em obra", 68, 0, true)}${barra("Pronto", 21, 1)}${barra("Na planta", 12, 2)}
+          ${barra("Em obra", 64, 0, true)}${barra("Pronto", 23, 1)}${barra("Na planta", 13, 2)}
         </div>
         <div class="g in-oqc in-oqd" data-a style="--d:6">
-          ${E("iq.v", "58%", "in-num sv")}
-          ${E("iq.vs", "das unidades novas vendidas em João Pessoa custavam entre R$ 350 e 700 mil.")}
-          ${E("iq.vf", "Índice Creci 360°, set/2026", "in-fonte")}
+          ${E("iq.c4", "Faixa de preço", "in-oqt")}
+          ${E("iq.v", "57%", "in-num in-oc")}
+          ${E("iq.vs", "das vendas costumam se concentrar numa só faixa de preço. É ela que define o anúncio.")}
         </div>
       </div>
-      ${E("iq.f", "Participação nas unidades novas vendidas em João Pessoa e Cabedelo. Fonte: Índice Creci 360° (Creci-PB), out/2026.", "in-fonte in-fonte-oq", 7)}
+      ${E("iq.f", "Exemplo do nosso painel, com os valores ocultos. Os números de cada praça ficam com a gente.", "in-fonte in-fonte-oq", 7)}
     </div>`,
   },
   {
     id: "in-quem",
     nome: "Quem compra",
+    claro: true,
     html: `<div class="in">
       ${E("iw.eb", "Quem compra", "eb", 0)}
       ${E("iw.t", "Cada imóvel tem um comprador diferente. A campanha começa por ele.", "h2 in-h2w", 1)}
       <div class="in-pfs">
-        <div class="g in-pf" data-a data-r style="--d:2;--pc:#27a3ff"><span class="in-pfe">Investidor</span>${E("iw.p1", "Investidor de fora", "h3")}${E("iw.q1", "Sudeste, estados vizinhos e exterior", "in-pfq")}<dl><dt>Compra</dt><dd>${E("iw.c1", "Studio e 1 quarto na orla, na planta ou em obra")}</dd><dt>Decide por</dt><dd>${E("iw.d1", "Renda de temporada, valorização e confiança na construtora")}</dd></dl></div><div class="g in-pf" data-a data-r style="--d:3;--pc:#27f2e6"><span class="in-pfe">Alto padrão</span>${E("iw.p2", "Quem se muda para JP", "h3")}${E("iw.q2", "Renda alta, de outros estados", "in-pfq")}<dl><dt>Compra</dt><dd>${E("iw.c2", "Apartamentos grandes e casas acima de R$ 3 mi")}</dd><dt>Decide por</dt><dd>${E("iw.d2", "Vista, segurança, localização e qualidade de vida")}</dd></dl></div><div class="g in-pf" data-a data-r style="--d:4;--pc:#fe7b4a"><span class="in-pfe">Moradia</span>${E("iw.p3", "Família local", "h3")}${E("iw.q3", "Paraibanos que trocam de imóvel", "in-pfq")}<dl><dt>Compra</dt><dd>${E("iw.c3", "2 quartos, de R$ 350 a 700 mil")}</dd><dt>Decide por</dt><dd>${E("iw.d3", "Parcela que cabe no bolso, escola e trajeto")}</dd></dl></div><div class="g in-pf" data-a data-r style="--d:5;--pc:#a3e635"><span class="in-pfe">Primeiro imóvel</span>${E("iw.p4", "Sair do aluguel", "h3")}${E("iw.q4", "Renda do Minha Casa, Minha Vida", "in-pfq")}<dl><dt>Compra</dt><dd>${E("iw.c4", "Apartamento compacto na faixa do MCMV")}</dd><dt>Decide por</dt><dd>${E("iw.d4", "Valor da entrada e da parcela")}</dd></dl></div>
+        <div class="g in-pf" data-a data-r style="--d:2;--pc:#27a3ff"><span class="in-pfe">Investidor</span>${E("iw.p1", "Investidor", "h3")}${E("iw.q1", "De outras cidades, estados e do exterior", "in-pfq")}<dl><dt>Compra</dt><dd>${E("iw.c1", "Compactos em região turística, na planta ou em obra")}</dd><dt>Decide por</dt><dd>${E("iw.d1", "Renda de aluguel, valorização e confiança na construtora")}</dd></dl></div><div class="g in-pf" data-a data-r style="--d:3;--pc:#27f2e6"><span class="in-pfe">Alto padrão</span>${E("iw.p2", "Quem muda de cidade", "h3")}${E("iw.q2", "Renda alta, em busca de qualidade de vida", "in-pfq")}<dl><dt>Compra</dt><dd>${E("iw.c2", "Apartamentos amplos e casas de alto padrão")}</dd><dt>Decide por</dt><dd>${E("iw.d2", "Localização, segurança, vista e exclusividade")}</dd></dl></div><div class="g in-pf" data-a data-r style="--d:4;--pc:#fe7b4a"><span class="in-pfe">Moradia</span>${E("iw.p3", "Família local", "h3")}${E("iw.q3", "Quem troca de imóvel na própria cidade", "in-pfq")}<dl><dt>Compra</dt><dd>${E("iw.c3", "2 e 3 quartos, com financiamento")}</dd><dt>Decide por</dt><dd>${E("iw.d3", "Parcela, escola e trajeto do dia a dia")}</dd></dl></div><div class="g in-pf" data-a data-r style="--d:5;--pc:#a3e635"><span class="in-pfe">Primeiro imóvel</span>${E("iw.p4", "Sair do aluguel", "h3")}${E("iw.q4", "Renda do Minha Casa, Minha Vida", "in-pfq")}<dl><dt>Compra</dt><dd>${E("iw.c4", "Compactos na faixa do programa")}</dd><dt>Decide por</dt><dd>${E("iw.d4", "Valor da entrada e da parcela")}</dd></dl></div>
       </div>
-      <div class="in-pfn" data-a style="--d:6">
-        ${E("iw.n", "45%", "in-num sv")}
-        ${E("iw.ns", "das compras acima de R$ 3 milhões em João Pessoa foram feitas por quem não mora na Paraíba. Esse comprador chega pelo digital, antes de visitar.")}
-        ${E("iw.nf", "Jornal do Brás, 1º tri/2026", "in-fonte")}
+      <div class="in-pfn2" data-a style="--d:6">
+        ${E("iw.nl", "Para cada perfil, mapeamos", "in-oqt")}
+        <div class="in-chips">${["De onde vem", "O que pesa na decisão", "Como paga", "Como prefere ser atendido"].map((c, i) => `<span style="--k:${i}">${c}</span>`).join("")}</div>
       </div>
     </div>`,
   },
@@ -317,16 +329,23 @@ export const SLIDES_INSTITUCIONAL: SlideDef[] = [
         </div>
       </div>
       <div class="p3 deco" data-a style="--d:2"><div class="g in-play">
-        <div class="in-playh"><span>Exemplo do nosso playbook</span><div class="in-playt">${PERFIS.map((p, i) => `<em class="${i === 0 ? "on" : ""}">${p.etiqueta}</em>`).join("")}</div></div>
-        <b class="in-playn">${PERFIS[0].nome}</b>
-        <ol>${PERFIS[0].passos.map((p, i) => `<li style="--k:${i}"><span>${i + 1}</span><div><small>${p.k}</small><b>${p.v}</b></div></li>`).join("")}</ol>
-        <p class="in-playp">${PERFIS[0].porqueAbordar}</p>
+        <div class="in-playh"><span>Como montamos a oferta</span><div class="in-playt">${["Investidor", "Alto padrão", "Moradia", "Primeiro imóvel"].map((p, i) => `<em class="${i === 0 ? "on" : ""}">${p}</em>`).join("")}</div></div>
+        <ol>${[
+          ["Público", "Quem é esse comprador e onde ele está."],
+          ["Argumento", "O que pesa na decisão dele: renda, parcela, localização ou exclusividade."],
+          ["Formato", "O tipo de anúncio a que esse perfil responde."],
+          ["Atendimento", "Como e em quanto tempo o corretor faz o primeiro contato."],
+        ]
+          .map(([k, v], i) => `<li style="--k:${i}"><span>${i + 1}</span><div><small>${k}</small><b>${v}</b></div></li>`)
+          .join("")}</ol>
+        <p class="in-playp">Cada perfil e cada empreendimento têm o seu roteiro.</p>
       </div></div>
     </div></div>`,
   },
   {
     id: "in-casos",
     nome: "Casos",
+    claro: true,
     html: `<div class="in">
       ${E("ik.eb", "Casos", "eb", 0)}
       ${E("ik.t", "Três vendas em que a estratégia pesou mais que a verba.", "h2 in-h2w", 1)}
@@ -386,35 +405,6 @@ export const SLIDES_INSTITUCIONAL: SlideDef[] = [
           ${["Mercado", "Oferta", "Comercial", "Dados"].map((n, i) => `<div class="in-node" style="--i:${i}"><em><span class="g">${n}</span></em></div>`).join("")}
         </div>
         ${gVidro("gorb", "in-core")}
-      </div></div>
-    </div></div>`,
-  },
-  {
-    id: "in-plataforma",
-    nome: "Plataforma",
-    html: `<div class="in"><div class="two">
-      <div>
-        ${E("inp.eb", "Plataforma", "eb", 0)}
-        ${E("inp.t", "O painel que usamos para decidir fica aberto para você.", "h2", 1)}
-        <div class="in-difs">
-          <div class="in-dif" data-a style="--d:2"><span class="ico">${A.sino}</span>${E("inp.s1", "O lead chega no celular do corretor na hora do cadastro.")}</div>
-          <div class="in-dif" data-a style="--d:3"><span class="ico">${A.painel}</span>${E("inp.s2", "Mercado, campanhas, leads, visitas e vendas no mesmo lugar.")}</div>
-          <div class="in-dif" data-a style="--d:4"><span class="ico">${A.olho}</span>${E("inp.s3", "Acesso para você e para o seu time, a qualquer hora.")}</div>
-        </div>
-      </div>
-      <div class="p3 deco" data-a style="--d:2"><div class="g in-app">
-        <div class="in-apphd"><span class="in-dots"><i></i><i></i><i></i></span><b>Genesy · CRM</b><span class="in-live">ao vivo</span></div>
-        <div class="in-kpis">
-          <div><small>Leads</small><b class="in-num">214</b></div>
-          <div><small>Visitas</small><b class="in-num">38</b></div>
-          <div><small>Vendas</small><b class="in-num c-ok">6</b></div>
-        </div>
-        <div class="in-bars">${[34, 52, 41, 66, 58, 79, 72, 94].map((h, i) => `<i style="--h:${h}%;--k:${i}"></i>`).join("")}</div>
-        <div class="in-feed">
-          <div class="in-ev" style="--e:0"><span class="in-evi">G</span><div><b>Novo lead</b><small>Residencial Aurora · agora</small></div></div>
-          <div class="in-ev" style="--e:1"><span class="in-evi">G</span><div><b>Visita agendada</b><small>Sábado, 10h</small></div></div>
-          <div class="in-ev ok" style="--e:2"><span class="in-evi">G</span><div><b>Imóvel vendido</b><small>Venda de R$ 547.000 registrada</small></div></div>
-        </div>
       </div></div>
     </div></div>`,
   },
