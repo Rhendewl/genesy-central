@@ -4,7 +4,7 @@
 // Arrastar entre colunas muda o status; tocar na carta abre os detalhes. No celular, uma coluna por vez, com deslize.
 import { useEffect, useRef, useState } from "react";
 import { motion, useReducedMotion } from "framer-motion";
-import { Check, Eye, GalleryHorizontalEnd, Heart, MessageCircle, Package, Play, Truck } from "lucide-react";
+import { CalendarClock, Check, Eye, GalleryHorizontalEnd, Heart, MessageCircle, NotebookPen, Package, Play, Truck } from "lucide-react";
 import { TIPOS, type Pauta, type StatusPauta } from "@/lib/ritmo/regras";
 import { quando } from "./api";
 
@@ -14,15 +14,17 @@ export type MetricasPorLink = Record<string, Metrica>;
 export const COLUNAS: Array<{ st: StatusPauta; nome: string; dica: string }> = [
   { st: "sugerida", nome: "No canteiro", dica: "Ideias da rodada. Arraste pra fila ou toque pra ler." },
   { st: "pronta", nome: "Na fila", dica: "Com dia marcado. Grave no teleprompter." },
-  { st: "gravada", nome: "Gravadas", dica: "Prontas pra postar. Avise quando sair." },
+  { st: "gravada", nome: "Gravadas", dica: "Prontas pra postar. Programou no Instagram? Marque a hora e ela vai pro ar sozinha." },
   { st: "publicada", nome: "No ar", dica: "Acendem o andar. Números da conta." },
 ];
 const ORDEM: StatusPauta[] = ["sugerida", "pronta", "gravada", "publicada"];
-const ICONE = { reel: Play, carrossel: GalleryHorizontalEnd, stories: GalleryHorizontalEnd } as const;
+const ICONE = { reel: Play, carrossel: GalleryHorizontalEnd, stories: GalleryHorizontalEnd, frase: NotebookPen } as const;
 const fmt = (n: number) => (n >= 1000 ? `${(n / 1000).toFixed(n >= 10_000 ? 0 : 1).replace(".", ",")} mil` : String(n));
 
 export interface AcoesKanban {
   abrir: (id: string) => void;
+  /** Abre a carta já no "quando vai ao ar". */
+  data: (p: Pauta, programar?: boolean) => void;
   mover: (p: Pauta, para: StatusPauta) => void;
   gravar: (p: Pauta) => void;
   adiantar: () => void;
@@ -63,8 +65,9 @@ export function Kanban({ pautas, metricas, ocupado, acoes, filtro }: { pautas: P
     const Icone = x.status === "publicada" ? Check : ICONE[x.tipo];
     const m = x.ig_permalink ? metricas[x.ig_permalink] : undefined;
     const pe = x.status === "sugerida" ? <><span className="rt-tag">Ideia nova</span><b>toque pra abrir</b></>
-      : x.status === "pronta" ? <><span className={`rt-tag${x.publicar_em && quando(x.publicar_em).startsWith("Hoje") ? " hoje" : ""}`}>{x.publicar_em ? quando(x.publicar_em) : "Sem data"}</span>{x.segundos ? <b>{x.segundos} s</b> : null}</>
-      : x.status === "gravada" ? <><span className="rt-tag warn">Gravada</span><b>{x.publicar_em ? `postar ${quando(x.publicar_em).toLowerCase()}` : "falta marcar o dia"}</b></>
+      : x.status === "pronta" ? <><button type="button" title="Mudar dia e hora" className={`rt-tag${x.publicar_em && quando(x.publicar_em).startsWith("Hoje") ? " hoje" : ""}`} onClick={(e) => { e.stopPropagation(); acoes.data(x); }}><CalendarClock size={11} />{x.publicar_em ? quando(x.publicar_em) : "Sem data"}</button>{x.segundos ? <b>{x.segundos} s</b> : null}</>
+      : x.status === "gravada" && x.programada ? <><button type="button" title="Mudar dia e hora" className="rt-tag prog" onClick={(e) => { e.stopPropagation(); acoes.data(x); }}><CalendarClock size={11} />Programada</button><b>vai ao ar {x.publicar_em ? quando(x.publicar_em).toLowerCase() : ""}</b></>
+      : x.status === "gravada" ? <><span className="rt-tag warn">Gravada</span><button type="button" className="rt-kdata" title="Mudar dia e hora" onClick={(e) => { e.stopPropagation(); acoes.data(x); }}>{x.publicar_em ? `postar ${quando(x.publicar_em).toLowerCase()}` : "marcar o dia"}</button></>
       : x.status === "publicada" ? <><span className="rt-tag ok">No ar</span><b>{quando(x.publicada_em)}</b></>
       : <><span className="rt-tag">Descartada</span><b>{x.motivo_descarte ?? ""}</b></>;
     const parar = (e: React.MouseEvent) => e.stopPropagation();
@@ -90,6 +93,7 @@ export function Kanban({ pautas, metricas, ocupado, acoes, filtro }: { pautas: P
           <span className="rt-kacoes" onClick={parar}>
             {x.status === "sugerida" && <><button type="button" className="rt-b p s" disabled={ocupado} onClick={() => acoes.mover(x, "pronta")}><Check size={14} />Usar</button><button type="button" className="rt-b s" disabled={ocupado} onClick={() => acoes.abrir(x.id)}>Descartar</button></>}
             {x.status === "pronta" && <><button type="button" className="rt-b p s" onClick={() => acoes.gravar(x)}><Play size={14} />{x.tipo === "reel" ? "Gravar" : "Texto"}</button><button type="button" className="rt-b s" disabled={ocupado} onClick={() => acoes.mover(x, "gravada")}>{x.tipo === "reel" ? "Já gravei" : "Já está pronto"}</button></>}
+            {x.status === "gravada" && !x.programada && <button type="button" className="rt-b s" onClick={() => acoes.data(x, true)}><CalendarClock size={14} />Programei</button>}
             {x.status === "gravada" && <button type="button" className="rt-b p s" disabled={ocupado} onClick={() => acoes.mover(x, "publicada")}><Check size={14} />Já postei</button>}
           </span>
         )}

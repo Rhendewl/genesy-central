@@ -5,7 +5,9 @@ import { avisoDaPauta, type ConfigAvisos } from "@/lib/ritmo/regras";
 
 export const dynamic = "force-dynamic";
 
-export const PUT = (req: NextRequest) => comAcesso(async ({ db, dono, pessoa }) => {
+export const PUT = (req: NextRequest) => comAcesso(async ({ db, dono, pessoa, membro }) => {
+  // Os avisos e a conta do Instagram da Obra são do dono: quem tem o módulo liberado usa, mas não muda.
+  if (membro) return erro("Os avisos e a conta do Instagram da Obra Digital são ajustados pelo dono da conta", 403);
   const c = (await req.json().catch(() => ({}))) as Partial<ConfigAvisos>;
   const atual = await lerConfig(db, pessoa);
   const config: ConfigAvisos = { ...atual };
@@ -18,12 +20,12 @@ export const PUT = (req: NextRequest) => comAcesso(async ({ db, dono, pessoa }) 
   return NextResponse.json({ config });
 });
 
-/** Manda agora, para os aparelhos da própria pessoa, o aviso da próxima pauta. */
-export const POST = () => comAcesso(async ({ db, pessoa }) => {
+/** Manda agora, para os aparelhos de quem está usando, o aviso da próxima pauta. */
+export const POST = () => comAcesso(async ({ db, pessoa, usuario }) => {
   const [pautas, config] = await Promise.all([lerPautas(db, pessoa), lerConfig(db, pessoa)]);
   const p = pautas.find((x) => x.status === "pronta" && x.publicar_em) ?? null;
   const aviso = p ? avisoDaPauta(p, config.tom) : { titulo: "Os avisos da Obra Digital estão ligados", corpo: "A pauta do dia chega por aqui.", url: "/ritmo" };
-  const r = await dispatchPushToUser(db, pessoa, aviso.titulo, aviso.corpo, { url: aviso.url, tag: "ritmo-teste" });
+  const r = await dispatchPushToUser(db, usuario, aviso.titulo, aviso.corpo, { url: aviso.url, tag: "ritmo-teste" });
   if (!r.accepted) return erro(r.skippedReason === "no_subscriptions" ? "Nenhum aparelho com avisos ligados. Ative neste aparelho primeiro." : "O aviso não foi aceito pelos seus aparelhos. Ative de novo.", 409);
   return NextResponse.json({ aparelhos: r.accepted });
 });

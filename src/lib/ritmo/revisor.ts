@@ -10,7 +10,6 @@ const semAcento = (t: string) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, 
 /** Sem acento e em minúsculas. */
 const CARA_DE_IA: Array<[RegExp, string]> = [
   [/no cenario atual|nos dias de hoje|no mundo de hoje|em um mundo (em )?que/, "abertura genérica de época"],
-  [/cada vez mais/, "\"cada vez mais\""],
   [/\be (fundamental|essencial|crucial|imprescindivel)\b/, "\"é fundamental\" e parecidos"],
   [/\balavan(c|qu)|\bpotencializ|\bimpulsione\b|\brevolucion/, "verbo de anúncio (alavancar, potencializar, revolucionar)"],
   [/\bdesbloque(ie|ar) (o|a|os|as|seu|sua|todo)\b|\bjornada\b|game.?changer|virada de chave|proximo nivel|outro patamar/, "clichê de coach"],
@@ -18,11 +17,35 @@ const CARA_DE_IA: Array<[RegExp, string]> = [
   [/nao (e|se trata) (so |apenas )?(sobre|de) .{3,60}[,.;] ?(e|mas|se trata) (sim )?(sobre|de)\b/, "\"não é sobre X, é sobre Y\""],
   [/[—–]/, "travessão"],
   [/na mesma proporcao|\bconta(m)? contra\b/, "expressão que ninguém diz em voz alta"],
-  [/na minha (opiniao|visao)|\beu acho que\b|\bpra mim\b/, "amaciador de opinião: afirme direto"],
+  [/na minha (opiniao|visao)|\beu acho que\b/, "amaciador de opinião: afirme direto"],
   [/\becossistema\b|gerar valor|solucao personalizada|estrategia assertiva|\bassertiv/, "jargão de agência"],
   [/isso muda tudo|muda tudo quando|quando (eu )?entendi isso|depois que (eu )?percebi/, "frase-gatilho de transformação"],
-  [/me segue (pra|para) mais|curta e compartilhe|gostou\? (curta|segue|comenta)/, "CTA genérico"],
+  [/curta e compartilhe|gostou\? (curta|segue|comenta)/, "CTA genérico"],
+  [/aplaus|aplaude|plateia|outro departamento|placar favorito/, "metáfora vazia de copy (ele rejeitou: aplauso, plateia, \"outro departamento\"); diga o literal"],
   [/mergulh(e|ar) (no|na|em)|vamos explorar|em resumo|em suma|vale ressaltar|cabe destacar|e importante destacar|no final do dia|a grande questao e|nesse contexto|diante disso/, "frase de texto escrito"],
+];
+
+/** Frases que o guia usa como exemplo de tom. Copiar o molde vira bordão e ele percebe na hora. */
+const MOLDES: Array<[RegExp, string]> = [
+  [/se tem (uma|um) (coisa|crenca|habito|erro|pratica)[^.?!]{0,40}\b(odeio|detesto)/, "\"se tem uma coisa que eu odeio\""],
+  [/mais alguem (percebeu|reparou|notou)/, "\"mais alguém percebeu\""],
+  [/por que .{0,50} virou (aceitavel|normal)/, "\"por que X virou aceitável\""],
+];
+/** Cena genérica: "o corretor liga", "o gestor olha", "o cliente some"... encenar o comportamento dos outros. */
+const CENA = /\b(o|a|seu|sua|teu|tua|esse|essa) (corretor|corretora|gestor|gestora|dono|dona|cliente|lead|time|equipe|comprador|pessoa|gerente)( dele| dela| da imobiliaria)? (liga|olha|ve|acha|manda|abre|responde|some|sumiu|entra|chega|pergunta|tenta|visualiza|demora|demorou|entende|volta|recebe|conclui|clica|desiste|pede|marca|esquece|esqueceu|abriu|mandou|ligou|olhou|viu|achou)\b/g;
+/** Frase do caderno presa ao imobiliário. */
+const NICHO = /imobili|corretor|\blead|\bcrm\b|\bimove(l|is)\b|\bvgv\b|anuncio|trafego|captacao/;
+
+/** Expressões dele que valem uma vez por rodada: repetidas, viram bordão. */
+const BORDOES: Array<[RegExp, string]> = [
+  [/so que tem um problema/, "\"só que tem um problema\""],
+  [/\be e ai que\b/, "\"e é aí que\""],
+  [/dinheiro na mesa/, "\"dinheiro na mesa\""],
+  [/queima(r|ndo)? (o )?lead/, "\"queimar lead\""],
+  [/lead barato tambem nao paga boleto/, "\"lead barato não paga boleto\""],
+  [/tente me convencer do contrario/, "\"tente me convencer do contrário\""],
+  [/me segue (pra|para) mais/, "\"me segue pra mais\""],
+  [/comenta aqui/, "\"comenta aqui\""],
 ];
 
 export const palavras = (t: string) => t.trim().split(/\s+/).filter(Boolean).length;
@@ -38,11 +61,21 @@ export function parecidos(a: string, b: string): boolean {
 }
 
 /** Problemas da pauta, em frases que o agente entende. Lista vazia = aprovada. */
-export function revisar(p: PautaDoAgente, recentes: string[]): string[] {
+export function revisar(p: PautaDoAgente, recentes: string[], irmas: string[] = []): string[] {
   const falhas: string[] = [];
   const tudo = [p.titulo, ...p.aberturas, p.roteiro].join("\n");
-  if (p.aberturas.length !== 3) falhas.push("mande exatamente 3 aberturas");
-  if (p.aberturas.some((a) => palavras(a) > 22)) falhas.push("abertura com mais de 22 palavras: não cabe num fôlego");
+  if (p.tipo === "frase") {
+    if (p.aberturas.length < 5 || p.aberturas.length > 8) falhas.push("frase: mande de 5 a 8 frases diferentes para o caderno");
+    if (p.aberturas.some((a) => palavras(a) > 20)) falhas.push("frase com mais de 20 palavras: não cabe numa página de caderno");
+    if (p.aberturas.some((a, i) => p.aberturas.some((b, j) => j < i && parecidos(a, b)))) falhas.push("frases parecidas demais entre si: cada uma precisa ser outra ideia");
+    const n = palavras(p.roteiro);
+    if (n < 20 || n > 120) falhas.push(`legenda com ${n} palavras: a frase pede de 20 a 120`);
+    const presas = p.aberturas.filter((a) => NICHO.test(semAcento(a)));
+    if (presas.length > 1) falhas.push(`frases presas ao mercado imobiliário (${presas.length}): a frase fala com qualquer empresário; no máximo 1 pode citar o mercado, nenhuma fala de lead, CRM, corretor ou anúncio`);
+  } else {
+    if (p.aberturas.length !== 3) falhas.push("mande exatamente 3 aberturas");
+    if (p.aberturas.some((a) => palavras(a) > 22)) falhas.push("abertura com mais de 22 palavras: não cabe num fôlego");
+  }
   if (!p.porque) falhas.push("falta o \"porque\" (por que agora, em uma frase)");
   if (!p.observacao) falhas.push("falta a \"observacao\" (o que conferir antes de gravar)");
   const n = palavras(p.roteiro);
@@ -51,6 +84,11 @@ export function revisar(p: PautaDoAgente, recentes: string[]): string[] {
   if (p.tipo === "carrossel" && (p.roteiro.match(/^\s*\d{1,2}\./gm)?.length ?? 0) < 4) falhas.push("carrossel precisa de pelo menos 4 slides numerados (1., 2., ...)");
   if (p.tipo === "stories" && (p.roteiro.match(/^\s*tela \d/gim)?.length ?? 0) < 2) falhas.push("stories precisa de pelo menos 2 telas (Tela 1., Tela 2., ...)");
   const limpo = semAcento(tudo);
+  const cenas = semAcento(p.roteiro).match(CENA) ?? [];
+  if (cenas.length >= 2) falhas.push(`cena genérica (${cenas.slice(0, 3).map((c) => `"${c}"`).join(", ")}): não encene o que o corretor, o gestor ou o cliente faz; afirme a ideia como visão dele`);
+  for (const [m, nome] of MOLDES) if (m.test(limpo)) falhas.push(`molde copiado do guia (${nome}): o exemplo mostra o tom, nunca é fórmula. Escreva a abertura com as palavras desta pauta`);
+  const outras = semAcento(irmas.join("\n"));
+  for (const [m, nome] of BORDOES) if (m.test(limpo) && m.test(outras)) falhas.push(`bordão repetido no lote (${nome}): já está em outra pauta desta rodada; diga de outro jeito`);
   for (const [regra, nome] of CARA_DE_IA) { const m = limpo.match(regra); if (m) falhas.push(`${nome}: "${m[0].slice(0, 60)}"`); }
   if (/#\w/.test(tudo)) falhas.push("sem hashtag no texto falado");
   if (/[\u2600-\u27BF]|[\uD83C-\uD83E][\uDC00-\uDFFF]/.test(tudo)) falhas.push("sem emoji no texto falado");
@@ -61,3 +99,28 @@ export function revisar(p: PautaDoAgente, recentes: string[]): string[] {
 }
 
 export const nomeDa = (p: { tipo: TipoPauta; titulo: string }) => `${TIPOS[p.tipo].nome} "${p.titulo}"`;
+
+/** Planta da prancheta: só headline, tese e o que abordar em cada parte. O texto final é dele. */
+export interface PlantaDoAgente { tipo: "reel" | "carrossel" | "frase"; headline: string; tese: string; partes: Array<{ rot: string; sub?: string; guia: string }>; ctas: string[] }
+
+export function revisarPlanta(p: PlantaDoAgente, recentes: string[]): string[] {
+  const falhas: string[] = [];
+  const h = palavras(p.headline);
+  if (h < 3 || h > 16) falhas.push(`headline com ${h} palavras: escreva de 3 a 16`);
+  const t = palavras(p.tese);
+  if (t < 6 || t > 45) falhas.push(`tese com ${t} palavras: uma frase de 6 a 45 que alguém possa discordar`);
+  const [min, max] = p.tipo === "frase" ? [2, 2] : p.tipo === "carrossel" ? [4, 9] : [3, 7];
+  if (p.partes.length < min || p.partes.length > max) falhas.push(`${p.tipo}: mande de ${min} a ${max} partes (o carrossel conta a capa e o fechamento)`);
+  p.partes.forEach((x, i) => {
+    if (!x.rot.trim() || !x.guia.trim()) falhas.push(`parte ${i + 1}: precisa de rótulo e de guia`);
+    if (palavras(x.guia) > 45) falhas.push(`parte ${i + 1}: guia com mais de 45 palavras; diga o que abordar e como, curto`);
+  });
+  if (p.tipo !== "frase" && !p.ctas.length) falhas.push("sugira de 2 a 4 CTAs pro fechamento");
+  if (p.ctas.length > 4 || p.ctas.some((c) => palavras(c) > 25)) falhas.push("CTAs: no máximo 4, cada um com até 25 palavras");
+  const tudo = semAcento([p.headline, p.tese, ...p.partes.map((x) => x.guia), ...p.ctas].join("\n"));
+  for (const [re, nome] of CARA_DE_IA) if (re.test(tudo)) falhas.push(`cara de IA: ${nome}`);
+  for (const [m, nome] of MOLDES) if (m.test(tudo)) falhas.push(`molde copiado do guia (${nome})`);
+  const igual = recentes.find((r) => parecidos(r, p.headline));
+  if (igual) falhas.push(`tema repetido: parece "${igual}"`);
+  return falhas;
+}

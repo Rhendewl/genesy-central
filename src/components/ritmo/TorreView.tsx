@@ -176,7 +176,7 @@ export function TorreView({ dados, destaque, pecaNova, onAbrirPauta, onAbrirIdei
       : "Sem pauta na fila. Peça ideias ou crie uma.");
 
   const semanaDe = (w: number) => { const a = inicioDaSemana(w).getTime(), b = a + 7 * 86_400_000; return (p: Pauta) => { const t = p.status === "publicada" ? p.publicada_em : p.publicar_em; return !!t && Date.parse(t) >= a && Date.parse(t) < b; }; };
-  const daSemana = (w: number) => dados.pautas.filter((p) => p.tipo !== "stories" && p.status !== "descartada" && p.status !== "sugerida" && semanaDe(w)(p)).sort((a, b) => (a.publicada_em ?? a.publicar_em ?? "").localeCompare(b.publicada_em ?? b.publicar_em ?? ""));
+  const daSemana = (w: number) => dados.pautas.filter((p) => (p.tipo === "reel" || p.tipo === "carrossel") && p.status !== "descartada" && p.status !== "sugerida" && semanaDe(w)(p)).sort((a, b) => (a.publicada_em ?? a.publicar_em ?? "").localeCompare(b.publicada_em ?? b.publicar_em ?? ""));
   const pecaPauta = (i: number): Pauta | null => { if (n < 1 || n > 52) return null; const l = daSemana(n); const reels = l.filter((p) => p.tipo === "reel"), cars = l.filter((p) => p.tipo === "carrossel"); return (i < 2 ? reels[i] : cars[0]) ?? null; };
   const f = sel > 0 && torre ? torre.semanas[sel - 1] : null;
   const pautasDoAndar = f ? daSemana(f.w) : [];

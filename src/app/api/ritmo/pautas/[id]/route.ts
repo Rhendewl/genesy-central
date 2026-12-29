@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { comAcesso, erro, lerPautas, sincronizarInstagram } from "@/lib/ritmo/servidor";
-import { lerPauta, mudarStatus, proximaVaga, type Pauta } from "@/lib/ritmo/regras";
+import { EntradaInvalida, lerPauta, mudarStatus, proximaVaga, type Pauta } from "@/lib/ritmo/regras";
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -13,6 +13,11 @@ export const PATCH = (req: NextRequest, { params }: Params) => comAcesso(async (
   const agora = new Date();
   const muda = { ...lerPauta(corpo, false), ...(corpo && "status" in corpo ? mudarStatus(atual as Pauta, corpo.status, agora, corpo.motivo) : {}) } as Record<string, unknown>;
   const p = atual as Pauta;
+  // "Já programei no Instagram": a pauta está feita, então sai de "Na fila" e espera o horário em "Gravadas".
+  if (muda.programada === true && (p.status === "pronta" || p.status === "sugerida") && !("status" in muda)) Object.assign(muda, mudarStatus(p, "gravada", agora));
+  const quandoFica = "publicar_em" in muda ? (muda.publicar_em as string | null) : p.publicar_em;
+  if ((muda.programada === true || (p.programada && "publicar_em" in muda)) && !quandoFica) throw new EntradaInvalida("Marque o dia e a hora em que o post vai ao ar");
+  if ((muda.programada ?? p.programada) && quandoFica && new Date(quandoFica).getTime() <= agora.getTime() && (muda.status ?? p.status) !== "publicada" && (muda.status ?? p.status) !== "descartada") Object.assign(muda, { status: "publicada", publicada_em: quandoFica, gravada_em: p.gravada_em ?? quandoFica });
   // Usar uma ideia: ela entra na fila com o próximo dia livre.
   if (p.status === "sugerida" && muda.status === "pronta" && !("publicar_em" in muda)) muda.publicar_em = proximaVaga(p.tipo, await lerPautas(db, pessoa), agora);
   // Guarda o texto do agente na primeira edição: é com isso que ele aprende a fala.

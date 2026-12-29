@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { avisosDaHora, CONFIG_PADRAO, mudarStatus, proximaVaga, semIdentificacao, type Pauta, type Rodada } from "../regras";
 import { parecidos, revisar, type PautaDoAgente } from "../revisor";
 
-const falas = Array.from({ length: 8 }, () => "O corretor manda a simulação velha e o cliente some.").join("\n\n");
+const falas = Array.from({ length: 8 }, () => "Simulação velha mostra que ninguém revisou a proposta antes de enviar.").join("\n\n");
 const boa = (x: Partial<PautaDoAgente> = {}): PautaDoAgente => ({ tipo: "reel", titulo: "Simulação velha", aberturas: ["Seu cliente sumiu?", "Tem corretor mandando conta velha.", "A parcela mudou."], roteiro: falas, porque: "Assunto da semana.", observacao: "Confira a taxa.", fontes: [], segundos: 40, ...x });
 const p = (x: Partial<Pauta>): Pauta => ({ id: "a", tipo: "reel", titulo: "Selic", aberturas: [], abertura: 0, roteiro: "", porque: null, observacao: null, fontes: [], segundos: 40, publicar_em: null, status: "pronta", gravada_em: null, publicada_em: null, ig_media_id: null, ig_permalink: null, ig_ignorar: [], ...x });
 
@@ -17,9 +17,30 @@ describe("Revisor", () => {
     ["A estratégia assertiva vai gerar valor.", "agência"],
     ["Quando eu entendi isso, tudo mudou.", "transformação"],
     ["Gostou? Curta e compartilhe.", "CTA genérico"],
-    ["Pra mim, a roleta é injusta.", "amaciador"],
+    ["Na minha opinião, a roleta é injusta.", "amaciador"],
     ["Cliente que não atendeu não conta contra ninguém.", "voz alta"],
   ])("recusa: %s", (frase, parte) => expect(revisar(boa({ aberturas: [frase, "b", "c"] }), []).join(" ")).toContain(parte));
+  it("molde do guia é recusado e bordão só vale uma vez por lote", () => {
+    expect(revisar(boa({ aberturas: ["Se tem uma coisa que eu odeio no mercado é roleta.", "b", "c"] }), []).join(" ")).toContain("molde");
+    const comBordao = boa({ aberturas: ["Só que tem um problema na roleta.", "b", "c"] });
+    expect(revisar(comBordao, [])).toEqual([]);
+    expect(revisar(comBordao, [], ["Só que tem um problema no CRM."]).join(" ")).toContain("bordão");
+  });
+  it("recusa cena genérica encenando o que os outros fazem", () => {
+    const cena = "O corretor liga, tenta de novo e desiste.\n\nO gestor olha a coluna cheia e acha que o time tá ocupado.\n\n" + falas;
+    expect(revisar(boa({ roteiro: cena.split(/\s+/).slice(0, 100).join(" ").replace(/\. /g, ".\n\n") }), []).join(" ")).toContain("cena genérica");
+  });
+  it("frase do caderno não fica presa ao imobiliário", () => {
+    const legenda = "Começo de ano dá vontade de acelerar tudo de uma vez. Antes disso, vale lembrar o que sustenta uma empresa de pé. Essa frase faz sentido pra você agora?";
+    const presas = ["Lead não esfria sozinho.", "CRM bom é CRM usado.", "Corretor sem regra vende pouco.", "Pressa é o imposto do ansioso.", "Regra clara é respeito."];
+    expect(revisar(boa({ tipo: "frase", segundos: null, aberturas: presas, roteiro: legenda }), []).join(" ")).toContain("presas ao mercado");
+  });
+  it("frase pede de 5 a 8 frases diferentes e uma legenda", () => {
+    const legenda = "Escrevi isso numa terça qualquer, depois de olhar o relatório de leads da semana. Qual dessas você colaria na parede do seu time?";
+    const frases = ["Disciplina fecha venda que talento abre.", "Pressa é o imposto que o ansioso paga.", "Quem mede, corrige. Quem não mede, reclama.", "Regra clara é a forma mais respeitosa de liderar.", "Negócio grande nasce de hábito pequeno."];
+    expect(revisar(boa({ tipo: "frase", segundos: null, aberturas: frases, roteiro: legenda }), [])).toEqual([]);
+    expect(revisar(boa({ tipo: "frase", segundos: null, aberturas: frases.slice(0, 3), roteiro: legenda }), []).join(" ")).toContain("5 a 8");
+  });
   it("número pede fonte; hora e numeração de tela não", () => {
     expect(revisar(boa({ aberturas: ["Distrato subiu 45%.", "b", "c"] }), [])).toEqual(["tem número e nenhuma fonte"]);
     expect(revisar(boa({ aberturas: ["O lead chegou às 22h.", "b", "c"] }), [])).toEqual([]);

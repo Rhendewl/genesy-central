@@ -1,4 +1,0 @@
-# ffmpeg e Whisper (whisper.cpp) para a Obra Digital decupar os posts: quadros, cortes e fala transcrita.
-# '...' mantém os pacotes que o Nixpacks já instala para o Node.
-[phases.setup]
-nixPkgs = ["...", "ffmpeg-headless", "whisper-cpp"]

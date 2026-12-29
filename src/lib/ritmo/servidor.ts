@@ -3,22 +3,31 @@ import { lerPosts as lerLeitura, type Ficha, type PostLido } from "./leitura";
 import { createServerSupabaseClient } from "@/lib/supabase-server";
 import { createAdminSupabaseClientSemCache } from "@/lib/supabase-admin";
 import { isAdministrativeMember } from "@/lib/user-access";
+import { hasPermissionKey } from "@/lib/module-permissions";
 import { dispatchPushToUser } from "@/lib/notifications/push-dispatcher";
-import { avisosDaHora, CONFIG_PADRAO, contarSemana, diaDe, EntradaInvalida, ligarPosts, semanaDe, type Aviso, type ConfigAvisos, type Pauta, type PostInstagram, type Rodada } from "./regras";
+import { avisosDaHora, CONFIG_PADRAO, contarSemana, diaDe, EntradaInvalida, ligarPosts, programadasNoAr, semanaDe, type Aviso, type ConfigAvisos, type Pauta, type PostInstagram, type Rodada } from "./regras";
 import { ANO_COMECA, anoDaTorre, trofeus } from "./torre";
 
 export type Banco = ReturnType<typeof createAdminSupabaseClientSemCache>;
 export const erro = (mensagem: string, status: number) => NextResponse.json({ error: mensagem }, { status });
 
-/** Cada pessoa vê só as próprias pautas; por enquanto, só administradores usam o módulo. */
-export async function comAcesso(fn: (a: { db: Banco; dono: string; pessoa: string }) => Promise<NextResponse>): Promise<NextResponse> {
+/**
+ * Administradores usam a própria Obra Digital. Um membro com o módulo "ritmo" liberado trabalha na Obra do
+ * dono da conta (pautas, torre e conta do Instagram dele): `pessoa` vira o dono e `usuario` é quem está logado.
+ */
+export async function comAcesso(fn: (a: { db: Banco; dono: string; pessoa: string; usuario: string; membro: boolean }) => Promise<NextResponse>): Promise<NextResponse> {
   try {
     const sessao = await createServerSupabaseClient();
     const { data: { user } } = await sessao.auth.getUser();
     if (!user) return erro("Não autenticado", 401);
-    const { data: membro } = await sessao.from("user_profiles").select("owner_id, role, job_title").eq("auth_user_id", user.id).maybeSingle();
-    if (!isAdministrativeMember(membro, membro ? membro.owner_id === user.id : true)) return erro("Acesso restrito a administradores", 403);
-    return await fn({ db: createAdminSupabaseClientSemCache(), dono: (membro?.owner_id as string | undefined) ?? user.id, pessoa: user.id });
+    const { data: membro } = await sessao.from("user_profiles").select("owner_id, role, job_title, is_active, permissions").eq("auth_user_id", user.id).maybeSingle();
+    const dono = (membro?.owner_id as string | undefined) ?? user.id;
+    if (isAdministrativeMember(membro, membro ? membro.owner_id === user.id : true)) {
+      return await fn({ db: createAdminSupabaseClientSemCache(), dono, pessoa: user.id, usuario: user.id, membro: false });
+    }
+    const permissoes = Array.isArray(membro?.permissions) ? (membro.permissions as string[]) : [];
+    if (!membro?.is_active || !hasPermissionKey(permissoes, "ritmo")) return erro("Você não tem acesso à Obra Digital", 403);
+    return await fn({ db: createAdminSupabaseClientSemCache(), dono, pessoa: dono, usuario: user.id, membro: true });
   } catch (e) {
     if (e instanceof EntradaInvalida) return erro(e.message, 400);
     console.error("[ritmo]", e);
@@ -61,6 +70,12 @@ async function lerPosts(db: Banco, dono: string, conta: string | null): Promise<
 /** Pautas com os posts do Instagram já ligados, e a contagem da semana. */
 export async function situacao(db: Banco, dono: string, pessoa: string, agora = new Date()) {
   const [pautas, config] = await Promise.all([lerPautas(db, pessoa), lerConfig(db, pessoa)]);
+  // Agendada no Instagram e o horário chegou: vai pra "No ar" sozinha (o post é ligado quando aparecer).
+  for (const pauta of programadasNoAr(pautas, agora)) {
+    const muda = { status: "publicada" as const, publicada_em: pauta.publicar_em, gravada_em: pauta.gravada_em ?? pauta.publicar_em };
+    const { error } = await db.from("ritmo_pautas").update({ ...muda, updated_at: agora.toISOString() }).eq("id", pauta.id).eq("user_id", pessoa);
+    if (!error) Object.assign(pauta, muda);
+  }
   const posts = await lerPosts(db, dono, config.instagram);
   for (const { pauta, post } of ligarPosts(pautas, posts)) {
     const muda = { ig_media_id: post.id, ig_permalink: post.permalink, status: "publicada" as const, publicada_em: post.publicado_em, gravada_em: pauta.gravada_em ?? post.publicado_em };

@@ -1,7 +1,7 @@
 // Regras do Ritmo sem banco nem tela: semana, meta, avisos e ligação com o Instagram.
 // Tudo no horário de Fortaleza, que não tem horário de verão (UTC-3).
 
-export type TipoPauta = "reel" | "carrossel" | "stories";
+export type TipoPauta = "reel" | "carrossel" | "stories" | "frase";
 export type StatusPauta = "sugerida" | "pronta" | "gravada" | "publicada" | "descartada";
 export type Tom = "leve" | "direto" | "firme";
 
@@ -32,6 +32,8 @@ export interface Pauta {
   inspiracao?: { media_id: string; link: string | null; legenda: string; motivo: string } | null;
   /** Como gravar, tirado das fichas dos melhores posts. */
   gravacao?: string | null;
+  /** Ele já agendou no Instagram: no horário marcado a pauta vai sozinha pra "No ar". */
+  programada?: boolean;
 }
 export interface Rodada { id: string; origem: "agenda" | "pedido"; tema: string | null; pedida_em: string; entregue_em: string | null; apresentada_em?: string | null; quantidade: number; resumo: string | null; descartes: Array<{ assunto: string; motivo: string }> }
 export interface ConfigAvisos { ativo: boolean; hora: string; tom: Tom; relembrar: boolean; domingo: boolean; ideias: boolean; instagram: string | null }
@@ -42,11 +44,13 @@ export const TIPOS: Record<TipoPauta, { nome: string; um: string; varios: string
   reel: { nome: "Reel", um: "reel", varios: "reels" },
   carrossel: { nome: "Carrossel", um: "carrossel", varios: "carrosséis" },
   stories: { nome: "Stories", um: "dia de stories", varios: "dias de stories" },
+  /** Foto de um caderno com uma frase escrita à mão. As frases ficam em "aberturas"; o roteiro é a legenda. Fica fora da meta. */
+  frase: { nome: "Frase", um: "frase", varios: "frases" },
 };
 /** Meta da semana: 2 reels e 1 carrossel. Stories ficaram fora da meta e das rodadas em 27/12/2026 (ele faz por conta própria). */
 export const META: Contagem = { reel: 2, carrossel: 1, stories: 0 };
 /** Os tipos que contam para a meta e para as peças do andar. */
-export const TIPOS_META: TipoPauta[] = ["reel", "carrossel"];
+export const TIPOS_META: Array<"reel" | "carrossel"> = ["reel", "carrossel"];
 export const CONFIG_PADRAO: ConfigAvisos = { ativo: true, hora: "09:00", tom: "direto", relembrar: true, domingo: true, ideias: true, instagram: null };
 export const MAX_POR_DIA = 3;
 
@@ -84,7 +88,7 @@ export function faltas(c: Contagem): string[] {
 
 export const aberturaDe = (p: Pauta) => p.aberturas[p.abertura] ?? p.aberturas[0] ?? "";
 /** O texto falado: a abertura escolhida e o roteiro. */
-export const textoFalado = (p: Pauta) => [aberturaDe(p), p.roteiro].map((t) => t.trim()).filter(Boolean).join("\n\n");
+export const textoFalado = (p: Pauta) => p.tipo === "frase" ? [`Frase do caderno:\n${aberturaDe(p)}`, p.roteiro.trim() ? `Legenda:\n${p.roteiro.trim()}` : ""].filter(Boolean).join("\n\n") : [aberturaDe(p), p.roteiro].map((t) => t.trim()).filter(Boolean).join("\n\n");
 
 /**
  * Liga posts do Instagram às pautas do mesmo tipo com data até 1 dia antes ou depois.
@@ -111,7 +115,7 @@ export function ligarPosts(pautas: Pauta[], posts: PostInstagram[]): Array<{ pau
 // ── Dias de postar e rodada dos agentes ──────────────────────────────────────
 
 /** Dia da semana (0 = domingo) e hora de cada tipo. */
-const VAGAS: Record<TipoPauta, Array<[number, string]>> = { reel: [[2, "20:00"], [5, "20:00"]], carrossel: [[4, "12:00"]], stories: [[1, "10:00"], [3, "10:00"], [6, "10:00"]] };
+const VAGAS: Record<TipoPauta, Array<[number, string]>> = { reel: [[2, "20:00"], [5, "20:00"]], carrossel: [[4, "12:00"]], stories: [[1, "10:00"], [3, "10:00"], [6, "10:00"]], frase: [[1, "12:00"]] };
 
 /** Próximo dia livre para o tipo, com pelo menos 3 horas de folga para gravar. */
 export function proximaVaga(tipo: TipoPauta, pautas: Pauta[], agora: Date): string {
@@ -133,7 +137,7 @@ export interface Aviso { chave: string; titulo: string; corpo: string; url: stri
 
 const curto = (t: string, n: number) => (t.length > n ? `${t.slice(0, n - 1).trimEnd()}…` : t);
 const linkDa = (p: Pauta) => `/ritmo?pauta=${p.id}${p.tipo === "reel" ? "&gravar=1" : ""}`;
-const VERBO: Record<TipoPauta, string> = { reel: "Grave hoje", carrossel: "Carrossel de hoje", stories: "Stories de hoje" };
+const VERBO: Record<TipoPauta, string> = { reel: "Grave hoje", carrossel: "Carrossel de hoje", stories: "Stories de hoje", frase: "Frase de hoje" };
 
 export function avisoDaPauta(p: Pauta, tom: Tom): Aviso {
   const dura = p.segundos ? `${p.segundos} segundos. ` : "";
@@ -164,7 +168,7 @@ export function avisosDaHora({ agora, config, pautas, contagem, enviados, enviad
         corpo: { leve: `Que tal agora? ${p.segundos ? `São ${p.segundos} segundos.` : "O texto está pronto."}`, direto: p.tipo === "reel" ? "Ainda não foi gravado. Toque para abrir o roteiro." : "Ainda não foi feito. Toque para abrir o texto.", firme: `3 horas e nada. ${p.segundos ? `São ${p.segundos} segundos.` : "Está tudo escrito."}` }[tom], url: linkDa(p),
       } });
     }
-    if (p.status === "gravada") agenda.push({ em: post, aviso: { chave: `postar:${p.id}:${hoje}`, titulo: `Hora de postar: ${curto(p.titulo, 60)}`, corpo: "Está pronto. Falta publicar.", url: `/ritmo?pauta=${p.id}` } });
+    if (p.status === "gravada" && !p.programada) agenda.push({ em: post, aviso: { chave: `postar:${p.id}:${hoje}`, titulo: `Hora de postar: ${curto(p.titulo, 60)}`, corpo: "Está pronto. Falta publicar.", url: `/ritmo?pauta=${p.id}` } });
   }
 
   // Ideias novas: avisa quando chegam; de madrugada, espera as 8h.
@@ -205,8 +209,8 @@ export function lerPauta(corpo: unknown, nova: boolean): Record<string, unknown>
   const s: Record<string, unknown> = {};
   if (nova || "tipo" in c) { if (!(String(c.tipo) in TIPOS)) throw new EntradaInvalida("Escolha o tipo da pauta"); s.tipo = c.tipo; }
   if (nova || "titulo" in c) { s.titulo = texto(c.titulo, 160); if (!s.titulo) throw new EntradaInvalida("Dê um título para a pauta"); }
-  if (nova || "aberturas" in c) s.aberturas = (Array.isArray(c.aberturas) ? c.aberturas : []).map((a) => texto(a, 400)).filter(Boolean).slice(0, 5);
-  if ("abertura" in c) { const n = Number(c.abertura); if (!Number.isInteger(n) || n < 0 || n > 4) throw new EntradaInvalida("Abertura inválida"); s.abertura = n; }
+  if (nova || "aberturas" in c) s.aberturas = (Array.isArray(c.aberturas) ? c.aberturas : []).map((a) => texto(a, 400)).filter(Boolean).slice(0, 8);
+  if ("abertura" in c) { const n = Number(c.abertura); if (!Number.isInteger(n) || n < 0 || n > 7) throw new EntradaInvalida("Abertura inválida"); s.abertura = n; }
   if (nova || "roteiro" in c) s.roteiro = texto(c.roteiro, 8000);
   if ("porque" in c) s.porque = texto(c.porque, 600) || null;
   if ("observacao" in c) s.observacao = texto(c.observacao, 1000) || null;
@@ -216,8 +220,14 @@ export function lerPauta(corpo: unknown, nova: boolean): Record<string, unknown>
     if (!c.publicar_em) s.publicar_em = null;
     else { const d = new Date(String(c.publicar_em)); if (Number.isNaN(d.getTime())) throw new EntradaInvalida("Data inválida"); s.publicar_em = d.toISOString(); }
   }
+  if ("programada" in c) s.programada = c.programada === true;
   if (nova && !(s.aberturas as string[]).length && !s.roteiro) throw new EntradaInvalida("Escreva a abertura ou o roteiro");
   return s;
+}
+
+/** Pautas que ele já agendou no Instagram e cujo horário chegou: vão pra "No ar". */
+export function programadasNoAr(pautas: Pauta[], agora: Date): Pauta[] {
+  return pautas.filter((p) => p.programada && (p.status === "pronta" || p.status === "gravada") && p.publicar_em && new Date(p.publicar_em).getTime() <= agora.getTime());
 }
 
 /** O que muda no banco quando a pauta troca de situação. */
@@ -225,8 +235,8 @@ export function mudarStatus(p: Pauta, para: unknown, agora: Date, motivo?: unkno
   const iso = agora.toISOString();
   // Voltar atrás solta o post ligado e o guarda, para não ser ligado de novo.
   const soltar = { publicada_em: null, ig_media_id: null, ig_permalink: null, ...(p.ig_media_id ? { ig_ignorar: [...p.ig_ignorar, p.ig_media_id] } : {}) };
-  if (para === "pronta") return { status: "pronta", gravada_em: null, ...soltar };
-  if (para === "gravada") return { status: "gravada", gravada_em: p.gravada_em ?? iso, ...soltar };
+  if (para === "pronta") return { status: "pronta", gravada_em: null, programada: false, ...soltar };
+  if (para === "gravada") return { status: "gravada", gravada_em: p.gravada_em ?? iso, ...(p.status === "publicada" ? { programada: false } : {}), ...soltar };
   if (para === "publicada") return { status: "publicada", gravada_em: p.gravada_em ?? iso, publicada_em: iso };
   if (para === "descartada") return { status: "descartada", motivo_descarte: texto(motivo, 200) || null };
   throw new EntradaInvalida("Situação inválida");

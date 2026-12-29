@@ -19,6 +19,7 @@ import { CrmGoals } from "@/components/crm/goals/CrmGoals";
 import { cn } from "@/lib/utils";
 import { useCurrentMember } from "@/context/CurrentMemberContext";
 import { isAdministrativeMember } from "@/lib/user-access";
+import { canAccess } from "@/lib/module-permissions";
 import { FinancialPrivacyButton } from "@/components/ui/FinancialPrivacyButton";
 import { useFinancialPrivacyStore } from "@/store/financial-privacy";
 
@@ -27,6 +28,13 @@ import { useFinancialPrivacyStore } from "@/store/financial-privacy";
 // ─────────────────────────────────────────────────────────────────────────────
 
 type TabId = "roletas" | "kanban" | "leads" | "metas" | "relatorios" | "pipelines" | "notificacoes" | "automacoes" | "formularios-meta";
+
+/** Chave de permissão de cada aba (o membro vê só as abas liberadas no cadastro). */
+const TAB_PERMISSION: Record<TabId, string> = {
+  kanban: "crm.funil", leads: "crm.analise", metas: "crm.metas", relatorios: "crm.relatorios",
+  pipelines: "crm.pipelines", notificacoes: "crm.notificacoes", "formularios-meta": "crm.formularios-meta",
+  roletas: "crm.roletas", automacoes: "crm.automacoes",
+};
 
 const TABS: { id: TabId; label: string; icon: React.ReactNode }[] = [
   { id: "kanban",        label: "Funil",       icon: <LayoutGrid size={15} /> },
@@ -62,7 +70,12 @@ export default function CrmPage() {
   const hasFullCrmAccess = isAdministrativeMember(member, isOwner === true);
   const visibleTabs = hasFullCrmAccess
     ? TABS
-    : TABS.filter(tab => tab.id === "kanban" || tab.id === "leads");
+    : TABS.filter(tab => canAccess(member?.permissions, TAB_PERMISSION[tab.id], false));
+  const allowed = (id: TabId) => visibleTabs.some(tab => tab.id === id);
+  // Membro sem a aba Funil abre direto na primeira aba que ele tem.
+  useEffect(() => {
+    if (visibleTabs.length && !visibleTabs.some(tab => tab.id === activeTab)) setActiveTab(visibleTabs[0].id);
+  }, [visibleTabs, activeTab]);
   const isKanban = activeTab === "kanban";
 
   return (
@@ -113,10 +126,10 @@ export default function CrmPage() {
             isKanban ? "flex min-h-0 flex-1 flex-col" : "pb-8",
           )}
         >
-          {activeTab === "kanban"       && <KanbanBoard />}
-          {activeTab === "leads"        && <LeadsAnalytics />}
-          {hasFullCrmAccess && activeTab === "metas" && <CrmGoals />}
-          {hasFullCrmAccess && activeTab === "relatorios" && <CrmReports />}
+          {allowed("kanban") && activeTab === "kanban" && <KanbanBoard />}
+          {allowed("leads") && activeTab === "leads" && <LeadsAnalytics />}
+          {allowed("metas") && activeTab === "metas" && <CrmGoals />}
+          {allowed("relatorios") && activeTab === "relatorios" && <CrmReports />}
           {hasFullCrmAccess && activeTab === "pipelines"    && <PipelineAdmin />}
           {hasFullCrmAccess && activeTab === "notificacoes" && (
             <div className="px-4 sm:px-6 pt-6">

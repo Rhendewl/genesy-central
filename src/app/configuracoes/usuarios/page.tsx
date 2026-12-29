@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useMemo, useRef } from "react";
+import { useState, useMemo, useRef, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   ArrowLeft, Plus, Search, Users, UserCheck, Mail, ShieldCheck,
@@ -51,14 +51,6 @@ const STATUS_OPTIONS = [
   { value: "pending", label: "Aguardando convite" },
 ];
 
-const JOB_PROFILE_OPTIONS = [
-  { value: "Sócio",             role: "admin" as UserRole },
-  { value: "Gestor de Tráfego", role: "trafego" as UserRole },
-  { value: "SDR",               role: "comercial" as UserRole },
-  { value: "Closer",            role: "gestor_comercial" as UserRole },
-  { value: "BDR",               role: "comercial" as UserRole },
-  { value: "Designer",          role: "designer" as UserRole },
-];
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Avatar
@@ -508,6 +500,94 @@ function PermissionsGrid({
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
+// JobTitleInput — cargo digitado; o que já foi usado vira opção para os próximos
+// ─────────────────────────────────────────────────────────────────────────────
+
+const normalizeTitle = (value: string) => value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().toLowerCase();
+
+function JobTitleInput({ value, onChange, options, style }: {
+  value: string;
+  onChange: (value: string) => void;
+  options: string[];
+  style: React.CSSProperties;
+}) {
+  const [open, setOpen] = useState(false);
+  const [highlight, setHighlight] = useState(0);
+  const boxRef = useRef<HTMLDivElement>(null);
+  const listId = "cargo-opcoes";
+  useEffect(() => {
+    if (!open) return;
+    const close = (event: MouseEvent) => { if (!boxRef.current?.contains(event.target as Node)) setOpen(false); };
+    document.addEventListener("mousedown", close);
+    return () => document.removeEventListener("mousedown", close);
+  }, [open]);
+
+  const typed = value.trim();
+  const key = normalizeTitle(typed);
+  const matches = options.filter((option) => !key || normalizeTitle(option).includes(key));
+  const exists = options.some((option) => normalizeTitle(option) === key);
+  const items: Array<{ label: string; value: string; create?: boolean }> = [
+    ...matches.map((option) => ({ label: option, value: option })),
+    ...(typed && !exists ? [{ label: `Criar cargo “${typed}”`, value: typed, create: true }] : []),
+  ];
+
+  function choose(next: string) {
+    onChange(next);
+    setOpen(false);
+  }
+
+  return (
+    <div ref={boxRef} className="relative">
+      <input
+        type="text"
+        value={value}
+        maxLength={80}
+        placeholder="Digite ou escolha o cargo"
+        autoComplete="off"
+        role="combobox"
+        aria-expanded={open}
+        aria-controls={listId}
+        aria-autocomplete="list"
+        onFocus={(e) => { setOpen(true); setHighlight(0); e.currentTarget.style.borderColor = "var(--accent-blue)"; }}
+        onBlur={(e) => { e.currentTarget.style.borderColor = "var(--glass-border)"; }}
+        onChange={(e) => { onChange(e.target.value); setOpen(true); setHighlight(0); }}
+        onKeyDown={(e) => {
+          if (!open || !items.length) return;
+          if (e.key === "ArrowDown") { e.preventDefault(); setHighlight((h) => Math.min(items.length - 1, h + 1)); }
+          else if (e.key === "ArrowUp") { e.preventDefault(); setHighlight((h) => Math.max(0, h - 1)); }
+          else if (e.key === "Enter") { e.preventDefault(); choose(items[highlight]?.value ?? typed); }
+          else if (e.key === "Escape") setOpen(false);
+        }}
+        className="h-10 w-full rounded-xl pl-3.5 pr-8 text-[14px] outline-none transition-all"
+        style={style}
+      />
+      <ChevronDown size={12} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2" style={{ color: "color-mix(in srgb, var(--text-title) 35%, transparent)" }} />
+      {open && items.length > 0 && (
+        <div id={listId} role="listbox" className="absolute left-0 right-0 top-[calc(100%+6px)] z-50 max-h-56 overflow-y-auto rounded-xl p-1.5 shadow-2xl"
+          style={{ background: "var(--bg-modal)", border: "1px solid var(--border)", backdropFilter: "blur(20px)" }}>
+          {items.map((item, index) => (
+            <button
+              key={`${item.create ? "novo" : "cargo"}:${item.value}`}
+              type="button"
+              role="option"
+              aria-selected={index === highlight}
+              onMouseDown={(e) => e.preventDefault()}
+              onMouseEnter={() => setHighlight(index)}
+              onClick={() => choose(item.value)}
+              className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-[13px] transition-colors"
+              style={{ background: index === highlight ? "var(--hover)" : "transparent", color: "var(--text-title)" }}
+            >
+              {item.create ? <Plus size={13} className="shrink-0" /> : normalizeTitle(item.value) === key ? <Check size={13} className="shrink-0" /> : <span className="w-[13px] shrink-0" />}
+              <span className="truncate">{item.label}</span>
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
 // InviteLinkDialog — link de convite pronto para copiar
 // ─────────────────────────────────────────────────────────────────────────────
 
@@ -595,6 +675,7 @@ function UserModal({
   profile,
   onAvatarUpload,
   onAvatarRemove,
+  jobTitles,
 }: {
   mode: "create" | "edit";
   initial: CreateUserPayload | UpdateUserPayload;
@@ -605,6 +686,7 @@ function UserModal({
   profile?: UserProfile;
   onAvatarUpload?: (file: File) => Promise<{ error: string | null }>;
   onAvatarRemove?: () => Promise<{ error: string | null }>;
+  jobTitles: string[];
 }) {
   useModalOpen(true);
 
@@ -654,19 +736,6 @@ function UserModal({
       role,
       permissions: expandLegacyPermissions(ROLE_DEFAULT_PERMISSIONS[role]),
       ...(role === "admin" ? { crm_pipeline_id: null } : {}),
-    }));
-  }
-
-  function handleJobProfileChange(jobTitle: string) {
-    const preset = JOB_PROFILE_OPTIONS.find((option) => option.value === jobTitle);
-    setForm(prev => ({
-      ...prev,
-      job_title: jobTitle,
-      ...(preset ? {
-        role: preset.role,
-        permissions: expandLegacyPermissions(ROLE_DEFAULT_PERMISSIONS[preset.role]),
-        ...(preset.role === "admin" ? { crm_pipeline_id: null } : {}),
-      } : undefined),
     }));
   }
 
@@ -777,24 +846,7 @@ function UserModal({
                 <label className="text-[11px] font-medium uppercase tracking-widest" style={{ color: "color-mix(in srgb, var(--text-title) 40%, transparent)" }}>
                   Cargo
                 </label>
-                <div className="relative">
-                  <select
-                    value={form.job_title}
-                    onChange={e => handleJobProfileChange(e.target.value)}
-                    className="h-10 w-full appearance-none rounded-xl pl-3.5 pr-8 text-[14px] outline-none transition-all cursor-pointer"
-                    style={inputStyle}
-                    onFocus={e => (e.currentTarget.style.borderColor = "var(--accent-blue)")}
-                    onBlur={e => (e.currentTarget.style.borderColor = "var(--glass-border)")}
-                  >
-                    <option value="" style={{ background: "#111" }}>Selecionar cargo...</option>
-                    {JOB_PROFILE_OPTIONS.map((option) => (
-                      <option key={option.value} value={option.value} style={{ background: "#111" }}>
-                        {option.value}
-                      </option>
-                    ))}
-                  </select>
-                  <ChevronDown size={12} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2" style={{ color: "color-mix(in srgb, var(--text-title) 35%, transparent)" }} />
-                </div>
+                <JobTitleInput value={form.job_title} onChange={(value) => setField("job_title", value)} options={jobTitles} style={inputStyle} />
               </div>
               <div className="space-y-1.5">
                 <label className="text-[11px] font-medium uppercase tracking-widest" style={{ color: "color-mix(in srgb, var(--text-title) 40%, transparent)" }}>
@@ -1039,6 +1091,16 @@ function UsuariosContent() {
       return true;
     });
   }, [profiles, search, filterStatus, filterRole]);
+
+  // Cargos já usados na equipe viram opções na hora de cadastrar (como etiquetas).
+  const jobTitles = useMemo(() => {
+    const byKey = new Map<string, string>();
+    for (const p of profiles) {
+      const title = p.job_title?.trim();
+      if (title && !byKey.has(normalizeTitle(title))) byKey.set(normalizeTitle(title), title);
+    }
+    return Array.from(byKey.values()).sort((a, b) => a.localeCompare(b, "pt-BR"));
+  }, [profiles]);
 
   async function handleCreate(data: CreateUserPayload | UpdateUserPayload) {
     setSaving(true);
@@ -1359,6 +1421,7 @@ function UsuariosContent() {
             onSubmit={handleCreate}
             isLoading={saving}
             pipelines={pipelines}
+            jobTitles={jobTitles}
           />
         )}
         {modal?.type === "edit" && (
@@ -1376,6 +1439,7 @@ function UsuariosContent() {
             onSubmit={handleEdit}
             isLoading={saving}
             pipelines={pipelines}
+            jobTitles={jobTitles}
             profile={modal.profile}
             onAvatarUpload={(file) => uploadUserAvatar(modal.profile.id, file)}
             onAvatarRemove={() => removeUserAvatar(modal.profile.id)}

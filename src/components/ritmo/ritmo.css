@@ -286,3 +286,56 @@
 .rt-insp a, .rt-insp span { font-weight: 600; color: var(--text-title); text-decoration: none; }
 .rt-insp a:hover { text-decoration: underline; }
 .rt-insp small { color: var(--ini-texto-2, var(--text-body)); }
+
+/* Frase: foto de caderno com uma frase (fora da meta). Âmbar, como a foto nos Números. */
+.rt-carta.frase .rt-carta-capa { background: linear-gradient(120deg, #6b4410, #e0a23a); }
+.rt-carta-aberta.frase::before { background: linear-gradient(90deg, #6b4410, #e0a23a); }
+.rt-kcarta.frase { background: radial-gradient(90% 60% at 100% 0%, rgba(224, 162, 58, .26), transparent 60%), var(--glass-bg); }
+.rt-kcarta.frase .rt-carta-capa { color: #f2bd5c; } .light .rt-kcarta.frase .rt-carta-capa { color: #9a6210; }
+.sm2-ev.frase { box-shadow: inset 3px 0 0 #e0a23a, inset 0 0 0 1px color-mix(in srgb, var(--text-title) 8%, transparent); }
+.sm-ic.frase { color: #fff; background: #c98a24; box-shadow: 0 6px 16px rgba(201, 138, 36, .45); }
+.rt-caderno { margin: 14px 0 12px; padding: 22px 26px 20px 46px; border-radius: 6px 14px 14px 6px; position: relative; max-width: 560px;
+  background: repeating-linear-gradient(180deg, transparent 0 31px, rgba(60, 90, 140, .22) 31px 32px), linear-gradient(180deg, #f6f0e2, #efe6d2);
+  background-position: 0 18px, 0 0; box-shadow: 0 1px 0 rgba(0, 0, 0, .06), 0 14px 34px rgba(0, 0, 0, .28); color: #2a2118; }
+.rt-caderno::before { content: ""; position: absolute; top: 0; bottom: 0; left: 30px; width: 1.5px; background: rgba(200, 70, 70, .45); }
+.rt-caderno p { margin: 0; font-size: clamp(20px, 2.6vw, 27px); line-height: 32px; font-weight: 500; font-style: italic; letter-spacing: -.01em; text-wrap: balance; }
+
+/* Setas da carta aberta: anda pelas ideias do canteiro sem fechar. */
+.rt-nav-wrap { position: relative; width: min(780px, 100%); }
+.rt-nav-wrap .rt-carta-aberta { width: 100%; }
+.rt-nav-lado { position: absolute; top: 50%; transform: translateY(-50%); width: 48px; height: 48px; border-radius: 999px; display: grid; place-items: center; color: #fff;
+  background: rgba(255, 255, 255, .12); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .24); transition: background .2s, transform .2s; }
+.rt-nav-lado:hover { background: rgba(255, 255, 255, .24); transform: translateY(-50%) scale(1.06); }
+.rt-nav-lado:active { transform: translateY(-50%) scale(.96); }
+.rt-nav-lado.ant { left: -66px; } .rt-nav-lado.prox { right: -66px; }
+.rt-nav-baixo { display: none; }
+@media (max-width: 939px) {
+  .rt-nav-lado { display: none; }
+  .rt-nav-baixo { display: flex; align-items: center; justify-content: center; gap: 14px; padding: 4px 12px 12px; font-size: 13px; color: var(--muted-foreground); font-variant-numeric: tabular-nums; }
+  .rt-nav-baixo .rt-b { padding: 8px 12px; }
+}
+
+/* Quando postar: dia, hora e "já programei no Instagram" */
+.rt-quando { display: grid; gap: 12px; margin-top: 14px; padding: 14px 16px; border-radius: 16px; background: color-mix(in srgb, var(--text-title) 5%, transparent); box-shadow: inset 0 0 0 1px var(--glass-border); max-width: 560px; }
+.rt-quando-cab { display: flex; align-items: center; gap: 8px; font-size: 13.5px; color: var(--text-title); }
+.rt-quando-cab svg { color: var(--rt-elo); }
+.rt-quando-atalhos { display: flex; flex-wrap: wrap; gap: 6px; }
+.rt-quando-campos { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 10px; }
+.rt-quando-campos label { display: grid; gap: 4px; font-size: 12px; color: var(--muted-foreground); }
+.rt-quando-campos input { min-height: 44px; padding: 0 12px; border-radius: 12px; font-size: 16px; color: var(--text-title); background: color-mix(in srgb, var(--background) 55%, transparent); border: 1px solid color-mix(in srgb, var(--text-title) 14%, transparent); color-scheme: dark light; }
+.light .rt-quando-campos input { color-scheme: light; }
+.rt-quando-campos input:focus { outline: none; border-color: color-mix(in srgb, var(--rt-elo) 70%, transparent); }
+.rt-quando-prog { display: flex; gap: 10px; align-items: flex-start; cursor: pointer; padding: 10px 12px; border-radius: 12px; background: color-mix(in srgb, var(--text-title) 4%, transparent); }
+.rt-quando-prog input { width: 18px; height: 18px; margin-top: 2px; accent-color: #1d7fd6; flex: none; }
+.rt-quando-prog b { display: block; font-size: 13.5px; color: var(--text-title); }
+.rt-quando-prog small { display: block; font-size: 12px; color: var(--muted-foreground); }
+.rt-quando-bts { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; }
+.rt-quando-bts .rt-link { margin-right: auto; font-size: 13px; }
+.rt-data { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; color: var(--rt-elo); min-height: 32px; }
+.rt-data:hover { text-decoration: underline; }
+.rt-tag.prog { color: #fff; background: linear-gradient(135deg, #1577c4, #0d5c9c); }
+button.rt-tag { cursor: pointer; }
+button.rt-tag:hover { filter: brightness(1.15); }
+@media (max-width: 420px) { .rt-quando-campos { grid-template-columns: minmax(0, 1fr); } }
+.rt-kpe .rt-tag { display: inline-flex; align-items: center; gap: 4px; }
+.rt-kdata { font-weight: 600; color: inherit; text-decoration: underline dotted; text-underline-offset: 3px; }
