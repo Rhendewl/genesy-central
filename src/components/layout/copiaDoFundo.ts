@@ -37,7 +37,7 @@ function clonar(no: Node, faixa: Faixa, conta: { n: number }, rolados: Element[]
   if (!(no instanceof HTMLElement || no instanceof SVGElement) || IGNORAR.test(no.tagName)) return null;
   if (no instanceof SVGElement) { conta.n++; return no.cloneNode(true); }
   // Fora do fluxo e por cima da tela (barras, janelas): não faz parte do fundo.
-  if (no.classList.contains("fixed") || no.classList.contains("topo-celular")) return null;
+  if (no.classList.contains("fixed") || no.classList.contains("topo-celular") || "foraDoVidro" in no.dataset) return null;
   const c = no.cloneNode(false) as HTMLElement;
   c.removeAttribute("id");
   const r = no.getBoundingClientRect();
@@ -88,7 +88,11 @@ function ligar(origem: HTMLElement): () => void {
       const papel = document.createElement("div");
       papel.style.cssText = `position:absolute;left:${-r.left}px;top:${-r.top}px;width:${window.innerWidth}px;height:${window.innerHeight}px;background:var(--background)`;
       papel.className = "app-background-copia";
-      const tocando = trocandoTema ? null : document.querySelector<HTMLVideoElement>(`.app-background-layer > ${claro ? ".claro" : ":not(.claro)"} [data-tocando] > video`);
+      // A cena da Torre em tela cheia (celular) fica atrás do vidro: ela vira a fonte no lugar do vídeo.
+      const cena = document.querySelector<HTMLCanvasElement>("canvas[data-vidro-fonte]");
+      const cr = cena?.isConnected ? cena.getBoundingClientRect() : null;
+      const naCena = cena && cr && cr.left <= r.left && cr.top <= r.top && cr.right >= r.right && cr.bottom >= r.bottom ? cena : null;
+      const tocando = naCena ?? (trocandoTema ? null : document.querySelector<HTMLVideoElement>(`.app-background-layer > ${claro ? ".claro" : ":not(.claro)"} [data-tocando] > video`));
       if (v.video && v.video.fonte !== tocando) { v.video.desligar(); v.video = null; }
       if (tocando && !v.video) v.video = ligarVideoNoVidro(v.alvo, tocando, v.lente);
       if (v.video) papel.style.background = "none";

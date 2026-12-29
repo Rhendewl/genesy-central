@@ -4,7 +4,11 @@
  * roda no processador e, repetido a cada quadro do vídeo, trava a página.
  */
 export interface LenteDoVidro { mapa: string; forca: number; desfoque: number }
-export interface VideoNoVidro { fonte: HTMLVideoElement; desligar: () => void }
+export interface VideoNoVidro { fonte: HTMLVideoElement | HTMLCanvasElement; desligar: () => void }
+type Fonte = HTMLVideoElement | HTMLCanvasElement;
+const ehVideo = (f: Fonte): f is HTMLVideoElement => f instanceof HTMLVideoElement;
+const larguraDe = (f: Fonte) => (ehVideo(f) ? f.videoWidth : f.width);
+const alturaDe = (f: Fonte) => (ehVideo(f) ? f.videoHeight : f.height);
 
 const VERTICE = "attribute vec2 p;varying vec2 uv;void main(){uv=vec2(p.x+1.,1.-p.y)/2.;gl_Position=vec4(p,0.,1.);}";
 /** `area`: canto e tamanho do vidro na tela, em px. `quadro`: canto e tamanho do vídeo na tela (cover). */
@@ -14,10 +18,14 @@ void main(){vec2 q=area.xy+uv*area.zw+forca*(texture2D(mapa,uv).rg-.5);
 vec3 c=ler(q)*.25+(ler(q+vec2(raio,0.))+ler(q-vec2(raio,0.))+ler(q+vec2(0.,raio))+ler(q-vec2(0.,raio)))*.125+(ler(q+vec2(raio))+ler(q-vec2(raio))+ler(q+vec2(raio,-raio))+ler(q+vec2(-raio,raio)))*.0625;
 gl_FragColor=vec4(mix(c,veu.rgb,veu.a),1.);}`;
 
-/** Devolve null quando o aparelho não consegue; aí o vidro fica com a capa do vídeo, parada. */
-export function ligarVideoNoVidro(alvo: HTMLElement, fonte: HTMLVideoElement, lente: LenteDoVidro): VideoNoVidro | null {
-  const veu = (fonte.parentElement?.dataset.veu ?? "").match(/[\d.]+/g)?.map(Number);
-  if (!alvo.parentElement || !(fonte.crossOrigin || fonte.src.startsWith("blob:")) || fonte.readyState < 2) return null;
+/**
+ * Devolve null quando o aparelho não consegue; aí o vidro fica com a capa do vídeo, parada.
+ * A fonte também pode ser um canvas em tela cheia (a cena da Torre no celular): aí o vidro curva a cena.
+ */
+export function ligarVideoNoVidro(alvo: HTMLElement, fonte: Fonte, lente: LenteDoVidro): VideoNoVidro | null {
+  const veu = ehVideo(fonte) ? (fonte.parentElement?.dataset.veu ?? "").match(/[\d.]+/g)?.map(Number) : undefined;
+  if (!alvo.parentElement) return null;
+  if (ehVideo(fonte) ? !(fonte.crossOrigin || fonte.src.startsWith("blob:")) || fonte.readyState < 2 : !fonte.width) return null;
   const tela = document.createElement("canvas");
   const gl = tela.getContext("webgl", { alpha: false, antialias: false, depth: false, stencil: false, powerPreference: "low-power" });
   if (!gl) return null;
@@ -52,28 +60,31 @@ export function ligarVideoNoVidro(alvo: HTMLElement, fonte: HTMLVideoElement, le
 
   let vivo = true, pronto = false, vez = 0, medida = "";
   const desenhar = () => {
-    if (!vivo || !pronto || fonte.readyState < 2 || !fonte.videoWidth) return;
+    if (!vivo || !pronto || (ehVideo(fonte) && fonte.readyState < 2) || !larguraDe(fonte)) return;
     const r = alvo.getBoundingClientRect(), W = window.innerWidth, H = window.innerHeight;
     if (!r.width || r.top > H) return;
-    const nova = [r.left, r.top, r.width, r.height, W, H].map(Math.round).join();
+    const c = ehVideo(fonte) ? null : fonte.getBoundingClientRect();
+    const nova = [r.left, r.top, r.width, r.height, W, H, c?.left ?? 0, c?.top ?? 0, c?.width ?? 0, c?.height ?? 0].map(Math.round).join();
     if (nova !== medida) {
       medida = nova;
-      const d = Math.min(2, window.devicePixelRatio || 1), e = Math.max(W / fonte.videoWidth, H / fonte.videoHeight), w = fonte.videoWidth * e, h = fonte.videoHeight * e;
+      const d = Math.min(2, window.devicePixelRatio || 1);
       tela.width = Math.round(r.width * d); tela.height = Math.round(r.height * d);
       gl.viewport(0, 0, tela.width, tela.height);
       gl.uniform4f(area, r.left, r.top, r.width, r.height);
-      gl.uniform4f(quadro, (W - w) / 2, (H - h) / 2, w, h);
+      if (c) gl.uniform4f(quadro, c.left, c.top, c.width, c.height);
+      else { const e = Math.max(W / larguraDe(fonte), H / alturaDe(fonte)), w = larguraDe(fonte) * e, h = alturaDe(fonte) * e; gl.uniform4f(quadro, (W - w) / 2, (H - h) / 2, w, h); }
     }
     gl.activeTexture(gl.TEXTURE0);
     enviar(fonte);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   };
   // Um desenho por quadro novo do vídeo, não por quadro da tela.
-  const quadroNovo = "requestVideoFrameCallback" in fonte;
+  // Canvas não avisa quadro novo: ~30 por segundo, como a cena parada.
+  const quadroNovo = ehVideo(fonte) && "requestVideoFrameCallback" in fonte;
   const andar = () => {
     if (!vivo) return;
     desenhar();
-    vez = quadroNovo ? fonte.requestVideoFrameCallback(andar) : window.setTimeout(andar, 42);
+    vez = quadroNovo ? (fonte as HTMLVideoElement).requestVideoFrameCallback(andar) : window.setTimeout(andar, ehVideo(fonte) ? 42 : 33);
   };
   textura(gl.TEXTURE0);
   try { enviar(fonte); } catch { soltar(); return null; }
@@ -96,7 +107,7 @@ export function ligarVideoNoVidro(alvo: HTMLElement, fonte: HTMLVideoElement, le
     desligar() {
       vivo = false;
       window.removeEventListener("resize", redimensionou);
-      if (quadroNovo) fonte.cancelVideoFrameCallback(vez); else window.clearTimeout(vez);
+      if (quadroNovo) (fonte as HTMLVideoElement).cancelVideoFrameCallback(vez); else window.clearTimeout(vez);
       tela.remove();
       soltar();
     },
