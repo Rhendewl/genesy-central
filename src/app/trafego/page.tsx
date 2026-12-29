@@ -2,16 +2,15 @@
 
 import { useEffect, useState, useMemo, Suspense } from "react";
 import { useSegmentIndicator } from "@/components/ui/useSegmentIndicator";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   Megaphone,
-  ChevronLeft, ChevronRight, Plug, Globe, RefreshCw,
+  ChevronLeft, ChevronRight, Globe, RefreshCw,
 } from "lucide-react";
 import { format, startOfMonth, endOfMonth } from "date-fns";
 import { toast } from "sonner";
 import { Header } from "@/components/layout/Header";
-import { IntegracoesTab } from "@/components/trafego/IntegracoesTab";
 import { GerenciadorTrafego } from "@/components/trafego/GerenciadorTrafego";
 import { PortaisList } from "@/components/portais/PortaisList";
 import { TrafficReportGenerator } from "@/components/trafego/TrafficReportGenerator";
@@ -20,12 +19,11 @@ import { cn } from "@/lib/utils";
 import { FinancialPrivacyButton } from "@/components/ui/FinancialPrivacyButton";
 import { useFinancialPrivacyStore } from "@/store/financial-privacy";
 
-type TabId = "contas" | "portais" | "integracoes";
+type TabId = "contas" | "portais";
 
 const TABS: { id: TabId; label: string; icon: React.ReactNode; shortLabel?: string }[] = [
   { id: "contas",      label: "Contas",      icon: <Megaphone size={15} /> },
   { id: "portais",     label: "Portais",     icon: <Globe size={15} /> },
-  { id: "integracoes", label: "Integrações", icon: <Plug size={15} />, shortLabel: "APIs" },
 ];
 
 const CONTA_KEY = "trafego:conta";
@@ -41,10 +39,17 @@ function TrafegoPageInner() {
   const valuesHidden = useFinancialPrivacyStore((state) => state.valuesHidden);
   void valuesHidden;
   const searchParams = useSearchParams();
+  const router = useRouter();
+  // As conexões da Meta moraram na aba "APIs"; agora ficam em Marketing › Integrações.
+  useEffect(() => {
+    if (searchParams.get("tab") === "integracoes" || searchParams.get("meta_pending") || searchParams.get("meta_error")) {
+      const q = new URLSearchParams(searchParams.toString()); q.delete("tab");
+      router.replace(`/marketing/integracoes${q.size ? `?${q}` : ""}`);
+    }
+  }, [router, searchParams]);
 
   const initialTab: TabId = (() => {
     const tab = searchParams.get("tab");
-    if (tab === "integracoes" || searchParams.get("meta_pending") || searchParams.get("meta_error")) return "integracoes";
     if (tab === "portais") return "portais";
     return "contas";
   })();
@@ -118,13 +123,12 @@ function TrafegoPageInner() {
     : selectedAccountId ? "Buscar os dados mais recentes desta conta na Meta" : "Buscar os dados mais recentes de todas as contas na Meta";
 
   const tabSubtitle = useMemo(() => {
-    if (activeTab === "integracoes") return "Integração com plataformas de mídia";
     if (activeTab === "portais") return "Dashboards públicos para clientes";
     const tab = TABS.find(t => t.id === activeTab);
     return `${tab?.label} · ${MONTH_NAMES[month - 1]} ${year}`;
   }, [activeTab, month, year]);
 
-  const showPeriodNav = activeTab !== "integracoes" && activeTab !== "portais";
+  const showPeriodNav = activeTab !== "portais";
 
   return (
     <div className="mx-auto max-w-7xl px-4 sm:px-6">
@@ -276,7 +280,6 @@ function TrafegoPageInner() {
             />
           )}
           {activeTab === "portais"     && <PortaisList />}
-          {activeTab === "integracoes" && <IntegracoesTab />}
         </motion.div>
       </AnimatePresence>
     </div>

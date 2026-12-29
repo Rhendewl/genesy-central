@@ -4,8 +4,7 @@ import { motion } from "framer-motion";
 import type { ComponentType, SVGProps } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Binoculars, CalendarDays, MapPinned, PanelsTopLeft } from "lucide-react";
-import { InstagramGlyph } from "@/components/marketing/InstagramReports";
+import { Binoculars, CalendarDays, MapPinned, PanelsTopLeft, Plug } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useGlobalStore } from "@/store";
 import { useMarketingAccess } from "@/hooks/useMarketingAccess";
@@ -27,12 +26,12 @@ function MetaGlyph({ size = 16, ...props }: SVGProps<SVGSVGElement> & { size?: s
 type NavIcon = ComponentType<{ size?: string | number; className?: string }>;
 
 const ITEMS: Array<{ href: string; label: string; icon: NavIcon; permission: string; exact?: boolean }> = [
-  { href: "/marketing/relatorios", label: "Central do Instagram", icon: InstagramGlyph, permission: "marketing.instagram" },
   { href: "/marketing/concorrentes", label: "Concorrentes", icon: Binoculars, permission: "marketing.concorrentes" },
   { href: "/marketing/calendario", label: "Calendário Editorial", icon: CalendarDays, permission: "marketing.calendario" },
   { href: "/marketing/gerador", label: "Gerador de Posts", icon: PanelsTopLeft, permission: "marketing.gerador" },
   { href: "/marketing/trafego", label: "Tráfego Pago", icon: MetaGlyph, permission: "marketing.trafego" },
   { href: "/marketing/inteligencia", label: "Inteligência Imobiliária", icon: MapPinned, permission: "marketing.inteligencia" },
+  { href: "/marketing/integracoes", label: "Integrações", icon: Plug, permission: "marketing.integracoes" },
 ];
 
 export function MarketingSubNav() {

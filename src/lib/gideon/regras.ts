@@ -419,7 +419,7 @@ const contaDesatualizada: GideonRegra = {
         fingerprint: `${this.code}:${account.id}`,
         title: `${account.account_name} não sincroniza ${last ? `há ${idadeLegivel(age)}` : "desde a conexão"}`,
         detail: "Os números de tráfego dessa conta podem estar desatualizados. Reconecte em Tráfego → Integrações.",
-        actionUrl: "/trafego?tab=integracoes",
+        actionUrl: "/marketing/integracoes",
         entityType: "ad_account",
         entityId: account.id,
         metrics: { horas_sem_sync: last ? Math.round(age / HOUR) : null },

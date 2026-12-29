@@ -16,6 +16,9 @@ import { Avisos } from "./Avisos";
 import { Ideias } from "./Ideias";
 import { EditorPauta } from "./EditorPauta";
 import { QuandoPostar } from "./QuandoPostar";
+import { AgendarNoInstagram } from "./AgendarNoInstagram";
+import { InstagramObra } from "./InstagramObra";
+import { InstagramGlyph } from "@/components/marketing/InstagramReports";
 import { Teleprompter } from "./Teleprompter";
 import { useCurrentMember } from "@/context/CurrentMemberContext";
 import { isAdministrativeMember } from "@/lib/user-access";
@@ -66,7 +69,8 @@ export function Ritmo() {
   // Membro com a Obra liberada usa a Obra do dono, mas os avisos e a conta do Instagram ficam com o dono.
   const { member, isOwner } = useCurrentMember();
   const podeAvisos = isOwner === null || isAdministrativeMember(member, isOwner === true);
-  const [tela, setTela] = useState<"pautas" | "torre" | "prancheta" | "semana" | "numeros" | "trofeus">(() => { const t = params.get("tela"); return t === "pautas" || t === "prancheta" || t === "semana" || t === "numeros" || t === "trofeus" ? t : "torre"; });
+  const [tela, setTela] = useState<"pautas" | "torre" | "prancheta" | "semana" | "numeros" | "trofeus" | "instagram">(() => { const t = params.get("tela"); return t === "pautas" || t === "prancheta" || t === "semana" || t === "numeros" || t === "trofeus" || t === "instagram" ? t : "torre"; });
+  const [agendando, setAgendando] = useState<Pauta | null>(null);
   /** Ideia do canteiro que ele quer reescrever na Prancheta. */
   const [escrever, setEscrever] = useState<string | null>(null);
   const [apagar, setApagar] = useState<Pauta | null>(null);
@@ -206,6 +210,7 @@ export function Ritmo() {
         {q.status === "pronta" && (q.tipo === "reel"
           ? <button type="button" className="rt-b p" onClick={() => setGravando(q)}><Play size={16} />Gravar agora</button>
           : <button type="button" className="rt-b p" onClick={() => void copiar(q)}>{q.tipo === "frase" ? "Copiar frase e legenda" : "Copiar texto"}</button>)}
+        {(q.status === "gravada" || q.status === "pronta") && q.tipo !== "stories" && !q.programada && <button type="button" className="rt-b" onClick={() => setAgendando(q)}><InstagramGlyph size={16} />Agendar no Instagram</button>}
         {q.status === "gravada" && <button type="button" className="rt-b p" disabled={ocupado} onClick={() => void postou(q)}><Check size={16} />Já postei</button>}
         {q.status === "descartada" && <button type="button" className="rt-b p" disabled={ocupado} onClick={() => void status(q, "pronta", "Pauta de volta na fila")}>Voltar para a fila</button>}
         {q.status === "publicada" && q.ig_permalink && <a className="rt-b p" href={q.ig_permalink} target="_blank" rel="noopener noreferrer">Ver no Instagram</a>}
@@ -261,7 +266,7 @@ export function Ritmo() {
 
   const pill = (
       <div role="tablist" aria-label="Telas da Obra Digital" className="inline-flex items-center gap-1 rounded-full p-1" style={{ background: "var(--glass-bg)", boxShadow: "inset 0 0 0 1px var(--glass-border)" }}>
-        {([["torre", "Torre", Building2], ["pautas", "Pautas", Clapperboard], ["prancheta", "Prancheta", PencilLine], ["semana", "Semana", CalendarRange], ["numeros", "Números", BarChart3], ["trofeus", "Troféus", Trophy]] as const).map(([k, nome, Icone]) => {
+        {([["torre", "Torre", Building2], ["pautas", "Pautas", Clapperboard], ["prancheta", "Prancheta", PencilLine], ["semana", "Semana", CalendarRange], ["numeros", "Números", BarChart3], ["trofeus", "Troféus", Trophy], ["instagram", "Instagram", InstagramGlyph]] as const).map(([k, nome, Icone]) => {
           const ativa = tela === k;
           return (
             <button key={k} type="button" role="tab" aria-selected={ativa} onClick={() => setTela(k)}
@@ -292,6 +297,7 @@ export function Ritmo() {
         {tela === "semana" && <SemanaView pautas={pautas} posts={posts} onAbrir={(id) => escolher(id)} onGravar={(p) => setGravando(p)} onCanteiro={() => setTela("torre")} onNova={() => setEditor({ pauta: null })} />}
         {tela === "numeros" && <NumerosView pautas={pautas} irPara={(t) => setTela(t)} />}
         {tela === "trofeus" && <TrofeusView />}
+        {tela === "instagram" && <InstagramObra inicial={params.get("sub") === "automacoes" ? "automations" : "posts"} />}
         {tela === "prancheta" && <PranchetaView pautas={pautas} abrirPauta={escrever} onAberta={() => setEscrever(null)} onFila={(_p, ver) => { void carregar(); if (ver) setTela("pautas"); }} />}
         {tela === "pautas" && <>
         <Faixa contagem={dados.contagem} ideias={ideias.length} rodada={dados.rodada} reserva={dados.reserva ?? 0} ocupado={ocupado} onCanteiro={() => setTela("torre")} onAdiantar={() => void adiantar()} />
@@ -328,6 +334,7 @@ export function Ritmo() {
           )}
         </AnimatePresence>
       </div>
+      {agendando && <AgendarNoInstagram pauta={agendando} onFechar={() => setAgendando(null)} onAgendada={(quando) => { const p = agendando; setAgendando(null); void mudar(p, { publicar_em: quando, programada: true }, "Agendado no Instagram. No horário, vai pro ar sozinho.").then(() => void carregar()); }} />}
       {gravando && <Teleprompter titulo={gravando.titulo} texto={textoFalado(gravando)} onFechar={() => setGravando(null)} onGravei={gravando.status === "pronta" ? () => { void status(gravando, "gravada", gravando.publicar_em ? "Boa. Aviso você na hora de postar." : "Boa. Falta postar."); setGravando(null); setLendo(false); } : undefined} />}
       {editor && <EditorPauta pauta={editor.pauta} onFechar={() => setEditor(null)} onSalvou={(nova) => { trocar(nova); setEscolhida(nova.id); setLendo(false); setEditor(null); void carregar(); }} />}
       {avisos && <Avisos config={dados.config} contas={dados.contas} exemplo={fila.find((x) => x.status === "pronta") ?? null} onFechar={() => setAvisos(false)} onMudou={(config) => setDados((d) => d && { ...d, config })} />}

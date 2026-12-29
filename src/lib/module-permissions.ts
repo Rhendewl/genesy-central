@@ -20,9 +20,12 @@ export interface PermissionNode {
 export const INSTAGRAM_OWN_ACCOUNTS_PERMISSION = "marketing.instagram:own";
 
 export const MARKETING_SUBMODULES: PermissionNode[] = [
+  { key: "marketing.integracoes", label: "Integrações", description: "Conexões do Instagram e da Meta" },
   {
+    // A Central do Instagram saiu do menu: publicação e automações vivem na Obra Digital. As chaves
+    // continuam porque as rotas da API do Instagram conferem cada aba.
     key: "marketing.instagram",
-    label: "Central do Instagram",
+    label: "Instagram: publicação e automações",
     children: [
       { key: "marketing.instagram.reports", label: "Painel profissional" },
       { key: "marketing.instagram.overview", label: "Planejamento" },
@@ -160,6 +163,7 @@ export function normalizePermissions(permissions: readonly string[]) {
 // ── Rotas do módulo Marketing ────────────────────────────────────────────────
 
 const MARKETING_ROUTES: Array<{ prefix: string; key: string }> = [
+  { prefix: "/marketing/integracoes", key: "marketing.integracoes" },
   { prefix: "/marketing/relatorios", key: "marketing.instagram" },
   { prefix: "/marketing/automacoes", key: "marketing.instagram.automations" },
   { prefix: "/marketing/concorrentes", key: "marketing.concorrentes" },
@@ -172,7 +176,8 @@ const MARKETING_ROUTES: Array<{ prefix: string; key: string }> = [
 ];
 
 export const MARKETING_SUBMODULE_HOME: Record<string, string> = {
-  "marketing.instagram": "/marketing/relatorios",
+  "marketing.integracoes": "/marketing/integracoes",
+  "marketing.instagram": "/ritmo?tela=instagram",
   "marketing.concorrentes": "/marketing/concorrentes",
   "marketing.calendario": "/marketing/calendario",
   "marketing.gerador": "/marketing/gerador",
