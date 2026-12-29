@@ -16,6 +16,7 @@
 .ag-cab small{display:block;font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:var(--ag-m)}
 .ag-cab h2{font-size:20px;font-weight:700;letter-spacing:-.02em;line-height:1.25;margin-top:3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ag-pauta{display:inline-flex;align-items:center;gap:7px;margin-top:7px;height:26px;padding:0 10px;border-radius:13px;font-size:12px;color:color-mix(in srgb,var(--ag-az) 55%,var(--ag-t));background:rgba(42,138,230,.14);box-shadow:inset 0 0 0 1px rgba(74,163,255,.3)}
+.ag-fechar:focus:not(:focus-visible){outline:none}
 .ag-fechar{margin-left:auto;width:36px;height:36px;flex:none;border-radius:50%;display:grid;place-items:center;background:var(--ag-campo);box-shadow:inset 0 0 0 1px var(--ag-fio)}
 .ag-seg{display:none}
 .ag-corpo{flex:1;min-height:0;display:grid;grid-template-columns:240px minmax(0,1fr) 340px}
@@ -25,7 +26,7 @@
 .ag-sec+.ag-sec{margin-top:20px}
 .ag-so-cel{display:none}
 .ag-rot{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px;font-weight:600;color:var(--ag-m);margin-bottom:8px}
-.ag-rot em{font-style:normal;font-weight:500;font-size:11.5px;text-transform:capitalize}
+.ag-rot em{font-style:normal;font-weight:500;font-size:11.5px}
 .ag-fmt{display:grid;gap:6px}
 .ag-fmt button{display:flex;align-items:center;gap:10px;height:46px;padding:0 12px;border-radius:14px;font-size:13.5px;font-weight:600;color:var(--ag-m);text-align:left}
 .ag-q{width:30px;height:30px;border-radius:10px;display:grid;place-items:center;background:var(--ag-campo)}
@@ -160,7 +161,7 @@
   .ag-fmt-cel button{flex:none;display:flex;align-items:center;gap:6px;height:36px;padding:0 13px;border-radius:18px;font-size:12.5px;font-weight:600;color:var(--ag-m);background:var(--ag-campo);box-shadow:inset 0 0 0 1px var(--ag-fio)}
   .ag-fmt-cel button.on{color:#fff;background:linear-gradient(135deg,rgba(124,58,237,.75),rgba(219,39,119,.75) 55%,rgba(249,115,22,.75));box-shadow:none}
   .ag-corpo[data-aba=editar] .ag-palco{display:none}
-  .ag-corpo[data-aba=ver]{display:grid;overflow:hidden;padding:0 16px 12px}
+  .ag-corpo[data-aba=ver]{display:grid;grid-template-columns:minmax(0,1fr);overflow:hidden;padding:0 16px 12px}
   .ag-corpo[data-aba=ver] .ag-trilho{display:none}
   .ag-palco{padding:0;height:100%}
   .ag-leg{min-height:96px}
