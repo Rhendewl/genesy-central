@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import dynamic from "next/dynamic";
 import { useRouter, useSearchParams } from "next/navigation";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { BarChart3, Bell, Building2, CalendarRange, Check, ChevronLeft, ChevronRight, Clapperboard, Loader2, Package, PencilLine, Play, Plus, Search, Trophy, Truck, X } from "lucide-react";
+import { BarChart3, Bell, Building2, CalendarClock, CalendarRange, Check, ChevronLeft, ChevronRight, Clapperboard, Loader2, Package, PencilLine, Play, Plus, Search, Trophy, Truck, X } from "lucide-react";
 import { toast } from "sonner";
 import { Header } from "@/components/layout/Header";
 import { ConfirmActionModal } from "@/components/ui/ConfirmActionModal";
@@ -16,6 +16,7 @@ import type { PostNumeros } from "./SemanaView";
 import { Avisos } from "./Avisos";
 import { Ideias } from "./Ideias";
 import { EditorPauta } from "./EditorPauta";
+import { QuandoPostar } from "./QuandoPostar";
 import { Teleprompter } from "./Teleprompter";
 import { useCurrentMember } from "@/context/CurrentMemberContext";
 import { isAdministrativeMember } from "@/lib/user-access";
@@ -59,6 +60,7 @@ export function Ritmo() {
   const [falha, setFalha] = useState(false);
   const [escolhida, setEscolhida] = useState<string | null>(null);
   const [lendo, setLendo] = useState(false);
+  const [marcando, setMarcando] = useState<false | "data" | "programar">(false);
   const [gravando, setGravando] = useState<Pauta | null>(null);
   const [editor, setEditor] = useState<{ pauta: Pauta | null } | null>(null);
   const [avisos, setAvisos] = useState(false);
@@ -166,7 +168,7 @@ export function Ritmo() {
       const { pauta: nova } = await ritmoApi<{ pauta: Pauta }>(`/pautas/${alvo.id}`, "PATCH", corpo);
       trocar(nova);
       toast.success(nova.status === "pronta" ? `Na fila. Postar ${quando(nova.publicar_em).toLowerCase()}` : "Descartada");
-      setDescartando(false); setLendo(false); setDir(1); setEscolhida(proxima?.id ?? null);
+      setDescartando(false); setLendo(false); setMarcando(false); setDir(1); setEscolhida(proxima?.id ?? null);
     } catch (e) { toast.error(e instanceof Error ? e.message : "Não foi possível salvar"); }
     finally { setOcupado(false); }
   }
@@ -186,13 +188,17 @@ export function Ritmo() {
     } catch (e) { toast.error(e instanceof Error ? e.message : "Não foi possível apagar"); }
     finally { setOcupado(false); }
   }
-  const escolher = (id: string) => {
-    setEscolhida(id); setLendo(false); setDescartando(false); setDir(0);
+  const escolher = (id: string, data: false | "data" | "programar" = false) => {
+    setEscolhida(id); setLendo(false); setDescartando(false); setDir(0); setMarcando(data);
   };
+  const dataTexto = (q: Pauta) => (q.status === "publicada" ? `Postado ${quando(q.publicada_em).toLowerCase()}` : q.status === "descartada" ? "Descartada" : q.status === "sugerida" && !q.publicar_em ? "Ideia nova" : q.publicar_em ? `${q.programada ? "Programada pra" : "Postar"} ${quando(q.publicar_em).toLowerCase()}` : "Sem data");
 
   const corpo = (q: Pauta) => (
     <div className="rt-pauta-corpo">
-      <p className="rt-suave text-sm"><b className="font-semibold" style={{ color: "var(--rt-elo)" }}>{TIPOS[q.tipo].nome}{q.segundos ? `, ${q.segundos} segundos` : ""}</b><span className="ml-3">{q.status === "publicada" ? `Postado ${quando(q.publicada_em).toLowerCase()}` : q.status === "descartada" ? "Descartada" : q.status === "sugerida" ? "Ideia nova" : q.publicar_em ? `Postar ${quando(q.publicar_em).toLowerCase()}` : "Sem data"}</span></p>
+      <p className="rt-suave text-sm"><b className="font-semibold" style={{ color: "var(--rt-elo)" }}>{TIPOS[q.tipo].nome}{q.segundos ? `, ${q.segundos} segundos` : ""}</b>{aberta(q) && q.status !== "sugerida"
+        ? <button type="button" className="rt-data ml-3" aria-expanded={Boolean(marcando)} onClick={() => setMarcando((v) => (v ? false : "data"))}><CalendarClock size={14} />{dataTexto(q)}<span className="rt-suave font-normal">· mudar</span></button>
+        : <span className="ml-3">{dataTexto(q)}</span>}</p>
+      {marcando && aberta(q) && <QuandoPostar key={q.id} pauta={q} programar={marcando === "programar"} ocupado={ocupado} onFechar={() => setMarcando(false)} onSalvar={(campos, aviso) => { void mudar(q, campos, aviso).then(() => { setMarcando(false); void carregar(); }); }} />}
       {q.tipo === "frase" ? <blockquote className="rt-caderno"><p>{aberturaDe(q) || q.titulo}</p></blockquote> : <h2>{aberturaDe(q) || q.titulo}</h2>}
       {q.porque && <p className="rt-suave max-w-[58ch]">{q.porque}</p>}
       <div className="rt-acoes">
@@ -211,7 +217,8 @@ export function Ritmo() {
         {q.status === "pronta" && <button type="button" disabled={ocupado} onClick={() => void status(q, "gravada", q.publicar_em ? "Boa. Aviso você na hora de postar." : "Boa. Falta postar.")}>{q.tipo === "reel" ? "Já gravei" : q.tipo === "frase" ? "Já fotografei" : "Já está pronto"}</button>}
         {q.status === "gravada" && q.tipo === "reel" && <button type="button" onClick={() => setGravando(q)}>Gravar de novo</button>}
         {q.status === "publicada" && <button type="button" disabled={ocupado} onClick={() => void status(q, "gravada", "Desfeito")}>{q.ig_media_id ? "Não foi esse post" : "Desfazer"}</button>}
-        <button type="button" onClick={() => setEditor({ pauta: q })}>{aberta(q) && !q.publicar_em ? "Marcar o dia" : "Editar"}</button>
+        {aberta(q) && q.status !== "sugerida" && !marcando && <button type="button" onClick={() => setMarcando("data")}>{q.publicar_em ? "Mudar dia e hora" : "Marcar o dia"}</button>}
+        <button type="button" onClick={() => setEditor({ pauta: q })}>Editar</button>
         {aberta(q) && <button type="button" disabled={ocupado} onClick={() => { void status(q, "descartada", "Pauta descartada"); setEscolhida(null); }}>Descartar</button>}
         {q.status === "sugerida" && <button type="button" aria-expanded={descartando} onClick={() => setDescartando((v) => !v)}>Descartar</button>}
         {q.status === "descartada" && <button type="button" onClick={() => setApagar(q)}>Apagar</button>}
@@ -234,7 +241,7 @@ export function Ritmo() {
   const ir = useCallback((d: 1 | -1) => {
     if (vizinhas.length < 2 || iAberta < 0) return;
     const n = vizinhas[(iAberta + d + vizinhas.length) % vizinhas.length];
-    setDir(d); setEscolhida(n.id); setLendo(false); setDescartando(false);
+    setDir(d); setEscolhida(n.id); setLendo(false); setDescartando(false); setMarcando(false);
   }, [vizinhas, iAberta]);
   useEffect(() => {
     if (!escolhida) return;
@@ -292,7 +299,7 @@ export function Ritmo() {
           <label className="rt-busca"><Search size={15} aria-hidden /><input value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Buscar pauta…" aria-label="Buscar pauta" /></label>
         </div>
         <Kanban pautas={tipoF === "todos" ? pautas : pautas.filter((p) => p.tipo === tipoF)} metricas={metricas} ocupado={ocupado} filtro={busca}
-          acoes={{ abrir: (id) => escolher(id), mover, gravar: (p) => (p.tipo === "reel" ? setGravando(p) : void copiar(p)), adiantar: () => void adiantar(), canteiro: () => setTela("torre") }} />
+          acoes={{ abrir: (id) => escolher(id), data: (p, programar) => escolher(p.id, programar ? "programar" : "data"), mover, gravar: (p) => (p.tipo === "reel" ? setGravando(p) : void copiar(p)), adiantar: () => void adiantar(), canteiro: () => setTela("torre") }} />
         <Ideias rodada={dados.rodada} ligadas={dados.config.ideias} onMudou={(parte) => setDados((d) => d && { ...d, ...parte, config: { ...d.config, ...(parte.config ?? {}) } })} />
         </>}
         <AnimatePresence>

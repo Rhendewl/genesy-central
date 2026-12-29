@@ -32,6 +32,8 @@ export interface Pauta {
   inspiracao?: { media_id: string; link: string | null; legenda: string; motivo: string } | null;
   /** Como gravar, tirado das fichas dos melhores posts. */
   gravacao?: string | null;
+  /** Ele já agendou no Instagram: no horário marcado a pauta vai sozinha pra "No ar". */
+  programada?: boolean;
 }
 export interface Rodada { id: string; origem: "agenda" | "pedido"; tema: string | null; pedida_em: string; entregue_em: string | null; apresentada_em?: string | null; quantidade: number; resumo: string | null; descartes: Array<{ assunto: string; motivo: string }> }
 export interface ConfigAvisos { ativo: boolean; hora: string; tom: Tom; relembrar: boolean; domingo: boolean; ideias: boolean; instagram: string | null }
@@ -166,7 +168,7 @@ export function avisosDaHora({ agora, config, pautas, contagem, enviados, enviad
         corpo: { leve: `Que tal agora? ${p.segundos ? `São ${p.segundos} segundos.` : "O texto está pronto."}`, direto: p.tipo === "reel" ? "Ainda não foi gravado. Toque para abrir o roteiro." : "Ainda não foi feito. Toque para abrir o texto.", firme: `3 horas e nada. ${p.segundos ? `São ${p.segundos} segundos.` : "Está tudo escrito."}` }[tom], url: linkDa(p),
       } });
     }
-    if (p.status === "gravada") agenda.push({ em: post, aviso: { chave: `postar:${p.id}:${hoje}`, titulo: `Hora de postar: ${curto(p.titulo, 60)}`, corpo: "Está pronto. Falta publicar.", url: `/ritmo?pauta=${p.id}` } });
+    if (p.status === "gravada" && !p.programada) agenda.push({ em: post, aviso: { chave: `postar:${p.id}:${hoje}`, titulo: `Hora de postar: ${curto(p.titulo, 60)}`, corpo: "Está pronto. Falta publicar.", url: `/ritmo?pauta=${p.id}` } });
   }
 
   // Ideias novas: avisa quando chegam; de madrugada, espera as 8h.
@@ -218,8 +220,14 @@ export function lerPauta(corpo: unknown, nova: boolean): Record<string, unknown>
     if (!c.publicar_em) s.publicar_em = null;
     else { const d = new Date(String(c.publicar_em)); if (Number.isNaN(d.getTime())) throw new EntradaInvalida("Data inválida"); s.publicar_em = d.toISOString(); }
   }
+  if ("programada" in c) s.programada = c.programada === true;
   if (nova && !(s.aberturas as string[]).length && !s.roteiro) throw new EntradaInvalida("Escreva a abertura ou o roteiro");
   return s;
+}
+
+/** Pautas que ele já agendou no Instagram e cujo horário chegou: vão pra "No ar". */
+export function programadasNoAr(pautas: Pauta[], agora: Date): Pauta[] {
+  return pautas.filter((p) => p.programada && (p.status === "pronta" || p.status === "gravada") && p.publicar_em && new Date(p.publicar_em).getTime() <= agora.getTime());
 }
 
 /** O que muda no banco quando a pauta troca de situação. */
@@ -227,8 +235,8 @@ export function mudarStatus(p: Pauta, para: unknown, agora: Date, motivo?: unkno
   const iso = agora.toISOString();
   // Voltar atrás solta o post ligado e o guarda, para não ser ligado de novo.
   const soltar = { publicada_em: null, ig_media_id: null, ig_permalink: null, ...(p.ig_media_id ? { ig_ignorar: [...p.ig_ignorar, p.ig_media_id] } : {}) };
-  if (para === "pronta") return { status: "pronta", gravada_em: null, ...soltar };
-  if (para === "gravada") return { status: "gravada", gravada_em: p.gravada_em ?? iso, ...soltar };
+  if (para === "pronta") return { status: "pronta", gravada_em: null, programada: false, ...soltar };
+  if (para === "gravada") return { status: "gravada", gravada_em: p.gravada_em ?? iso, ...(p.status === "publicada" ? { programada: false } : {}), ...soltar };
   if (para === "publicada") return { status: "publicada", gravada_em: p.gravada_em ?? iso, publicada_em: iso };
   if (para === "descartada") return { status: "descartada", motivo_descarte: texto(motivo, 200) || null };
   throw new EntradaInvalida("Situação inválida");
