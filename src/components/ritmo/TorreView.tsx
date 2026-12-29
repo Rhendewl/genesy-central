@@ -213,7 +213,7 @@ export function TorreView({ dados, destaque, pecaNova, onAbrirPauta, onAbrirIdei
   return (
     <div className="tv rt-cores">
       <div ref={palco} className="rt-cartao tv-palco">
-        <canvas ref={cv} className="tv-canvas" aria-label="A torre: 52 semanas, um andar por semana" />
+        <canvas ref={cv} data-vidro-fonte="1" className="tv-canvas" aria-label="A torre: 52 semanas, um andar por semana" />
         {!torre && <div className="tv-carregando">{falhou ? <button type="button" className="rt-b" onClick={() => void carregar()}>Tentar de novo</button> : <Loader2 className="animate-spin text-[var(--muted-foreground)]" />}</div>}
         {topo && <div className="tv-topo">{topo}</div>}
         {torre && <section ref={missao} className="tv-missao" aria-live="polite">

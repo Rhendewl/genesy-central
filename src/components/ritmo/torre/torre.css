@@ -313,3 +313,10 @@
   .rt-im .tv-faixa { bottom: calc(var(--dock-espaco) + 2px); }
   .rt-im .tv-base-m { bottom: calc(var(--dock-espaco) + 64px); }
 }
+/* A tag "Gravando" saiu: não ajudava e ficava atrás do card da próxima entrega. */
+.tv-pino { display: none !important; }
+/* Celular: a cápsula fica no mesmo ponto da tela em todas as abas (topo fixo + 30 px). */
+@media (max-width: 767px) {
+  .painel-modulo:has(.rt-im) > .rt-topo { top: calc(var(--topo-celular) + 30px); }
+  .rt-im .tv-missao { padding-top: calc(var(--topo-celular) + 96px); }
+}
