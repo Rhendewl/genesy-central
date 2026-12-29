@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Info, Loader2, Package, Play, Truck } from "lucide-react";
+import { Bell, Info, Loader2, Package, Play, Plus, Truck } from "lucide-react";
 import { domingoEmRisco, inicioDaSemana, PECAS, pecasDe, resumoDoAno, type SemanaTorre, type Trofeu, type Vaga } from "@/lib/ritmo/torre";
 import { faltas, META, type Pauta } from "@/lib/ritmo/regras";
 import { quando, ritmoApi, type Dados } from "./api";
@@ -25,11 +25,11 @@ function proximaEntrega(agora = new Date()): Date {
 }
 const relogio = (ms: number) => { const h = Math.floor(ms / 36e5), m = Math.floor((ms % 36e5) / 6e4), sg = Math.floor((ms % 6e4) / 1e3); return h >= 24 ? `${Math.floor(h / 24)}d ${h % 24}h` : `${h}h ${String(m).padStart(2, "0")}m ${String(sg).padStart(2, "0")}s`; };
 
-interface Cena { solta(): void; foto?(w: number, h: number): string | null; canteiro(d: { pautas: Pauta[]; rodada: Dados["rodada"] }): void; focoCanteiro?(v: boolean): void; mede(): void; vai(): void; pinta(): void; dados(d: unknown): void; olha(w: number): void; filtra(k: number): void; zoom(v: boolean): void; ceu(h: number, ch: number, rap?: boolean): void; encaixa(w: number, k: number, meio: () => void, fim: () => void): void; perto?: boolean }
+interface Cena { solta(): void; foto?(w: number, h: number): string | null; canteiro(d: { pautas: Pauta[]; rodada: Dados["rodada"] }): void; focoCanteiro?(v: boolean): void; mede(): void; janela?(t: number, b: number): void; vai(): void; pinta(): void; dados(d: unknown): void; olha(w: number): void; filtra(k: number): void; zoom(v: boolean): void; ceu(h: number, ch: number, rap?: boolean): void; encaixa(w: number, k: number, meio: () => void, fim: () => void): void; perto?: boolean }
 
 export interface PecaNova { tipo: Pauta["tipo"]; vez: number }
 
-export function TorreView({ dados, destaque, pecaNova, onAbrirPauta, onAbrirIdeia, onAdiantar, onGravar, topo }: { topo?: React.ReactNode; dados: Dados; destaque: Pauta | null; pecaNova?: PecaNova | null; onAbrirPauta: () => void; onAbrirIdeia: (id: string) => void; onAdiantar: () => void; onGravar: () => void }) {
+export function TorreView({ dados, destaque, pecaNova, onAbrirPauta, onAbrirIdeia, onAdiantar, onGravar, topo, onAvisos, onNova }: { topo?: React.ReactNode; onAvisos?: () => void; onNova?: () => void; dados: Dados; destaque: Pauta | null; pecaNova?: PecaNova | null; onAbrirPauta: () => void; onAbrirIdeia: (id: string) => void; onAdiantar: () => void; onGravar: () => void }) {
   const [torre, setTorre] = useState<TorreDados | null>(null);
   const [falhou, setFalhou] = useState(false);
   const [sel, setSel] = useState(0); // 0 = cartão do andar fechado
@@ -43,6 +43,9 @@ export function TorreView({ dados, destaque, pecaNova, onAbrirPauta, onAbrirIdei
   const [falta, setFaltaMs] = useState(() => proximaEntrega().getTime() - Date.now());
   useEffect(() => { const t = setInterval(() => setFaltaMs(proximaEntrega().getTime() - Date.now()), 1000); return () => clearInterval(t); }, []);
   const cena = useRef<Cena | null>(null);
+  const palco = useRef<HTMLDivElement>(null);
+  const missao = useRef<HTMLElement>(null);
+  const base = useRef<HTMLDivElement>(null);
   const antes = useRef<TorreDados | null>(null);
   const encaixada = useRef(0); // a última peça nova já animada (pecaNova.vez)
   const vivo = useRef({ cartao: false, leg: false, perto: false, abre: onAbrirPauta, abreIdeia: onAbrirIdeia, adianta: onAdiantar });
@@ -154,6 +157,21 @@ export function TorreView({ dados, destaque, pecaNova, onAbrirPauta, onAbrirIdei
 
   useEffect(() => { vivo.current.cartao = sel > 0; cena.current?.olha(sel > 0 ? sel : Math.min(Math.max(torre?.n ?? 1, 1), 52)); }, [sel, torre]);
   useEffect(() => { vivo.current.leg = legenda; cena.current?.pinta(); }, [legenda]);
+  // Celular: a torre se enquadra no espaço livre entre a missão (em cima) e os botões (embaixo).
+  useEffect(() => {
+    const ajusta = () => {
+      const o = cena.current, pal = palco.current;
+      if (!o?.janela || !pal) return;
+      if (window.innerWidth >= 768) { o.janela(0, 0); return; }
+      const P = pal.getBoundingClientRect(), m = missao.current?.getBoundingClientRect(), b = base.current?.getBoundingClientRect();
+      if (!P.height) return;
+      o.janela(m ? Math.max(0, m.bottom - 30 - P.top) / P.height : 0, b ? Math.max(0, P.bottom - b.top + 10) / P.height : 0);
+    };
+    ajusta();
+    const ro = new ResizeObserver(ajusta);
+    [palco.current, missao.current, base.current].forEach((el) => el && ro.observe(el));
+    return () => ro.disconnect();
+  }, [torre]);
   useEffect(() => { vivo.current.perto = perto; }, [perto]);
   useEffect(() => { cena.current?.filtra(foco); }, [foco]);
 
@@ -194,11 +212,11 @@ export function TorreView({ dados, destaque, pecaNova, onAbrirPauta, onAbrirIdei
 
   return (
     <div className="tv rt-cores">
-      <div className="rt-cartao tv-palco">
+      <div ref={palco} className="rt-cartao tv-palco">
         <canvas ref={cv} className="tv-canvas" aria-label="A torre: 52 semanas, um andar por semana" />
         {!torre && <div className="tv-carregando">{falhou ? <button type="button" className="rt-b" onClick={() => void carregar()}>Tentar de novo</button> : <Loader2 className="animate-spin text-[var(--muted-foreground)]" />}</div>}
         {topo && <div className="tv-topo">{topo}</div>}
-        {torre && <section className="tv-missao" aria-live="polite">
+        {torre && <section ref={missao} className="tv-missao" aria-live="polite">
           <p className="tv-k">{msK}</p>
           <h2>{msT}</h2>
           <p className="tv-d">{msD}</p>
@@ -223,6 +241,14 @@ export function TorreView({ dados, destaque, pecaNova, onAbrirPauta, onAbrirIdei
         <button ref={pino} type="button" className="tv-pino" onClick={() => onAbrirPauta()} title="Abrir a pauta">
           {destaque ? <>{destaque.tipo === "carrossel" ? "Preparando: " : "Gravando: "}<b>{destaque.titulo}</b></> : "Você, sem pauta na fila"}
         </button>
+        {/* Celular: sino · ação principal · +, espelhados, acima da faixa das 52 semanas. */}
+        {torre && <div ref={base} className="tv-base-m">
+          {onAvisos ? <button type="button" className="rt-b tv-redondo" aria-label="Avisos no celular" onClick={onAvisos}><Bell size={18} /></button> : <span className="tv-redondo" aria-hidden />}
+          {n <= 52 && destaque && !fechadaBateu
+            ? <button type="button" className="rt-b p tv-base-acao" onClick={onGravar}>{destaque.tipo === "reel" && destaque.status === "pronta" && <Play size={16} />}{destaque.tipo === "reel" ? (destaque.status === "gravada" ? "Postar o reel" : "Gravar agora") : destaque.tipo === "carrossel" ? "Abrir o carrossel" : "Abrir a pauta"}</button>
+            : <button type="button" className="rt-b tv-base-acao" onClick={onAbrirPauta}>Ver as pautas</button>}
+          {onNova ? <button type="button" className="rt-b tv-redondo" aria-label="Nova pauta" onClick={onNova}><Plus size={19} /></button> : <span className="tv-redondo" aria-hidden />}
+        </div>}
         <div className="tv-botoes">
           <button type="button" className="rt-b tv-info" aria-pressed={legenda} aria-label="Legenda" title="Legenda" onClick={() => { setLegenda((v) => !v); setSel(0); }}><Info size={17} /></button>
           <button type="button" className="rt-b tv-info" aria-pressed={focoCanteiro} aria-label="Ver o canteiro" title="Girar até o canteiro" onClick={() => { const v = !focoCanteiro; setFocoCanteiro(v); if (v && perto) { setPerto(false); cena.current?.zoom(false); } cena.current?.focoCanteiro?.(v); }}><Package size={17} /></button>

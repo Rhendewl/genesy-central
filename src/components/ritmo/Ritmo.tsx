@@ -269,7 +269,7 @@ export function Ritmo() {
               style={{ color: ativa ? "var(--text-title)" : "var(--muted-foreground)" }}>
               {ativa && <motion.span layoutId="rt-aba-ativa" aria-hidden="true" className="lc-selecao absolute inset-0 rounded-full" transition={semMovimento ? { duration: 0 } : { type: "spring", stiffness: 420, damping: 36, mass: 0.9 }} />}
               <Icone size={16} className="relative" style={ativa ? { color: "var(--rt-elo)" } : undefined} />
-              <span className="relative">{nome}</span>
+              <span className="rt-aba-nome relative">{nome}</span>
             </button>
           );
         })}
@@ -285,8 +285,10 @@ export function Ritmo() {
   return (
     <>
       {topo}
+      {/* Celular: sino e + nos cantos de baixo, espelhados (na Torre eles ladeiam o Gravar). */}
+      {tela !== "torre" && <div className="rt-cores rt-base-m">{podeAvisos ? <button type="button" className="rt-b rt-redondo" aria-label="Avisos no celular" onClick={() => setAvisos(true)}><Bell size={18} /></button> : <span />}<button type="button" className="rt-b rt-redondo" aria-label="Nova pauta" onClick={() => setEditor({ pauta: null })}><Plus size={19} /></button></div>}
       <div className={`rt${imersivo ? " rt-im" : ""}`}>
-        {tela === "torre" && <TorreView dados={dados} destaque={destaque} pecaNova={pecaNova} onAbrirIdeia={(id) => escolher(id)} onAdiantar={() => void adiantar()} onAbrirPauta={() => { setTela("pautas"); if (destaque) escolher(destaque.id); }} onGravar={() => { if (destaque && destaque.tipo === "reel" && (destaque.status === "pronta" || destaque.status === "gravada")) setGravando(destaque); else { setTela("pautas"); if (destaque) escolher(destaque.id); } }} />}
+        {tela === "torre" && <TorreView onAvisos={podeAvisos && dados ? () => setAvisos(true) : undefined} onNova={() => setEditor({ pauta: null })} dados={dados} destaque={destaque} pecaNova={pecaNova} onAbrirIdeia={(id) => escolher(id)} onAdiantar={() => void adiantar()} onAbrirPauta={() => { setTela("pautas"); if (destaque) escolher(destaque.id); }} onGravar={() => { if (destaque && destaque.tipo === "reel" && (destaque.status === "pronta" || destaque.status === "gravada")) setGravando(destaque); else { setTela("pautas"); if (destaque) escolher(destaque.id); } }} />}
         {tela === "semana" && <SemanaView pautas={pautas} posts={posts} onAbrir={(id) => escolher(id)} onGravar={(p) => setGravando(p)} onCanteiro={() => setTela("torre")} onNova={() => setEditor({ pauta: null })} />}
         {tela === "numeros" && <NumerosView pautas={pautas} irPara={(t) => setTela(t)} />}
         {tela === "trofeus" && <TrofeusView />}
