@@ -339,3 +339,19 @@ button.rt-tag:hover { filter: brightness(1.15); }
 @media (max-width: 420px) { .rt-quando-campos { grid-template-columns: minmax(0, 1fr); } }
 .rt-kpe .rt-tag { display: inline-flex; align-items: center; gap: 4px; }
 .rt-kdata { font-weight: 600; color: inherit; text-decoration: underline dotted; text-underline-offset: 3px; }
+
+/* Topo do módulo, igual em todas as abas: OBRA DIGITAL | cápsula de abas · ações */
+.rt-topo { display: flex; align-items: center; gap: 14px; min-width: 0; padding: 8px 16px 6px; }
+.rt-topo .rt-abas { min-width: 0; overflow-x: auto; scrollbar-width: none; }
+.rt-topo .rt-abas::-webkit-scrollbar { display: none; }
+.rt-marca { position: relative; flex: none; margin: 0; padding-right: 20px; font-size: 14px; font-weight: 400; line-height: 1; text-transform: uppercase; letter-spacing: .2em; white-space: nowrap; color: var(--text-title); }
+.rt-marca::after { content: ""; position: absolute; right: 0; top: 50%; width: 1px; height: 32px; transform: translateY(-50%); background: linear-gradient(180deg, transparent, color-mix(in srgb, var(--text-title) 60%, transparent) 50%, transparent); }
+.rt-topo-acoes { flex: none; margin-left: auto; }
+@media (min-width: 768px) { .rt-topo { padding: 14px 16px 8px; } }
+/* No celular o nome já está no topo fixo: aqui ficam as ações e, embaixo, a cápsula. */
+@media (max-width: 767px) {
+  .rt-topo { flex-wrap: wrap; gap: 10px; }
+  .rt-marca { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .rt-topo-acoes { order: -1; }
+  .rt-topo .rt-abas { flex: 1 0 100%; }
+}
