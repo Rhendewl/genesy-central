@@ -21,7 +21,8 @@ async function request(url: string, body: unknown) {
 }
 
 /** Post que já ocupa um dia (pauta marcada ou agendamento na fila do Instagram). */
-export type PostMarcado = { quando: string; titulo: string; tipo: string; estado: string };
+/** `pronto`: já agendado no Instagram (verde). `fila`: marcado na fila, ainda sem agendar (amarelo). */
+export type PostMarcado = { quando: string; titulo: string; tipo: string; estado: string; pronto: boolean };
 
 const FORMATOS: Array<{ id: InstagramStudioFormat; Icone: typeof ImageIcon }> = [
   { id: "image", Icone: ImageIcon }, { id: "carousel", Icone: Images }, { id: "reel", Icone: Film }, { id: "story", Icone: CircleDashed },
@@ -86,6 +87,9 @@ export function InstagramComposer({ connections, accountId, initialFormat, initi
     return mapa;
   }, [marcados]);
   const diasMarcados = useMemo(() => new Set(porDia.keys()), [porDia]);
+  const diasProntos = useMemo(() => new Set([...porDia].filter(([, l]) => l.some(m => m.pronto)).map(([k]) => k)), [porDia]);
+  const diasNaFila = useMemo(() => new Set([...porDia].filter(([, l]) => l.some(m => !m.pronto)).map(([k]) => k)), [porDia]);
+  const pontos = (d: string) => <>{diasProntos.has(d) && <i className="ag-pt" aria-label="já tem post agendado" />}{diasNaFila.has(d) && <i className="ag-pt fila" aria-label="tem post na fila" />}</>;
   const doDia = porDia.get(dia) ?? [];
   const foraDaFaixa = !dias.slice(0, 7).includes(dia);
   const horaPersonalizada = !picos.some(p => p.hora === hora);
@@ -172,21 +176,21 @@ export function InstagramComposer({ connections, accountId, initialFormat, initi
   const pendente = committedBody.current?.timing as "now" | "schedule" | undefined;
 
   const botaoDia = (d: string, k: number) => <button type="button" key={d} className={`ag-dia${d === dia ? " on" : ""}${k >= 7 ? " ag-extra" : ""}`} onClick={() => setDia(d)} disabled={busy}>
-    <span>{rotuloDia(d)}</span><b>{numDia(d)}</b>{diasMarcados.has(d) && <i className="ag-pt" aria-label="já tem post" />}
+    <span>{rotuloDia(d)}</span><b>{numDia(d)}</b><span className="ag-pts">{pontos(d)}</span>
   </button>;
 
   const calendario = <Popover.Root open={calAberto} onOpenChange={setCalAberto}>
     <Popover.Trigger className={`ag-dia ag-outro${foraDaFaixa ? " on" : ""}`} disabled={busy}>
-      {foraDaFaixa ? <><span>{rotuloDia(dia)}</span><b>{numDia(dia)}</b>{diasMarcados.has(dia) && <i className="ag-pt" />}</> : <><span>outro</span><CalendarDays size={18} /></>}
+      {foraDaFaixa ? <><span>{rotuloDia(dia)}</span><b>{numDia(dia)}</b><span className="ag-pts">{pontos(dia)}</span></> : <><span>outro</span><CalendarDays size={18} /></>}
     </Popover.Trigger>
     <Popover.Portal><Popover.Positioner sideOffset={8} className="app-date-positioner" style={{ zIndex: 1260 }}><Popover.Popup className="app-date-popup" aria-label="Escolher dia" onMouseDown={e => e.stopPropagation()} onClick={e => e.stopPropagation()}>
-      <DateCalendar value={dia} min={hoje} marked={diasMarcados} footer="Ponto verde: já tem post" onChange={setDia} onClose={() => setCalAberto(false)} />
+      <DateCalendar value={dia} min={hoje} marked={diasProntos} markedPending={diasNaFila} footer="Verde: agendado · amarelo: na fila" onChange={setDia} onClose={() => setCalAberto(false)} />
     </Popover.Popup></Popover.Positioner></Popover.Portal>
   </Popover.Root>;
 
-  const legendaHora = (h: string, rotulo: string) => {
+  const legendaHora = (h: string) => {
     const perto = doDia.find(m => Math.abs(minutos(horaDe(m.quando)) - minutos(h)) < 60);
-    return perto ? `post às ${horaDe(perto.quando)}` : rotulo;
+    return perto ? `post às ${horaDe(perto.quando)}` : "";
   };
   const melhor = picos.find(p => p.melhor);
 
@@ -228,21 +232,21 @@ export function InstagramComposer({ connections, accountId, initialFormat, initi
     </section>
     <section className="ag-sec"><div className="ag-rot">Dia<em>{(() => { const t = new Intl.DateTimeFormat("pt-BR", { timeZone: STUDIO_TIME_ZONE, month: "long", year: "numeric" }).format(meioDia(dia)); return t[0].toUpperCase() + t.slice(1); })()}</em></div>
       <div className="ag-dias">{dias.map(botaoDia)}{calendario}</div>
-      {diasMarcados.size > 0 && <div className="ag-legpt"><i />já tem post marcado</div>}
-      {doDia.length > 0 && <div className="ag-ja"><Check size={14} /><span>Já tem nesse dia: {doDia.map(m => `${m.tipo} "${m.titulo}" às ${horaDe(m.quando)} (${m.estado})`).join(", ")}.</span></div>}
+      {diasMarcados.size > 0 && <div className="ag-legpt">{diasProntos.size > 0 && <span><i />agendado</span>}{diasNaFila.size > 0 && <span><i className="fila" />na fila, ainda sem agendar</span>}</div>}
+      {doDia.length > 0 && <div className={`ag-ja${doDia.every(m => !m.pronto) ? " fila" : ""}`}><Check size={14} /><span>Já tem nesse dia: {doDia.map(m => `${m.tipo} "${m.titulo}" às ${horaDe(m.quando)} (${m.estado})`).join(", ")}.</span></div>}
     </section>
     <section className="ag-sec"><div className="ag-rot">Hora<em>Fortaleza</em></div>
       <div className="ag-hrs">
-        {picos.map(p => <button type="button" key={p.rotulo} className={hora === p.hora ? "on" : ""} disabled={busy || !valeAgendar(dia, p.hora)} onClick={() => setHora(p.hora)}>{p.hora}<small>{legendaHora(p.hora, p.rotulo)}</small></button>)}
+        {picos.map(p => <button type="button" key={p.rotulo} className={hora === p.hora ? "on" : ""} disabled={busy || !valeAgendar(dia, p.hora)} onClick={() => setHora(p.hora)}>{p.hora}{legendaHora(p.hora) && <small>{legendaHora(p.hora)}</small>}</button>)}
         <Popover.Root open={horaAberta} onOpenChange={setHoraAberta}>
-          <Popover.Trigger className={horaPersonalizada ? "on" : ""} disabled={busy}>{horaPersonalizada ? hora : "Outra"}<small>{horaPersonalizada ? "personalizada" : "escolher"}</small></Popover.Trigger>
+          <Popover.Trigger className={horaPersonalizada ? "on" : ""} disabled={busy}>{horaPersonalizada ? hora : "Outra"}</Popover.Trigger>
           <Popover.Portal><Popover.Positioner sideOffset={8} className="app-date-positioner" style={{ zIndex: 1260 }}><Popover.Popup className="app-date-popup app-time-popup" aria-label="Escolher horário" onMouseDown={e => e.stopPropagation()} onClick={e => e.stopPropagation()}>
             <TimeWheel value={hora} onChange={setHora} minuteStep={5} />
             <div className="app-date-footer app-time-footer"><span>Fortaleza (UTC−3)</span><button type="button" className="app-time-ok" onClick={() => setHoraAberta(false)}>OK</button></div>
           </Popover.Popup></Popover.Positioner></Popover.Portal>
         </Popover.Root>
       </div>
-      <p className="ag-base">{melhor ? <>10 minutos antes dos seus picos de alcance, pelos posts dos últimos 12 meses. <b>{melhor.rotulo[0].toUpperCase() + melhor.rotulo.slice(1)} rende mais.</b></> : "Horários padrão até termos posts suficientes pra medir seus picos."}</p>
+      <p className="ag-base">{melhor ? <>10 minutos antes dos seus picos de alcance, pelos posts dos últimos 12 meses. <b>{melhor.hora} rende mais.</b></> : "Horários padrão até termos posts suficientes pra medir seus picos."}</p>
       {!valeAgendar(dia, hora) && <p className="ag-aviso">Esse horário já passou ou está a menos de 5 minutos. Escolha outro.</p>}
     </section>
   </div>;

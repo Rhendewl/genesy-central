@@ -38,9 +38,9 @@ export function AgendarNoInstagram({ pauta, outras = [], onFechar, onAgendada }:
   const marcados = useMemo<PostMarcado[]>(() => {
     if (!dados) return [];
     const daFila = dados.posts.filter((p) => ["scheduled", "publishing"].includes(p.status) && p.scheduled_at)
-      .map((p) => ({ quando: p.scheduled_at, titulo: (p.caption || "sem legenda").split("\n")[0].slice(0, 48), tipo: STUDIO_FORMATS[p.format] ?? "Post", estado: "agendado no Instagram" }));
+      .map((p) => ({ quando: p.scheduled_at, titulo: (p.caption || "sem legenda").split("\n")[0].slice(0, 48), tipo: STUDIO_FORMATS[p.format] ?? "Post", estado: "agendado no Instagram", pronto: true }));
     const dasPautas = outras.filter((p) => p.id !== pauta.id && p.publicar_em && (p.status === "pronta" || p.status === "gravada") && new Date(p.publicar_em).getTime() > Date.now() - 864e5)
-      .map((p) => ({ quando: p.publicar_em as string, titulo: p.titulo, tipo: NOME[p.tipo], estado: p.programada ? "programada" : "na fila" }));
+      .map((p) => ({ quando: p.publicar_em as string, titulo: p.titulo, tipo: NOME[p.tipo], estado: p.programada ? "programada" : "na fila", pronto: !!p.programada }));
     return [...dasPautas, ...daFila];
   }, [dados, outras, pauta.id]);
   if (!dados) return <div className="fixed inset-0 z-[80] grid place-items-center bg-black/30"><Loader2 className="animate-spin text-white" /></div>;

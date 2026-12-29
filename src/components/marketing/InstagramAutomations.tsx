@@ -47,7 +47,7 @@ function blankState(connectionId: string): BuilderState {
   };
 }
 
-export function InstagramAutomations({ accountId, createSignal = 0 }: { accountId?: string; createSignal?: number }) {
+export function InstagramAutomations({ accountId, createSignal = 0, compact = false }: { accountId?: string; createSignal?: number; compact?: boolean }) {
   const [automations, setAutomations] = useState<Automation[]>([]);
   const [connections, setConnections] = useState<Connection[]>([]);
   const [pipelines, setPipelines] = useState<Pipeline[]>([]);
@@ -153,8 +153,8 @@ export function InstagramAutomations({ accountId, createSignal = 0 }: { accountI
   };
 
   return (
-    <div className="ig-auto-shell pb-10">
-      <div className="ig-auto-heading"><h2>Comentários e Direct</h2><p>Fluxos ativos, métricas e respostas da sua audiência.</p></div>
+    <div className={`ig-auto-shell pb-10${compact ? " is-compact" : ""}`}>
+      {!compact && <div className="ig-auto-heading"><h2>Comentários e Direct</h2><p>Fluxos ativos, métricas e respostas da sua audiência.</p></div>}
       <div className="ig-auto-tabs" role="tablist" aria-label="Automações">
         <button type="button" role="tab" aria-selected={view === "flows"} onClick={() => setView("flows")}><Workflow size={14} />Fluxos</button>
         <button type="button" role="tab" aria-selected={view === "insights"} onClick={() => setView("insights")}><BarChart3 size={14} />Insights</button>
@@ -162,11 +162,13 @@ export function InstagramAutomations({ accountId, createSignal = 0 }: { accountI
       {view === "insights" ? (
         <AutomationInsights automations={visibleAutomations} initialId={insightsId} />
       ) : (
-      <section className="ig-glass p-4 sm:p-5">
-        <div className="mb-4 flex items-center justify-between gap-3">
+      <section className={compact ? "ig-flows-compact" : "ig-glass p-4 sm:p-5"}>
+        {compact
+          ? <p className="ig-flows-resumo">{visibleAutomations.length} {visibleAutomations.length === 1 ? "fluxo" : "fluxos"} · {visibleAutomations.filter(a => a.status === "active").length} {visibleAutomations.filter(a => a.status === "active").length === 1 ? "ativo" : "ativos"}</p>
+          : <div className="mb-4 flex items-center justify-between gap-3">
           <div><span className="ig-eyebrow">SEUS FLUXOS</span><h3 className="mt-1 font-semibold">Automações configuradas</h3></div>
           {isAdmin && connections.length > 0 ? <button type="button" className="ig-btn" onClick={openNew}><Webhook size={15} />Novo fluxo</button> : <Webhook size={18} />}
-        </div>
+        </div>}
         {loading ? <p className="text-sm text-[var(--muted-foreground)]">Carregando automações…</p>
           : !isAdmin && !visibleAutomations.length ? <Notice tone="neutral">Nenhuma automação criada ainda.</Notice>
           : connections.length === 0 ? <Notice tone="warning">Conecte primeiro uma conta profissional na aba Instagram.</Notice>

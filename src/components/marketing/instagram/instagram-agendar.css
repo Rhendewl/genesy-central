@@ -7,7 +7,8 @@
   -webkit-backdrop-filter:blur(34px) saturate(150%);backdrop-filter:blur(34px) saturate(150%);
   border:0!important;box-shadow:inset 0 0 0 1px var(--ag-fio),inset 0 1px 0 color-mix(in srgb,#fff 8%,transparent),0 40px 120px rgba(0,0,0,.45)!important;font-size:13px}
 .ag *{box-sizing:border-box}
-.ag::before{content:"";position:absolute;z-index:-1;top:-140px;right:-120px;width:420px;height:360px;border-radius:50%;background:linear-gradient(135deg,#7c3aed,#db2777 55%,#f97316);filter:blur(90px);opacity:.18;pointer-events:none}
+/* Brilho rosa no canto: gradiente no próprio fundo (um filtro de blur vazava a quina arredondada). */
+.ag{background:radial-gradient(380px 300px at calc(100% + 40px) -60px,rgba(219,39,119,.16),rgba(124,58,237,.07) 50%,transparent 75%),color-mix(in srgb,var(--background) 80%,transparent)!important}
 .ag button{font:inherit;color:inherit;cursor:pointer}
 .ag button:disabled{cursor:not-allowed;opacity:.45}
 .ag-cab{display:flex;align-items:flex-start;gap:14px;padding:20px 26px 12px;flex:none}
@@ -59,19 +60,25 @@
 .ag-dia.ag-extra{display:none}
 .ag-outro{color:color-mix(in srgb,var(--ag-az) 55%,var(--ag-t))}
 .ag-outro svg{margin:2px 0 1px}
-.ag-pt{position:absolute;bottom:4px;left:50%;transform:translateX(-50%);width:6px;height:6px;border-radius:50%;background:var(--ag-verde);box-shadow:0 0 8px rgba(52,196,119,.9)}
-.ag-legpt{display:flex;align-items:center;gap:6px;font-size:11px;color:var(--ag-m);margin-top:8px}
+.ag-pts{position:absolute;bottom:4px;left:50%;transform:translateX(-50%);display:flex;gap:3px}
+.ag-pt{display:block;width:6px;height:6px;border-radius:50%;background:var(--ag-verde);box-shadow:0 0 8px rgba(52,196,119,.9)}
+.ag-pt.fila{background:#f2c230;box-shadow:0 0 8px rgba(242,194,48,.9)}
+.ag-legpt{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;font-size:11px;color:var(--ag-m);margin-top:8px}
+.ag-legpt span{display:inline-flex;align-items:center;gap:6px}
 .ag-legpt i{width:6px;height:6px;border-radius:50%;background:var(--ag-verde);box-shadow:0 0 6px rgba(52,196,119,.9)}
+.ag-legpt i.fila{background:#f2c230;box-shadow:0 0 6px rgba(242,194,48,.9)}
 .ag-ja{display:flex;gap:8px;align-items:flex-start;margin-top:8px;padding:9px 11px;border-radius:12px;font-size:12px;line-height:1.4;background:rgba(52,196,119,.1);box-shadow:inset 0 0 0 1px rgba(52,196,119,.3)}
 .ag-ja svg{color:var(--ag-verde);margin-top:1px;flex:none}
+.ag-ja.fila{background:rgba(242,194,48,.1);box-shadow:inset 0 0 0 1px rgba(242,194,48,.35)}
+.ag-ja.fila svg{color:#f2c230}
 .ag-hrs{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
-.ag-hrs>button{display:grid;justify-items:center;align-content:center;height:50px;border-radius:13px;font-size:14px;font-weight:700;background:var(--ag-campo);box-shadow:inset 0 0 0 1px var(--ag-fio);font-variant-numeric:tabular-nums}
+.ag-hrs>button{display:grid;justify-items:center;align-content:center;height:44px;border-radius:13px;font-size:14px;font-weight:700;background:var(--ag-campo);box-shadow:inset 0 0 0 1px var(--ag-fio);font-variant-numeric:tabular-nums}
 .ag-hrs>button small{font-size:10px;font-weight:500;color:var(--ag-m)}
 .ag-hrs>button.on{background:var(--ag-sel);box-shadow:inset 0 0 0 1.5px var(--ag-selb)}
 .ag-base{font-size:11px;color:var(--ag-m);margin-top:8px;line-height:1.4}
 .ag-base b{color:color-mix(in srgb,#4aa3ff 80%,var(--ag-t));font-weight:600}
 .ag-aviso{font-size:11.5px;color:#f5a524;margin-top:6px}
-.ag-palco{display:grid;min-height:0;padding:8px 20px 16px;position:relative;border-radius:22px;transition:background .2s}
+.ag-palco{display:grid;min-height:0;padding:14px 24px 26px;position:relative;border-radius:22px;transition:background .2s}
 .ag-palco.arrastando{background:rgba(42,138,230,.1);box-shadow:inset 0 0 0 2px rgba(74,163,255,.5)}
 .ag-erro{flex:none;margin:0 26px 10px;padding:9px 12px;border-radius:12px;font-size:12.5px;line-height:1.45;color:#ffb4bf;background:rgba(243,140,156,.1);box-shadow:inset 0 0 0 1px rgba(243,140,156,.3);overflow-wrap:anywhere}
 .light .ag-erro{color:#b4233c}
@@ -86,9 +93,11 @@
 /* iPhone 16 Pro */
 .iph-palco{width:100%;height:100%;min-height:0;display:grid;place-items:center}
 .iph-enc{position:relative}
-.iph{position:absolute;left:0;top:0;width:324px;height:669px;transform-origin:0 0;border-radius:52px;padding:11px;background:linear-gradient(145deg,#8d9198 0%,#5a5e65 18%,#c9ccd1 38%,#6b6f76 55%,#a9adb3 75%,#4d5157 100%);box-shadow:inset 0 0 0 1px rgba(255,255,255,.35),inset 0 0 3px 2px rgba(0,0,0,.6),0 32px 70px rgba(0,0,0,.5),0 4px 10px rgba(0,0,0,.35)}
+.iph{position:absolute;left:0;top:0;width:324px;height:669px;transform-origin:0 0;border-radius:52px;padding:11px;background:linear-gradient(145deg,#3a3d42 0%,#1d1f23 16%,#5d6168 34%,#26282c 50%,#46494f 70%,#17181b 86%,#33363b 100%);box-shadow:inset 0 0 0 1px rgba(255,255,255,.22),inset 1px 1px 0 1px rgba(255,255,255,.12),inset 0 0 3px 2px rgba(0,0,0,.7),0 28px 60px rgba(0,0,0,.45),0 4px 10px rgba(0,0,0,.3)}
+/* Brilho do alumínio grafite: reflexo que corre pela borda. */
+.iph::after{content:"";position:absolute;inset:0;border-radius:inherit;padding:2px;pointer-events:none;background:linear-gradient(125deg,rgba(255,255,255,.55),rgba(255,255,255,0) 22%,rgba(255,255,255,0) 62%,rgba(255,255,255,.28) 82%,rgba(255,255,255,0));-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude}
 .iph::before{content:"";position:absolute;inset:4px;border-radius:48px;background:#050506;box-shadow:inset 0 0 0 1px #000}
-.iph-bt{position:absolute;width:1.6%;border-radius:2px;background:linear-gradient(90deg,#43464c,#9a9ea4,#43464c)}
+.iph-bt{position:absolute;width:1.6%;border-radius:2px;background:linear-gradient(90deg,#1c1d20,#5a5e65,#1c1d20)}
 .iph-bt.a{left:-1.2%;top:16%;height:4%}.iph-bt.b{left:-1.2%;top:23%;height:7.5%}.iph-bt.c{left:-1.2%;top:32%;height:7.5%}.iph-bt.d{right:-1.2%;top:27%;height:11%}.iph-bt.e{right:-1.2%;top:52%;height:7%;opacity:.8}
 .iph-tela{position:relative;z-index:1;height:100%;border-radius:42px;overflow:hidden;background:#000;color:#fff;font-family:-apple-system,"SF Pro Text",system-ui,sans-serif;font-size:12px;line-height:1.3;text-align:left}
 .iph-tela svg{width:22px;height:22px;stroke-width:1.8}
@@ -123,7 +132,7 @@
 .iph-st-baixo{position:absolute;z-index:3;left:4%;right:4%;bottom:4.5%;display:flex;align-items:center;gap:14px}
 .iph-st-baixo span{flex:1;height:40px;border-radius:20px;border:1px solid rgba(255,255,255,.6);display:flex;align-items:center;padding:0 16px;font-size:13px}
 .iph-fd{position:absolute;inset:6.4% 0 8.6%;display:flex;flex-direction:column;background:#000;overflow:hidden}
-.iph-fd-top{display:flex;align-items:center;justify-content:space-between;padding:6px 12px 8px;font-size:22px;font-weight:600;font-family:"Snell Roundhand","Brush Script MT","Segoe Script",cursive}
+.iph-fd-top{display:flex;align-items:center;justify-content:space-between;padding:6px 12px 8px;font-size:19px;font-weight:700;letter-spacing:-.02em}
 .iph-fd-top span:last-child{display:flex;gap:16px}
 .iph-fd-hd{display:flex;align-items:center;gap:8px;padding:8px 10px;font-size:12.5px}
 .iph-anel{width:30px;height:30px;border-radius:50%;padding:1.5px;background:linear-gradient(135deg,#7c3aed,#db2777 55%,#f97316);flex:none}.iph-anel img,.iph-anel .iph-inicial{width:100%;height:100%;border-radius:50%;object-fit:cover;border:1.5px solid #000;display:block}

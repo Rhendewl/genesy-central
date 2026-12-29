@@ -4,6 +4,7 @@ import { useState } from "react";
 import { motion, useReducedMotion } from "framer-motion";
 import { Images, MessageCircle } from "lucide-react";
 import { InstagramStudio } from "@/components/marketing/instagram/InstagramStudio";
+import "./instagram-obra.css";
 
 type Sub = "posts" | "automations";
 

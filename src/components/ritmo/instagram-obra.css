@@ -1,0 +1,118 @@
+/* Aba Instagram da Obra Digital: o estúdio e as automações no visual do módulo
+   (vidro do tema, borda em degradê "vidro vivo", pílulas e botões da Obra Digital). */
+
+.rt-ig {
+  --ob-fio: color-mix(in srgb, var(--text-title) 9%, transparent);
+  --ob-campo: color-mix(in srgb, var(--text-title) 5%, transparent);
+  --ob-borda: linear-gradient(160deg, rgba(255, 255, 255, .5), rgba(255, 255, 255, .06) 40%, rgba(255, 255, 255, .02) 60%, rgba(108, 189, 255, .3));
+}
+.light .rt-ig { --ob-borda: linear-gradient(160deg, rgba(15, 23, 42, .18), rgba(15, 23, 42, .05) 40%, rgba(15, 23, 42, .04) 60%, rgba(11, 102, 174, .3)); }
+
+/* O estúdio ocupa a largura toda da aba (antes encolhia e centralizava). */
+.rt-ig .ig-studio.ig-studio-embedded { width: 100%; max-width: none; margin: 0; padding: 0; }
+
+/* Barra: conta e webhooks à esquerda, atualizar e o botão da aba à direita. */
+.rt-ig .ig-embedded-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 18px; }
+.rt-ig .ig-embedded-bar > .ig-icon-btn { margin-left: auto; }
+.rt-ig .ig-embedded-bar .ig-account-select { height: 40px; padding: 0 14px; border: 0; border-radius: 999px; background: var(--glass-bg); box-shadow: inset 0 0 0 1px var(--glass-border); }
+.rt-ig .ig-embedded-bar .ig-account-select select { font-size: 13px; font-weight: 600; color: var(--text-title); }
+.rt-ig .ig-embedded-bar .ig-webhook-status { height: 40px; padding: 0 14px; border-radius: 999px; font-size: 12px; }
+.rt-ig .ig-btn { min-height: 40px; border: 0; border-radius: 999px; padding: 0 16px; font-size: 13px; font-weight: 600; color: var(--text-title); background: color-mix(in srgb, var(--text-title) 7%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text-title) 13%, transparent); }
+.rt-ig .ig-btn:hover { background: color-mix(in srgb, var(--text-title) 11%, transparent); }
+.rt-ig .ig-btn.ig-icon-btn { width: 40px; padding: 0; }
+.rt-ig .ig-btn.ig-primary { color: #fff; background: var(--rt-azul, #1d7fd6); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .28), 0 8px 20px rgba(29, 127, 214, .28); }
+.rt-ig .ig-btn.ig-primary:hover { filter: brightness(1.08); background: var(--rt-azul, #1d7fd6); }
+.rt-ig .ig-text-link { color: var(--muted-foreground); font-size: 12px; font-weight: 600; }
+.rt-ig .ig-text-link:hover { color: var(--text-title); }
+@media (max-width: 640px) {
+  .rt-ig .ig-embedded-bar { flex-wrap: nowrap; }
+  .rt-ig .ig-embedded-bar .ig-account-select { flex: 1; min-width: 0; }
+  .rt-ig .ig-embedded-bar .ig-webhook-status { width: 40px; padding: 0; }
+  .rt-ig .ig-embedded-bar > .ig-icon-btn { margin-left: 0; }
+  .rt-ig .ig-embedded-bar > .ig-primary { width: 40px; padding: 0; flex-shrink: 0; }
+  .rt-ig .ig-embedded-bar > .ig-primary > span { display: none; }
+}
+
+/* Cartões no vidro do módulo, com a borda em degradê. */
+.rt-ig :is(.ig-flow-card, .ig-ins-kpi, .ig-ins-mini, .ig-glass) {
+  border: 0 !important; border-radius: 22px; background: var(--glass-bg) !important;
+  -webkit-backdrop-filter: none; backdrop-filter: none;
+  box-shadow: inset 0 0 0 1px var(--glass-border), var(--glass-shadow, 0 10px 30px rgba(0, 0, 0, .12)) !important;
+}
+.rt-ig :is(.ig-flow-card, .ig-ins-mini, .ig-ins-panel, .ig-ins-empty, .ig-ins-loading)::after,
+.rt-ig .ig-ins-kpi::after {
+  content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 1px; pointer-events: none; opacity: 1;
+  background: var(--ob-borda);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude;
+}
+.rt-ig :is(.ig-ins-mini, .ig-ins-panel, .ig-ins-empty, .ig-ins-loading) { position: relative; }
+.rt-ig .ig-post-card.ig-glass::after { content: none; }
+.rt-ig .ig-post-card.ig-glass { box-shadow: inset 0 0 0 1px var(--glass-border) !important; }
+
+/* Fluxos */
+.rt-ig .ig-auto-shell.is-compact { padding-bottom: 8px; }
+.rt-ig .ig-auto-tabs { gap: 2px; padding: 4px; margin-bottom: 16px; border: 0; border-radius: 999px; background: var(--glass-bg); box-shadow: inset 0 0 0 1px var(--glass-border); -webkit-backdrop-filter: none; backdrop-filter: none; }
+.rt-ig .ig-auto-tabs button { height: 36px; padding: 0 16px; border-radius: 999px; font-size: 13px; font-weight: 600; }
+.rt-ig .ig-auto-tabs button[aria-selected=true] { color: var(--text-title); background: color-mix(in srgb, var(--text-title) 10%, transparent); box-shadow: none; }
+.rt-ig .ig-flows-compact { display: grid; gap: 12px; }
+.rt-ig .ig-flows-resumo { font-size: 13px; color: var(--muted-foreground); }
+.rt-ig .ig-flow-cards { grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); gap: 16px; }
+.rt-ig .ig-flow-card { gap: 14px; padding: 20px; }
+.rt-ig .ig-flow-card::before { left: auto; right: -30px; top: -50px; width: 280px; height: 180px; clip-path: none; filter: blur(30px); opacity: .9;
+  background: radial-gradient(ellipse at center, color-mix(in srgb, var(--card-accent) 30%, transparent), transparent 70%); }
+.rt-ig .ig-flow-card.is-active { --card-accent: #34c477; }
+.rt-ig .ig-flow-card.is-paused { --card-accent: #f0b24a; }
+.rt-ig .ig-flow-card.is-draft { --card-accent: #6cbdff; }
+.rt-ig .ig-flow-card h4 { font-size: 16px; font-weight: 650; letter-spacing: -.01em; color: var(--text-title); }
+.rt-ig .ig-flow-card-status { font-size: 11px; font-weight: 600; border: 0; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--card-accent) 32%, transparent); }
+.rt-ig .ig-flow-card-trigger em { font-size: 11px; border: 0; background: var(--ob-campo); box-shadow: inset 0 0 0 1px var(--ob-fio); }
+.rt-ig .ig-flow-card-hero { border: 0; border-radius: 16px; background: var(--ob-campo); box-shadow: inset 0 0 0 1px var(--ob-fio); }
+.rt-ig .ig-flow-card-hero strong { font-size: 32px; font-weight: 650; color: var(--text-title);
+  background: linear-gradient(180deg, var(--text-title), color-mix(in srgb, var(--text-title) 62%, #6cbdff)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.rt-ig .ig-flow-card-hero span, .rt-ig .ig-flow-card-stats small, .rt-ig .ig-flow-card-rate small { font-size: 11.5px; }
+.rt-ig .ig-flow-card-stats b { font-size: 17px; color: var(--text-title); }
+.rt-ig .ig-flow-card-foot { border-top-color: var(--ob-fio); }
+.rt-ig .ig-flow-card-actions > button[role=switch][aria-checked=true] { background: #34c477 !important; }
+@media (hover: hover) { .rt-ig .ig-flow-card:hover { transform: translateY(-2px); box-shadow: inset 0 0 0 1px var(--glass-border), 0 24px 46px rgba(0, 0, 0, .22) !important; } }
+
+/* Insights */
+.rt-ig .ig-ins { gap: 16px; }
+.rt-ig :is(.ig-ins-select, .ig-ins-periods) { border: 0; border-radius: 999px; background: var(--glass-bg); box-shadow: inset 0 0 0 1px var(--glass-border); -webkit-backdrop-filter: none; backdrop-filter: none; }
+.rt-ig .ig-ins-select { height: 44px; padding: 0 6px 0 16px; }
+.rt-ig .ig-ins-select > span { font-size: 11px; letter-spacing: .14em; }
+.rt-ig .ig-ins-select select { font-size: 13.5px !important; font-weight: 600 !important; color: var(--text-title) !important; }
+.rt-ig .ig-ins-periods { padding: 4px; }
+.rt-ig .ig-ins-periods button { height: 36px; padding: 0 14px; border-radius: 999px; font-size: 12.5px; font-weight: 600; }
+.rt-ig .ig-ins-periods button[aria-checked=true] { color: var(--text-title); }
+.rt-ig .ig-ins-periods-pill { top: 4px; bottom: 4px; border-radius: 999px; background: color-mix(in srgb, var(--text-title) 11%, transparent); box-shadow: none; }
+.rt-ig .ig-ins-periods ~ .ig-btn, .rt-ig .ig-ins-toolbar > .ig-btn { width: 44px; min-height: 44px; padding: 0; }
+.rt-ig .ig-ins-chip { height: 32px; padding: 0 12px; font-size: 12px; font-weight: 600; border: 0; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--chip) 30%, transparent); }
+.rt-ig .ig-ins-chip.is-active { --chip: #34c477; }
+.rt-ig .ig-ins-kpi { padding: 20px; gap: 10px; }
+.rt-ig .ig-ins-kpi::before { left: auto; right: -20px; top: -40px; width: 70%; height: 140px; clip-path: none; filter: blur(28px);
+  background: radial-gradient(ellipse at center, color-mix(in srgb, var(--kpi-accent) 30%, transparent), transparent 72%); }
+.rt-ig .ig-ins-kpi-label { font-size: 12px; font-weight: 600; }
+.rt-ig .ig-ins-kpi strong, .rt-ig .ig-ins-mini b {
+  background: linear-gradient(180deg, var(--text-title), color-mix(in srgb, var(--text-title) 62%, #6cbdff)); -webkit-background-clip: text; background-clip: text; color: transparent; font-weight: 650;
+}
+.rt-ig .ig-ins-mini.is-warn b { background: none; color: #f38c9c; -webkit-text-fill-color: #f38c9c; }
+.rt-ig .ig-ins-kpi small, .rt-ig .ig-ins-mini small { font-size: 11.5px; }
+.rt-ig .ig-ins-mini { padding: 15px 16px; border-radius: 18px; }
+.rt-ig .ig-ins-mini > span { font-size: 11.5px; font-weight: 600; }
+.rt-ig .ig-ins-panel { padding: 20px; }
+.rt-ig .ig-ins-panel h3 { font-size: 16px; font-weight: 650; color: var(--text-title); }
+.rt-ig .ig-ins-count, .rt-ig .ig-ins-peak { border: 0; background: var(--ob-campo); box-shadow: inset 0 0 0 1px var(--ob-fio); }
+.rt-ig .ig-ins-funnel li { border: 0; border-radius: 16px; background: var(--ob-campo); box-shadow: inset 0 0 0 1px var(--ob-fio); }
+.rt-ig .ig-ins-funnel li:hover { background: color-mix(in srgb, var(--text-title) 7%, transparent); }
+.rt-ig .ig-ins-funnel-head b { font-size: 13px; }
+.rt-ig .ig-ins-bar-track { background: color-mix(in srgb, var(--text-title) 7%, transparent); }
+.rt-ig .ig-ins-tooltip, .rt-ig .ig-ins-hours-bars span:hover::after {
+  border: 0; background: var(--glass-bg); -webkit-backdrop-filter: blur(20px) saturate(160%); backdrop-filter: blur(20px) saturate(160%);
+  box-shadow: inset 0 0 0 1px var(--glass-border), 0 12px 30px rgba(0, 0, 0, .25);
+}
+.rt-ig .ig-ins-dot { stroke: var(--background); }
+.rt-ig .ig-ins-error { border: 0; border-radius: 16px; box-shadow: inset 0 0 0 1px rgba(243, 140, 156, .3); }
+@media (max-width: 760px) {
+  .rt-ig .ig-ins-select { flex: 1; min-width: 0; }
+  .rt-ig .ig-studio .ig-ins-select select { min-width: 0; max-width: none; width: 100%; }
+}

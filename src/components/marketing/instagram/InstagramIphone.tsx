@@ -16,7 +16,7 @@ export function InstagramIphone({ username, avatar, format, caption, assets, rat
   useEffect(() => setI(0), [assets.length, format]);
   useLayoutEffect(() => {
     const el = palco.current; if (!el) return;
-    const medir = () => { const w = el.clientWidth, h = el.clientHeight; if (w && h) setEscala(Math.min(h / A, w / L, 1.05)); };
+    const medir = () => { const w = el.clientWidth, h = el.clientHeight; if (w && h) setEscala(Math.min(h / A, w / L, 1) * 0.9); };
     medir();
     if (typeof ResizeObserver === "undefined") return;
     const ro = new ResizeObserver(medir); ro.observe(el);
