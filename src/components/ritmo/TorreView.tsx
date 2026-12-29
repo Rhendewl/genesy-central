@@ -165,7 +165,7 @@ export function TorreView({ dados, destaque, pecaNova, onAbrirPauta, onAbrirIdei
       if (window.innerWidth >= 768) { o.janela(0, 0); return; }
       const P = pal.getBoundingClientRect(), m = missao.current?.getBoundingClientRect(), b = base.current?.getBoundingClientRect();
       if (!P.height) return;
-      o.janela(m ? Math.max(0, m.bottom - 30 - P.top) / P.height : 0, b ? Math.max(0, P.bottom - b.top + 10) / P.height : 0);
+      o.janela(m ? Math.max(0, m.bottom - 38 - P.top) / P.height : 0, b ? Math.max(0, P.bottom - b.top + 10) / P.height : 0);
     };
     ajusta();
     const ro = new ResizeObserver(ajusta);
