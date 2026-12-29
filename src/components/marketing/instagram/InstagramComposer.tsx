@@ -226,7 +226,7 @@ export function InstagramComposer({ connections, accountId, initialFormat, initi
       <textarea className="ag-leg" value={caption} onChange={e => setCaption(e.target.value)} disabled={busy} placeholder={format === "story" ? "Não aparece no Story, só na sua agenda" : "Escreva a legenda"} />
       {format !== "story" && <div className="ag-chips">{abertura && <button type="button" className={`ag-chip${usou.abertura ? " on" : ""}`} onClick={usarAbertura} disabled={busy}><Sparkles size={13} />Abertura da pauta</button>}<button type="button" className={`ag-chip${usou.cta ? " on" : ""}`} onClick={usarCta} disabled={busy}><Plus size={13} />CTA</button></div>}
     </section>
-    <section className="ag-sec"><div className="ag-rot">Dia<em>{new Intl.DateTimeFormat("pt-BR", { timeZone: STUDIO_TIME_ZONE, month: "long", year: "numeric" }).format(meioDia(dia))}</em></div>
+    <section className="ag-sec"><div className="ag-rot">Dia<em>{(() => { const t = new Intl.DateTimeFormat("pt-BR", { timeZone: STUDIO_TIME_ZONE, month: "long", year: "numeric" }).format(meioDia(dia)); return t[0].toUpperCase() + t.slice(1); })()}</em></div>
       <div className="ag-dias">{dias.map(botaoDia)}{calendario}</div>
       {diasMarcados.size > 0 && <div className="ag-legpt"><i />já tem post marcado</div>}
       {doDia.length > 0 && <div className="ag-ja"><Check size={14} /><span>Já tem nesse dia: {doDia.map(m => `${m.tipo} "${m.titulo}" às ${horaDe(m.quando)} (${m.estado})`).join(", ")}.</span></div>}

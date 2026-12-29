@@ -4,8 +4,8 @@ export type HorarioDePico = { hora: string; rotulo: string; alcance: number | nu
 
 /** Faixas do dia em que procuramos o pico de alcance (hora do pico, horário de Fortaleza). */
 const FAIXAS: Array<{ rotulo: string; horas: number[]; padrao: number }> = [
-  { rotulo: "manhã", horas: [6, 7, 8, 9, 10], padrao: 8 },
-  { rotulo: "almoço", horas: [11, 12, 13], padrao: 12 },
+  { rotulo: "manhã", horas: [6, 7, 8, 9, 10, 11], padrao: 8 },
+  { rotulo: "almoço", horas: [12, 13], padrao: 12 },
   { rotulo: "fim de tarde", horas: [14, 15, 16, 17], padrao: 17 },
   { rotulo: "noite", horas: [18, 19, 20], padrao: 19 },
   { rotulo: "noite tardia", horas: [21, 22, 23], padrao: 22 },
