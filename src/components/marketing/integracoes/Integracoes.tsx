@@ -86,6 +86,7 @@ export function Integracoes() {
   const meta = useMetaIntegrations();
   const metaRetorno = Boolean(params.get("meta_pending") || params.get("meta_error"));
   const [metaAberta, setMetaAberta] = useState(metaRetorno);
+  const [todas, setTodas] = useState(false);
 
   useEffect(() => {
     if (params.get("instagram_connected") === "1") toast.success("Instagram conectado. Iniciando a primeira sincronização.");
@@ -133,7 +134,7 @@ export function Integracoes() {
             <div>{ultimos.map((m) => (
               <a key={m.id} href={m.permalink ?? undefined} target="_blank" rel="noopener noreferrer" title={(m.caption ?? "").slice(0, 120)}>
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                {(m.thumbnail_url || m.media_url) ? <img src={m.thumbnail_url || m.media_url || ""} alt="" loading="lazy" referrerPolicy="no-referrer" /> : <i />}
+                {(m.thumbnail_url || m.media_url) ? <img src={m.thumbnail_url || m.media_url || ""} alt="" loading="lazy" referrerPolicy="no-referrer" onError={(e) => { e.currentTarget.style.visibility = "hidden"; }} /> : <i />}
                 <small>{num(m.total_interactions || m.likes + m.comments)}</small>
               </a>
             ))}</div>
@@ -149,7 +150,7 @@ export function Integracoes() {
           </div>
           {anuncios.length === 0
             ? <div className="itg-vazio"><span className="itg-marca meta grande"><MetaGlyph size={34} /></span><b>Nenhuma conta de anúncio</b><p>Conecte a Meta pra trazer campanhas e investimento pro Tráfego pago.</p><button type="button" className="itg-b p meta" onClick={() => meta.initiateOAuth()}>Conectar Meta<ArrowUpRight size={16} /></button></div>
-            : <ul className="itg-lista">{anuncios.map((a) => {
+            : <ul className="itg-lista">{(todas ? anuncios : anuncios.slice(0, 5)).map((a) => {
               const e: Estado = a.status === "connected" ? "ok" : a.status === "error" ? "erro" : "atencao";
               return (
                 <li key={a.id}>
@@ -160,6 +161,7 @@ export function Integracoes() {
                 </li>
               );
             })}</ul>}
+          {anuncios.length > 5 && <button type="button" className="itg-link itg-todas" onClick={() => setTodas((v) => !v)}>{todas ? "Mostrar menos" : `Ver todas as ${anuncios.length} contas`}<ChevronDown size={14} style={{ transform: todas ? "rotate(180deg)" : undefined }} /></button>}
           <button type="button" className="itg-mais" aria-expanded={metaAberta} onClick={() => setMetaAberta((v) => !v)}>Gerenciar contas, clientes e histórico<ChevronDown size={16} /></button>
           <p className="itg-usado">Usado em <b>Tráfego pago</b> · <b>Formulários Meta</b> · <b>Financeiro</b></p>
         </motion.section>
