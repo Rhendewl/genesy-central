@@ -101,3 +101,4 @@
 .itg-detalhe { overflow: hidden; display: grid; gap: 14px; }
 .itg-detalhe-cab { display: flex; align-items: center; gap: 10px; }
 .itg-detalhe-cab h3 { font-size: 16px; font-weight: 700; color: var(--text-title); }
+.itg-todas { justify-self: center; margin-top: -6px; }
