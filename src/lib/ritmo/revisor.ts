@@ -99,3 +99,28 @@ export function revisar(p: PautaDoAgente, recentes: string[], irmas: string[] = 
 }
 
 export const nomeDa = (p: { tipo: TipoPauta; titulo: string }) => `${TIPOS[p.tipo].nome} "${p.titulo}"`;
+
+/** Planta da prancheta: só headline, tese e o que abordar em cada parte. O texto final é dele. */
+export interface PlantaDoAgente { tipo: "reel" | "carrossel" | "frase"; headline: string; tese: string; partes: Array<{ rot: string; sub?: string; guia: string }>; ctas: string[] }
+
+export function revisarPlanta(p: PlantaDoAgente, recentes: string[]): string[] {
+  const falhas: string[] = [];
+  const h = palavras(p.headline);
+  if (h < 3 || h > 16) falhas.push(`headline com ${h} palavras: escreva de 3 a 16`);
+  const t = palavras(p.tese);
+  if (t < 6 || t > 45) falhas.push(`tese com ${t} palavras: uma frase de 6 a 45 que alguém possa discordar`);
+  const [min, max] = p.tipo === "frase" ? [2, 2] : p.tipo === "carrossel" ? [4, 9] : [3, 7];
+  if (p.partes.length < min || p.partes.length > max) falhas.push(`${p.tipo}: mande de ${min} a ${max} partes (o carrossel conta a capa e o fechamento)`);
+  p.partes.forEach((x, i) => {
+    if (!x.rot.trim() || !x.guia.trim()) falhas.push(`parte ${i + 1}: precisa de rótulo e de guia`);
+    if (palavras(x.guia) > 45) falhas.push(`parte ${i + 1}: guia com mais de 45 palavras; diga o que abordar e como, curto`);
+  });
+  if (p.tipo !== "frase" && !p.ctas.length) falhas.push("sugira de 2 a 4 CTAs pro fechamento");
+  if (p.ctas.length > 4 || p.ctas.some((c) => palavras(c) > 25)) falhas.push("CTAs: no máximo 4, cada um com até 25 palavras");
+  const tudo = semAcento([p.headline, p.tese, ...p.partes.map((x) => x.guia), ...p.ctas].join("\n"));
+  for (const [re, nome] of CARA_DE_IA) if (re.test(tudo)) falhas.push(`cara de IA: ${nome}`);
+  for (const [m, nome] of MOLDES) if (m.test(tudo)) falhas.push(`molde copiado do guia (${nome})`);
+  const igual = recentes.find((r) => parecidos(r, p.headline));
+  if (igual) falhas.push(`tema repetido: parece "${igual}"`);
+  return falhas;
+}
