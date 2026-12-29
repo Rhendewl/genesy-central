@@ -24,7 +24,8 @@ import { openCommandMenu } from "@/components/layout/CommandMenu";
 // Dock do computador
 //
 // Só ícones. Clicar numa área abre os módulos dela numa cápsula que nasce do próprio
-// dock, para a direita, numa forma só (fusão); o nome aparece no módulo sob o mouse.
+// dock, para a direita, numa forma só (fusão); o nome do módulo sob o mouse aparece num
+// balão de vidro acima do ícone, sem mover os outros.
 // Fecha ao escolher, ao clicar fora ou com Esc. Áreas de um módulo só abrem direto.
 // O Gideon (administradores) fica num recorte da barra, igual ao dock do celular.
 // ─────────────────────────────────────────────────────────────────────────────
@@ -113,18 +114,47 @@ function DockArea({ area, active, expanded, onAreaClick }: { area: NavArea; acti
   );
 }
 
-function DockModule({ mod, current, aceso, ordem, onHover, onIr }: { mod: NavModule; current: boolean; aceso: boolean; ordem: number; onHover: (id: string) => void; onIr: () => void }) {
+/** Nome do módulo num balão de vidro acima do ícone: os ícones não saem do lugar. */
+function DockBalao({ label, anchorRef, visible }: { label: string; anchorRef: RefObject<HTMLElement | null>; visible: boolean }) {
+  const [pos, setPos] = useState<{ top: number; left: number } | null>(null);
+  useLayoutEffect(() => {
+    if (!visible || !anchorRef.current) return;
+    const r = anchorRef.current.getBoundingClientRect();
+    setPos({ top: r.top - 10, left: r.left + r.width / 2 });
+  }, [anchorRef, visible]);
+  if (typeof document === "undefined") return null;
+  return createPortal(
+    <AnimatePresence>
+      {visible && pos && (
+        <motion.div
+          initial={{ opacity: 0, y: 4 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0, y: 2 }}
+          transition={{ duration: 0.12, ease: "easeOut" }}
+          className="dock-balao pointer-events-none fixed z-[70]"
+          style={{ top: pos.top, left: pos.left }}
+        >
+          <span className="dock-tooltip dock-balao-corpo">{label}</span>
+          <span className="dock-tooltip dock-balao-seta" aria-hidden />
+        </motion.div>
+      )}
+    </AnimatePresence>,
+    document.body,
+  );
+}
+
+function DockModule({ mod, current, aceso, sobre, ordem, onHover, onIr }: { mod: NavModule; current: boolean; aceso: boolean; sobre: boolean; ordem: number; onHover: (id: string) => void; onIr: () => void }) {
   const Icon = mod.icon;
+  const ref = useRef<HTMLAnchorElement>(null);
   return (
     <li className="dk-cascata" data-eixo="x" style={{ animationDelay: `${0.05 + ordem * 0.04}s` }}>
-      <Link href={mod.href} aria-label={mod.label} aria-current={current ? "page" : undefined} onClick={onIr} onMouseEnter={() => onHover(mod.id)} onFocus={() => onHover(mod.id)}
-        className="flex h-[34px] items-center rounded-full px-[9px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/30"
+      <Link ref={ref} href={mod.href} aria-label={mod.label} aria-current={current ? "page" : undefined} onClick={onIr} onMouseEnter={() => onHover(mod.id)} onFocus={() => onHover(mod.id)}
+        className="relative flex h-[34px] w-[34px] items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/30"
         style={{ background: aceso ? "var(--dk-ativo)" : "transparent", color: aceso ? "var(--text-title)" : "var(--icon)", transition: "background .2s, color .2s" }}>
         <Icon size={16} strokeWidth={aceso ? 2.1 : 1.8} className="flex-none" />
-        <span className="grid" style={{ gridTemplateColumns: aceso ? "1fr" : "0fr", transition: "grid-template-columns .26s cubic-bezier(.32,.72,0,1)" }}>
-          <span className="overflow-hidden whitespace-nowrap text-[12.5px] font-medium"><span className="pl-2 pr-0.5">{mod.label}</span></span>
-        </span>
+        {current && <span aria-hidden className="absolute bottom-[3px] left-1/2 h-[3px] w-[3px] -translate-x-1/2 rounded-full" style={{ background: "var(--text-title)", opacity: 0.7 }} />}
       </Link>
+      <DockBalao label={mod.label} anchorRef={ref} visible={sobre} />
     </li>
   );
 }
@@ -268,7 +298,7 @@ export function Dock() {
     return () => anima.stop();
   }, [aberta, abertura]);
 
-  // A cápsula acompanha o conteúdo, que cresce quando o nome de um módulo aparece.
+  // A cápsula acompanha o conteúdo (largura fixa: o nome do módulo sai num balão acima do ícone).
   useLayoutEffect(() => {
     const el = itens.current;
     if (!el) return;
@@ -355,7 +385,7 @@ export function Dock() {
         <div className="absolute overflow-hidden" style={{ left: LARGURA, top: y - 23, width: ate, height: 46, borderRadius: "0 23px 23px 0", opacity: aberta ? 1 : Math.max(0, k), pointerEvents: aberta ? "auto" : "none" }}>
           <ul ref={itens} key={area.id} aria-label={`Módulos de ${area.label}`} onMouseLeave={() => setSobre(null)} className="flex h-[46px] w-max items-center gap-0.5">
             {area.modules.map((mod, i) => (
-              <DockModule key={mod.id} mod={mod} ordem={i} current={currentModuleId === mod.id} aceso={sobre ? sobre === mod.id : currentModuleId === mod.id} onHover={setSobre} onIr={() => setAberta(null)} />
+              <DockModule key={mod.id} mod={mod} ordem={i} current={currentModuleId === mod.id} aceso={sobre ? sobre === mod.id : currentModuleId === mod.id} sobre={!!aberta && sobre === mod.id} onHover={setSobre} onIr={() => setAberta(null)} />
             ))}
           </ul>
         </div>
