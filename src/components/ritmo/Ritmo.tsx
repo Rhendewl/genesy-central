@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import dynamic from "next/dynamic";
 import { useRouter, useSearchParams } from "next/navigation";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { BarChart3, Bell, Building2, CalendarRange, Check, ChevronLeft, ChevronRight, Clapperboard, Loader2, Package, Play, Plus, Search, Trophy, Truck, X } from "lucide-react";
+import { BarChart3, Bell, Building2, CalendarRange, Check, ChevronLeft, ChevronRight, Clapperboard, Loader2, Package, PencilLine, Play, Plus, Search, Trophy, Truck, X } from "lucide-react";
 import { toast } from "sonner";
 import { Header } from "@/components/layout/Header";
 import { ConfirmActionModal } from "@/components/ui/ConfirmActionModal";
@@ -24,6 +24,7 @@ import "./ritmo.css";
 const TorreView = dynamic(() => import("./TorreView").then((m) => m.TorreView), { ssr: false, loading: () => <div className="grid min-h-[40vh] place-items-center"><Loader2 className="animate-spin text-[var(--muted-foreground)]" /></div> });
 const TrofeusView = dynamic(() => import("./TrofeusView").then((m) => m.TrofeusView), { ssr: false, loading: () => <div className="grid min-h-[40vh] place-items-center"><Loader2 className="animate-spin text-[var(--muted-foreground)]" /></div> });
 const SemanaView = dynamic(() => import("./SemanaView").then((m) => m.SemanaView), { ssr: false, loading: () => <div className="grid min-h-[40vh] place-items-center"><Loader2 className="animate-spin text-[var(--muted-foreground)]" /></div> });
+const PranchetaView = dynamic(() => import("./PranchetaView").then((m) => m.PranchetaView), { ssr: false, loading: () => <div className="grid min-h-[40vh] place-items-center"><Loader2 className="animate-spin text-[var(--muted-foreground)]" /></div> });
 const NumerosView = dynamic(() => import("./NumerosView").then((m) => m.NumerosView), { ssr: false, loading: () => <div className="grid min-h-[40vh] place-items-center"><Loader2 className="animate-spin text-[var(--muted-foreground)]" /></div> });
 
 const MOTIVOS = ["Não é meu assunto", "Eu não falo assim", "Já falei disso", "Não confio na fonte"];
@@ -64,7 +65,9 @@ export function Ritmo() {
   // Membro com a Obra liberada usa a Obra do dono, mas os avisos e a conta do Instagram ficam com o dono.
   const { member, isOwner } = useCurrentMember();
   const podeAvisos = isOwner === null || isAdministrativeMember(member, isOwner === true);
-  const [tela, setTela] = useState<"pautas" | "torre" | "semana" | "numeros" | "trofeus">(() => { const t = params.get("tela"); return t === "pautas" || t === "semana" || t === "numeros" || t === "trofeus" ? t : "torre"; });
+  const [tela, setTela] = useState<"pautas" | "torre" | "prancheta" | "semana" | "numeros" | "trofeus">(() => { const t = params.get("tela"); return t === "pautas" || t === "prancheta" || t === "semana" || t === "numeros" || t === "trofeus" ? t : "torre"; });
+  /** Ideia do canteiro que ele quer reescrever na Prancheta. */
+  const [escrever, setEscrever] = useState<string | null>(null);
   const [apagar, setApagar] = useState<Pauta | null>(null);
   const [descartando, setDescartando] = useState(false);
   const [ocupado, setOcupado] = useState(false);
@@ -194,6 +197,7 @@ export function Ritmo() {
       {q.porque && <p className="rt-suave max-w-[58ch]">{q.porque}</p>}
       <div className="rt-acoes">
         {q.status === "sugerida" && <button type="button" className="rt-b p" disabled={ocupado} onClick={() => void decidir(q, { status: "pronta" })}><Check size={16} />Usar esta</button>}
+        {(q.status === "sugerida" || q.status === "pronta") && q.tipo !== "stories" && <button type="button" className="rt-b" onClick={() => { setEscolhida(null); setEscrever(q.id); setTela("prancheta"); }}><PencilLine size={16} />Escrever do meu jeito</button>}
         {q.status === "pronta" && (q.tipo === "reel"
           ? <button type="button" className="rt-b p" onClick={() => setGravando(q)}><Play size={16} />Gravar agora</button>
           : <button type="button" className="rt-b p" onClick={() => void copiar(q)}>{q.tipo === "frase" ? "Copiar frase e legenda" : "Copiar texto"}</button>)}
@@ -252,7 +256,7 @@ export function Ritmo() {
 
   const pill = (
       <div role="tablist" aria-label="Telas da Obra Digital" className="inline-flex items-center gap-1 rounded-full p-1" style={{ background: "var(--glass-bg)", boxShadow: "inset 0 0 0 1px var(--glass-border)" }}>
-        {([["torre", "Torre", Building2], ["pautas", "Pautas", Clapperboard], ["semana", "Semana", CalendarRange], ["numeros", "Números", BarChart3], ["trofeus", "Troféus", Trophy]] as const).map(([k, nome, Icone]) => {
+        {([["torre", "Torre", Building2], ["pautas", "Pautas", Clapperboard], ["prancheta", "Prancheta", PencilLine], ["semana", "Semana", CalendarRange], ["numeros", "Números", BarChart3], ["trofeus", "Troféus", Trophy]] as const).map(([k, nome, Icone]) => {
           const ativa = tela === k;
           return (
             <button key={k} type="button" role="tab" aria-selected={ativa} onClick={() => setTela(k)}
@@ -280,6 +284,7 @@ export function Ritmo() {
         {tela === "semana" && <SemanaView pautas={pautas} posts={posts} onAbrir={(id) => escolher(id)} onGravar={(p) => setGravando(p)} onCanteiro={() => setTela("torre")} onNova={() => setEditor({ pauta: null })} />}
         {tela === "numeros" && <NumerosView pautas={pautas} irPara={(t) => setTela(t)} />}
         {tela === "trofeus" && <TrofeusView />}
+        {tela === "prancheta" && <PranchetaView pautas={pautas} abrirPauta={escrever} onAberta={() => setEscrever(null)} onFila={(_p, ver) => { void carregar(); if (ver) setTela("pautas"); }} />}
         {tela === "pautas" && <>
         <Faixa contagem={dados.contagem} ideias={ideias.length} rodada={dados.rodada} reserva={dados.reserva ?? 0} ocupado={ocupado} onCanteiro={() => setTela("torre")} onAdiantar={() => void adiantar()} />
         <div className="rt-barra">

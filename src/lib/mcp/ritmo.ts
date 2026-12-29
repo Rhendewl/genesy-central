@@ -1,7 +1,7 @@
 import { createAdminSupabaseClientSemCache } from "@/lib/supabase-admin";
 import { GUIA_DAS_PAUTAS } from "@/lib/ritmo/guia";
 import { diaDe, faltas, META, semIdentificacao, TIPOS, type Fonte, type Pauta, type TipoPauta } from "@/lib/ritmo/regras";
-import { nomeDa, revisar, type PautaDoAgente } from "@/lib/ritmo/revisor";
+import { nomeDa, revisar, revisarPlanta, type PautaDoAgente, type PlantaDoAgente } from "@/lib/ritmo/revisor";
 import { postsLidos, situacao, type Banco } from "@/lib/ritmo/servidor";
 import { lerPosts, notas, type Ficha } from "@/lib/ritmo/leitura";
 import { ErroFerramenta, type McpFerramenta } from "./protocol";
@@ -198,6 +198,59 @@ async function extrasDasPautas(db: Banco, dono: string, lista: unknown[]) {
 const titulosRecentes = (pautas: Pauta[]) => pautas.filter((p) => p.status !== "publicada" && p.status !== "descartada" || new Date(p.publicada_em ?? (p as Pauta & { created_at: string }).created_at).getTime() > Date.now() - 21 * 86_400_000).map((p) => p.titulo);
 
 export const FERRAMENTAS_RITMO: McpFerramenta[] = [
+  {
+    name: "ritmo_criar_plantas",
+    title: "Entregar plantas pra Prancheta",
+    description: "Entrega PLANTAS pra Prancheta da Obra Digital: ideias só com headline, tese e, em cada parte do roteiro ou slide do carrossel, o que abordar e como (o guia). O dono escreve com as próprias palavras ao lado de cada guia. Chame depois de ritmo_criar_pautas, com 6 plantas por rodada (3 reel, 2 carrossel, 1 frase), sem repetir os temas das pautas. Reel: 3 a 7 partes (Gancho, ..., Fechamento). Carrossel: 4 a 9 partes contando Capa e Fechamento. Frase: exatamente 2 partes (A frase do caderno, Legenda). ctas: 2 a 4 sugestões de fechamento na fala dele (frase: nenhuma).",
+    inputSchema: {
+      type: "object",
+      properties: {
+        rodada_id: { type: "string", description: "O rodada_id que ritmo_criar_pautas devolveu, se houver." },
+        plantas: {
+          type: "array", minItems: 1, maxItems: 8,
+          items: {
+            type: "object",
+            properties: {
+              tipo: { type: "string", enum: ["reel", "carrossel", "frase"] },
+              headline: { type: "string", description: "A ideia numa frase forte, na fala dele, de 3 a 16 palavras." },
+              tese: { type: "string", description: "A visão dele que a pauta defende, numa frase de que alguém possa discordar." },
+              partes: { type: "array", items: { type: "object", properties: { rot: { type: "string", description: "Nome da parte: Gancho, Capa, O problema, Fechamento..." }, sub: { type: "string", description: "Opcional: \"0 a 3 s\", \"slide 2\", \"slide 6 · CTA\"." }, guia: { type: "string", description: "O que abordar nessa parte e como, em até 45 palavras, puxando a experiência dele (\"fale do que você vê nos clientes\"). Nunca o texto pronto." } }, required: ["rot", "guia"] } },
+              ctas: { type: "array", items: { type: "string" }, description: "Sugestões de fechamento na fala dele." },
+            },
+            required: ["tipo", "headline", "tese", "partes"],
+          },
+        },
+      },
+      required: ["plantas"],
+    },
+    async handler(args, ctx) {
+      const lista = Array.isArray(args.plantas) ? (args.plantas as Array<Record<string, unknown>>) : [];
+      if (!lista.length) throw new ErroFerramenta("Mande pelo menos 1 planta em \"plantas\".");
+      const db = createAdminSupabaseClientSemCache();
+      const pessoa = ctx.ownerId;
+      const [{ data: pautas }, { data: plantas }] = await Promise.all([
+        db.from("ritmo_pautas").select("titulo").eq("user_id", pessoa).gte("created_at", new Date(Date.now() - 21 * 86_400_000).toISOString()),
+        db.from("ritmo_plantas").select("headline").eq("user_id", pessoa).gte("created_at", new Date(Date.now() - 21 * 86_400_000).toISOString()),
+      ]);
+      const recentes = [...(pautas ?? []).map((p) => p.titulo as string), ...(plantas ?? []).map((p) => p.headline as string)];
+      const boas: PlantaDoAgente[] = [];
+      const recusadas: Array<{ headline: string; motivos: string[] }> = [];
+      for (const bruta of lista) {
+        const tipo = bruta.tipo === "carrossel" || bruta.tipo === "frase" ? bruta.tipo : "reel";
+        const partes = Array.isArray(bruta.partes) ? (bruta.partes as Array<Record<string, unknown>>).map((x) => ({ rot: String(x?.rot ?? "").slice(0, 80), sub: x?.sub ? String(x.sub).slice(0, 40) : undefined, guia: String(x?.guia ?? "").slice(0, 600) })) : [];
+        const p: PlantaDoAgente = { tipo, headline: String(bruta.headline ?? "").trim().slice(0, 200), tese: String(bruta.tese ?? "").trim().slice(0, 400), partes, ctas: Array.isArray(bruta.ctas) ? (bruta.ctas as unknown[]).map((c) => String(c).slice(0, 300)) : [] };
+        const falhas = revisarPlanta(p, [...recentes, ...boas.map((b) => b.headline)]);
+        if (falhas.length) recusadas.push({ headline: p.headline, motivos: falhas });
+        else boas.push(p);
+      }
+      if (boas.length) {
+        const rodada = typeof args.rodada_id === "string" ? args.rodada_id : null;
+        const { error } = await db.from("ritmo_plantas").insert(boas.map((p) => ({ ...p, owner_id: ctx.ownerId, user_id: pessoa, rodada_id: rodada, origem: "claude", status: "nova" })));
+        if (error) throw new ErroFerramenta(/ritmo_plantas/.test(error.message) ? "A Prancheta ainda não existe no banco: rode o SQL 20261229090000_ritmo_prancheta.sql." : `Não consegui gravar: ${error.message}`);
+      }
+      return { gravadas: boas.map((b) => b.headline), recusadas, proximo_passo: recusadas.length ? "Corrija só as recusadas e chame ritmo_criar_plantas de novo." : "Pronto. As plantas aparecem na Prancheta da Obra Digital." };
+    },
+  },
   {
     name: "ritmo_sinais",
     title: "Ler os sinais para as pautas do Instagram",
