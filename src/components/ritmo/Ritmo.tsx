@@ -6,7 +6,6 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { BarChart3, Bell, Building2, CalendarClock, CalendarRange, Check, ChevronLeft, ChevronRight, Clapperboard, Loader2, Package, PencilLine, Play, Plus, Search, Trophy, Truck, X } from "lucide-react";
 import { toast } from "sonner";
-import { Header } from "@/components/layout/Header";
 import { ConfirmActionModal } from "@/components/ui/ConfirmActionModal";
 import { aberturaDe, diaDe, textoFalado, TIPOS, TIPOS_META, type Pauta, type StatusPauta } from "@/lib/ritmo/regras";
 import { quando, ritmoApi, type Dados } from "./api";
@@ -259,7 +258,6 @@ export function Ritmo() {
   const acoesCab = (
     <div className="rt-cores flex gap-2">{podeAvisos && <button type="button" className="rt-b" onClick={() => setAvisos(true)} disabled={!dados} aria-label="Avisos no celular"><Bell size={17} /><span className={dados && !dados.config.ativo ? "" : "max-sm:hidden"}>{dados && !dados.config.ativo ? "Ligar avisos" : "Avisos"}</span></button>}<button type="button" className="rt-b" onClick={() => setEditor({ pauta: null })} disabled={!dados} aria-label="Nova pauta"><Plus size={17} /><span className="max-sm:hidden">Nova pauta</span></button></div>
   );
-  const cabecalho = <Header title="Obra Digital" subtitle="Cada post é um tijolo da torre" actions={acoesCab} />;
 
   const pill = (
       <div role="tablist" aria-label="Telas da Obra Digital" className="inline-flex items-center gap-1 rounded-full p-1" style={{ background: "var(--glass-bg)", boxShadow: "inset 0 0 0 1px var(--glass-border)" }}>
@@ -277,17 +275,18 @@ export function Ritmo() {
         })}
       </div>
   );
-  const abas = <div className="rt-cores rt-abas px-4 pb-1 sm:px-6">{pill}</div>;
+  // Um topo só pra todas as abas, sempre no mesmo lugar: nome do módulo | cápsula de abas · ações.
+  // Na Torre (computador) ele flutua sobre a cena, sem trocar de elemento: as abas não "pulam".
+  const topo = <div className="rt-cores rt-topo"><h1 className="rt-marca">Obra Digital</h1><div className="rt-abas">{pill}</div><div className="rt-topo-acoes">{acoesCab}</div></div>;
   const imersivo = tela === "torre";
 
-  if (!dados) return <>{cabecalho}<div className="rt min-h-[50vh] place-items-center">{falha ? <button type="button" className="rt-b" onClick={() => void carregar()}>Tentar de novo</button> : <Loader2 className="animate-spin text-[var(--muted-foreground)]" />}</div></>;
+  if (!dados) return <>{topo}<div className="rt min-h-[50vh] place-items-center">{falha ? <button type="button" className="rt-b" onClick={() => void carregar()}>Tentar de novo</button> : <Loader2 className="animate-spin text-[var(--muted-foreground)]" />}</div></>;
 
   return (
     <>
-      {cabecalho}
-      {abas}
+      {topo}
       <div className={`rt${imersivo ? " rt-im" : ""}`}>
-        {tela === "torre" && <TorreView topo={<><div className="tv-marca"><b>Obra Digital</b><small>Cada post é um tijolo da torre</small></div>{pill}<div className="tv-topo-acoes">{acoesCab}</div></>} dados={dados} destaque={destaque} pecaNova={pecaNova} onAbrirIdeia={(id) => escolher(id)} onAdiantar={() => void adiantar()} onAbrirPauta={() => { setTela("pautas"); if (destaque) escolher(destaque.id); }} onGravar={() => { if (destaque && destaque.tipo === "reel" && (destaque.status === "pronta" || destaque.status === "gravada")) setGravando(destaque); else { setTela("pautas"); if (destaque) escolher(destaque.id); } }} />}
+        {tela === "torre" && <TorreView dados={dados} destaque={destaque} pecaNova={pecaNova} onAbrirIdeia={(id) => escolher(id)} onAdiantar={() => void adiantar()} onAbrirPauta={() => { setTela("pautas"); if (destaque) escolher(destaque.id); }} onGravar={() => { if (destaque && destaque.tipo === "reel" && (destaque.status === "pronta" || destaque.status === "gravada")) setGravando(destaque); else { setTela("pautas"); if (destaque) escolher(destaque.id); } }} />}
         {tela === "semana" && <SemanaView pautas={pautas} posts={posts} onAbrir={(id) => escolher(id)} onGravar={(p) => setGravando(p)} onCanteiro={() => setTela("torre")} onNova={() => setEditor({ pauta: null })} />}
         {tela === "numeros" && <NumerosView pautas={pautas} irPara={(t) => setTela(t)} />}
         {tela === "trofeus" && <TrofeusView />}
