@@ -334,7 +334,7 @@ export function Ritmo() {
           )}
         </AnimatePresence>
       </div>
-      {agendando && <AgendarNoInstagram pauta={agendando} onFechar={() => setAgendando(null)} onAgendada={(quando) => { const p = agendando; setAgendando(null); void mudar(p, { publicar_em: quando, programada: true }, "Agendado no Instagram. No horário, vai pro ar sozinho.").then(() => void carregar()); }} />}
+      {agendando && <AgendarNoInstagram pauta={agendando} outras={pautas} onFechar={() => setAgendando(null)} onAgendada={(quando) => { const p = agendando; setAgendando(null); void mudar(p, { publicar_em: quando, programada: true }, "Agendado no Instagram. No horário, vai pro ar sozinho.").then(() => void carregar()); }} />}
       {gravando && <Teleprompter titulo={gravando.titulo} texto={textoFalado(gravando)} onFechar={() => setGravando(null)} onGravei={gravando.status === "pronta" ? () => { void status(gravando, "gravada", gravando.publicar_em ? "Boa. Aviso você na hora de postar." : "Boa. Falta postar."); setGravando(null); setLendo(false); } : undefined} />}
       {editor && <EditorPauta pauta={editor.pauta} onFechar={() => setEditor(null)} onSalvou={(nova) => { trocar(nova); setEscolhida(nova.id); setLendo(false); setEditor(null); void carregar(); }} />}
       {avisos && <Avisos config={dados.config} contas={dados.contas} exemplo={fila.find((x) => x.status === "pronta") ?? null} onFechar={() => setAvisos(false)} onMudou={(config) => setDados((d) => d && { ...d, config })} />}

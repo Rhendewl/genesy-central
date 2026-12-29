@@ -34,12 +34,13 @@ describe("Instagram studio interaction",()=>{
   it("does not offer creation to read-only members",async()=>{
     vi.stubGlobal("fetch",vi.fn(async()=>json({...base,is_admin:false,posts:[]})));await act(async()=>root.render(createElement(InstagramStudio)));expect(button("Nova publicação").disabled).toBe(true);expect(host.textContent).toContain("administradores");
   });
-  it("reviews media before any request and reuses the same ticket after an uncertain commit",async()=>{
+  it("publishes now only after a second tap and reuses the same ticket after an uncertain commit",async()=>{
     const fetcher=vi.fn().mockResolvedValueOnce(json({ticket:"ticket",uploads:[{path:"original",token:"one",type:"image/jpeg"},{path:"preview",token:"two",type:"image/jpeg"}]})).mockRejectedValueOnce(new Error("Conexão interrompida")).mockResolvedValueOnce(json({post:{id:"same-post"}}));vi.stubGlobal("fetch",fetcher);
     const close=vi.fn();await act(async()=>root.render(createElement(InstagramComposer,{connections:accounts,accountId:"a",initialFormat:"image",onClose:close,onSaved:vi.fn()})));
     const fileInput=host.querySelector('input[type="file"]') as HTMLInputElement;Object.defineProperty(fileInput,"files",{value:[new File(["source"],"fachada.jpg",{type:"image/jpeg"})]});await act(async()=>fileInput.dispatchEvent(new Event("change",{bubbles:true})));
-    await act(async()=>button("Revisar publicação").click());expect(fetcher).not.toHaveBeenCalled();expect(host.querySelector("img")?.getAttribute("src")).toBe("blob:preview");
-    await act(async()=>button("Confirmar publicação").click());expect(host.textContent).toContain("Conexão interrompida");expect(close).not.toHaveBeenCalled();
+    expect(host.querySelector(".iph img.iph-cheio")?.getAttribute("src")).toBe("blob:preview");
+    await act(async()=>button("Publicar agora").click());expect(fetcher).not.toHaveBeenCalled();
+    await act(async()=>button("Toque de novo pra publicar").click());expect(host.textContent).toContain("Conexão interrompida");expect(close).not.toHaveBeenCalled();
     await act(async()=>button("Verificar envio").click());expect(close).toHaveBeenCalledOnce();expect(fetcher).toHaveBeenCalledTimes(3);expect(fetcher.mock.calls[1][1].body).toBe(fetcher.mock.calls[2][1].body);expect(mocks.upload).toHaveBeenCalledTimes(2);
   });
 });
