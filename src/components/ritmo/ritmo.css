@@ -355,3 +355,10 @@ button.rt-tag:hover { filter: brightness(1.15); }
   .rt-topo-acoes { order: -1; }
   .rt-topo .rt-abas { flex: 1 0 100%; }
 }
+
+/* Uma margem só pro módulo: o nome, as abas e o conteúdo de todas as abas começam na mesma linha. */
+.rt, .rt-topo { --rt-m: 16px; }
+@media (min-width: 640px) { .rt, .rt-topo { --rt-m: 24px; } }
+@media (min-width: 1024px) { .rt, .rt-topo { --rt-m: 36px; } }
+.rt { padding-left: var(--rt-m); padding-right: var(--rt-m); }
+.rt-topo { padding-left: var(--rt-m); padding-right: var(--rt-m); }

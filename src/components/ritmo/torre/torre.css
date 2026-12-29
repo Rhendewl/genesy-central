@@ -226,3 +226,12 @@
   .rt-im .tv-botoes { bottom: 112px; }
   .rt-im .tv-timer { z-index: 3; }
 }
+/* Torre imersiva com a mesma margem do resto do módulo. */
+@media (min-width: 768px) {
+  .rt-im .tv-missao { padding-left: var(--rt-m); }
+  .rt-im .tv-faixa { left: var(--rt-m); right: var(--rt-m); bottom: 18px; }
+  .rt-im .tv-botoes { right: var(--rt-m); bottom: 116px; }
+  .rt.rt-im { padding: 0; }
+  .rt-im .tv-andar { right: var(--rt-m); }
+  .rt-im .tv-leg { left: var(--rt-m); }
+}
