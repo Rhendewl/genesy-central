@@ -33,11 +33,13 @@
 .pr-tipo em { font-style: normal; letter-spacing: .02em; text-transform: none; font-weight: 600; font-size: 11px; color: var(--muted-foreground); padding: 1px 8px; border-radius: 9px; background: color-mix(in srgb, var(--text-title) 8%, transparent); }
 
 /* Quadro de escrita */
-.pr-ed { position: fixed; inset: 0; z-index: 65; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch;
+.pr-ed { position: fixed; inset: 0; z-index: 65; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; -webkit-overflow-scrolling: touch;
   background: radial-gradient(120% 60% at 85% -10%, rgba(21, 119, 196, .28), transparent 60%), color-mix(in srgb, var(--background) 90%, transparent); backdrop-filter: blur(22px); -webkit-backdrop-filter: blur(22px); }
 .pr-ed-w { max-width: 1180px; margin: 0 auto; padding: 0 16px 150px; }
 @media (min-width: 640px) { .pr-ed-w { padding: 0 28px 150px; } }
-.pr-ed-top { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: 10px; padding: max(12px, env(safe-area-inset-top)) 0 10px; background: linear-gradient(color-mix(in srgb, var(--background) 92%, transparent) 70%, transparent); }
+.pr-ed-top { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: 10px; padding: max(12px, env(safe-area-inset-top)) 0 10px; isolation: isolate; }
+/* A faixa do topo vai de ponta a ponta da tela, não só da coluna do texto. */
+.pr-ed-top::before { content: ""; position: absolute; z-index: -1; top: 0; bottom: -14px; left: calc(50% - 50vw); right: calc(50% - 50vw); pointer-events: none; background: linear-gradient(color-mix(in srgb, var(--background) 92%, transparent) 62%, transparent); }
 .pr-ed-top .pr-tipo { margin-left: auto; }
 .pr-salvo { font-size: 12px; color: var(--muted-foreground); }
 .pr-hl { display: block; width: 100%; margin-top: 6px; border: 0; background: transparent; resize: none; overflow: hidden; padding: 0; color: var(--text-title); font-size: clamp(24px, 3.4vw, 34px); line-height: 1.12; font-weight: 700; letter-spacing: -.02em; }

@@ -209,11 +209,14 @@
   .tv-topo [role="tab"] { color: rgba(255, 255, 255, .72) !important; }
   .tv-topo [role="tab"][aria-selected="true"] { color: #fff !important; }
   .tv-topo .rt-b { background: rgba(10, 14, 20, .42); color: #fff; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .14); }
-  .tv-marca { display: grid; line-height: 1.1; color: #fff; text-shadow: 0 1px 12px rgba(0, 0, 0, .5); min-width: 150px; }
+  .tv-marca { position: relative; display: grid; line-height: 1.1; color: #fff; text-shadow: 0 1px 12px rgba(0, 0, 0, .5); min-width: 150px; padding-right: 20px; margin-right: 4px; }
+  /* Fio branco em degradê separando o nome do módulo da cápsula de abas. */
+  .tv-marca::after { content: ""; position: absolute; right: 0; top: 50%; width: 1px; height: 38px; transform: translateY(-50%); background: linear-gradient(180deg, transparent, rgba(255, 255, 255, .75) 50%, transparent); }
   .tv-marca b { font-size: 17px; font-weight: 700; letter-spacing: -.01em; }
   .tv-marca small { font-size: 12px; opacity: .78; }
   .tv-topo-acoes { margin-left: auto; }
-  .rt-im .tv-missao { top: 64px; padding-top: 18px; }
+  /* O degradê da missão sobe até o alto da tela, por trás do título e das abas. */
+  .rt-im .tv-missao { top: 0; padding-top: 82px; }
   .rt-im .tv-andar { top: 76px; }
   .rt-im .tv-faixa { position: absolute; left: 16px; right: 16px; bottom: 14px; padding: 10px 14px 8px; border-radius: 16px; backdrop-filter: blur(18px) saturate(140%); -webkit-backdrop-filter: blur(18px) saturate(140%); background: rgba(10, 14, 20, .46); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .12), 0 10px 30px rgba(0, 0, 0, .22); }
   .rt-im .tv-meses, .rt-im .tv-fx-leg { color: rgba(255, 255, 255, .74); }
