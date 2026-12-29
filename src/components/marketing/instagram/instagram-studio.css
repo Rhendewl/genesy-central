@@ -75,3 +75,15 @@
 @keyframes ig-hook-pulse{50%{box-shadow:0 0 0 5px color-mix(in srgb,var(--hook) 6%,transparent)}}
 @media(prefers-reduced-motion:reduce){.ig-webhook-status.is-on i{animation:none}}
 @media(max-width:640px){.ig-webhook-status{width:30px;padding:0;justify-content:center;font-size:0;gap:0;flex-shrink:0}}
+
+.ig-mais-wrap{display:flex;justify-content:center;margin-top:18px}
+/* Janela de publicação no computador: altura fixa com folga das bordas, rolagem interna e o botão sempre à vista. */
+@media(min-width:641px){
+.ig-studio-composer:not(.ig-flow-dialog){display:flex!important;flex-direction:column;height:min(720px,calc(100dvh - 112px))!important;max-height:none!important;padding:24px 28px 0!important;gap:16px!important}
+.ig-studio-composer:not(.ig-flow-dialog)>*{flex:none}
+.ig-studio-composer:not(.ig-flow-dialog) .ig-composer-fields fieldset{gap:13px}
+.ig-studio-composer:not(.ig-flow-dialog) .ig-upload{padding:16px 10px}
+.ig-studio-composer:not(.ig-flow-dialog) .ig-composer-preview{position:sticky;top:0;align-self:start}
+.ig-studio-composer:not(.ig-flow-dialog) .ig-phone-preview{max-width:270px}
+.ig-studio-composer:not(.ig-flow-dialog) .ig-dialog-actions{position:sticky;bottom:0;z-index:3;margin:auto -28px 0;padding:14px 28px 18px;background:color-mix(in srgb,var(--background) 92%,transparent);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px)}
+}

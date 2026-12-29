@@ -322,3 +322,5 @@
 }
 /* Celular: na Torre a cápsula tem a mesma largura das outras abas (lá ela fica dentro do painel, 8 px de margem). */
 @media (max-width: 767px) { .painel-modulo:has(.rt-im) > .rt-topo { left: 8px; right: 8px; } }
+/* No iPhone a cena perde cor (o tratamento de cor do computador fica desligado no celular): mais saturação e contraste. */
+@media (max-width: 767px) { .rt-im .tv-canvas { filter: saturate(1.38) contrast(1.06) brightness(1.02); } }
