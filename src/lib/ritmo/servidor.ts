@@ -5,7 +5,7 @@ import { createAdminSupabaseClientSemCache } from "@/lib/supabase-admin";
 import { isAdministrativeMember } from "@/lib/user-access";
 import { hasPermissionKey } from "@/lib/module-permissions";
 import { dispatchPushToUser } from "@/lib/notifications/push-dispatcher";
-import { avisosDaHora, CONFIG_PADRAO, contarSemana, diaDe, EntradaInvalida, ligarPosts, semanaDe, type Aviso, type ConfigAvisos, type Pauta, type PostInstagram, type Rodada } from "./regras";
+import { avisosDaHora, CONFIG_PADRAO, contarSemana, diaDe, EntradaInvalida, ligarPosts, programadasNoAr, semanaDe, type Aviso, type ConfigAvisos, type Pauta, type PostInstagram, type Rodada } from "./regras";
 import { ANO_COMECA, anoDaTorre, trofeus } from "./torre";
 
 export type Banco = ReturnType<typeof createAdminSupabaseClientSemCache>;
@@ -70,6 +70,12 @@ async function lerPosts(db: Banco, dono: string, conta: string | null): Promise<
 /** Pautas com os posts do Instagram já ligados, e a contagem da semana. */
 export async function situacao(db: Banco, dono: string, pessoa: string, agora = new Date()) {
   const [pautas, config] = await Promise.all([lerPautas(db, pessoa), lerConfig(db, pessoa)]);
+  // Agendada no Instagram e o horário chegou: vai pra "No ar" sozinha (o post é ligado quando aparecer).
+  for (const pauta of programadasNoAr(pautas, agora)) {
+    const muda = { status: "publicada" as const, publicada_em: pauta.publicar_em, gravada_em: pauta.gravada_em ?? pauta.publicar_em };
+    const { error } = await db.from("ritmo_pautas").update({ ...muda, updated_at: agora.toISOString() }).eq("id", pauta.id).eq("user_id", pessoa);
+    if (!error) Object.assign(pauta, muda);
+  }
   const posts = await lerPosts(db, dono, config.instagram);
   for (const { pauta, post } of ligarPosts(pautas, posts)) {
     const muda = { ig_media_id: post.id, ig_permalink: post.permalink, status: "publicada" as const, publicada_em: post.publicado_em, gravada_em: pauta.gravada_em ?? post.publicado_em };
