@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createAdminSupabaseClient } from "@/lib/supabase-admin";
-import { COMMERCIAL_LONG_TEXT_MIN_LENGTH, calculateCommercialScore, cleanCommercialBrokerName, filterLeadGenerationDevelopments, findCommercialBrokerByName, isCommercialAnswerValid, isValidCommercialBrokerName } from "@/lib/clientes/commercial-intelligence";
+import { COMMERCIAL_LONG_TEXT_MIN_LENGTH, calculateCommercialScore, cleanCommercialBrokerName, findCommercialBrokerByName, isCommercialAnswerValid, isValidCommercialBrokerName } from "@/lib/clientes/commercial-intelligence";
+import { brokerCommercialAccounts, resolveCurrentCommercialCollection } from "@/lib/clientes/commercial-current-collection";
 import { commercialQuestionPath } from "@/lib/clientes/commercial-question-logic";
 import { notifyCommercialAnalysisResponse } from "@/lib/notifications/marketing-alerts";
 import type { CommercialDevelopment } from "@/types/commercial-intelligence";
@@ -8,48 +9,32 @@ import type { FormStep, LogicRule } from "@/types";
 
 type Context = { params: Promise<{ slug: string }> };
 
-async function resolveCollection(supabase: ReturnType<typeof createAdminSupabaseClient>, slug: string) {
-  const fields = "id,user_id,client_id,name,slug,period_start,period_end,status,developments,meta_snapshot,agency_clients(name)";
-  const { data: direct } = await supabase.from("commercial_collections").select(fields).eq("slug", slug).eq("status", "published").maybeSingle();
-  if (direct) return direct;
-  const { data: settings } = await supabase.from("commercial_intelligence_settings").select("client_id").eq("public_slug", slug).eq("is_active", true).maybeSingle();
-  if (!settings) return null;
-  const { data } = await supabase.from("commercial_collections").select(fields).eq("client_id", settings.client_id).eq("status", "published").order("period_end", { ascending: false }).limit(1).maybeSingle();
-  return data;
+const NO_CAMPAIGNS = "Nenhuma campanha esteve ativa e gerou leads nos últimos 7 dias. Quando houver, ela aparece aqui.";
+
+async function resolveForm(supabase: ReturnType<typeof createAdminSupabaseClient>, slug: string) {
+  const { data: direct } = await supabase.from("commercial_collections").select("client_id").eq("slug", slug).eq("status", "published").maybeSingle();
+  const { data: settings } = direct ? { data: direct } : await supabase.from("commercial_intelligence_settings").select("client_id").eq("public_slug", slug).eq("is_active", true).maybeSingle();
+  return settings ? resolveCurrentCommercialCollection(supabase, settings.client_id) : null;
 }
 
-async function getEligibleDevelopments(supabase: ReturnType<typeof createAdminSupabaseClient>, collection: { developments: unknown }) {
-  const developments = collection.developments as CommercialDevelopment[];
-  const campaignIds = Array.from(new Set(developments.flatMap((development) => development.campaignIds)));
-  const { data: campaigns } = campaignIds.length
-    ? await supabase.from("campaigns").select("id,objective,platform_account_id").in("id", campaignIds)
-    : { data: [] };
-  const accountByCampaign = new Map((campaigns ?? []).map((campaign) => [campaign.id, campaign.platform_account_id as string | null]));
-  return filterLeadGenerationDevelopments(developments, new Map((campaigns ?? []).map((campaign) => [campaign.id, campaign.objective]))).map((development) => ({
-    ...development,
-    platformAccountIds: development.platformAccountIds?.length
-      ? development.platformAccountIds
-      : Array.from(new Set(development.campaignIds.flatMap((campaignId) => accountByCampaign.get(campaignId) ? [accountByCampaign.get(campaignId)!] : []))),
-  }));
+function developmentsForBroker(accountIds: string[], developments: CommercialDevelopment[], broker: { meta_account_ids?: string[] | null }) {
+  const allowed = brokerCommercialAccounts(broker.meta_account_ids, accountIds);
+  return developments.filter((development) => development.platformAccountIds?.some((accountId) => allowed.includes(accountId)));
 }
 
-function developmentsForBroker(collection: { meta_snapshot: unknown }, developments: CommercialDevelopment[], broker: { id: string; meta_account_ids?: string[] | null }) {
-  const snapshot = (collection.meta_snapshot ?? {}) as Record<string, unknown>;
-  const brokerAccounts = (snapshot.broker_account_ids ?? {}) as Record<string, string[]>;
-  const defaultAccounts = (snapshot.accounts ?? []) as string[];
-  const accountIds = brokerAccounts[broker.id]?.length
-    ? brokerAccounts[broker.id]
-    : broker.meta_account_ids?.length ? broker.meta_account_ids : defaultAccounts;
-  return developments.filter((development) => !accountIds.length || development.platformAccountIds?.some((accountId) => accountIds.includes(accountId)));
+function unavailable(error: unknown) {
+  console.error("[commercial-collections] falha ao carregar as campanhas", error);
+  return NextResponse.json({ error: "Não foi possível carregar as campanhas agora. Tente de novo em instantes." }, { status: 503 });
 }
 
 export async function GET(_request: NextRequest, context: Context) {
   const { slug } = await context.params;
   const supabase = createAdminSupabaseClient();
-  const collection = await resolveCollection(supabase, slug);
-  if (!collection) return NextResponse.json({ error: "Coleta não encontrada ou encerrada" }, { status: 404 });
-  const developments = await getEligibleDevelopments(supabase, collection);
-  if (!developments.length) return NextResponse.json({ error: "Nenhuma campanha de captação com leads está disponível nesta coleta" }, { status: 404 });
+  let form: Awaited<ReturnType<typeof resolveForm>>;
+  try { form = await resolveForm(supabase, slug); } catch (error) { return unavailable(error); }
+  if (!form) return NextResponse.json({ error: "Coleta não encontrada ou encerrada" }, { status: 404 });
+  const { collection, developments, accountIds } = form;
+  if (!developments.length) return NextResponse.json({ error: NO_CAMPAIGNS }, { status: 404 });
   const { data: brokers } = await supabase.from("commercial_brokers").select("id,name,meta_account_ids").eq("client_id", collection.client_id).eq("is_active", true).order("name");
   return NextResponse.json({
     collection: {
@@ -59,7 +44,7 @@ export async function GET(_request: NextRequest, context: Context) {
       logicRules: (collection.meta_snapshot as { logic_rules?: LogicRule[] })?.logic_rules ?? [],
       clientName: Array.isArray(collection.agency_clients) ? collection.agency_clients[0]?.name : (collection.agency_clients as { name?: string } | null)?.name,
     },
-    brokers: (brokers ?? []).map((broker) => ({ id: broker.id, name: broker.name, developmentNames: developmentsForBroker(collection, developments, broker).map((development) => development.name) })).filter((broker) => broker.developmentNames.length),
+    brokers: (brokers ?? []).map((broker) => ({ id: broker.id, name: broker.name, developmentNames: developmentsForBroker(accountIds, developments, broker).map((development) => development.name) })).filter((broker) => broker.developmentNames.length),
   }, { headers: { "Cache-Control": "private, no-store" } });
 }
 
@@ -71,9 +56,10 @@ export async function POST(request: NextRequest, context: Context) {
   if (!body || (!body.broker_id && !typedName) || !body.development_name || (body.action !== "skip" && !body.answers)) return NextResponse.json({ error: "Resposta incompleta" }, { status: 400 });
   if (!body.broker_id && !isValidCommercialBrokerName(typedName)) return NextResponse.json({ error: "Digite seu nome completo" }, { status: 400 });
 
-  const collection = await resolveCollection(supabase, slug);
-  if (!collection || collection.status !== "published") return NextResponse.json({ error: "Coleta encerrada" }, { status: 410 });
-  const developments = await getEligibleDevelopments(supabase, collection);
+  let form: Awaited<ReturnType<typeof resolveForm>>;
+  try { form = await resolveForm(supabase, slug); } catch (error) { return unavailable(error); }
+  if (!form) return NextResponse.json({ error: "Coleta encerrada" }, { status: 410 });
+  const { collection, developments, accountIds } = form;
 
   // Corretor: pelo id lembrado no aparelho, pelo nome digitado (mesmo nome = mesma pessoa) ou novo, criado na primeira resposta.
   const { data: clientBrokers } = await supabase.from("commercial_brokers").select("id,name,meta_account_ids,is_active").eq("client_id", collection.client_id);
@@ -86,8 +72,8 @@ export async function POST(request: NextRequest, context: Context) {
       ?? findCommercialBrokerByName(knownBrokers.filter((item) => !item.is_active), typedName);
   }
   if (!broker && !isValidCommercialBrokerName(typedName)) return NextResponse.json({ error: "Corretor inválido" }, { status: 400 });
-  const brokerForCheck = broker ?? { id: "", meta_account_ids: [] };
-  if (!developmentsForBroker(collection, developments, brokerForCheck).some((item) => item.name === body.development_name)) return NextResponse.json({ error: "Empreendimento inválido para este corretor" }, { status: 400 });
+  const brokerForCheck = broker ?? { meta_account_ids: [] };
+  if (!developmentsForBroker(accountIds, developments, brokerForCheck).some((item) => item.name === body.development_name)) return NextResponse.json({ error: "Empreendimento inválido para este corretor" }, { status: 400 });
 
   let answeredPath: FormStep[] = [];
   let sanitizedAnswers: Record<string, unknown> = {};

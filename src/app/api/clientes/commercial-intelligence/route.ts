@@ -7,13 +7,15 @@ import {
   DEFAULT_CAMPAIGN_PARSER,
   COMMERCIAL_TEMPLATE_ID,
   DEFAULT_COMMERCIAL_TEMPLATES,
-  extractDevelopmentName,
   filterLeadGenerationDevelopments,
   resolveCommercialCollectionBrokerIds,
 } from "@/lib/clientes/commercial-intelligence";
 import { validateCommercialLogicRules } from "@/lib/clientes/commercial-question-logic";
 import type { CommercialCollection, CommercialDevelopment, CommercialResponse } from "@/types/commercial-intelligence";
-import { normalizeCommercialSendWeekdays } from "@/lib/clientes/commercial-automation";
+import { loadLeadDevelopments } from "@/lib/clientes/commercial-live-campaigns";
+import { resolveCurrentCommercialCollection } from "@/lib/clientes/commercial-current-collection";
+import { createAdminSupabaseClient } from "@/lib/supabase-admin";
+import { commercialLinkWindow, normalizeCommercialSendWeekdays } from "@/lib/clientes/commercial-automation";
 import type { FormStep, LogicRule } from "@/types";
 import { buildCommercialAnalysisEmail, getResendClient } from "@/lib/resend";
 
@@ -256,6 +258,16 @@ export async function POST(request: NextRequest) {
   if (action === "send_manual_collection") {
     const clientId = String(body?.client_id ?? "");
     if (!clientId) return NextResponse.json({ error: "Cliente obrigatório" }, { status: 400 });
+    // O e-mail leva ao link fixo: a coleta precisa estar com as campanhas dos últimos 7 dias antes do envio.
+    const { data: owned } = await supabase.from("commercial_intelligence_settings").select("id").eq("client_id", clientId).eq("user_id", user.id).maybeSingle();
+    if (owned) {
+      try {
+        const current = await resolveCurrentCommercialCollection(createAdminSupabaseClient(), clientId);
+        if (current && !current.developments.length) return NextResponse.json({ error: "Nenhuma campanha esteve ativa e gerou leads nos últimos 7 dias" }, { status: 400 });
+      } catch (error) {
+        return NextResponse.json({ error: error instanceof Error ? error.message : "Falha ao atualizar as campanhas" }, { status: 500 });
+      }
+    }
     const [{ data: settings }, { data: client }, { data: collection }, { data: brokers }] = await Promise.all([
       supabase.from("commercial_intelligence_settings").select("id,public_slug,meta_account_ids").eq("client_id", clientId).eq("user_id", user.id).maybeSingle(),
       supabase.from("agency_clients").select("name").eq("id", clientId).maybeSingle(),
@@ -492,9 +504,8 @@ export async function POST(request: NextRequest) {
 
   if (action === "create_collection") {
     const clientId = String(body?.client_id ?? "");
-    const start = String(body?.period_start ?? "");
-    const end = String(body?.period_end ?? "");
-    if (!clientId || !/^\d{4}-\d{2}-\d{2}$/.test(start) || !/^\d{4}-\d{2}-\d{2}$/.test(end)) return NextResponse.json({ error: "Cliente e período são obrigatórios" }, { status: 400 });
+    if (!clientId) return NextResponse.json({ error: "Cliente obrigatório" }, { status: 400 });
+    const { start, end } = commercialLinkWindow();
 
     const [{ data: settings }, { data: collectionBrokers }] = await Promise.all([
       supabase.from("commercial_intelligence_settings").select("*").eq("client_id", clientId).maybeSingle(),
@@ -504,35 +515,13 @@ export async function POST(request: NextRequest) {
     const accountIds = settings.meta_account_ids as string[];
     if (!accountIds.length) return NextResponse.json({ error: "Selecione ao menos uma conta Meta" }, { status: 400 });
 
-    const { data: campaigns } = await supabase.from("campaigns").select("id,name,status,objective,platform_account_id").in("platform_account_id", accountIds);
-    const campaignIds = (campaigns ?? []).map((campaign) => campaign.id);
-    const { data: metrics } = campaignIds.length
-      ? await supabase.from("campaign_metrics").select("campaign_id,spend,leads,impressions,clicks,date").in("campaign_id", campaignIds).gte("date", start).lte("date", end)
-      : { data: [] };
-    const leadTotals = new Map<string, number>();
-    (metrics ?? []).forEach((metric) => leadTotals.set(metric.campaign_id, (leadTotals.get(metric.campaign_id) ?? 0) + Number(metric.leads)));
-    const groups = new Map<string, CommercialDevelopment>();
-    const campaignsWithLeads = (campaigns ?? []).filter((campaign) => (leadTotals.get(campaign.id) ?? 0) > 0);
-    const eligibleObjectives = new Set(["leads", "conversoes", "vendas"]);
-    const metricsUnavailable = (metrics ?? []).length === 0;
-    const sourceCampaigns = campaignsWithLeads.length
-      ? campaignsWithLeads
-      : metricsUnavailable
-        ? (campaigns ?? []).filter((campaign) => campaign.status === "ativa" && eligibleObjectives.has(campaign.objective))
-        : [];
-    sourceCampaigns.forEach((campaign) => {
-      const name = extractDevelopmentName(campaign.name, settings.parser_pattern, settings.parser_group);
-      if (!name) return;
-      const current = groups.get(name) ?? { name, campaignIds: [], campaignNames: [], spend: 0, leads: 0, impressions: 0, clicks: 0, platformAccountIds: [] };
-      current.campaignIds.push(campaign.id); current.campaignNames.push(campaign.name);
-      if (campaign.platform_account_id && !current.platformAccountIds?.includes(campaign.platform_account_id)) current.platformAccountIds?.push(campaign.platform_account_id);
-      (metrics ?? []).filter((metric) => metric.campaign_id === campaign.id).forEach((metric) => {
-        current.spend += Number(metric.spend); current.leads += Number(metric.leads); current.impressions += Number(metric.impressions); current.clicks += Number(metric.clicks);
-      });
-      groups.set(name, current);
-    });
-    const developments = Array.from(groups.values()).sort((a, b) => b.leads - a.leads || a.name.localeCompare(b.name));
-    if (!developments.length) return NextResponse.json({ error: "Nenhuma campanha de captação gerou leads no período selecionado" }, { status: 400 });
+    let developments: CommercialDevelopment[];
+    try {
+      ({ developments } = await loadLeadDevelopments(supabase, { accountIds, since: start, until: end, parserPattern: settings.parser_pattern, parserGroup: settings.parser_group }));
+    } catch (error) {
+      return NextResponse.json({ error: error instanceof Error ? error.message : "Falha ao ler as campanhas" }, { status: 500 });
+    }
+    if (!developments.length) return NextResponse.json({ error: "Nenhuma campanha esteve ativa e gerou leads nos últimos 7 dias" }, { status: 400 });
 
     // Modelo único: toda coleta usa o padrão (ou a versão editada dele).
     const base = DEFAULT_COMMERCIAL_TEMPLATES[0];
@@ -548,10 +537,10 @@ export async function POST(request: NextRequest) {
       user_id: user.id, client_id: clientId, template_id: templateDbId,
       name: `${template.name} · ${new Date(`${end}T12:00:00`).toLocaleDateString("pt-BR")}`,
       slug, period_start: start, period_end: end, status: "published", developments,
-      meta_snapshot: { accounts: accountIds, questions: template.questions, logic_rules: template.logic_rules ?? [], generated_at: new Date().toISOString(), metrics_pending: metricsUnavailable, campaign_filter: "lead_generation_only", broker_ids: (collectionBrokers ?? []).map((broker) => broker.id), broker_account_ids: Object.fromEntries((collectionBrokers ?? []).map((broker) => [broker.id, broker.meta_account_ids?.length ? broker.meta_account_ids : accountIds])) },
+      meta_snapshot: { accounts: accountIds, questions: template.questions, logic_rules: template.logic_rules ?? [], generated_at: new Date().toISOString(), broker_ids: (collectionBrokers ?? []).map((broker) => broker.id), broker_account_ids: Object.fromEntries((collectionBrokers ?? []).map((broker) => [broker.id, broker.meta_account_ids?.length ? broker.meta_account_ids : accountIds])) },
     }).select().single();
     if (error) return NextResponse.json({ error: error.message }, { status: 400 });
-    return NextResponse.json({ collection, metrics_pending: metricsUnavailable }, { status: 201 });
+    return NextResponse.json({ collection }, { status: 201 });
   }
 
   if (action === "diagnose") {
