@@ -99,6 +99,8 @@ export function ligarVideoNoVidro(alvo: HTMLElement, fonte: Fonte, lente: LenteD
   };
   mapa.src = lente.mapa;
   tela.className = "vidro-em-video";
+  // Canvas com filtro de cor (a Torre no celular): o vidro repete o mesmo filtro.
+  if (!ehVideo(fonte)) { const f = getComputedStyle(fonte).filter; if (f && f !== "none") tela.style.filter = f; }
   alvo.before(tela);
   const redimensionou = () => desenhar();
   window.addEventListener("resize", redimensionou);

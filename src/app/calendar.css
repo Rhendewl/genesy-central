@@ -54,3 +54,8 @@
 .app-time-wheel:focus-visible{outline:2px solid var(--date-accent);outline-offset:2px;border-radius:12px}
 .app-time-footer{margin:8px 14px 0;padding:12px 0 14px}
 .app-time-footer .app-time-ok{font-weight:700;padding:6px 14px;border-radius:9px;background:color-mix(in srgb,var(--date-accent) 14%,transparent);border:1px solid color-mix(in srgb,var(--date-accent) 30%,transparent)}
+
+/* Vidro da plataforma: o calendário e o seletor de horas desfocam o que está atrás. */
+.app-date-popup{background:color-mix(in srgb,var(--card,#080b0d) 74%,transparent);-webkit-backdrop-filter:blur(24px) saturate(160%);backdrop-filter:blur(24px) saturate(160%);border-color:color-mix(in srgb,var(--text-title,#fff) 14%,transparent);box-shadow:inset 0 1px 0 color-mix(in srgb,#fff 10%,transparent),0 22px 60px rgba(0,0,0,.35)}
+.app-date-popup .app-date-calendar{background:transparent}
+.light .app-date-popup{background:color-mix(in srgb,#fff 72%,transparent);box-shadow:inset 0 1px 0 #fff,0 22px 60px rgba(15,23,42,.18)}

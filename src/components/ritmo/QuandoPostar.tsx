@@ -3,6 +3,8 @@
 import { useState } from "react";
 import { CalendarClock, Check } from "lucide-react";
 import type { Pauta } from "@/lib/ritmo/regras";
+import { DateInput } from "@/components/ui/DateInput";
+import { TimeInput } from "@/components/ui/TimeInput";
 import { doCampo, paraCampo } from "./api";
 
 const hojeAs = (dias: number, hora: string) => {
@@ -28,8 +30,8 @@ export function QuandoPostar({ pauta, ocupado, programar = false, onSalvar, onFe
       <div className="rt-quando-cab"><CalendarClock size={16} /><b>Quando vai ao ar</b></div>
       <div className="rt-quando-atalhos">{atalhos.map(([nome, v]) => <button key={nome} type="button" className={`rt-chip${valor === v ? " on" : ""}`} onClick={() => { setDia(v.slice(0, 10)); setHora(v.slice(11, 16)); }}>{nome}</button>)}</div>
       <div className="rt-quando-campos">
-        <label><span>Dia</span><input type="date" value={dia} onChange={(e) => setDia(e.target.value)} /></label>
-        <label><span>Hora</span><input type="time" value={hora} step={300} onChange={(e) => setHora(e.target.value)} /></label>
+        <div><span>Dia</span><DateInput className="rt-quando-campo" aria-label="Dia da postagem" value={dia} onChange={(e) => setDia(e.target.value)} /></div>
+        <div><span>Hora</span><TimeInput className="rt-quando-campo" aria-label="Hora da postagem" minuteStep={5} value={hora} onChange={setHora} /></div>
       </div>
       <label className="rt-quando-prog">
         <input type="checkbox" checked={programada} onChange={(e) => setProgramada(e.target.checked)} />
