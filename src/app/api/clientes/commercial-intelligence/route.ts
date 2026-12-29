@@ -7,13 +7,15 @@ import {
   DEFAULT_CAMPAIGN_PARSER,
   COMMERCIAL_TEMPLATE_ID,
   DEFAULT_COMMERCIAL_TEMPLATES,
-  extractDevelopmentName,
   filterLeadGenerationDevelopments,
   resolveCommercialCollectionBrokerIds,
 } from "@/lib/clientes/commercial-intelligence";
 import { validateCommercialLogicRules } from "@/lib/clientes/commercial-question-logic";
 import type { CommercialCollection, CommercialDevelopment, CommercialResponse } from "@/types/commercial-intelligence";
-import { normalizeCommercialSendWeekdays } from "@/lib/clientes/commercial-automation";
+import { loadLeadDevelopments } from "@/lib/clientes/commercial-live-campaigns";
+import { resolveCurrentCommercialCollection } from "@/lib/clientes/commercial-current-collection";
+import { createAdminSupabaseClient } from "@/lib/supabase-admin";
+import { commercialLinkWindow, normalizeCommercialSendWeekdays } from "@/lib/clientes/commercial-automation";
 import type { FormStep, LogicRule } from "@/types";
 import { buildCommercialAnalysisEmail, getResendClient } from "@/lib/resend";
 
@@ -21,6 +23,16 @@ export const dynamic = "force-dynamic";
 
 function normalizeSlug(value: string) {
   return value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+}
+
+/** Tira da seleção as contas que não existem mais na plataforma. Se a consulta falhar, mantém tudo. */
+async function existingAccountIds(supabase: Awaited<ReturnType<typeof createServerSupabaseClient>>, ids: string[]) {
+  const unique = Array.from(new Set(ids));
+  if (!unique.length) return unique;
+  const { data, error } = await supabase.from("ad_platform_accounts").select("id").in("id", unique);
+  if (error || !data) return unique;
+  const existing = new Set(data.map((account) => account.id as string));
+  return unique.filter((id) => existing.has(id));
 }
 
 async function authenticated() {
@@ -48,6 +60,14 @@ export async function GET(request: NextRequest) {
     .map((result) => result.error)
     .find((error) => error?.code === "42P01" || error?.code === "42703");
   if (schemaError) return NextResponse.json({ error: "A migração da nova Análise Comercial ainda não foi aplicada.", migrationRequired: true }, { status: 503 });
+
+  // Conta selecionada que foi desvinculada do cliente continua valendo na coleta: precisa aparecer para poder ser desmarcada.
+  const linkedAccounts = accountsResult.data ?? [];
+  const linkedAccountIds = new Set(linkedAccounts.map((account) => account.id));
+  const unlinkedSelectedIds = ((settingsResult.data?.meta_account_ids ?? []) as string[]).filter((id) => !linkedAccountIds.has(id));
+  const { data: unlinkedAccounts } = unlinkedSelectedIds.length
+    ? await supabase.from("ad_platform_accounts").select("id,account_name,account_id,status,last_sync_at").in("id", unlinkedSelectedIds).order("account_name")
+    : { data: [] };
 
   const allBrokers = brokersResult.data ?? [];
   const brokers = allBrokers.filter((broker) => broker.is_active);
@@ -118,7 +138,10 @@ export async function GET(request: NextRequest) {
   return NextResponse.json({
     settings: settingsResult.data ?? null,
     brokers,
-    accounts: accountsResult.data ?? [],
+    accounts: [
+      ...linkedAccounts.map((account) => ({ ...account, linked: true })),
+      ...(unlinkedAccounts ?? []).map((account) => ({ ...account, linked: false })),
+    ],
     // Modelo único: o padrão do código, ou a versão editada dele (ativa).
     templates: DEFAULT_COMMERCIAL_TEMPLATES.map((template) => {
       const override = (templatesResult.data ?? []).find((item) => item.is_system && item.week_number === template.week && item.is_active !== false);
@@ -162,11 +185,13 @@ export async function PUT(request: NextRequest) {
   if (!client) return NextResponse.json({ error: "Cliente não encontrado" }, { status: 404 });
   const publicSlug = existingSettings?.public_slug || `${normalizeSlug(client.name) || "cliente"}-${body.client_id.slice(0, 6)}`;
 
+  const metaAccountIds = await existingAccountIds(supabase, body.meta_account_ids ?? []);
+
   const { error: settingsError } = await supabase.from("commercial_intelligence_settings").upsert({
     user_id: user.id,
     client_id: body.client_id,
     frequency: body.frequency,
-    meta_account_ids: body.meta_account_ids ?? [],
+    meta_account_ids: metaAccountIds,
     parser_pattern: body.parser_pattern || DEFAULT_CAMPAIGN_PARSER,
     parser_group: body.parser_group ?? 1,
     public_slug: publicSlug,
@@ -186,7 +211,7 @@ export async function PUT(request: NextRequest) {
   }
   for (const broker of brokers) {
     const email = broker.email?.trim().toLowerCase() || null;
-    const payload = { user_id: user.id, client_id: body.client_id, name: broker.name.trim(), email, phone: broker.phone?.trim() || null, meta_account_ids: (broker.meta_account_ids ?? []).filter((id) => (body.meta_account_ids ?? []).includes(id)), is_active: true };
+    const payload = { user_id: user.id, client_id: body.client_id, name: broker.name.trim(), email, phone: broker.phone?.trim() || null, meta_account_ids: (broker.meta_account_ids ?? []).filter((id) => metaAccountIds.includes(id)), is_active: true };
     const query = broker.id
       ? supabase.from("commercial_brokers").update(payload).eq("id", broker.id)
       : email
@@ -233,6 +258,16 @@ export async function POST(request: NextRequest) {
   if (action === "send_manual_collection") {
     const clientId = String(body?.client_id ?? "");
     if (!clientId) return NextResponse.json({ error: "Cliente obrigatório" }, { status: 400 });
+    // O e-mail leva ao link fixo: a coleta precisa estar com as campanhas dos últimos 7 dias antes do envio.
+    const { data: owned } = await supabase.from("commercial_intelligence_settings").select("id").eq("client_id", clientId).eq("user_id", user.id).maybeSingle();
+    if (owned) {
+      try {
+        const current = await resolveCurrentCommercialCollection(createAdminSupabaseClient(), clientId);
+        if (current && !current.developments.length) return NextResponse.json({ error: "Nenhuma campanha esteve ativa e gerou leads nos últimos 7 dias" }, { status: 400 });
+      } catch (error) {
+        return NextResponse.json({ error: error instanceof Error ? error.message : "Falha ao atualizar as campanhas" }, { status: 500 });
+      }
+    }
     const [{ data: settings }, { data: client }, { data: collection }, { data: brokers }] = await Promise.all([
       supabase.from("commercial_intelligence_settings").select("id,public_slug,meta_account_ids").eq("client_id", clientId).eq("user_id", user.id).maybeSingle(),
       supabase.from("agency_clients").select("name").eq("id", clientId).maybeSingle(),
@@ -306,7 +341,7 @@ export async function POST(request: NextRequest) {
     ]);
     if (!account) return NextResponse.json({ error: "A conta Meta não foi vinculada a este cliente" }, { status: 400 });
     if (!client) return NextResponse.json({ error: "Cliente não encontrado" }, { status: 404 });
-    const accountIds = Array.from(new Set([...(settings?.meta_account_ids as string[] ?? []), accountId]));
+    const accountIds = await existingAccountIds(supabase, [...(settings?.meta_account_ids as string[] ?? []), accountId]);
     const { error } = settings
       ? await supabase.from("commercial_intelligence_settings").update({ meta_account_ids: accountIds }).eq("client_id", clientId)
       : await supabase.from("commercial_intelligence_settings").insert({ user_id: user.id, client_id: clientId, meta_account_ids: accountIds, public_slug: `${normalizeSlug(client.name) || "cliente"}-${clientId.slice(0, 6)}` });
@@ -469,9 +504,8 @@ export async function POST(request: NextRequest) {
 
   if (action === "create_collection") {
     const clientId = String(body?.client_id ?? "");
-    const start = String(body?.period_start ?? "");
-    const end = String(body?.period_end ?? "");
-    if (!clientId || !/^\d{4}-\d{2}-\d{2}$/.test(start) || !/^\d{4}-\d{2}-\d{2}$/.test(end)) return NextResponse.json({ error: "Cliente e período são obrigatórios" }, { status: 400 });
+    if (!clientId) return NextResponse.json({ error: "Cliente obrigatório" }, { status: 400 });
+    const { start, end } = commercialLinkWindow();
 
     const [{ data: settings }, { data: collectionBrokers }] = await Promise.all([
       supabase.from("commercial_intelligence_settings").select("*").eq("client_id", clientId).maybeSingle(),
@@ -481,35 +515,13 @@ export async function POST(request: NextRequest) {
     const accountIds = settings.meta_account_ids as string[];
     if (!accountIds.length) return NextResponse.json({ error: "Selecione ao menos uma conta Meta" }, { status: 400 });
 
-    const { data: campaigns } = await supabase.from("campaigns").select("id,name,status,objective,platform_account_id").in("platform_account_id", accountIds);
-    const campaignIds = (campaigns ?? []).map((campaign) => campaign.id);
-    const { data: metrics } = campaignIds.length
-      ? await supabase.from("campaign_metrics").select("campaign_id,spend,leads,impressions,clicks,date").in("campaign_id", campaignIds).gte("date", start).lte("date", end)
-      : { data: [] };
-    const leadTotals = new Map<string, number>();
-    (metrics ?? []).forEach((metric) => leadTotals.set(metric.campaign_id, (leadTotals.get(metric.campaign_id) ?? 0) + Number(metric.leads)));
-    const groups = new Map<string, CommercialDevelopment>();
-    const campaignsWithLeads = (campaigns ?? []).filter((campaign) => (leadTotals.get(campaign.id) ?? 0) > 0);
-    const eligibleObjectives = new Set(["leads", "conversoes", "vendas"]);
-    const metricsUnavailable = (metrics ?? []).length === 0;
-    const sourceCampaigns = campaignsWithLeads.length
-      ? campaignsWithLeads
-      : metricsUnavailable
-        ? (campaigns ?? []).filter((campaign) => campaign.status === "ativa" && eligibleObjectives.has(campaign.objective))
-        : [];
-    sourceCampaigns.forEach((campaign) => {
-      const name = extractDevelopmentName(campaign.name, settings.parser_pattern, settings.parser_group);
-      if (!name) return;
-      const current = groups.get(name) ?? { name, campaignIds: [], campaignNames: [], spend: 0, leads: 0, impressions: 0, clicks: 0, platformAccountIds: [] };
-      current.campaignIds.push(campaign.id); current.campaignNames.push(campaign.name);
-      if (campaign.platform_account_id && !current.platformAccountIds?.includes(campaign.platform_account_id)) current.platformAccountIds?.push(campaign.platform_account_id);
-      (metrics ?? []).filter((metric) => metric.campaign_id === campaign.id).forEach((metric) => {
-        current.spend += Number(metric.spend); current.leads += Number(metric.leads); current.impressions += Number(metric.impressions); current.clicks += Number(metric.clicks);
-      });
-      groups.set(name, current);
-    });
-    const developments = Array.from(groups.values()).sort((a, b) => b.leads - a.leads || a.name.localeCompare(b.name));
-    if (!developments.length) return NextResponse.json({ error: "Nenhuma campanha de captação gerou leads no período selecionado" }, { status: 400 });
+    let developments: CommercialDevelopment[];
+    try {
+      ({ developments } = await loadLeadDevelopments(supabase, { accountIds, since: start, until: end, parserPattern: settings.parser_pattern, parserGroup: settings.parser_group }));
+    } catch (error) {
+      return NextResponse.json({ error: error instanceof Error ? error.message : "Falha ao ler as campanhas" }, { status: 500 });
+    }
+    if (!developments.length) return NextResponse.json({ error: "Nenhuma campanha esteve ativa e gerou leads nos últimos 7 dias" }, { status: 400 });
 
     // Modelo único: toda coleta usa o padrão (ou a versão editada dele).
     const base = DEFAULT_COMMERCIAL_TEMPLATES[0];
@@ -525,10 +537,10 @@ export async function POST(request: NextRequest) {
       user_id: user.id, client_id: clientId, template_id: templateDbId,
       name: `${template.name} · ${new Date(`${end}T12:00:00`).toLocaleDateString("pt-BR")}`,
       slug, period_start: start, period_end: end, status: "published", developments,
-      meta_snapshot: { accounts: accountIds, questions: template.questions, logic_rules: template.logic_rules ?? [], generated_at: new Date().toISOString(), metrics_pending: metricsUnavailable, campaign_filter: "lead_generation_only", broker_ids: (collectionBrokers ?? []).map((broker) => broker.id), broker_account_ids: Object.fromEntries((collectionBrokers ?? []).map((broker) => [broker.id, broker.meta_account_ids?.length ? broker.meta_account_ids : accountIds])) },
+      meta_snapshot: { accounts: accountIds, questions: template.questions, logic_rules: template.logic_rules ?? [], generated_at: new Date().toISOString(), broker_ids: (collectionBrokers ?? []).map((broker) => broker.id), broker_account_ids: Object.fromEntries((collectionBrokers ?? []).map((broker) => [broker.id, broker.meta_account_ids?.length ? broker.meta_account_ids : accountIds])) },
     }).select().single();
     if (error) return NextResponse.json({ error: error.message }, { status: 400 });
-    return NextResponse.json({ collection, metrics_pending: metricsUnavailable }, { status: 201 });
+    return NextResponse.json({ collection }, { status: 201 });
   }
 
   if (action === "diagnose") {

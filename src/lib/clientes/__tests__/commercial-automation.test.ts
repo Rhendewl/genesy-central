@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   commercialAutomationWindow,
   commercialCollectionDue,
+  commercialLinkWindow,
   evaluateCommercialSample,
   inferCommercialAutomationSlot,
   nextCommercialAutomationSlot,
@@ -10,9 +11,9 @@ import {
 } from "../commercial-automation";
 
 describe("commercial collection automation", () => {
-  it("uses a rolling window matching the configured cadence", () => {
-    expect(commercialAutomationWindow("2026-09-07", "weekly")).toEqual({ start: "2026-09-01", end: "2026-09-07" });
-    expect(commercialAutomationWindow("2026-09-07", "biweekly")).toEqual({ start: "2026-08-25", end: "2026-09-07" });
+  it("always uses the last 7 days", () => {
+    expect(commercialAutomationWindow("2026-09-07")).toEqual({ start: "2026-09-01", end: "2026-09-07" });
+    expect(commercialLinkWindow(new Date("2026-12-29T01:00:00Z"))).toEqual({ start: "2026-12-22", end: "2026-12-28" });
   });
 
   it("defers the next collection until its cadence is due", () => {

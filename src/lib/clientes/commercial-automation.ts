@@ -19,12 +19,16 @@ export function normalizeCommercialSendWeekdays(days: unknown): number[] {
 
 export type CommercialAutomationSlot = "A" | "B";
 
-export function commercialAutomationWindow(today: string, frequency: CommercialFrequency) {
-  const end = parseISO(today);
-  return {
-    start: format(subDays(end, CADENCE_DAYS[frequency] - 1), "yyyy-MM-dd"),
-    end: today,
-  };
+/** O formulário só considera os últimos 7 dias, em qualquer frequência de envio. */
+export const COMMERCIAL_CAMPAIGN_WINDOW_DAYS = 7;
+
+export function commercialAutomationWindow(today: string) {
+  return { start: format(subDays(parseISO(today), COMMERCIAL_CAMPAIGN_WINDOW_DAYS - 1), "yyyy-MM-dd"), end: today };
+}
+
+/** Últimos 7 dias, contando hoje, no horário de Fortaleza. */
+export function commercialLinkWindow(now = new Date()) {
+  return commercialAutomationWindow(now.toLocaleDateString("en-CA", { timeZone: "America/Fortaleza" }));
 }
 
 export function commercialCollectionDue(lastPeriodEnd: string | null, today: string, frequency: CommercialFrequency) {
