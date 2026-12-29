@@ -1,6 +1,6 @@
 /* Prancheta da Obra Digital: ideias em planta e o quadro de escrever com as próprias palavras. */
 .pr { padding: 4px 0 40px; }
-@media (min-width: 640px) { .pr { padding: 4px 24px 48px; } }
+@media (min-width: 640px) { .pr { padding: 4px 0 48px; } }
 .pr-intro h2 { margin: 6px 0 2px; font-size: 22px; font-weight: 700; color: var(--text-title); letter-spacing: -.01em; }
 .pr-intro p { margin: 0 0 12px; color: var(--muted-foreground); font-size: 14px; max-width: 62ch; }
 .pr-sec { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin: 24px 2px 10px; }
