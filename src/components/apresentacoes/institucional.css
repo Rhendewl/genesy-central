@@ -57,7 +57,7 @@
 .ap-root .in-tln>.ed:not(.in-tly){font-size:17px;line-height:1.45;color:var(--soft);max-width:24ch}
 
 /* Números: colunas de vidro e seta */
-.ap-root .in-two-n{grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);align-items:center}
+.ap-root .in-two-n{grid-template-columns:minmax(0,1.2fr) minmax(0,.9fr);align-items:center}
 .ap-root .in-n{position:relative;margin-top:44px;padding-top:26px;display:flex;flex-direction:column;align-items:flex-start;gap:12px;text-align:left}
 .ap-root .in-n::before{content:"";position:absolute;left:0;top:0;height:1px;width:0;background:linear-gradient(90deg,rgba(255,255,255,.7),rgba(255,255,255,.06));transition:width 1.6s cubic-bezier(.2,.8,.2,1)}
 .ap-root .sl.on .in-n::before{width:100%;transition-delay:.6s}
@@ -217,6 +217,147 @@
 .ap-root .in-lp:last-of-type b{color:#c4f5dc}
 .ap-root .in-loopg{left:50%;top:50%;width:170px;height:180px;margin:-90px 0 0 -85px}
 
+/* ── Inteligência imobiliária (dez/2026) ─────────────────────────────────── */
+
+/* O que não aparece: iceberg de vidro */
+.ap-root .in-two-ice{grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr)}
+.ap-root .in-two-ice .h2{max-width:15ch}
+.ap-root .in-ice{position:relative;width:660px;height:700px;transform:rotateY(calc(-8deg + var(--mx) * 10deg)) rotateX(calc(3deg - var(--my) * 5deg));transition:transform .8s}
+.ap-root .in-ice svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.ap-root .in-ice .agua,.ap-root .in-ice .linha{-webkit-mask:linear-gradient(90deg,transparent,#000 22%,#000 78%,transparent);mask:linear-gradient(90deg,transparent,#000 22%,#000 78%,transparent)}
+.ap-root .in-ice .topo{fill:rgba(255,255,255,.2);stroke:rgba(255,255,255,.85);stroke-width:2;stroke-linejoin:round;filter:drop-shadow(0 0 16px rgba(207,224,234,.45))}
+.ap-root .in-ice .base{stroke:rgba(207,224,234,.5);stroke-width:2.4;filter:drop-shadow(0 0 22px rgba(143,182,207,.18));stroke-linejoin:round;opacity:0;transition:opacity 1.6s ease .9s}
+.ap-root .sl.on .in-ice .base{opacity:1}
+.ap-root .in-ice .linha{stroke:rgba(207,224,234,.55);stroke-width:2;stroke-dasharray:10 8}
+.ap-root .sl.on .in-ice .linha{animation:in-agua 3s linear infinite}
+@keyframes in-agua{to{stroke-dashoffset:-36}}
+.ap-root .in-icet{position:absolute;left:400px;top:52px;display:flex;flex-direction:column;gap:2px}
+.ap-root .in-icet b{font:400 22px/1.1 var(--disp);color:var(--ink)}
+.ap-root .in-icet small{font-size:13px;color:var(--steel)}
+.ap-root .in-icel{position:absolute;left:236px;top:calc(206px + var(--i) * 92px);display:flex;align-items:center;gap:0;opacity:0;translate:-10px 0;transition:opacity .6s ease,translate .6s ease;transition-delay:calc(var(--i) * .35s + 1.4s)}
+.ap-root .sl.on .in-icel{opacity:1;translate:0 0}
+.ap-root .in-icel>i{width:10px;height:10px;border-radius:50%;background:#cfe0ea;box-shadow:0 0 14px rgba(207,224,234,.8);flex:none}
+.ap-root .in-icel>i::after{content:"";display:block;width:46px;height:1px;margin:4.5px 0 0 10px;background:linear-gradient(90deg,rgba(207,224,234,.6),rgba(207,224,234,.1))}
+.ap-root .in-icel .g{margin-left:50px;padding:12px 18px;border-radius:16px;display:flex;flex-direction:column;gap:2px;min-width:300px}
+.ap-root .in-icel b{font:400 19px/1.2 var(--disp);color:var(--ink)}
+.ap-root .in-icel small{font-size:13.5px;line-height:1.35;color:var(--soft)}
+
+/* Quem somos: números lado a lado */
+.ap-root .in-h2q{max-width:20ch}
+.ap-root .in-nrow{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:40px}
+.ap-root .in-nrow .in-n{margin-top:40px}
+.ap-root .in-nrow .in-num{font-size:60px}
+.ap-root .in-nrow .in-n>.ed:not(.in-num){font-size:16px}
+
+/* Inteligência Imobiliária: as quatro perguntas e o painel ao vivo */
+.ap-root .in-q4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:20px;margin-top:46px;perspective:1600px}
+.ap-root .in-qc{padding:28px 26px;min-height:230px;display:flex;flex-direction:column;gap:14px;transform:rotateX(calc(var(--my) * -4deg)) rotateY(calc(var(--mx) * 5deg));transition:transform .6s}
+.ap-root .in-qc .h3{font-size:24px;margin-top:8px}
+.ap-root .in-qc .ed:not(.h3){font-size:16px;line-height:1.45;color:var(--soft)}
+.ap-root .in-tick{display:flex;align-items:center;gap:22px;margin-top:30px;padding:16px 22px;border-radius:18px;background:rgba(255,255,255,.035);border:1px solid var(--line2)}
+.ap-root .in-tickl{display:flex;align-items:center;gap:10px;flex:none;font-size:12px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--ok)}
+.ap-root .in-tickl::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--ok);box-shadow:0 0 10px var(--ok)}
+.ap-root .sl.on .in-tickl::before{animation:ap-pulse 1.6s infinite}
+.ap-root .in-tickw{position:relative;flex:1;height:28px;overflow:hidden}
+.ap-root .in-tickw p{position:absolute;inset:0;margin:0;display:flex;align-items:center;font-size:18px;color:var(--ink);opacity:0;translate:0 18px}
+.ap-root .sl.on .in-tickw p{animation:in-tick 12s ease-in-out infinite;animation-delay:calc(var(--t) * 4s + 1.2s)}
+.ap-root.editing .in-tickw{height:auto}.ap-root.editing .in-tickw p{position:static;opacity:1;translate:none;animation:none}
+@keyframes in-tick{0%{opacity:0;translate:0 18px}4%,30%{opacity:1;translate:0 0}34%,100%{opacity:0;translate:0 -14px}}
+.ap-root .in-fonte-ii{margin-top:14px}
+
+/* Onde vende: mapa do módulo */
+.ap-root .in-two-m{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+.ap-root .in-two-m .h2{max-width:17ch}
+.ap-root .in-mdados{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:30px;margin-top:40px}
+.ap-root .in-mdados .in-dado{padding-top:22px;border-top:1px solid rgba(255,255,255,.14)}
+.ap-root .in-mdados .in-num{font-size:52px}
+.ap-root .in-p3m{scale:1}
+.ap-root .in-mapa{position:relative;width:640px;height:800px;transform:rotateY(calc(-10deg + var(--mx) * 8deg)) rotateX(calc(4deg - var(--my) * 5deg));transition:transform .8s}
+.ap-root .in-mapa svg{width:100%;height:760px;overflow:hidden;-webkit-mask:radial-gradient(ellipse 85% 75% at 55% 48%,#000 62%,transparent 100%);mask:radial-gradient(ellipse 85% 75% at 55% 48%,#000 62%,transparent 100%)}
+.ap-root .in-mb{fill:rgba(255,255,255,.025);stroke:rgba(255,255,255,.13);stroke-width:.5}
+.ap-root .in-mb.on{fill:var(--c);fill-opacity:0;stroke:rgba(255,255,255,.4);transition:fill-opacity 1.2s ease .6s}
+.ap-root .sl.on .in-mb.on{fill-opacity:.78}
+.ap-root .in-mcab{fill:rgba(255,255,255,.02);stroke:rgba(255,255,255,.12);stroke-width:.5}
+.ap-root .in-mp{opacity:0;transition:opacity .6s ease;transition-delay:calc(var(--k) * .5s + 1.6s)}
+.ap-root .sl.on .in-mp{opacity:1}
+.ap-root .in-mp line{stroke:rgba(255,255,255,.6);stroke-width:.6}
+.ap-root .in-mp .pt{fill:#fff}
+.ap-root .in-mp .pu{fill:none;stroke:#fff;stroke-width:.8;transform-box:fill-box;transform-origin:center}
+.ap-root .sl.on .in-mp .pu{animation:in-pino 2.2s ease-out infinite}
+@keyframes in-pino{from{scale:1;opacity:.9}to{scale:3.2;opacity:0}}
+.ap-root .in-mp text{font-family:var(--disp);fill:var(--ink)}
+.ap-root .in-mp .v{font-size:13px;font-weight:400;letter-spacing:-.02em}
+.ap-root .in-mp .r{font-size:6.4px;fill:var(--soft)}
+.ap-root .in-mleg{display:grid;grid-template-columns:auto 160px;grid-template-rows:auto auto;column-gap:14px;row-gap:4px;align-items:center;justify-content:center;font-size:12px;color:var(--steel)}
+.ap-root .in-mleg span{grid-row:span 2}
+.ap-root .in-mleg i{height:6px;border-radius:6px;background:linear-gradient(90deg,rgb(58,82,98),rgb(159,240,197))}
+.ap-root .in-mleg small{grid-column:2;font-size:11px;display:inline}
+.ap-root .in-mleg small:last-child{margin-top:-17px;text-align:right}
+
+/* O que vende: participações */
+.ap-root .in-oq{display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) minmax(0,.9fr);gap:20px;margin-top:44px;perspective:1600px}
+.ap-root .in-oqc{padding:26px;display:flex;flex-direction:column;gap:18px;transform:rotateX(calc(var(--my) * -4deg)) rotateY(calc(var(--mx) * 5deg));transition:transform .6s}
+.ap-root .in-oqt{font-size:13px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--steel)}
+.ap-root .in-bar{display:grid;grid-template-columns:minmax(0,1fr) auto;row-gap:8px;font-size:16px;color:var(--soft)}
+.ap-root .in-bar b{font:300 22px/1 var(--disp);color:var(--ink);letter-spacing:-.02em}
+.ap-root .in-bar i{grid-column:span 2;height:8px;border-radius:8px;background:rgba(255,255,255,.06);overflow:hidden}
+.ap-root .in-bar em{display:block;height:100%;width:0;border-radius:8px;background:linear-gradient(90deg,#5f7d90,#cfe0ea);transition:width 1.3s cubic-bezier(.2,.8,.2,1);transition-delay:calc(var(--k) * 140ms + .9s)}
+.ap-root .in-bar.on span{color:var(--ink)}
+.ap-root .in-bar.on em{background:linear-gradient(90deg,#5f7d90,#9ff0c5);box-shadow:0 0 14px rgba(159,240,197,.4)}
+.ap-root .sl.on .in-bar em{width:var(--w)}
+.ap-root .in-oqd{justify-content:center;gap:12px;box-shadow:inset 0 0 0 1px rgba(159,240,197,.3),0 20px 50px rgba(0,0,0,.35)}
+.ap-root .in-oqd .in-num{font-size:78px;color:#c4f5dc}
+.ap-root .in-oqd>.ed:not(.in-num):not(.in-fonte){font-size:17px;line-height:1.45;color:var(--ink)}
+.ap-root .in-fonte-oq{margin-top:18px}
+
+/* Quem compra: perfis */
+.ap-root .in-pfs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:18px;margin-top:40px;perspective:1600px}
+.ap-root .in-pf{padding:24px 22px;display:flex;flex-direction:column;gap:8px;transform:rotateX(calc(var(--my) * -4deg)) rotateY(calc(var(--mx) * 5deg));transition:transform .6s}
+.ap-root .in-pf::after{content:"";position:absolute;left:22px;right:22px;top:0;height:2px;border-radius:2px;background:var(--pc);opacity:.85;box-shadow:0 0 16px var(--pc)}
+.ap-root .in-pfe{align-self:flex-start;font-size:11px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--pc)}
+.ap-root .in-pf .h3{font-size:22px;margin-top:4px}
+.ap-root .in-pfq{font-size:14px;color:var(--steel)}
+.ap-root .in-pf dl{margin:10px 0 0;display:flex;flex-direction:column;gap:4px}
+.ap-root .in-pf dt{font-size:11.5px;color:var(--steel);margin-top:8px}
+.ap-root .in-pf dd{margin:0;font-size:15px;line-height:1.4;color:var(--ink)}
+.ap-root .in-pfn{display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-rows:auto auto;column-gap:28px;align-items:center;margin-top:30px;padding:18px 0 0;border-top:1px solid rgba(255,255,255,.12)}
+.ap-root .in-pfn .in-num{grid-row:span 2;font-size:62px}
+.ap-root .in-pfn>.ed:not(.in-num):not(.in-fonte){font-size:17px;line-height:1.45;color:var(--soft);max-width:70ch}
+
+/* Como vender: oferta e playbook */
+.ap-root .in-two-o{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+.ap-root .in-two-o .h2{max-width:16ch}
+.ap-root .in-ler{margin-top:38px;padding-top:24px;border-top:1px solid rgba(255,255,255,.14);display:flex;flex-direction:column;gap:14px}
+.ap-root .in-lert{font-size:13px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--steel)}
+.ap-root .in-chips{display:flex;flex-wrap:wrap;gap:10px}
+.ap-root .in-chips span{padding:9px 15px;border-radius:999px;font-size:15px;color:var(--ink);background:rgba(255,255,255,.05);border:1px solid var(--line2);opacity:0;translate:0 8px;transition:opacity .5s,translate .5s;transition-delay:calc(var(--k) * .18s + 1.2s)}
+.ap-root .sl.on .in-chips span{opacity:1;translate:0 0}
+.ap-root .in-lers{font-size:17px;line-height:1.45;color:var(--soft)}
+.ap-root .in-play{width:600px;padding:26px 28px;display:flex;flex-direction:column;gap:16px;transform:rotateY(calc(-12deg + var(--mx) * 8deg)) rotateX(calc(4deg - var(--my) * 5deg));transition:transform .7s}
+.ap-root .in-playh{display:flex;flex-direction:column;gap:12px}
+.ap-root .in-playh>span{font-size:12px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--steel)}
+.ap-root .in-playt{display:flex;gap:6px;padding:4px;border-radius:14px;background:rgba(255,255,255,.04);border:1px solid var(--line)}
+.ap-root .in-playt em{flex:1;font-style:normal;text-align:center;padding:8px 6px;border-radius:10px;font-size:13px;color:var(--steel)}
+.ap-root .in-playt em.on{color:#08090a;background:var(--silver);font-weight:600}
+.ap-root .in-playn{font:400 24px/1.2 var(--disp);color:var(--ink)}
+.ap-root .in-play ol{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:12px}
+.ap-root .in-play li{display:grid;grid-template-columns:34px minmax(0,1fr);gap:14px;align-items:start;opacity:0;translate:0 10px;transition:opacity .55s,translate .55s;transition-delay:calc(var(--k) * .3s + 1s)}
+.ap-root .sl.on .in-play li{opacity:1;translate:0 0}
+.ap-root .in-play li>span{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font-size:14px;font-weight:700;color:#27a3ff;background:rgba(39,163,255,.14)}
+.ap-root .in-play li:first-child>span{color:#08090a;background:#27a3ff}
+.ap-root .in-play li small{display:block;font-size:12.5px;color:var(--steel)}
+.ap-root .in-play li b{display:block;font-size:16px;line-height:1.4;font-weight:500;color:var(--ink)}
+.ap-root .in-playp{margin:4px 0 0;padding:14px 16px;border-radius:14px;font-size:14.5px;line-height:1.45;color:var(--soft);background:rgba(39,163,255,.07);border:1px solid rgba(39,163,255,.22)}
+
+/* Casos */
+.ap-root .in-casos .g{min-height:280px;gap:16px}
+.ap-root .in-casos .in-num{font-size:56px}
+.ap-root .in-casos .ed:not(.in-num){font-size:18px;line-height:1.45;color:var(--soft)}
+.ap-root .in-fonte-k{margin-top:20px}
+
+/* Sistema: linha de apoio */
+.ap-root .in-lead-s{max-width:34ch}
+
 /* Celular e tablet: menos camadas para não estourar a memória do navegador. */
 @media (hover: none), (max-width: 900px){
   .ap-root .in-aura{display:none}
@@ -225,5 +366,5 @@
 }
 
 @media (prefers-reduced-motion: reduce){
-  .ap-root .in-trk,.ap-root .in-orb-spin,.ap-root .in-node span,.ap-root .in-orb-light,.ap-root .in-ring,.ap-root .in-aura i,.ap-root .in-shine,.ap-root .in-gx3,.ap-root .in-gs{animation:none}
+  .ap-root .in-trk,.ap-root .in-tickw p,.ap-root .in-mp .pu,.ap-root .in-ice .linha,.ap-root .in-orb-spin,.ap-root .in-node span,.ap-root .in-orb-light,.ap-root .in-ring,.ap-root .in-aura i,.ap-root .in-shine,.ap-root .in-gx3,.ap-root .in-gs{animation:none}
 }
