@@ -14,6 +14,7 @@ import {
   PREMISSAS_ROTULOS,
 } from "@/lib/apresentacoes/calc";
 import { lerPerfilInstagram } from "@/lib/apresentacoes/instagram";
+import { buscarInstagram, LINK_RECONECTAR_IG as LINK_RECONECTAR, type IgResultado } from "@/lib/apresentacoes/instagram-cliente";
 import type { ApDados, ApDeck, ApModelo, ApPremissas } from "@/lib/apresentacoes/types";
 import { enviarImagem } from "./api";
 
@@ -34,15 +35,6 @@ export type FichaModo = "novo" | "editar" | "premissas";
 /** Fotos trazidas do Instagram na ficha: capa (3) e grade de social media (9). */
 export type FichaMidias = { capa: string[]; social: string[] };
 
-interface IgResultado {
-  perfil: string;
-  avatar: string | null;
-  capa: string[];
-  social: string[];
-}
-
-const LINK_RECONECTAR = `/api/meta/auth?ig=1&return_to=${encodeURIComponent("/marketing/trafego")}`;
-
 /** Logo raster pesado vira WebP de até 800px (mantém transparência). SVG e arquivos leves sobem como estão. */
 async function reduzirLogo(file: File): Promise<Blob> {
   if (!/^image\/(png|jpeg|webp)$/.test(file.type) || file.size < 300_000) return file;
@@ -58,29 +50,6 @@ async function reduzirLogo(file: File): Promise<Blob> {
   } catch {
     return file;
   }
-}
-
-async function buscarInstagram(perfil: string): Promise<IgResultado> {
-  const res = await fetch("/api/apresentacoes/instagram", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ perfil }),
-    cache: "no-store",
-  });
-  const json = (await res.json().catch(() => ({}))) as {
-    error?: string;
-    motivo?: string;
-    username?: string;
-    avatar?: string | null;
-    capa?: string[];
-    social?: string[];
-  };
-  if (!res.ok) {
-    const e = new Error(json.error ?? "Não foi possível buscar o Instagram") as Error & { motivo?: string };
-    e.motivo = json.motivo;
-    throw e;
-  }
-  return { perfil: json.username ?? perfil, avatar: json.avatar ?? null, capa: json.capa ?? [], social: json.social ?? [] };
 }
 
 export function FichaModal({

@@ -16,6 +16,8 @@ export interface SlideDef {
   midia?: string;
   /** Só aparece quando a apresentação inclui social media. */
   social?: boolean;
+  /** Slide de fundo claro: o palco clareia aos poucos ao entrar nele (institucional). */
+  claro?: boolean;
 }
 
 export function attr(value: string): string {
