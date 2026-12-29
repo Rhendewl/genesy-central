@@ -304,3 +304,12 @@
   .rt-im .tv-meses span:not(:nth-child(3n+2)) { color: transparent; }
   .rt-im .tv-base-m { bottom: 74px; }
 }
+/* Celular: a Torre toma a tela inteira, por trás do topo fixo e do dock (não fica presa ao painel). */
+@media (max-width: 767px) {
+  .painel-modulo:has(.rt-im) > .modulo-vidro { display: none; }
+  .rt.rt-im { position: fixed; inset: 0; z-index: 0; }
+  .painel-modulo:has(.rt-im) > .rt-topo { position: fixed; top: calc(var(--topo-celular) + 8px); padding-top: 0; }
+  .rt-im .tv-missao { padding-top: calc(var(--topo-celular) + 72px); background: linear-gradient(180deg, rgba(4, 8, 13, .78), rgba(4, 8, 13, .52) 60%, transparent); }
+  .rt-im .tv-faixa { bottom: calc(var(--dock-espaco) + 2px); }
+  .rt-im .tv-base-m { bottom: calc(var(--dock-espaco) + 64px); }
+}
