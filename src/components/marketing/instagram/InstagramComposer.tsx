@@ -87,8 +87,8 @@ export function InstagramComposer({ connections, accountId, initialFormat, initi
     return mapa;
   }, [marcados]);
   const diasMarcados = useMemo(() => new Set(porDia.keys()), [porDia]);
-  const diasProntos = useMemo(() => new Set([...porDia].filter(([, l]) => l.some(m => m.pronto)).map(([k]) => k)), [porDia]);
-  const diasNaFila = useMemo(() => new Set([...porDia].filter(([, l]) => l.some(m => !m.pronto)).map(([k]) => k)), [porDia]);
+  const diasProntos = useMemo(() => new Set(Array.from(porDia.entries()).filter(([, l]) => l.some(m => m.pronto)).map(([k]) => k)), [porDia]);
+  const diasNaFila = useMemo(() => new Set(Array.from(porDia.entries()).filter(([, l]) => l.some(m => !m.pronto)).map(([k]) => k)), [porDia]);
   const pontos = (d: string) => <>{diasProntos.has(d) && <i className="ag-pt" aria-label="já tem post agendado" />}{diasNaFila.has(d) && <i className="ag-pt fila" aria-label="tem post na fila" />}</>;
   const doDia = porDia.get(dia) ?? [];
   const foraDaFaixa = !dias.slice(0, 7).includes(dia);
