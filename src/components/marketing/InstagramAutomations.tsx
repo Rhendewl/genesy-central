@@ -164,7 +164,7 @@ export function InstagramAutomations({ accountId, createSignal = 0, compact = fa
       ) : (
       <section className={compact ? "ig-flows-compact" : "ig-glass p-4 sm:p-5"}>
         {compact
-          ? <p className="ig-flows-resumo">{visibleAutomations.length} {visibleAutomations.length === 1 ? "fluxo" : "fluxos"} · {visibleAutomations.filter(a => a.status === "active").length} {visibleAutomations.filter(a => a.status === "active").length === 1 ? "ativo" : "ativos"}</p>
+          ? !loading && <p className="ig-flows-resumo">{visibleAutomations.length} {visibleAutomations.length === 1 ? "fluxo" : "fluxos"} · {visibleAutomations.filter(a => a.status === "active").length} {visibleAutomations.filter(a => a.status === "active").length === 1 ? "ativo" : "ativos"}</p>
           : <div className="mb-4 flex items-center justify-between gap-3">
           <div><span className="ig-eyebrow">SEUS FLUXOS</span><h3 className="mt-1 font-semibold">Automações configuradas</h3></div>
           {isAdmin && connections.length > 0 ? <button type="button" className="ig-btn" onClick={openNew}><Webhook size={15} />Novo fluxo</button> : <Webhook size={18} />}

@@ -131,11 +131,14 @@ function DockBalao({ label, anchorRef, visible }: { label: string; anchorRef: Re
           animate={{ opacity: 1, y: 0 }}
           exit={{ opacity: 0, y: 2 }}
           transition={{ duration: 0.12, ease: "easeOut" }}
-          className="dock-balao pointer-events-none fixed z-[70]"
+          className="pointer-events-none fixed z-[70]"
           style={{ top: pos.top, left: pos.left }}
         >
-          <span className="dock-tooltip dock-balao-corpo">{label}</span>
-          <span className="dock-tooltip dock-balao-seta" aria-hidden />
+          {/* O framer-motion escreve o transform deste nó; o deslocamento do balão fica no filho. */}
+          <div className="dock-balao">
+            <span className="dock-tooltip dock-balao-corpo">{label}</span>
+            <span className="dock-tooltip dock-balao-seta" aria-hidden />
+          </div>
         </motion.div>
       )}
     </AnimatePresence>,
