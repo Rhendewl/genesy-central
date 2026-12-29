@@ -18,9 +18,9 @@
  * em anúncios. Casos: briefing de posicionamento (sem nome de cliente).
  * Inteligência Imobiliária (pedido do usuário em 29/12/2026): mostrar que a
  * Genesy tem os dados, sem expor os números nem prender a apresentação a
- * João Pessoa. Os valores dos slides de mercado são ilustrativos e aparecem
- * desfocados (.in-oc); o mapa é o do módulo (src/lib/inteligencia/mapa-jp.ts)
- * sem nome de bairro. Slides claros (claro: true): o palco clareia aos poucos.
+ * João Pessoa. Nenhum valor de mercado aparece: o mapa (o do módulo,
+ * src/lib/inteligencia/mapa-jp.ts) não tem nome de bairro e marca o lugar do
+ * dado; "O que vende" mostra o que analisamos, com gráficos só decorativos. Slides claros (claro: true): o palco clareia aos poucos.
  * Capa: com o Instagram do cliente, as fotos entram na espiral (mesma da
  * proposta); sem fotos, fica o G de vidro. Todos os textos são editáveis.
  */
@@ -97,33 +97,28 @@ function mapaMercado() {
       ? `<path class="in-mb" d="${b.d}"/>`
       : `<path class="in-mb on" style="--c:${corValorizacao(v)}" d="${b.d}"/>`;
   }).join("");
-  const pino = (id: string, k: number, dx: number, dy: number, valor: string, rotulo: string) => {
+  const pino = (id: string, k: number, dx: number, dy: number, rotulo: string) => {
     const b = BAIRROS_JP.find((x) => x.id === id);
     if (!b) return "";
     const lado = dx >= 0 ? "start" : "end";
     return `<g class="in-mp" style="--k:${k}">
       <line x1="${b.lx}" y1="${b.ly}" x2="${b.lx + dx}" y2="${b.ly + dy}"/>
       <circle class="pu" cx="${b.lx}" cy="${b.ly}" r="4"/><circle class="pt" cx="${b.lx}" cy="${b.ly}" r="2.6"/>
-      <text x="${b.lx + dx + (dx >= 0 ? 4 : -4)}" y="${b.ly + dy - 2}" text-anchor="${lado}" class="v" filter="url(#in-oc)">${valor}</text>
+      <rect class="sk" x="${dx >= 0 ? b.lx + dx + 4 : b.lx + dx - 50}" y="${b.ly + dy - 12}" width="46" height="9" rx="4.5"/>
       <text x="${b.lx + dx + (dx >= 0 ? 4 : -4)}" y="${b.ly + dy + 9}" text-anchor="${lado}" class="r">${rotulo}</text>
     </g>`;
   };
   return `<div class="in-mapa">
     <svg viewBox="${MAPA_VB.x} ${MAPA_VB.y} ${MAPA_VB.w} ${MAPA_VB.h}" aria-hidden="true">
-      <defs><filter id="in-oc" x="-20%" y="-60%" width="140%" height="220%"><feGaussianBlur stdDeviation="2.4"/></filter></defs>
       <path class="in-mcab" d="${CABEDELO_PATH}"/>
       ${bairros}
-      ${pino("aeroclube", 0, 78, -38, "+12,7%", "Valorização em 12 meses")}
-      ${pino("altiplano-cabo-branco", 1, 104, 22, "58 vendas", "Vendas no mês")}
-      ${pino("cabo-branco", 2, 48, -40, "R$ 10.980/m²", "Preço do m²")}
+      ${pino("aeroclube", 0, 78, -38, "Valorização em 12 meses")}
+      ${pino("altiplano-cabo-branco", 1, 104, 22, "Vendas no mês")}
+      ${pino("cabo-branco", 2, 48, -40, "Preço do m²")}
     </svg>
     <div class="in-mleg"><span>Valorização em 12 meses</span><i></i><small>menor</small><small>maior</small></div>
   </div>`;
 }
-
-/** Barra de participação: rótulo, percentual e barra de vidro que cresce. */
-const barra = (rotulo: string, pct: number, k: number, forte = false) =>
-  `<div class="in-bar${forte ? " on" : ""}" style="--w:${pct}%;--k:${k}"><span>${rotulo}</span><b class="in-oc">${pct.toLocaleString("pt-BR")}%</b><i><em></em></i></div>`;
 
 /** Dado com fonte: número que conta ao entrar, texto curto e a origem. */
 const dado = (k: string, v: string, t: string, f: string, d: number) =>
@@ -278,24 +273,23 @@ export const SLIDES_INSTITUCIONAL: SlideDef[] = [
     html: `<div class="in">
       ${E("iq.eb", "O que vende", "eb", 0)}
       ${E("iq.t", "Sabemos o que está saindo agora, em cada praça.", "h2", 1)}
-      ${E("iq.s", "Produto, faixa de preço e momento da obra mudam o anúncio, a oferta e quem a gente procura.", "lead", 2)}
-      <div class="in-oq">
-        <div class="g in-oqc" data-a style="--d:3">${E("iq.c1", "Tipologia", "in-oqt")}
-          ${barra("Apartamento", 61, 0, true)}${barra("Studio", 24, 1)}${barra("Casa", 15, 2)}
-        </div>
-        <div class="g in-oqc" data-a style="--d:4">${E("iq.c2", "Quartos", "in-oqt")}
-          ${barra("2 quartos", 39, 0, true)}${barra("1 quarto", 33, 1)}${barra("3 quartos", 28, 2)}
-        </div>
-        <div class="g in-oqc" data-a style="--d:5">${E("iq.c3", "Momento da obra", "in-oqt")}
-          ${barra("Em obra", 64, 0, true)}${barra("Pronto", 23, 1)}${barra("Na planta", 13, 2)}
-        </div>
-        <div class="g in-oqc in-oqd" data-a style="--d:6">
-          ${E("iq.c4", "Faixa de preço", "in-oqt")}
-          ${E("iq.v", "57%", "in-num in-oc")}
-          ${E("iq.vs", "das vendas costumam se concentrar numa só faixa de preço. É ela que define o anúncio.")}
-        </div>
+      ${E("iq.s", "Acompanhamos o que vende mês a mês. Cada resposta muda o anúncio, a oferta e quem a gente procura.", "lead", 2)}
+      <div class="in-oq2">
+        ${[
+          ["tipo", "Tipologia", "Apartamento, studio ou casa?", "Muda o público e o argumento do anúncio."],
+          ["quartos", "Quartos", "Quantos quartos o comprador procura?", "Mostra se quem compra é investidor, casal ou família."],
+          ["obra", "Momento da obra", "Na planta, em obra ou pronto?", "Muda a oferta e a prova que o anúncio precisa mostrar."],
+          ["preco", "Faixa de preço", "Onde está o volume de compradores?", "Define a parcela e a condição que entram no anúncio."],
+        ]
+          .map(
+            ([k, t, q, m], i) => `<div class="g in-oq2c" data-a data-r style="--d:${i + 3}">
+          <div class="in-eq" aria-hidden="true">${Array.from({ length: 7 }, (_, b) => `<i style="--b:${b};--c:${i}"></i>`).join("")}</div>
+          ${E(`iq.${k}`, t, "h3")}${E(`iq.${k}q`, q, "in-oq2q")}${E(`iq.${k}m`, m, "in-oq2m")}
+        </div>`,
+          )
+          .join("")}
       </div>
-      ${E("iq.f", "Exemplo do nosso painel, com os valores ocultos. Os números de cada praça ficam com a gente.", "in-fonte in-fonte-oq", 7)}
+      ${E("iq.f", "Cada praça tem os seus números. É com eles que montamos o anúncio, a oferta e o público.", "in-fonte in-fonte-oq", 7)}
     </div>`,
   },
   {

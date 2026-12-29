@@ -286,7 +286,9 @@
 .ap-root .sl.on .in-mp .pu{animation:in-pino 2.2s ease-out infinite}
 @keyframes in-pino{from{scale:1;opacity:.9}to{scale:3.2;opacity:0}}
 .ap-root .in-mp text{font-family:var(--disp);fill:var(--ink)}
-.ap-root .in-mp .v{font-size:13px;font-weight:400;letter-spacing:-.02em}
+.ap-root .in-mp .sk{fill:rgba(255,255,255,.16);stroke:rgba(255,255,255,.35);stroke-width:.4}
+.ap-root .sl.on .in-mp .sk{animation:in-sk 2.4s ease-in-out infinite;animation-delay:calc(var(--k) * -.8s)}
+@keyframes in-sk{50%{fill:rgba(159,240,197,.35)}}
 .ap-root .in-mp .r{font-size:6.4px;fill:var(--soft)}
 .ap-root .in-mleg{display:grid;grid-template-columns:auto 160px;grid-template-rows:auto auto;column-gap:14px;row-gap:4px;align-items:center;justify-content:center;font-size:12px;color:var(--steel)}
 .ap-root .in-mleg span{grid-row:span 2}
@@ -358,9 +360,17 @@
 /* Sistema: linha de apoio */
 .ap-root .in-lead-s{max-width:34ch}
 
-/* Valores ocultos: mostram que o dado existe sem expor o número (nítidos no modo edição) */
-.ap-root .in-oc{filter:blur(6px);user-select:none}
-.ap-root.editing .in-oc{filter:none}
+/* O que vende: o que analisamos (gráfico só decorativo, sem rótulo nem ranking) */
+.ap-root .in-oq2{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:20px;margin-top:44px;perspective:1600px}
+.ap-root .in-oq2c{padding:26px 24px;display:flex;flex-direction:column;gap:10px;transform:rotateX(calc(var(--my) * -4deg)) rotateY(calc(var(--mx) * 5deg));transition:transform .6s}
+.ap-root .in-eq{display:flex;align-items:flex-end;gap:6px;height:64px;margin-bottom:12px}
+.ap-root .in-eq i{flex:1;height:30%;border-radius:4px 4px 0 0;background:rgba(207,224,234,.22);border-top:2px solid rgba(207,224,234,.6)}
+.ap-root .sl.on .in-eq i{animation:in-eq 3.6s ease-in-out infinite alternate;animation-delay:calc(var(--b) * -.53s + var(--c) * -.9s)}
+@keyframes in-eq{0%{height:22%}25%{height:78%}50%{height:40%}75%{height:92%}100%{height:34%}}
+.ap-root .in-oq2c .h3{font-size:22px}
+.ap-root .in-oq2q{font:400 18px/1.35 var(--disp);color:var(--ink)}
+.ap-root .in-oq2m{font-size:15px;line-height:1.45;color:var(--soft);margin-top:auto;padding-top:12px;border-top:1px solid var(--line)}
+.ap-root .sl.claro .in-eq i{background:rgba(39,140,230,.1);border-top-color:rgba(39,140,230,.55)}
 
 /* Capa: fotos do Instagram do cliente na espiral (sem fotos, fica o G de vidro) */
 .ap-root .in-capa-m{display:contents}
@@ -428,5 +438,5 @@
 }
 
 @media (prefers-reduced-motion: reduce){
-  .ap-root .in-trk,.ap-root .in-tickw p,.ap-root .in-mp .pu,.ap-root .in-ice .linha,.ap-root .in-orb-spin,.ap-root .in-node span,.ap-root .in-orb-light,.ap-root .in-ring,.ap-root .in-aura i,.ap-root .in-shine,.ap-root .in-gx3,.ap-root .in-gs{animation:none}
+  .ap-root .in-trk,.ap-root .in-tickw p,.ap-root .in-mp .pu,.ap-root .in-mp .sk,.ap-root .in-eq i,.ap-root .in-ice .linha,.ap-root .in-orb-spin,.ap-root .in-node span,.ap-root .in-orb-light,.ap-root .in-ring,.ap-root .in-aura i,.ap-root .in-shine,.ap-root .in-gx3,.ap-root .in-gs{animation:none}
 }
