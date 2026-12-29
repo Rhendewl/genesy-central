@@ -281,3 +281,26 @@
   .rt-im .tv-timer-m b { font-size: 13px; }
   .rt-im .tv-timer .rt-b { grid-column: auto; grid-row: auto; width: 32px; min-height: 32px; height: 32px; padding: 0; gap: 0; font-size: 0; justify-content: center; border-radius: 50%; }
 }
+/* Versão B, 3ª passada: peças sem quebra, entrega em chip no lugar do card preso ao palete, faixa em barras finas. */
+@media (max-width: 767px) {
+  .rt-im .tv-peca { white-space: nowrap; padding: 0 11px 0 8px; }
+  .rt-im .tv-peca small { display: none; }
+  .rt-im .tv-timer { display: none !important; }
+  .rt-im .tv-base-m { flex-direction: column; align-items: stretch; gap: 10px; }
+  .tv-base-l { display: flex; align-items: center; gap: 10px; }
+  .tv-ent-m { align-self: center; display: inline-flex; align-items: center; gap: 8px; min-height: 34px; padding: 4px 6px 4px 8px; border-radius: 999px; font-size: 12.5px; color: rgba(255, 255, 255, .86); background: rgba(10, 14, 20, .5); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .14); white-space: nowrap; }
+  .tv-ent-m svg { width: 20px; height: 20px; flex: none; }
+  .tv-ent-m b { color: #fff; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .tv-ent-m button { display: inline-flex; align-items: center; gap: 5px; min-height: 26px; padding: 0 10px; border-radius: 13px; font-size: 12px; font-weight: 600; color: #fff; background: linear-gradient(180deg, #2a8ae6, #1466b8); }
+  button.tv-ent-m { padding-right: 12px; }
+  button.tv-ent-m b { color: #6cbdff; }
+  .rt-im .tv-fx { grid-auto-rows: 10px; }
+  .rt-im .tv-fx button { height: 10px; }
+  .rt-im .tv-fx button i, .rt-im .tv-fx button[aria-pressed="true"] i { inset: 2px 0; height: 6px !important; border-radius: 2px; outline: none !important; animation: none !important; }
+  .rt-im .tv-fx button[data-atual] i { background: #4aa3ff !important; box-shadow: 0 0 8px rgba(74, 163, 255, .8) !important; }
+  .rt-im .tv-fx button[aria-pressed="true"] i { box-shadow: 0 0 0 1.5px #fff !important; }
+  .rt-im .tv-meses { display: flex; font-size: 10px; color: rgba(255, 255, 255, .62); margin-top: 3px; }
+  .rt-im .tv-meses span { overflow: visible; white-space: nowrap; }
+  .rt-im .tv-meses span:not(:nth-child(3n+2)) { color: transparent; }
+  .rt-im .tv-base-m { bottom: 74px; }
+}

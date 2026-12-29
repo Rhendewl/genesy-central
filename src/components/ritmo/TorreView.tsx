@@ -243,11 +243,16 @@ export function TorreView({ dados, destaque, pecaNova, onAbrirPauta, onAbrirIdei
         </button>
         {/* Celular: sino · ação principal · +, espelhados, acima da faixa das 52 semanas. */}
         {torre && <div ref={base} className="tv-base-m">
+          {caixotes > 0
+            ? <button type="button" className="tv-ent-m" onClick={() => { setFocoCanteiro(true); cena.current?.focoCanteiro?.(true); }}><Package size={14} aria-hidden /><span>{pl(caixotes, "caixote", "caixotes")} no canteiro</span><b>Ver</b></button>
+            : <div className="tv-ent-m"><svg viewBox="0 0 100 100" aria-hidden><circle cx="50" cy="50" r="40" fill="none" stroke="rgba(255,255,255,.18)" strokeWidth="12" /><circle cx="50" cy="50" r="40" fill="none" stroke="#4aa3ff" strokeWidth="12" strokeLinecap="round" strokeDasharray={2 * Math.PI * 40} strokeDashoffset={2 * Math.PI * 40 * (1 - Math.min(1, Math.max(0, 1 - falta / (7 * 86_400_000))))} transform="rotate(-90 50 50)" /></svg><span>Próxima entrega <b>{relogio(Math.max(0, falta))}</b></span>{dados.reserva > 0 && dados.rodada && <button type="button" onClick={onAdiantar}><Truck size={13} aria-hidden />Adiantar</button>}</div>}
+          <div className="tv-base-l">
           {onAvisos ? <button type="button" className="rt-b tv-redondo" aria-label="Avisos no celular" onClick={onAvisos}><Bell size={18} /></button> : <span className="tv-redondo" aria-hidden />}
           {n <= 52 && destaque && !fechadaBateu
             ? <button type="button" className="rt-b p tv-base-acao" onClick={onGravar}>{destaque.tipo === "reel" && destaque.status === "pronta" && <Play size={16} />}{destaque.tipo === "reel" ? (destaque.status === "gravada" ? "Postar o reel" : "Gravar agora") : destaque.tipo === "carrossel" ? "Abrir o carrossel" : "Abrir a pauta"}</button>
             : <button type="button" className="rt-b tv-base-acao" onClick={onAbrirPauta}>Ver as pautas</button>}
           {onNova ? <button type="button" className="rt-b tv-redondo" aria-label="Nova pauta" onClick={onNova}><Plus size={19} /></button> : <span className="tv-redondo" aria-hidden />}
+          </div>
         </div>}
         <div className="tv-botoes">
           <button type="button" className="rt-b tv-info" aria-pressed={legenda} aria-label="Legenda" title="Legenda" onClick={() => { setLegenda((v) => !v); setSel(0); }}><Info size={17} /></button>
