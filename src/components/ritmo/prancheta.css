@@ -66,7 +66,7 @@
 .light .pr-mais { color: #0f7a47; }
 .pr-mais:hover { border-color: #34c477; }
 
-.pr-cap { position: fixed; z-index: 66; left: 50%; bottom: max(18px, env(safe-area-inset-bottom)); transform: translateX(-50%); display: flex; align-items: center; gap: 12px; padding: 9px 18px 9px 10px; border-radius: 99px;
+.pr-cap { position: fixed; z-index: 66; left: 24px; bottom: max(18px, env(safe-area-inset-bottom)); display: flex; align-items: center; gap: 12px; padding: 9px 18px 9px 10px; border-radius: 99px;
   color: #fff; background: rgba(12, 18, 30, .86); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .12), 0 14px 36px rgba(0, 0, 0, .35); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); }
 .light .pr-cap { color: #0d1524; background: rgba(255, 255, 255, .9); box-shadow: inset 0 0 0 1px rgba(15, 23, 42, .1), 0 14px 36px rgba(15, 23, 42, .18); }
 .pr-cap svg { width: 34px; height: 34px; flex: none; }
@@ -75,20 +75,25 @@
 .pr-cap .v { stroke-dasharray: 94.25; stroke-linecap: round; transition: stroke-dashoffset .3s, stroke .3s; }
 .pr-cap b { display: block; font-size: 17px; line-height: 1.1; font-variant-numeric: tabular-nums; }
 .pr-cap small { display: block; font-size: 11.5px; opacity: .72; white-space: nowrap; }
-.pr-base { position: fixed; z-index: 65; right: max(16px, calc((100vw - 1180px) / 2 + 28px)); bottom: max(18px, env(safe-area-inset-bottom)); }
+.pr-base { position: fixed; z-index: 66; right: max(16px, calc((100vw - 1180px) / 2 + 28px)); bottom: max(18px, env(safe-area-inset-bottom)); }
 .pr-base .rt-b { min-height: 52px; padding: 0 24px; border-radius: 26px; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .28), 0 12px 28px rgba(21, 119, 196, .35); }
 @media (max-width: 760px) {
   .pr-cols { display: none; }
   .pr-parte { grid-template-columns: minmax(0, 1fr); gap: 10px; padding: 14px; }
   .pr-ed-w { padding-bottom: 130px; }
-  .pr-ed::after { content: ""; position: fixed; left: 0; right: 0; bottom: 0; height: 96px; pointer-events: none; background: linear-gradient(transparent, color-mix(in srgb, var(--background) 94%, transparent) 55%); }
-  .pr-cap { left: 16px; transform: none; padding: 8px 14px 8px 9px; gap: 9px; max-width: calc(100% - 200px); bottom: max(16px, env(safe-area-inset-bottom)); }
-  .pr-cap svg { width: 30px; height: 30px; }
-  .pr-cap b { font-size: 16px; }
-  .pr-cap small { overflow: hidden; text-overflow: ellipsis; }
-  .pr-base { right: 16px; bottom: max(16px, env(safe-area-inset-bottom)); }
-  .pr-base .rt-b { width: 168px; padding: 0 12px; }
+  .pr-base { left: 0; right: 0; bottom: 0; padding: 28px 16px max(16px, env(safe-area-inset-bottom)); pointer-events: none; background: linear-gradient(transparent, color-mix(in srgb, var(--background) 94%, transparent) 45%); }
+  .pr-base .rt-b { width: 100%; pointer-events: auto; }
 }
+/* No celular o editor começa embaixo do topo fixo, que continua à vista com a cápsula ao lado do nome. */
+@media (max-width: 767px) {
+  .pr-ed { top: var(--topo-celular); }
+  .pr-ed-top { padding-top: 12px; }
+}
+.pr-cap.no-topo { position: static; z-index: auto; flex: none; gap: 7px; padding: 4px 11px 4px 5px; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .12); backdrop-filter: none; -webkit-backdrop-filter: none; }
+.light .pr-cap.no-topo { box-shadow: inset 0 0 0 1px rgba(15, 23, 42, .1); }
+.pr-cap.no-topo svg { width: 22px; height: 22px; }
+.pr-cap.no-topo b { font-size: 13.5px; }
+.pr-cap.no-topo small { display: none; }
 
 /* Entrou na fila */
 .pr-feita { width: min(560px, 100%); padding: 22px; }

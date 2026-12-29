@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { AnimatePresence, motion } from "framer-motion";
 import { ArrowLeft, Loader2, NotebookPen, PencilLine, Plus, X } from "lucide-react";
 import { toast } from "sonner";
@@ -11,6 +12,25 @@ import "./prancheta.css";
 const NOME = { reel: "Reel", carrossel: "Carrossel", frase: "Frase" } as const;
 type Tipo = keyof typeof NOME;
 interface Aberta { planta: Planta; partes: ParteDaPlanta[]; textos: string[]; headline: string }
+
+/** O vidro do editor (backdrop-filter) prende os filhos "fixed" ao próprio scroll: a cápsula e o botão
+ *  saem dele. No celular a cápsula vai pro topo fixo, ao lado do nome do módulo; no computador, embaixo à esquerda. */
+function useAlvoDaCapsula() {
+  const [alvo, setAlvo] = useState<{ el: HTMLElement; topo: boolean } | null>(null);
+  useEffect(() => {
+    const mq = window.matchMedia("(max-width: 767px)");
+    const achar = () => { const slot = mq.matches ? document.getElementById("topo-celular-slot") : null; setAlvo(slot ? { el: slot, topo: true } : { el: document.body, topo: false }); };
+    achar();
+    mq.addEventListener("change", achar);
+    return () => mq.removeEventListener("change", achar);
+  }, []);
+  return alvo;
+}
+const Fora = ({ children }: { children: ReactNode }) => {
+  const [pronto, setPronto] = useState(false);
+  useEffect(() => setPronto(true), []);
+  return pronto ? createPortal(children, document.body) : null;
+};
 
 const pedir = async <T,>(url: string, init?: RequestInit): Promise<T> => {
   const r = await fetch(url, { cache: "no-store", ...init, headers: { "content-type": "application/json", ...(init?.headers ?? {}) } });
@@ -182,8 +202,15 @@ function Editor({ a, salvo, enviando, onFechar, onMudar, onMais, onTirar, onFila
   const escreve = (i: number, v: string) => onMudar((x) => ({ ...x, textos: x.textos.map((t, j) => (j === i ? v : t)) }));
   const usarCta = (i: number, c: string) => onMudar((x) => ({ ...x, textos: x.textos.map((t, j) => (j === i ? (t.trim() ? `${t.trim()} ${c}` : c) : t)) }));
   const ultimo = partes.length - 1;
+  const alvo = useAlvoDaCapsula();
+  const capsula = (
+    <div className={`pr-cap${alvo?.topo ? " no-topo" : ""}`} aria-live="polite" title={`${valor} ${legenda}`}>
+      <svg viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="15" className="f" /><circle cx="18" cy="18" r="15" className="v" style={{ strokeDashoffset: 94.25 * (1 - frac), stroke: cor }} transform="rotate(-90 18 18)" /></svg>
+      <div><b>{valor}</b><small>{legenda}</small></div>
+    </div>
+  );
 
-  return (
+  return (<>
     <motion.div className="pr-ed" role="dialog" aria-modal="true" aria-label={`Escrever: ${a.headline}`} initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 24 }} transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}>
       <div className="pr-ed-w">
         <div className="pr-ed-top">
@@ -218,11 +245,8 @@ function Editor({ a, salvo, enviando, onFechar, onMudar, onMais, onTirar, onFila
         })}
         {pl.tipo === "carrossel" && <button type="button" className="pr-mais" onClick={onMais}><Plus size={17} />Adicionar slide</button>}
       </div>
-      <div className="pr-cap" aria-live="polite">
-        <svg viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="15" className="f" /><circle cx="18" cy="18" r="15" className="v" style={{ strokeDashoffset: 94.25 * (1 - frac), stroke: cor }} transform="rotate(-90 18 18)" /></svg>
-        <div><b>{valor}</b><small>{legenda}</small></div>
-      </div>
-      <div className="pr-base"><button type="button" className="rt-b p" disabled={enviando || !prontaPraFila(pl.tipo, textos)} onClick={onFila}>{enviando ? <Loader2 size={16} className="animate-spin" /> : <NotebookPen size={16} />}Adicionar à fila</button></div>
     </motion.div>
-  );
+    {alvo && createPortal(capsula, alvo.el)}
+    <Fora><div className="pr-base"><button type="button" className="rt-b p" disabled={enviando || !prontaPraFila(pl.tipo, textos)} onClick={onFila}>{enviando ? <Loader2 size={16} className="animate-spin" /> : <NotebookPen size={16} />}Adicionar à fila</button></div></Fora>
+  </>);
 }
