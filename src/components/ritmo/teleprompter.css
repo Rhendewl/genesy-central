@@ -1,6 +1,6 @@
 /* Teleprompter "Palco" (aprovado em 30/12/2026: versão B da prévia). */
 .tpp-aba { height: max(460px, calc(100dvh - 168px)); }
-@media (max-width: 767px) { .tpp-aba { height: max(420px, calc(100dvh - var(--topo-celular, 64px) - var(--dock-espaco, 92px) - 92px)); } }
+@media (max-width: 767px) { .tpp-aba { height: max(420px, calc(100dvh - var(--topo-celular, 64px) - var(--dock-espaco, 92px) - 84px)); } }
 .tpp-lugar { height: 100%; border-radius: 24px; background: #050607; }
 
 .tpp { position: relative; height: 100%; overflow: hidden; border-radius: 24px; background: #050607; box-shadow: 0 20px 50px rgba(10, 15, 25, .28), inset 0 0 0 1px rgba(255, 255, 255, .06); user-select: none; -webkit-user-select: none; isolation: isolate; }
@@ -84,9 +84,10 @@
   .tpp-dock { flex-direction: column; gap: 6px; bottom: 10px; padding: 8px; border-radius: 26px; width: calc(100% - 20px); max-width: 420px; }
   .tpp-g { width: 100%; justify-content: space-between; gap: 2px; }
   .tpp-sep { display: none; }
-  .tpp-c { width: 38px; height: 38px; }
-  .tpp-play { width: 48px; height: 48px; }
-  .tpp-par b { min-width: 30px; font-size: 13px; }
+  .tpp-c { width: 34px; height: 38px; }
+  .tpp-play { width: 46px; height: 46px; }
+  .tpp-par b { min-width: 34px; font-size: 13px; }
+  .tpp-par b small { font-size: 8px; letter-spacing: .04em; }
   .tpp-cores { gap: 6px; padding: 0 2px; }
   .tpp-cores button { width: 22px; height: 22px; }
   .tpp-tm { padding: 0 8px; }
