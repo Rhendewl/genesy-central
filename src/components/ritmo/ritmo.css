@@ -406,7 +406,7 @@ button.rt-tag:hover { filter: brightness(1.15); }
 /* Celular com 8 abas: botões mais justos pra caber a ativa com o nome. */
 @media (max-width: 767px) {
   .rt-topo [role="tablist"] { gap: 0 !important; }
-  .rt-topo [role="tab"][aria-selected="false"] { padding: 0 7px; }
+  .rt-topo [role="tab"][aria-selected="false"] { padding: 0 6px; }
   .rt-topo [role="tab"][aria-selected="true"] { padding: 0 11px; font-size: 12.5px; gap: 6px; }
 }
 @media (max-width: 767px) { .rt:has(.tpp-aba) { padding-bottom: 12px; } }
