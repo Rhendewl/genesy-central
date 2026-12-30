@@ -157,15 +157,18 @@ export function TeleprompterPalco({ roteiros, inicialId, sempreCheio = false, on
     return () => window.removeEventListener("keydown", tecla);
   }); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Os controles somem enquanto rola e voltam com o mouse ou o toque.
+  // Começou a rolar: os controles somem na hora. Voltam ao mexer o mouse (computador) ou ao tocar na
+  // tela (celular) e somem de novo depois de 2,5 s parados.
+  const sono = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const acordar = useCallback(() => { setQuieto(false); clearTimeout(sono.current); sono.current = setTimeout(() => setQuieto(true), 2500); }, []);
   useEffect(() => {
-    if (estado !== "rolando") { setQuieto(false); return; }
-    let t = setTimeout(() => setQuieto(true), 1800);
-    const acorda = () => { setQuieto(false); clearTimeout(t); t = setTimeout(() => setQuieto(true), 1800); };
-    window.addEventListener("mousemove", acorda);
-    window.addEventListener("touchstart", acorda, { passive: true });
-    return () => { clearTimeout(t); window.removeEventListener("mousemove", acorda); window.removeEventListener("touchstart", acorda); };
-  }, [estado]);
+    if (estado !== "rolando") { clearTimeout(sono.current); setQuieto(false); return; }
+    setQuieto(true);
+    const mexeu = (e: PointerEvent) => { if (e.pointerType === "mouse") acordar(); };
+    window.addEventListener("pointermove", mexeu);
+    return () => { clearTimeout(sono.current); window.removeEventListener("pointermove", mexeu); };
+  }, [estado, acordar]);
+  const ponteiro = useRef("mouse");
 
   async function salvar() {
     if (!editor) return;
@@ -197,7 +200,7 @@ export function TeleprompterPalco({ roteiros, inicialId, sempreCheio = false, on
 
   const palco: ReactNode = (
     <div className={`tpp${cheio ? " cheio" : ""}${andando ? " rolando" : ""}${quieto ? " quieto" : ""}`} style={{ color: cor }}>
-      <div ref={ligarArea} className="tpp-texto" onScroll={medir} onClick={() => { setPop(false); tocar(); }} style={{ fontSize: aj.corpo }}>
+      <div ref={ligarArea} className="tpp-texto" onScroll={medir} onPointerDown={(e) => { ponteiro.current = e.pointerType; }} onClick={() => { setPop(false); if (ponteiro.current !== "mouse" && estado === "rolando" && quieto) { acordar(); return; } tocar(); }} style={{ fontSize: aj.corpo }}>
         <div className="tpp-in" style={{ transform: aj.espH && aj.espV ? "scale(-1,-1)" : aj.espH ? "scaleX(-1)" : aj.espV ? "scaleY(-1)" : undefined }}>
           {atual ? atual.texto.split(/\n{2,}/).map((p, i) => <p key={i}>{p}</p>) : <p className="tpp-vazio">Sem roteiro. Escreva um novo ou marque um reel na fila.</p>}
         </div>
@@ -225,7 +228,7 @@ export function TeleprompterPalco({ roteiros, inicialId, sempreCheio = false, on
         <div><button type="button" className="tpp-bt" onClick={reiniciar}><RotateCcw size={17} />Ler de novo</button>{atual?.pautaId && onGravei && <button type="button" className="tpp-bt p" onClick={() => onGravei(atual.pautaId!)}><Check size={17} />Já gravei</button>}</div>
       </div>}
 
-      <div className="tpp-dock tpp-vidro" role="toolbar" aria-label="Controles do teleprompter">
+      <div className="tpp-dock tpp-vidro" role="toolbar" aria-label="Controles do teleprompter" onPointerDown={() => { if (estado === "rolando") acordar(); }}>
         <div className="tpp-g">
           <button type="button" className="tpp-c" onClick={reiniciar} aria-label="Voltar ao começo"><RotateCcw size={18} /></button>
           <button type="button" className="tpp-play" onClick={tocar} aria-label={andando ? "Pausar" : "Começar"}>{andando ? <Pause size={22} /> : <Play size={22} />}</button>
