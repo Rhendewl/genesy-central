@@ -1,6 +1,6 @@
 import { createAdminSupabaseClientSemCache } from "@/lib/supabase-admin";
 import { GUIA_DAS_PAUTAS } from "@/lib/ritmo/guia";
-import { diaDe, faltas, META, semIdentificacao, TIPOS, type Fonte, type Pauta, type TipoPauta } from "@/lib/ritmo/regras";
+import { diaDe, faltas, META_POSTS, semIdentificacao, TIPOS, type Fonte, type Pauta, type TipoPauta } from "@/lib/ritmo/regras";
 import { nomeDa, revisar, revisarPlanta, type PautaDoAgente, type PlantaDoAgente } from "@/lib/ritmo/revisor";
 import { postsLidos, situacao, type Banco } from "@/lib/ritmo/servidor";
 import { lerPosts, notas, type Ficha } from "@/lib/ritmo/leitura";
@@ -270,7 +270,7 @@ export const FERRAMENTAS_RITMO: McpFerramenta[] = [
       return {
         hoje: new Date().toLocaleDateString("pt-BR", { timeZone: "America/Fortaleza", weekday: "long", day: "2-digit", month: "long", year: "numeric" }),
         guia: GUIA_DAS_PAUTAS,
-        semana: { meta: META, publicado: contagem, falta: faltas(contagem) },
+        semana: { meta: `${META_POSTS} posts no feed, de qualquer formato (reel, carrossel ou estático)`, publicado: contagem, falta: faltas(contagem) },
         dores,
         desempenho: { mais_renderam: desempenho.slice(0, 6), menos_renderam: desempenho.length > 8 ? desempenho.slice(-3) : [] },
         concorrentes,

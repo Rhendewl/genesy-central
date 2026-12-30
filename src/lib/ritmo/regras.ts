@@ -37,8 +37,9 @@ export interface Pauta {
 }
 export interface Rodada { id: string; origem: "agenda" | "pedido"; tema: string | null; pedida_em: string; entregue_em: string | null; apresentada_em?: string | null; quantidade: number; resumo: string | null; descartes: Array<{ assunto: string; motivo: string }> }
 export interface ConfigAvisos { ativo: boolean; hora: string; tom: Tom; relembrar: boolean; domingo: boolean; ideias: boolean; instagram: string | null }
-export interface PostInstagram { id: string; tipo: "reel" | "carrossel"; publicado_em: string; permalink: string | null }
-export interface Contagem { reel: number; carrossel: number; stories: number }
+export interface PostInstagram { id: string; tipo: "reel" | "carrossel" | "foto"; publicado_em: string; permalink: string | null }
+/** Posts da semana por formato. `foto` = post estático (frase do caderno ou foto solta). */
+export interface Contagem { reel: number; carrossel: number; foto: number; stories: number }
 
 export const TIPOS: Record<TipoPauta, { nome: string; um: string; varios: string }> = {
   reel: { nome: "Reel", um: "reel", varios: "reels" },
@@ -47,10 +48,14 @@ export const TIPOS: Record<TipoPauta, { nome: string; um: string; varios: string
   /** Foto de um caderno com uma frase escrita à mão. As frases ficam em "aberturas"; o roteiro é a legenda. Fica fora da meta. */
   frase: { nome: "Frase", um: "frase", varios: "frases" },
 };
-/** Meta da semana: 2 reels e 1 carrossel. Stories ficaram fora da meta e das rodadas em 27/12/2026 (ele faz por conta própria). */
-export const META: Contagem = { reel: 2, carrossel: 1, stories: 0 };
-/** Os tipos que contam para a meta e para as peças do andar. */
-export const TIPOS_META: Array<"reel" | "carrossel"> = ["reel", "carrossel"];
+/** Meta da semana: 3 posts, de qualquer formato do feed (reel, carrossel ou estático). Mudou em 30/12/2026; antes era 2 reels e 1 carrossel. Stories ficam fora. */
+export const META_POSTS = 3;
+/** Os formatos de pauta que contam para a meta e para as peças do andar. */
+export const TIPOS_META: TipoPauta[] = ["reel", "carrossel", "frase"];
+/** Posts do feed na contagem. */
+export const postsDa = (c: Contagem) => c.reel + c.carrossel + c.foto;
+/** Tipo do post no Instagram que corresponde à pauta. */
+export const tipoDoPost = (t: TipoPauta): PostInstagram["tipo"] | null => t === "frase" ? "foto" : t === "stories" ? null : t;
 export const CONFIG_PADRAO: ConfigAvisos = { ativo: true, hora: "09:00", tom: "direto", relembrar: true, domingo: true, ideias: true, instagram: null };
 export const MAX_POR_DIA = 3;
 
@@ -75,15 +80,19 @@ export function contarSemana(agora: Date, pautas: Pauta[], posts: PostInstagram[
   const feitas = pautas.filter((p) => p.status === "publicada" && dentro(p.publicada_em));
   const ligados = new Set(pautas.map((p) => p.ig_media_id).filter(Boolean));
   const soltos = posts.filter((p) => dentro(p.publicado_em) && !ligados.has(p.id));
-  const conta = (t: "reel" | "carrossel") => feitas.filter((p) => p.tipo === t).length + soltos.filter((p) => p.tipo === t).length;
-  return { reel: conta("reel"), carrossel: conta("carrossel"), stories: new Set(feitas.filter((p) => p.tipo === "stories").map((p) => diaDe(p.publicada_em!))).size };
+  return contar(feitas, soltos);
 }
 
+/** Conta por formato as pautas publicadas e os posts do Instagram sem pauta. */
+export function contar(feitas: Pauta[], soltos: PostInstagram[]): Contagem {
+  const conta = (t: PostInstagram["tipo"]) => feitas.filter((p) => tipoDoPost(p.tipo) === t).length + soltos.filter((p) => p.tipo === t).length;
+  return { reel: conta("reel"), carrossel: conta("carrossel"), foto: conta("foto"), stories: new Set(feitas.filter((p) => p.tipo === "stories").map((p) => diaDe(p.publicada_em!))).size };
+}
+
+/** O que falta pra meta: ["2 posts"] ou []. */
 export function faltas(c: Contagem): string[] {
-  return TIPOS_META.flatMap((t) => {
-    const n = META[t] - c[t];
-    return n > 0 ? [`${n} ${n === 1 ? TIPOS[t].um : TIPOS[t].varios}`] : [];
-  });
+  const n = META_POSTS - postsDa(c);
+  return n > 0 ? [`${n} ${n === 1 ? "post" : "posts"}`] : [];
 }
 
 export const aberturaDe = (p: Pauta) => p.aberturas[p.abertura] ?? p.aberturas[0] ?? "";
@@ -105,7 +114,7 @@ export function ligarPosts(pautas: Pauta[], posts: PostInstagram[]): Array<{ pau
   for (const { p, ref } of candidatas) {
     const distancia = (x: PostInstagram) => Math.abs(new Date(x.publicado_em).getTime() - new Date(ref).getTime());
     const post = posts
-      .filter((x) => x.tipo === p.tipo && !usados.has(x.id) && !p.ig_ignorar.includes(x.id) && distancia(x) <= DIA)
+      .filter((x) => x.tipo === tipoDoPost(p.tipo) && !usados.has(x.id) && !p.ig_ignorar.includes(x.id) && distancia(x) <= DIA)
       .sort((a, b) => distancia(a) - distancia(b))[0];
     if (post) { usados.add(post.id); pares.push({ pauta: p, post }); }
   }
@@ -186,7 +195,7 @@ export function avisosDaHora({ agora, config, pautas, contagem, enviados, enviad
     const falta = faltas(contagem), pronta = pautas.find((p) => p.status === "gravada") ?? pautas.find((p) => p.status === "pronta");
     agenda.push({ em: instante(hoje, "18:00"), aviso: falta.length
       ? { chave: `fechar:${hoje}`, titulo: `Falta${falta[0].startsWith("1 ") ? "" : "m"} ${falta[0]} para fechar a semana`, corpo: `${falta.length > 1 ? `E mais ${falta.slice(1).join(" e ")}. ` : ""}${pronta ? `Pauta pronta: ${curto(pronta.titulo, 60)}.` : "Acaba hoje, à meia-noite."}`, url: pronta ? `/ritmo?pauta=${pronta.id}` : "/ritmo" }
-      : { chave: `fechar:${hoje}`, titulo: "Semana fechada", corpo: "2 reels e 1 carrossel no ar.", url: "/ritmo" } });
+      : { chave: `fechar:${hoje}`, titulo: "Semana fechada", corpo: "3 posts no ar.", url: "/ritmo" } });
   }
 
   const t = agora.getTime();

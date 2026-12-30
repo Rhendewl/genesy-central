@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Bell, Info, Loader2, Package, Play, Plus, Truck } from "lucide-react";
 import { domingoEmRisco, inicioDaSemana, PECAS, pecasDe, resumoDoAno, type SemanaTorre, type Trofeu, type Vaga } from "@/lib/ritmo/torre";
-import { faltas, META, type Pauta } from "@/lib/ritmo/regras";
+import { faltas, META_POSTS, postsDa, TIPOS_META, type Pauta } from "@/lib/ritmo/regras";
 import { quando, ritmoApi, type Dados } from "./api";
 import { fazTorre } from "./torre/cena.js";
 import { fazCanteiro } from "./torre/canteiro.js";
@@ -98,7 +98,7 @@ export function TorreView({ dados, destaque, pecaNova, onAbrirPauta, onAbrirIdei
     if (!o || !torre) return;
     const n = torre.n, atual = n >= 1 && n <= 52 ? torre.semanas[n - 1] : null;
     const c = dados.contagem;
-    const bateu = c.reel >= META.reel && c.carrossel >= META.carrossel;
+    const bateu = postsDa(c) >= META_POSTS;
     const partes = torre.semanas.reduce((s, f) => s + (f.w < n ? Math.min(3, (f.p?.[0] ?? 0) + (f.p?.[1] ?? 0)) : f.w === n ? pecasDe(f.x).filter((k) => k === 4).length : 0), 0);
     const d = {
       semanas: torre.semanas, n, vaga: torre.vaga,
@@ -113,7 +113,7 @@ export function TorreView({ dados, destaque, pecaNova, onAbrirPauta, onAbrirIdei
     let anterior = velho?.semanas ?? null;
     // Postou em outra aba: a peça já chega no ar; a grua encaixa a última da categoria dela.
     if (nova < 0 && pecaNova && pecaNova.vez !== encaixada.current && atual) {
-      const faixa = pecaNova.tipo === "reel" ? [0, 1, 2, 3] : pecaNova.tipo === "carrossel" ? [4, 5] : [];
+      const faixa = pecaNova.tipo === "stories" ? [] : [0, 1, 2, 3, 4, 5];
       const k = [...faixa].reverse().find((i) => atual.x[i] === 4);
       if (k != null) { nova = k; const x = [...atual.x]; x[k] = 2; x[k ^ 1] = 2; anterior = torre.semanas.map((f) => (f.w === n ? { ...f, x } : f)); }
     }
@@ -194,8 +194,8 @@ export function TorreView({ dados, destaque, pecaNova, onAbrirPauta, onAbrirIdei
       : "Sem pauta na fila. Peça ideias ou crie uma.");
 
   const semanaDe = (w: number) => { const a = inicioDaSemana(w).getTime(), b = a + 7 * 86_400_000; return (p: Pauta) => { const t = p.status === "publicada" ? p.publicada_em : p.publicar_em; return !!t && Date.parse(t) >= a && Date.parse(t) < b; }; };
-  const daSemana = (w: number) => dados.pautas.filter((p) => (p.tipo === "reel" || p.tipo === "carrossel") && p.status !== "descartada" && p.status !== "sugerida" && semanaDe(w)(p)).sort((a, b) => (a.publicada_em ?? a.publicar_em ?? "").localeCompare(b.publicada_em ?? b.publicar_em ?? ""));
-  const pecaPauta = (i: number): Pauta | null => { if (n < 1 || n > 52) return null; const l = daSemana(n); const reels = l.filter((p) => p.tipo === "reel"), cars = l.filter((p) => p.tipo === "carrossel"); return (i < 2 ? reels[i] : cars[0]) ?? null; };
+  const daSemana = (w: number) => dados.pautas.filter((p) => TIPOS_META.includes(p.tipo) && p.status !== "descartada" && p.status !== "sugerida" && semanaDe(w)(p)).sort((a, b) => (a.publicada_em ?? a.publicar_em ?? "").localeCompare(b.publicada_em ?? b.publicar_em ?? ""));
+  const pecaPauta = (i: number): Pauta | null => { if (n < 1 || n > 52) return null; return daSemana(n)[i] ?? null; };
   const f = sel > 0 && torre ? torre.semanas[sel - 1] : null;
   const pautasDoAndar = f ? daSemana(f.w) : [];
   const corDa = (k: number, fs: SemanaTorre) => (fs.s === 7 && fs.p ? (k < Math.min(2, fs.p[0]) || (k === 2 && fs.p[1] > 0) ? 4 : 7) : pecasDe(fs.x)[k]);
@@ -275,7 +275,7 @@ export function TorreView({ dados, destaque, pecaNova, onAbrirPauta, onAbrirIdei
             <div className="tv-pecas" aria-hidden>{PART.map((_, i) => { const e = corDa(i, f); return <i key={i} className={`am s${e === 4 ? 5 : e}`} title={`${PART[i]}: ${ESTADOS[e][0]}`} />; })}</div>
             <p className="rt-suave">{tx}</p>
             {f.p && <p className="rt-suave tv-k">{pl(f.p[0], "reel", "reels")} e {pl(f.p[1], "carrossel", "carrosséis")}</p>}
-            {pautasDoAndar.length > 0 && <ul className="tv-andar-l">{pautasDoAndar.slice(0, 4).map((p) => <li key={p.id}><button type="button" onClick={() => onAbrirIdeia(p.id)}><i className={`sm-ic ${p.tipo}`}>{p.tipo === "reel" ? "R" : "C"}</i><span>{p.titulo}</span><small>{p.status === "publicada" ? "no ar" : p.status === "gravada" ? "gravada" : "na fila"}</small></button></li>)}</ul>}
+            {pautasDoAndar.length > 0 && <ul className="tv-andar-l">{pautasDoAndar.slice(0, 4).map((p) => <li key={p.id}><button type="button" onClick={() => onAbrirIdeia(p.id)}><i className={`sm-ic ${p.tipo}`}>{p.tipo === "reel" ? "R" : p.tipo === "frase" ? "F" : "C"}</i><span>{p.titulo}</span><small>{p.status === "publicada" ? "no ar" : p.status === "gravada" ? "gravada" : "na fila"}</small></button></li>)}</ul>}
             {f.w === Math.max(n, 1) && n <= 52 && (
               <div className="tv-vida">
                 <p><b>{pl(torre?.comentarios ?? 0, "comentário", "comentários")}</b><span>{n === 0 ? "A praça enche quando os posts começam" : "Cada comentário da semana traz uma pessoa pra praça"}</span></p>
