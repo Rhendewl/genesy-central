@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { avisosDaHora, CONFIG_PADRAO, contarSemana, faltas, lerPauta, ligarPosts, mudarStatus, semanaDe, textoFalado, type Pauta, type PostInstagram } from "../regras";
 
 const pauta = (x: Partial<Pauta>): Pauta => ({ id: "a", tipo: "reel", titulo: "Selic", aberturas: ["A Selic parou.", "Outra."], abertura: 0, roteiro: "Corpo", porque: null, observacao: null, fontes: [], segundos: 40, publicar_em: "2027-01-05T20:00:00-03:00", status: "pronta", gravada_em: null, publicada_em: null, ig_media_id: null, ig_permalink: null, ig_ignorar: [], ...x });
-const zero = { reel: 0, carrossel: 0, stories: 0 };
+const zero = { reel: 0, carrossel: 0, foto: 0, stories: 0 };
 const pedir = (agora: string, pautas: Pauta[], x: Partial<Parameters<typeof avisosDaHora>[0]> = {}) => avisosDaHora({ agora: new Date(agora), config: CONFIG_PADRAO, pautas, contagem: zero, enviados: new Set(), enviadosHoje: 0, ...x });
 const post = (id: string, publicado_em: string, tipo: PostInstagram["tipo"] = "reel"): PostInstagram => ({ id, tipo, publicado_em, permalink: null });
 
@@ -19,8 +19,9 @@ describe("semana", () => {
   it("stories conta dias, mas não entra na meta", () => {
     const s = (h: string) => pauta({ tipo: "stories", status: "publicada", publicada_em: h });
     expect(contarSemana(new Date("2027-01-08T12:00:00-03:00"), [s("2027-01-05T10:00:00-03:00"), s("2027-01-05T18:00:00-03:00")], []).stories).toBe(1);
-    expect(faltas({ reel: 1, carrossel: 1, stories: 0 })).toEqual(["1 reel"]);
-    expect(faltas({ reel: 2, carrossel: 0, stories: 3 })).toEqual(["1 carrossel"]);
+    expect(faltas({ reel: 1, carrossel: 1, foto: 0, stories: 0 })).toEqual(["1 post"]);
+    expect(faltas({ reel: 0, carrossel: 0, foto: 1, stories: 3 })).toEqual(["2 posts"]);
+    expect(faltas({ reel: 0, carrossel: 1, foto: 2, stories: 0 })).toEqual([]);
   });
 });
 
@@ -54,8 +55,8 @@ describe("avisos", () => {
   it("domingo: pautas sem data às 11h e o que falta às 18h", () => {
     const p = pauta({ publicar_em: null });
     expect(pedir("2027-01-10T11:00:00-03:00", [p])[0].titulo).toBe("1 pauta esperando data");
-    expect(pedir("2027-01-10T18:00:00-03:00", [p], { contagem: { reel: 1, carrossel: 1, stories: 3 } })[0].titulo).toBe("Falta 1 reel para fechar a semana");
-    expect(pedir("2027-01-10T18:00:00-03:00", [p], { contagem: { reel: 2, carrossel: 1, stories: 3 } })[0].titulo).toBe("Semana fechada");
+    expect(pedir("2027-01-10T18:00:00-03:00", [p], { contagem: { reel: 1, carrossel: 1, foto: 0, stories: 3 } })[0].titulo).toBe("Falta 1 post para fechar a semana");
+    expect(pedir("2027-01-10T18:00:00-03:00", [p], { contagem: { reel: 1, carrossel: 1, foto: 1, stories: 3 } })[0].titulo).toBe("Semana fechada");
   });
 });
 

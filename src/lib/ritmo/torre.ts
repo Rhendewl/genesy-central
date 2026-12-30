@@ -1,8 +1,8 @@
-import { diaDe, META, TIPOS_META, type Contagem, type Pauta, type PostInstagram, type TipoPauta } from "./regras";
+import { contar, META_POSTS, postsDa, TIPOS_META, type Contagem, type Pauta, type PostInstagram, type TipoPauta } from "./regras";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // A torre: 52 andares, um por semana, a partir de 21/12/2026, a semana em que o Ritmo começou.
-// O andar tem 3 peças (2 reels, 1 carrossel), cada uma ocupando dois sextos da fachada; x continua com 6 posições, em pares iguais.
+// O andar tem 3 peças (3 posts de qualquer formato do feed), cada uma ocupando dois sextos da fachada; x continua com 6 posições, em pares iguais.
 // Estados por peça: 0 vazio, 1 ideia, 2 planejado, 3 pronto, 4 no ar.
 // Estado da semana fechada: 5 meta batida, 6 acima da meta, 7 perdida.
 // ─────────────────────────────────────────────────────────────────────────────
@@ -21,13 +21,13 @@ export function semanaDoAno(agora: Date): number {
 export const inicioDaSemana = (w: number) => new Date(ANO_COMECA + (w - 1) * SEMANA);
 
 /** As 3 peças do andar e os sextos que cada uma ocupa. */
-export const PECAS: Array<{ nome: string; tipo: TipoPauta; sextos: [number, number] }> = [{ nome: "Reel 1", tipo: "reel", sextos: [0, 1] }, { nome: "Reel 2", tipo: "reel", sextos: [2, 3] }, { nome: "Carrossel", tipo: "carrossel", sextos: [4, 5] }];
+export const PECAS: Array<{ nome: string; sextos: [number, number] }> = [{ nome: "Post 1", sextos: [0, 1] }, { nome: "Post 2", sextos: [2, 3] }, { nome: "Post 3", sextos: [4, 5] }];
 /** Os estados das 3 peças a partir dos 6 sextos. */
 export const pecasDe = (x: number[]) => PECAS.map((q) => x[q.sextos[0]]);
 /** A peça de um sexto. */
 export const pecaDoSexto = (k: number) => Math.floor(k / 2);
-/** Índices das peças de cada tipo. */
-const SLOTS: Record<TipoPauta, number[]> = { reel: [0, 1], carrossel: [2], stories: [], frase: [] };
+/** Qualquer formato do feed ocupa qualquer peça; stories não. */
+const SLOTS: Record<TipoPauta, number[]> = { reel: [0, 1, 2], carrossel: [0, 1, 2], stories: [], frase: [0, 1, 2] };
 
 function contarNaSemana(w: number, pautas: Pauta[], posts: PostInstagram[]): Contagem {
   const a = ANO_COMECA + (w - 1) * SEMANA, b = a + SEMANA;
@@ -35,12 +35,11 @@ function contarNaSemana(w: number, pautas: Pauta[], posts: PostInstagram[]): Con
   const feitas = pautas.filter((p) => p.status === "publicada" && dentro(p.publicada_em));
   const ligados = new Set(pautas.map((p) => p.ig_media_id).filter(Boolean));
   const soltos = posts.filter((p) => dentro(p.publicado_em) && !ligados.has(p.id));
-  const conta = (t: "reel" | "carrossel") => feitas.filter((p) => p.tipo === t).length + soltos.filter((p) => p.tipo === t).length;
-  return { reel: conta("reel"), carrossel: conta("carrossel"), stories: new Set(feitas.filter((p) => p.tipo === "stories").map((p) => diaDe(p.publicada_em!))).size };
+  return contar(feitas, soltos);
 }
 
-const bateu = (c: Contagem) => TIPOS_META.every((t) => c[t] >= META[t]);
-const passou = (c: Contagem) => TIPOS_META.some((t) => c[t] > META[t]);
+const bateu = (c: Contagem) => postsDa(c) >= META_POSTS;
+const passou = (c: Contagem) => postsDa(c) > META_POSTS;
 
 /** As 52 semanas, a semana em curso e a próxima peça vazia (a sala dele na torre). */
 export function anoDaTorre(agora: Date, pautas: Pauta[], posts: PostInstagram[]): { semanas: SemanaTorre[]; n: number; vaga: Vaga | null } {
@@ -52,7 +51,7 @@ export function anoDaTorre(agora: Date, pautas: Pauta[], posts: PostInstagram[])
     if (w < n) {
       // Semana fechada: o andar inteiro ganha o estado dela.
       const s = bateu(c) ? (passou(c) ? 6 : 5) : 7;
-      semanas.push({ w, s, x: Array(6).fill(s === 7 ? 7 : s), p: [c.reel, c.carrossel, c.stories] });
+      semanas.push({ w, s, x: Array(6).fill(s === 7 ? 7 : s), p: [c.reel, c.carrossel + c.foto, c.stories] });
       continue;
     }
     // Semana em curso ou futura: peça a peça (xp tem 3 peças; x espelha cada uma em dois sextos).
@@ -60,19 +59,19 @@ export function anoDaTorre(agora: Date, pautas: Pauta[], posts: PostInstagram[])
     const poe = (tipo: TipoPauta, quantas: number, estado: number) => {
       for (const k of SLOTS[tipo]) { if (quantas <= 0) break; if (xp[k] < estado) { xp[k] = estado; quantas--; } }
     };
-    TIPOS_META.forEach((t) => poe(t, c[t], 4));
+    poe("reel", postsDa(c), 4);
     const a = ANO_COMECA + (w - 1) * SEMANA, b = a + SEMANA;
     const marcadas = vivas.filter((p) => p.publicar_em && new Date(p.publicar_em).getTime() >= a && new Date(p.publicar_em).getTime() < b);
     for (const estado of [3, 2] as const) {
       const st = estado === 3 ? "gravada" : "pronta";
-      (Object.keys(SLOTS) as TipoPauta[]).forEach((t) => poe(t, marcadas.filter((p) => p.tipo === t && p.status === st).length, estado));
+      poe("reel", marcadas.filter((p) => TIPOS_META.includes(p.tipo) && p.status === st).length, estado);
     }
     if (w === Math.max(n, 1)) {
       // Ideias sem data aparecem como ponto de luz na semana em curso.
-      (Object.keys(SLOTS) as TipoPauta[]).forEach((t) => poe(t, vivas.filter((p) => p.tipo === t && !p.publicar_em && (p.status === "sugerida" || p.status === "pronta" || p.status === "gravada")).length, 1));
+      poe("reel", vivas.filter((p) => TIPOS_META.includes(p.tipo) && !p.publicar_em && (p.status === "sugerida" || p.status === "pronta" || p.status === "gravada")).length, 1);
     }
     const x = xp.flatMap((e) => [e, e]);
-    semanas.push({ w, s: Math.max(...x) === 4 ? 4 : Math.max(...x), x, p: w === n ? [c.reel, c.carrossel, c.stories] : null });
+    semanas.push({ w, s: Math.max(...x) === 4 ? 4 : Math.max(...x), x, p: w === n ? [c.reel, c.carrossel + c.foto, c.stories] : null });
   }
   let vaga: Vaga | null = null;
   if (n === 0) vaga = { w: 1, k: 0 };
@@ -121,7 +120,7 @@ export function trofeus(semanas: SemanaTorre[], n: number, extras: SinaisTrofeus
     feito("gaveta", 1, "Gaveta cheia", "Ter 4 reels prontos para postar.", extras.reelsProntos >= 4 ? Math.max(n, 1) : 0, extras.reelsProntos / 4, `${extras.reelsProntos} de 4`),
     feito("alem", 1, "Além da meta", "Construir o primeiro terraço com jardim.", alem, 0, "Ainda não conquistado"),
     feito("trinta", 1, "Trinta dias de stories", "Stories em 30 dias diferentes.", noAcumulado("st", 30), r.st / 30, `${r.st} de 30`),
-    feito("cem", 1, "Cem no ar", "100 reels e carrosséis publicados no ano.", noAcumulado("posts", 100), r.posts / 100, `${r.posts} de 100`),
+    feito("cem", 1, "Cem no ar", "100 posts no feed no ano.", noAcumulado("posts", 100), r.posts / 100, `${r.posts} de 100`),
     { id: "conversa", c: 2, n: "Conversa boa", d: "Um reel com 20 comentários ou mais.", ok: true, v: 1, s: "Conquistado: 29 comentários no reel de 6 de novembro de 2026" },
     feito("campeao", 2, "Reel campeão", "Passar o seu recorde, 55 curtidas.", extras.maiorCurtidas > 55 ? Math.max(n, 1) : 0, extras.maiorCurtidas / 56, `Recorde atual: ${extras.maiorCurtidas || 55} curtidas`),
     feito("ima", 2, "Ímã de leads", "10 leads no CRM vindos do Instagram.", extras.leadsInstagram >= 10 ? Math.max(n, 1) : 0, extras.leadsInstagram / 10, `${extras.leadsInstagram} de 10`),

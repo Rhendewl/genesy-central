@@ -81,7 +81,7 @@ export function lerPosts(todos: PostLido[], leads: { contatos: number; vendas: n
     achados.push({
       id: "formato", tom: "az", rotulo: "Formato", tag: reelGanha ? "Mantém" : "Atenção",
       titulo: razao >= 1.15 ? `${reelGanha ? "Reel" : "Carrossel"} alcança ${vezes(razao)} ${reelGanha ? "o carrossel" : "o reel"}` : "Reel e carrossel alcançam parecido",
-      texto: `Mediana de ${fmt(mR)} contas no reel e ${fmt(mC)} no carrossel; comentários: ${fmt(mediana(R.map((p) => p.comentarios)))} contra ${fmt(mediana(C.map((p) => p.comentarios)))}. ${reelGanha ? "A meta de 2 reels e 1 carrossel está certa; o carrossel se paga em salvos e envios." : "Vale testar trocar um reel por carrossel por algumas semanas."}`,
+      texto: `Mediana de ${fmt(mR)} contas no reel e ${fmt(mC)} no carrossel; comentários: ${fmt(mediana(R.map((p) => p.comentarios)))} contra ${fmt(mediana(C.map((p) => p.comentarios)))}. ${reelGanha ? "O reel puxa alcance; o carrossel se paga em salvos e envios. Misture os dois nos 3 posts da semana." : "Vale testar trocar um reel por carrossel por algumas semanas."}`,
       barras: [
         { rotulo: `Reel · ${R.length}`, n: R.length, valor: mR, cor: "reel" },
         { rotulo: `Carrossel · ${C.length}`, n: C.length, valor: mC, cor: "carrossel" },

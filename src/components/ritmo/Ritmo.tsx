@@ -7,7 +7,7 @@ import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { BarChart3, Bell, Building2, CalendarClock, CalendarRange, Check, ChevronLeft, ChevronRight, Clapperboard, Loader2, Package, PencilLine, Play, Plus, Search, Trophy, Truck, X } from "lucide-react";
 import { toast } from "sonner";
 import { ConfirmActionModal } from "@/components/ui/ConfirmActionModal";
-import { aberturaDe, diaDe, textoFalado, TIPOS, TIPOS_META, type Pauta, type StatusPauta } from "@/lib/ritmo/regras";
+import { aberturaDe, diaDe, META_POSTS, postsDa, textoFalado, TIPOS, TIPOS_META, type Pauta, type StatusPauta } from "@/lib/ritmo/regras";
 import { quando, ritmoApi, type Dados } from "./api";
 import type { PecaNova } from "./TorreView";
 import { Kanban, podeMover, type MetricasPorLink } from "./Kanban";
@@ -35,16 +35,16 @@ const aberta = (p: Pauta) => p.status === "pronta" || p.status === "gravada";
 
 /** A faixa da semana no topo das Pautas: anel de progresso, as 3 peças e os atalhos do canteiro. */
 function Faixa({ contagem, ideias, rodada, reserva, onCanteiro, onAdiantar, ocupado }: { contagem: Dados["contagem"]; ideias: number; rodada: Dados["rodada"]; reserva: number; onCanteiro: () => void; onAdiantar: () => void; ocupado: boolean }) {
-  const reels = Math.min(2, contagem.reel), car = Math.min(1, contagem.carrossel), feitas = reels + car, bateu = feitas >= 3;
-  const falta = [contagem.reel < 2 ? `${2 - contagem.reel} ${2 - contagem.reel === 1 ? "reel" : "reels"}` : "", contagem.carrossel < 1 ? "1 carrossel" : ""].filter(Boolean).join(" e ");
+  const total = postsDa(contagem), feitas = Math.min(META_POSTS, total), bateu = feitas >= META_POSTS, falta = META_POSTS - feitas;
+  const formatos = [[contagem.reel, "reel", "reels"], [contagem.carrossel, "carrossel", "carrosséis"], [contagem.foto, "estático", "estáticos"]].filter(([n]) => (n as number) > 0).map(([n, um, varios]) => `${n} ${n === 1 ? um : varios}`);
   const C = 2 * Math.PI * 27;
   return (
     <section className={`rt-cartao rt-faixa${bateu ? " bateu" : ""}`} aria-label="Sua semana">
       <div className="rt-anel" aria-hidden><svg width="64" height="64" viewBox="0 0 64 64"><circle cx="32" cy="32" r="27" fill="none" stroke="currentColor" opacity=".12" strokeWidth="6" /><circle cx="32" cy="32" r="27" fill="none" stroke={bateu ? "#34c477" : "var(--rt-elo)"} strokeWidth="6" strokeLinecap="round" strokeDasharray={C} strokeDashoffset={C * (1 - feitas / 3)} /></svg><b>{feitas}/3</b></div>
       <div className="min-w-0">
-        <b className="rt-faixa-t">{bateu ? "Semana fechada: 2 reels e 1 carrossel no ar" : `Falta ${falta} até domingo`}</b>
+        <b className="rt-faixa-t">{bateu ? `Semana fechada: ${total} posts no ar` : `${falta === 1 ? "Falta 1 post" : `Faltam ${falta} posts`} até domingo`}</b>
         <small className="rt-suave">{ideias > 0 ? `${ideias} ${ideias === 1 ? "ideia" : "ideias"} no canteiro${rodada?.entregue_em ? ` · rodada de ${quando(rodada.entregue_em).toLowerCase()}` : ""}` : "Canteiro vazio · próxima rodada segunda, 6h45"}</small>
-        <span className="rt-pontos" aria-label={`${contagem.reel} reels e ${contagem.carrossel} carrosséis no ar`}><i className={contagem.reel >= 1 ? "on" : ""} /><i className={contagem.reel >= 2 ? "on" : ""} /><i className={`c${contagem.carrossel >= 1 ? " on" : ""}`} /><em>reel · reel · carrossel</em></span>
+        <span className="rt-pontos" aria-label={`${total} posts no ar`}><i className={feitas >= 1 ? "on" : ""} /><i className={feitas >= 2 ? "on" : ""} /><i className={feitas >= 3 ? "on" : ""} /><em>{formatos.length ? `no ar: ${formatos.join(", ")}` : "3 posts de qualquer formato"}</em></span>
       </div>
       <div className="rt-faixa-acoes">
         <button type="button" className="rt-b s" onClick={onCanteiro}><Package size={15} />{ideias > 0 ? "Ver no canteiro" : "Ver a Torre"}</button>
@@ -110,7 +110,7 @@ export function Ritmo() {
   const pautas = useMemo(() => dados?.pautas ?? [], [dados]);
   const fila = useMemo(() => pautas.filter(aberta), [pautas]);
   /** A frase fica fora da meta: a missão e a gravação olham só reels e carrosséis. */
-  const filaMeta = useMemo(() => fila.filter((x) => (TIPOS_META as string[]).includes(x.tipo)), [fila]);
+  const filaMeta = useMemo(() => fila.filter((x) => TIPOS_META.includes(x.tipo)), [fila]);
   const metricas = useMemo<MetricasPorLink>(() => Object.fromEntries(posts.filter((p) => p.link).map((p) => [p.link as string, { curtidas: p.curtidas, comentarios: p.comentarios, views: p.views }])), [posts]);
   // Em destaque: o que já está gravado e vence hoje; senão, a próxima para gravar.
   const destaque = useMemo(() => { const fila = filaMeta; return fila.find((x) => x.status === "gravada" && x.publicar_em && diaDe(x.publicar_em) <= diaDe(new Date())) ?? fila.find((x) => x.status === "pronta") ?? fila[0] ?? null; }, [filaMeta]);

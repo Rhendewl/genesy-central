@@ -63,7 +63,7 @@ describe("rodada", () => {
   });
   it("avisa as ideias a partir das 8h, uma vez", () => {
     const rodada: Rodada = { id: "r", origem: "agenda", tema: null, pedida_em: "", entregue_em: "2027-01-04T07:45:00-03:00", quantidade: 1, resumo: null, descartes: [] };
-    const pedir = (h: string, enviados = new Set<string>(), ideias = true) => avisosDaHora({ agora: new Date(h), config: { ...CONFIG_PADRAO, ideias }, pautas: [p({ status: "sugerida" })], contagem: { reel: 0, carrossel: 0, stories: 0 }, enviados, enviadosHoje: 0, rodada });
+    const pedir = (h: string, enviados = new Set<string>(), ideias = true) => avisosDaHora({ agora: new Date(h), config: { ...CONFIG_PADRAO, ideias }, pautas: [p({ status: "sugerida" })], contagem: { reel: 0, carrossel: 0, foto: 0, stories: 0 }, enviados, enviadosHoje: 0, rodada });
     expect(pedir("2027-01-04T07:50:00-03:00")).toEqual([]);
     expect(pedir("2027-01-04T08:00:00-03:00")[0].titulo).toBe("1 ideia nova para você");
     expect(pedir("2027-01-04T08:05:00-03:00", new Set(["ideias:r"]))).toEqual([]);

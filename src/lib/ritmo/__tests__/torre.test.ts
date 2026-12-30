@@ -78,9 +78,9 @@ describe("resumo e troféus", () => {
 
 describe("domingo em risco", () => {
   it("só no domingo com peça faltando", () => {
-    const falta = { reel: 1, carrossel: 1, stories: 3 };
+    const falta = { reel: 1, carrossel: 1, foto: 0, stories: 3 };
     expect(domingoEmRisco(new Date("2026-12-27T18:00:00-03:00"), falta, 1)).toBe(true);
-    expect(domingoEmRisco(new Date("2026-12-27T18:00:00-03:00"), { reel: 2, carrossel: 1, stories: 3 }, 1)).toBe(false);
+    expect(domingoEmRisco(new Date("2026-12-27T18:00:00-03:00"), { reel: 1, carrossel: 0, foto: 2, stories: 3 }, 1)).toBe(false);
     expect(domingoEmRisco(new Date("2026-12-26T18:00:00-03:00"), falta, 1)).toBe(false);
   });
 });

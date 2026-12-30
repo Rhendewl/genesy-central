@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { META, type Contagem } from "@/lib/ritmo/regras";
+import { META_POSTS, postsDa, type Contagem } from "@/lib/ritmo/regras";
 import { resumoDoAno, type SemanaTorre } from "@/lib/ritmo/torre";
 import { Cartao } from "./base";
 
@@ -20,10 +20,9 @@ const hora = (d: Date) => `${d.getHours()}h${d.getMinutes() ? String(d.getMinute
 const mesmoDia = (a: Date, b: Date) => a.toDateString() === b.toDateString();
 
 function frase(c: Contagem): string {
-  const fr = Math.max(0, META.reel - c.reel), fc = Math.max(0, META.carrossel - c.carrossel);
-  if (!fr && !fc) return "Meta da semana batida";
-  const partes = [fr ? `${fr} ${fr === 1 ? "reel" : "reels"}` : "", fc ? `${fc} ${fc === 1 ? "carrossel" : "carrosséis"}` : ""].filter(Boolean);
-  return `${fr + fc === 1 ? "Falta" : "Faltam"} ${partes.join(" e ")} até domingo`;
+  const f = Math.max(0, META_POSTS - postsDa(c));
+  if (!f) return "Meta da semana batida";
+  return `${f === 1 ? "Falta 1 post" : `Faltam ${f} posts`} até domingo`;
 }
 
 function Anel({ n }: { n: number }) {
@@ -37,8 +36,8 @@ function Anel({ n }: { n: number }) {
   );
 }
 
-function Peca({ nome, on, tipo }: { nome: string; on: boolean; tipo: "reel" | "carrossel" }) {
-  const cor = tipo === "reel" ? ["rgba(39,163,255,.26)", "#9fd3ff"] : ["rgba(52,196,119,.26)", "#9ff0c2"];
+function Peca({ nome, on }: { nome: string; on: boolean }) {
+  const cor = ["rgba(52,196,119,.26)", "#9ff0c2"];
   return (
     <span className="inline-flex h-[26px] items-center gap-1.5 rounded-full pl-2 pr-2.5 text-[11.5px] font-semibold"
       style={{ background: on ? cor[0] : "rgba(255,255,255,.14)", color: on ? cor[1] : "rgba(255,255,255,.7)" }}>
@@ -90,7 +89,7 @@ export function RitmoCard({ ordem, className }: { ordem: number; className?: str
   const fila = (e?.pautas ?? []).filter((p) => p.status === "pronta" || p.status === "gravada")
     .sort((x, y) => (x.publicar_em ? Date.parse(x.publicar_em) : Infinity) - (y.publicar_em ? Date.parse(y.publicar_em) : Infinity));
   const ideias = (e?.pautas ?? []).filter((p) => p.status === "sugerida").length;
-  const noAr = c ? Math.min(c.reel, META.reel) + Math.min(c.carrossel, META.carrossel) : 0;
+  const noAr = c ? Math.min(META_POSTS, postsDa(c)) : 0;
   const titulo = !c ? "" : noAr === 0 && !fila.length && ideias > 0 ? "Escolha as pautas da semana" : frase(c);
 
   let acao: { rotulo: string; texto: string; botao: string; href: string } = { rotulo: "Próxima rodada", texto: "segunda, 6h45", botao: "Ver a torre", href: "/ritmo?tela=torre" };
@@ -122,9 +121,7 @@ export function RitmoCard({ ordem, className }: { ordem: number; className?: str
               <p className="max-w-[16ch] text-[22px] font-semibold leading-[1.12] tracking-tight" style={{ color: "#fff", textShadow: "0 1px 12px rgba(0,0,0,.4)" }}>{titulo}</p>
             </div>
             <div className="flex gap-1.5">
-              <Peca nome="Reel 1" tipo="reel" on={c.reel >= 1} />
-              <Peca nome="Reel 2" tipo="reel" on={c.reel >= 2} />
-              <Peca nome="Carrossel" tipo="carrossel" on={c.carrossel >= 1} />
+              {[1, 2, 3].map((k) => <Peca key={k} nome={`Post ${k}`} on={noAr >= k} />)}
             </div>
             <p className="text-[12px]" style={{ color: "rgba(255,255,255,.75)" }}>
               <b className="font-semibold" style={{ color: "#fff" }}>{e.andar}º de 52 andares</b>{e.seq > 0 && <> · <b className="font-semibold" style={{ color: "#fff" }}>{e.seq} {e.seq === 1 ? "semana" : "semanas"}</b> na meta</>}

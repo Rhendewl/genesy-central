@@ -53,7 +53,16 @@ export async function contasDoInstagram(db: Banco, dono: string): Promise<string
   return (data ?? []).map((c) => c.username as string);
 }
 
-/** Reels e carrosséis dos últimos 15 dias da conta escolhida (a sincronização da plataforma já os guarda). */
+/** Formato do post no feed; story fica de fora. */
+function tipoDaMidia(m: { media_type?: unknown; media_product_type?: unknown }): PostInstagram["tipo"] | null {
+  if (m.media_product_type === "STORY") return null;
+  if (m.media_product_type === "REELS") return "reel";
+  if (m.media_type === "CAROUSEL_ALBUM") return "carrossel";
+  if (m.media_type === "IMAGE") return "foto";
+  return m.media_type === "VIDEO" ? "reel" : null;
+}
+
+/** Posts do feed dos últimos 15 dias da conta escolhida (a sincronização da plataforma já os guarda). */
 async function lerPosts(db: Banco, dono: string, conta: string | null): Promise<PostInstagram[]> {
   if (!conta) return [];
   const { data: conexao } = await db.from("marketing_instagram_connections").select("id").eq("organization_id", dono).eq("username", conta).maybeSingle();
@@ -62,7 +71,7 @@ async function lerPosts(db: Banco, dono: string, conta: string | null): Promise<
     .eq("connection_id", conexao.id).gte("published_at", new Date(Date.now() - 15 * 86_400_000).toISOString()).order("published_at", { ascending: false }).limit(100);
   if (error) throw new Error(error.message);
   return (data ?? []).flatMap((m): PostInstagram[] => {
-    const tipo = m.media_product_type === "REELS" ? "reel" : m.media_type === "CAROUSEL_ALBUM" ? "carrossel" : null;
+    const tipo = tipoDaMidia(m);
     return tipo ? [{ id: m.instagram_media_id, tipo, publicado_em: m.published_at, permalink: m.permalink }] : [];
   });
 }
@@ -141,7 +150,7 @@ export async function dadosDaTorre(db: Banco, dono: string, pessoa: string, agor
     if (error) throw new Error(error.message);
     for (const m of data ?? []) {
       if (new Date(m.published_at as string).getTime() >= ANO_COMECA) maiorCurtidas = Math.max(maiorCurtidas, Number(m.likes ?? 0));
-      const tipo = m.media_product_type === "REELS" ? ("reel" as const) : m.media_type === "CAROUSEL_ALBUM" ? ("carrossel" as const) : null;
+      const tipo = tipoDaMidia(m);
       if (tipo) posts.push({ id: m.instagram_media_id as string, tipo, publicado_em: m.published_at as string, permalink: (m.permalink as string | null) ?? null });
     }
   }

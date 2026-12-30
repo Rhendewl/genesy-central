@@ -77,18 +77,17 @@ export function SemanaView({ pautas, posts, onAbrir, onGravar, onCanteiro, onNov
       lista.push({ id: p.id, pautaId: p.id, tipo: p.tipo, titulo: p.titulo, st: p.status as Item["st"], em, link: p.ig_permalink, met: ig ? { curtidas: ig.curtidas, comentarios: ig.comentarios, views: ig.views } : undefined, ig: false });
     }
     for (const q of posts) {
-      if (q.tipo === "foto" || (q.link && ligados.has(q.link))) continue;
+      if (q.link && ligados.has(q.link)) continue;
       const em = new Date(q.t);
       if (!dentro(em)) continue;
-      lista.push({ id: `ig-${q.link ?? q.t}`, tipo: q.tipo, titulo: (q.legenda ?? "").split("\n")[0].slice(0, 70) || (q.tipo === "reel" ? "Reel no Instagram" : "Carrossel no Instagram"), st: "publicada", em, link: q.link, met: { curtidas: q.curtidas, comentarios: q.comentarios, views: q.views }, ig: true });
+      lista.push({ id: `ig-${q.link ?? q.t}`, tipo: q.tipo === "foto" ? "frase" : q.tipo, titulo: (q.legenda ?? "").split("\n")[0].slice(0, 70) || (q.tipo === "reel" ? "Reel no Instagram" : q.tipo === "foto" ? "Post estático no Instagram" : "Carrossel no Instagram"), st: "publicada", em, link: q.link, met: { curtidas: q.curtidas, comentarios: q.comentarios, views: q.views }, ig: true });
     }
     return lista.sort((a, b) => (a.em?.getTime() ?? 9e15) - (b.em?.getTime() ?? 9e15));
   }, [pautas, posts, inicio.getTime(), fim.getTime()]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const noAr = itens.filter((i) => i.st === "publicada");
-  const reelsAr = noAr.filter((i) => i.tipo === "reel").length, carAr = noAr.filter((i) => i.tipo === "carrossel").length;
-  const faltam = [Math.max(0, 2 - reelsAr), Math.max(0, 1 - carAr)];
-  const bateu = faltam[0] === 0 && faltam[1] === 0;
+  const faltam = Math.max(0, 3 - noAr.length);
+  const bateu = faltam === 0;
   const views = noAr.reduce((s, i) => s + (i.met?.views ?? 0), 0);
   const hoje = diaKey(agora), domingo = SEM[(new Date(agora.toLocaleString("en-US", FUSO)).getDay() + 6) % 7] === "dom";
   const dias = Array.from({ length: 7 }, (_, i) => new Date(inicio.getTime() + i * DIA));
@@ -96,12 +95,12 @@ export function SemanaView({ pautas, posts, onAbrir, onGravar, onCanteiro, onNov
 
   // Próxima semana: o que já está marcado e as vagas que faltam.
   const prox = pautas.filter((p) => (p.status === "pronta" || p.status === "gravada") && p.publicar_em && new Date(p.publicar_em) >= fim && new Date(p.publicar_em) < new Date(fim.getTime() + 7 * DIA));
-  const vagasProx = [["reel", 2], ["carrossel", 1]].flatMap(([t, m]) => Array.from({ length: Math.max(0, (m as number) - prox.filter((p) => p.tipo === t).length) }, () => t as TipoPauta));
+  const vagasProx = Array.from({ length: Math.max(0, 3 - prox.filter((p) => p.tipo !== "stories").length) }, () => "post");
   const proxIni = fim, proxFim = new Date(fim.getTime() + 6 * DIA);
 
   const frase = !f ? (n === 0 ? "A fundação está pronta. O 1º andar começa com o primeiro post." : "2027 completo.") :
     bateu ? (extra || noAr.length > 3 ? "Meta batida e terraço aberto." : domingo ? "Meta batida. O andar acende à meia-noite." : "Meta batida. O que vier agora é terraço.") :
-    "Até domingo: " + [faltam[0] ? pl(faltam[0], "reel", "reels") : "", faltam[1] ? pl(faltam[1], "carrossel", "carrosséis") : ""].filter(Boolean).join(" e ") + ".";
+    `Até domingo: ${pl(faltam, "post", "posts")}, de qualquer formato.`;
 
   const linha = (i: Item) => (
     <div key={i.id} className={`sm-item${i.pautaId ? " toca" : ""}`} role={i.pautaId ? "button" : undefined} tabIndex={i.pautaId ? 0 : undefined} onClick={() => i.pautaId && onAbrir(i.pautaId)} onKeyDown={(e) => { if (i.pautaId && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); onAbrir(i.pautaId); } }}>
@@ -139,7 +138,7 @@ export function SemanaView({ pautas, posts, onAbrir, onGravar, onCanteiro, onNov
                       <small>{i.st === "publicada" ? `${i.tipo} · ${i.em ? hora(i.em) : ""}${i.met?.views ? ` · ${fmt(i.met.views)} views` : ""}` : i.st === "gravada" ? `${i.tipo} · gravada · ${i.em ? hora(i.em) : ""}` : `${i.tipo} · na fila · ${i.em ? hora(i.em) : ""}`}</small>
                     </button>
                   ))}
-                  {ehHoje && !bateu && <button type="button" className="sm2-ev vaga" onClick={onCanteiro}><Plus size={13} />vaga livre<small>{faltam[0] ? pl(faltam[0], "reel", "reels") : ""}{faltam[0] && faltam[1] ? " e " : ""}{faltam[1] ? pl(faltam[1], "carrossel", "carrosséis") : ""} até domingo</small></button>}
+                  {ehHoje && !bateu && <button type="button" className="sm2-ev vaga" onClick={onCanteiro}><Plus size={13} />vaga livre<small>{pl(faltam, "post", "posts")} até domingo</small></button>}
                   {!doDia.length && !ehHoje && <span className="sm2-nada">{passado ? "—" : ""}</span>}
                 </div>
               </div>
@@ -181,8 +180,8 @@ export function SemanaView({ pautas, posts, onAbrir, onGravar, onCanteiro, onNov
           ))}
           {vagasProx.map((t, k) => (
             <div key={`${t}${k}`} className="sm-item vaga">
-              <i className="sm-ic">{t === "reel" ? "R" : "C"}</i>
-              <div className="min-w-0"><b>{t === "reel" ? `Reel ${prox.filter((p) => p.tipo === "reel").length + k + 1} sem pauta` : "Carrossel sem pauta"}</b><small>A rodada de segunda traz 8 ideias às 6h45</small></div>
+              <i className="sm-ic">+</i>
+              <div className="min-w-0"><b>{`Post ${prox.filter((p) => p.tipo !== "stories").length + k + 1} sem pauta`}</b><small>A rodada de segunda traz 8 ideias às 6h45</small></div>
               <button type="button" className="rt-b s" onClick={onNova}>Criar</button>
             </div>
           ))}
