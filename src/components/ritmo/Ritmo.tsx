@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import dynamic from "next/dynamic";
 import { useRouter, useSearchParams } from "next/navigation";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { BarChart3, Bell, Building2, CalendarClock, CalendarRange, Check, ChevronLeft, ChevronRight, Clapperboard, Loader2, Package, PencilLine, Play, Plus, Search, Trophy, Truck, X } from "lucide-react";
+import { BarChart3, Bell, Building2, CalendarClock, CalendarRange, Check, ChevronLeft, ChevronRight, Clapperboard, Loader2, Package, PencilLine, Play, Plus, ScrollText, Search, Trophy, Truck, X } from "lucide-react";
 import { toast } from "sonner";
 import { ConfirmActionModal } from "@/components/ui/ConfirmActionModal";
 import { aberturaDe, diaDe, META_POSTS, postsDa, textoFalado, TIPOS, TIPOS_META, type Pauta, type StatusPauta } from "@/lib/ritmo/regras";
@@ -20,6 +20,7 @@ import { AgendarNoInstagram } from "./AgendarNoInstagram";
 import { InstagramObra } from "./InstagramObra";
 import { InstagramGlyph } from "@/components/marketing/InstagramReports";
 import { Teleprompter } from "./Teleprompter";
+import { TeleprompterAba } from "./TeleprompterPalco";
 import { useCurrentMember } from "@/context/CurrentMemberContext";
 import { isAdministrativeMember } from "@/lib/user-access";
 import "./ritmo.css";
@@ -69,7 +70,7 @@ export function Ritmo() {
   // Membro com a Obra liberada usa a Obra do dono, mas os avisos e a conta do Instagram ficam com o dono.
   const { member, isOwner } = useCurrentMember();
   const podeAvisos = isOwner === null || isAdministrativeMember(member, isOwner === true);
-  const [tela, setTela] = useState<"pautas" | "torre" | "prancheta" | "semana" | "numeros" | "trofeus" | "instagram">(() => { const t = params.get("tela"); return t === "pautas" || t === "prancheta" || t === "semana" || t === "numeros" || t === "trofeus" || t === "instagram" ? t : "torre"; });
+  const [tela, setTela] = useState<"pautas" | "torre" | "prancheta" | "semana" | "numeros" | "trofeus" | "instagram" | "teleprompter">(() => { const t = params.get("tela"); return t === "pautas" || t === "prancheta" || t === "semana" || t === "numeros" || t === "trofeus" || t === "instagram" || t === "teleprompter" ? t : "torre"; });
   const [agendando, setAgendando] = useState<Pauta | null>(null);
   /** Ideia do canteiro que ele quer reescrever na Prancheta. */
   const [escrever, setEscrever] = useState<string | null>(null);
@@ -111,6 +112,10 @@ export function Ritmo() {
   const fila = useMemo(() => pautas.filter(aberta), [pautas]);
   /** A frase fica fora da meta: a missão e a gravação olham só reels e carrosséis. */
   const filaMeta = useMemo(() => fila.filter((x) => TIPOS_META.includes(x.tipo)), [fila]);
+  /** Reels da fila como roteiros do teleprompter, na ordem de postar. */
+  const roteirosDaFila = useMemo(() => fila.filter((x) => x.tipo === "reel")
+    .sort((a, b) => (a.publicar_em ? Date.parse(a.publicar_em) : Infinity) - (b.publicar_em ? Date.parse(b.publicar_em) : Infinity))
+    .map((x) => ({ id: x.id, titulo: x.titulo, texto: textoFalado(x), pautaId: x.id, sub: `${x.segundos ? `${x.segundos} s · ` : ""}${x.status === "gravada" ? "gravada" : "na fila"}${x.publicar_em ? ` · ${quando(x.publicar_em).toLowerCase()}` : ""}` })), [fila]);
   const metricas = useMemo<MetricasPorLink>(() => Object.fromEntries(posts.filter((p) => p.link).map((p) => [p.link as string, { curtidas: p.curtidas, comentarios: p.comentarios, views: p.views }])), [posts]);
   // Em destaque: o que já está gravado e vence hoje; senão, a próxima para gravar.
   const destaque = useMemo(() => { const fila = filaMeta; return fila.find((x) => x.status === "gravada" && x.publicar_em && diaDe(x.publicar_em) <= diaDe(new Date())) ?? fila.find((x) => x.status === "pronta") ?? fila[0] ?? null; }, [filaMeta]);
@@ -266,7 +271,7 @@ export function Ritmo() {
 
   const pill = (
       <div role="tablist" aria-label="Telas da Obra Digital" className="inline-flex items-center gap-1 rounded-full p-1" style={{ background: "var(--glass-bg)", boxShadow: "inset 0 0 0 1px var(--glass-border)" }}>
-        {([["torre", "Torre", Building2], ["pautas", "Pautas", Clapperboard], ["prancheta", "Prancheta", PencilLine], ["semana", "Semana", CalendarRange], ["numeros", "Números", BarChart3], ["trofeus", "Troféus", Trophy], ["instagram", "Instagram", InstagramGlyph]] as const).map(([k, nome, Icone]) => {
+        {([["torre", "Torre", Building2], ["pautas", "Pautas", Clapperboard], ["prancheta", "Prancheta", PencilLine], ["semana", "Semana", CalendarRange], ["numeros", "Números", BarChart3], ["trofeus", "Troféus", Trophy], ["instagram", "Instagram", InstagramGlyph], ["teleprompter", "Teleprompter", ScrollText]] as const).map(([k, nome, Icone]) => {
           const ativa = tela === k;
           return (
             <button key={k} type="button" role="tab" aria-selected={ativa} onClick={() => setTela(k)}
@@ -297,6 +302,7 @@ export function Ritmo() {
         {tela === "semana" && <SemanaView pautas={pautas} posts={posts} onAbrir={(id) => escolher(id)} onGravar={(p) => setGravando(p)} onCanteiro={() => setTela("torre")} onNova={() => setEditor({ pauta: null })} />}
         {tela === "numeros" && <NumerosView pautas={pautas} irPara={(t) => setTela(t)} />}
         {tela === "trofeus" && <TrofeusView />}
+        {tela === "teleprompter" && <TeleprompterAba pautas={roteirosDaFila} onGravei={(id) => { const p = pautas.find((x) => x.id === id); if (p && p.status === "pronta") void status(p, "gravada", p.publicar_em ? "Boa. Aviso você na hora de postar." : "Boa. Falta postar."); else toast.success("Boa."); }} />}
         {tela === "instagram" && <InstagramObra inicial={params.get("sub") === "automacoes" ? "automations" : "posts"} />}
         {tela === "prancheta" && <PranchetaView pautas={pautas} abrirPauta={escrever} onAberta={() => setEscrever(null)} onFila={(_p, ver) => { void carregar(); if (ver) setTela("pautas"); }} />}
         {tela === "pautas" && <>
@@ -335,7 +341,7 @@ export function Ritmo() {
         </AnimatePresence>
       </div>
       {agendando && <AgendarNoInstagram pauta={agendando} outras={pautas} onFechar={() => setAgendando(null)} onAgendada={(quando) => { const p = agendando; setAgendando(null); void mudar(p, { publicar_em: quando, programada: true }, "Agendado no Instagram. No horário, vai pro ar sozinho.").then(() => void carregar()); }} />}
-      {gravando && <Teleprompter titulo={gravando.titulo} texto={textoFalado(gravando)} onFechar={() => setGravando(null)} onGravei={gravando.status === "pronta" ? () => { void status(gravando, "gravada", gravando.publicar_em ? "Boa. Aviso você na hora de postar." : "Boa. Falta postar."); setGravando(null); setLendo(false); } : undefined} />}
+      {gravando && <Teleprompter titulo={gravando.titulo} texto={textoFalado(gravando)} pautaId={gravando.id} onFechar={() => setGravando(null)} onGravei={gravando.status === "pronta" ? () => { void status(gravando, "gravada", gravando.publicar_em ? "Boa. Aviso você na hora de postar." : "Boa. Falta postar."); setGravando(null); setLendo(false); } : undefined} />}
       {editor && <EditorPauta pauta={editor.pauta} onFechar={() => setEditor(null)} onSalvou={(nova) => { trocar(nova); setEscolhida(nova.id); setLendo(false); setEditor(null); void carregar(); }} />}
       {avisos && <Avisos config={dados.config} contas={dados.contas} exemplo={fila.find((x) => x.status === "pronta") ?? null} onFechar={() => setAvisos(false)} onMudou={(config) => setDados((d) => d && { ...d, config })} />}
       <ConfirmActionModal open={Boolean(apagar)} title="Apagar esta pauta?" description="O roteiro some de vez." confirmLabel="Apagar" loading={ocupado} onCancel={() => setApagar(null)} onConfirm={excluir} />
