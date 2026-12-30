@@ -53,6 +53,9 @@
 .tpp-dock { position: absolute; z-index: 7; left: 50%; bottom: 18px; transform: translateX(-50%); display: flex; align-items: center; gap: 6px; padding: 7px; border-radius: 30px; transition: opacity .4s; max-width: calc(100% - 24px); }
 .tpp.cheio .tpp-dock { bottom: max(18px, env(safe-area-inset-bottom)); }
 .tpp.quieto .tpp-dock, .tpp.quieto .tpp-sup { opacity: 0; pointer-events: none; }
+.tpp.quieto .tpp-dock { transform: translate(-50%, 14px); }
+.tpp-dock { transition: opacity .35s, transform .35s; }
+.tpp.quieto { cursor: none; }
 .tpp-g { display: flex; align-items: center; gap: 6px; }
 .tpp-sep { width: 1px; height: 28px; background: rgba(255, 255, 255, .14); margin: 0 3px; flex: none; }
 .tpp-c { width: 42px; height: 42px; flex: none; border-radius: 50%; display: grid; place-items: center; color: rgba(255, 255, 255, .85); }
