@@ -266,7 +266,7 @@ export function Ritmo() {
   }, [escolhida, ir]);
 
   const acoesCab = (
-    <div className="rt-cores flex gap-2">{podeAvisos && <button type="button" className="rt-b" onClick={() => setAvisos(true)} disabled={!dados} aria-label="Avisos no celular"><Bell size={17} /><span className={dados && !dados.config.ativo ? "" : "max-sm:hidden"}>{dados && !dados.config.ativo ? "Ligar avisos" : "Avisos"}</span></button>}<button type="button" className="rt-b" onClick={() => setEditor({ pauta: null })} disabled={!dados} aria-label="Nova pauta"><Plus size={17} /><span className="max-sm:hidden">Nova pauta</span></button></div>
+    <div className="rt-cores flex gap-2">{podeAvisos && <button type="button" className="rt-b" onClick={() => setAvisos(true)} disabled={!dados} aria-label="Avisos no celular" title="Avisos"><Bell size={17} /><span className={dados && !dados.config.ativo ? "" : "max-sm:hidden"}>{dados && !dados.config.ativo ? "Ligar avisos" : "Avisos"}</span></button>}<button type="button" className="rt-b" onClick={() => setEditor({ pauta: null })} disabled={!dados} aria-label="Nova pauta" title="Nova pauta"><Plus size={17} /><span className="max-sm:hidden">Nova pauta</span></button></div>
   );
 
   const pill = (
@@ -274,7 +274,7 @@ export function Ritmo() {
         {([["torre", "Torre", Building2], ["pautas", "Pautas", Clapperboard], ["prancheta", "Prancheta", PencilLine], ["semana", "Semana", CalendarRange], ["numeros", "Números", BarChart3], ["trofeus", "Troféus", Trophy], ["instagram", "Instagram", InstagramGlyph], ["teleprompter", "Teleprompter", ScrollText]] as const).map(([k, nome, Icone]) => {
           const ativa = tela === k;
           return (
-            <button key={k} type="button" role="tab" aria-selected={ativa} onClick={() => setTela(k)}
+            <button key={k} type="button" role="tab" aria-selected={ativa} title={nome} onClick={() => setTela(k)}
               className={`relative inline-flex h-10 shrink-0 items-center gap-2 rounded-full px-3.5 text-[13px] font-semibold transition-colors duration-200 sm:px-4 ${ativa ? "" : "hover:text-[var(--text-title)]"}`}
               style={{ color: ativa ? "var(--text-title)" : "var(--muted-foreground)" }}>
               {ativa && <motion.span layoutId="rt-aba-ativa" aria-hidden="true" className="lc-selecao absolute inset-0 rounded-full" transition={semMovimento ? { duration: 0 } : { type: "spring", stiffness: 420, damping: 36, mass: 0.9 }} />}
