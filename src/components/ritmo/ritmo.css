@@ -141,7 +141,7 @@
 .rt-fx-ct { display: inline-grid; place-items: center; min-width: 18px; height: 18px; padding: 0 5px; margin-left: 2px; border-radius: 9px; font-size: 11px; font-weight: 700; background: color-mix(in srgb, var(--text-title) 12%, transparent); }
 @media (min-width: 768px) {
   .rt-faixa { grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "cab can acoes" "barra barra acoes"; gap: 8px 14px; align-items: center; padding: 12px 12px 12px 18px; }
-  .rt-fx-cab { justify-content: flex-start; }
+  .rt-fx-cab { justify-content: flex-start; gap: 5px; }
   .rt-fx-st { font-size: 15px; font-weight: 600; color: var(--text-title); text-align: left; white-space: nowrap; }
   .rt-fx-st i { display: inline; }
   .rt-fx-can { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
