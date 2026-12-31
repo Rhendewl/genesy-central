@@ -106,3 +106,47 @@
   .ap-fixo { position: fixed; left: 0; right: 0; bottom: 0; z-index: 50; padding: 14px 14px calc(14px + env(safe-area-inset-bottom)); background: linear-gradient(to bottom, rgba(243, 245, 249, 0), rgba(243, 245, 249, .92) 32%, #f3f5f9); }
   .ap-fixo .ap-btn { max-width: 540px; margin: 0 auto; display: flex; }
 }
+/* Entrada de cada passo (CSS, sem biblioteca de animação, pra página carregar leve). */
+.ap-entra { animation: ap-entra .22s ease both; }
+@keyframes ap-entra { from { opacity: 0; transform: translateY(8px); } }
+@media (prefers-reduced-motion: reduce) { .ap-entra, .ap-selo, .ap-passo.on i::after { animation: none; } }
+
+/* Mais compacto: tudo de cada passo cabe na tela do celular. */
+.ap-caixa { gap: 18px; padding: 22px 24px; }
+.ap-capa { margin: -22px -24px 0; height: 120px; }
+.ap-topo { gap: 7px; }
+.ap-topo h1 { font-size: 22px; }
+.ap-sub { font-size: 14px; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.ap-sec { gap: 14px; }
+.ap-form { gap: 12px; }
+.ap-capa + .ap-topo .ap-logo-img { margin-top: -40px; }
+@media (max-width: 560px) {
+  .ap-raiz { padding: 10px 8px 12px; }
+  .ap-caixa { padding: 16px 14px; gap: 14px; border-radius: 22px; }
+  .ap-capa { margin: -16px -14px 0; height: 96px; }
+  .ap-logo-img { height: 34px; }
+  .ap-topo { gap: 5px; }
+  .ap-topo h1 { font-size: 19px; }
+  .ap-sub { font-size: 13px; -webkit-line-clamp: 2; line-height: 1.45; }
+  .ap-meta { font-size: 12.5px; gap: 4px 12px; }
+  .ap-boas { display: none; }
+  .ap-passos { gap: 5px; }
+  .ap-passo { gap: 5px; font-size: 11px; }
+  .ap-sec { gap: 11px; }
+  .ap-linha-t b, .ap-dia-t { font-size: 14px; }
+  .ap-setas { display: none; }
+  .ap-dia { width: 54px; height: 64px; border-radius: 15px; }
+  .ap-dia b { font-size: 18px; }
+  .ap-dia small { font-size: 10px; }
+  .ap-horas { gap: 6px; }
+  .ap-hora { height: 44px; font-size: 15px; border-radius: 12px; }
+  .ap-fuso { font-size: 11.5px; }
+  .ap-escolha { padding: 10px 12px; }
+  .ap-form { gap: 10px; }
+  .ap-form label, .ap-campo { gap: 5px; font-size: 12.5px; }
+  .ap-in, .pp-botao { height: 46px; font-size: 15px; }
+  .ap-ok { gap: 10px; }
+  .ap-selo { width: 64px; height: 64px; }
+  .ap-ok h2 { font-size: 20px; }
+  .ap-rodape { margin-top: 10px; }
+}

@@ -2,9 +2,11 @@
 // Public — no auth required. Returns available slots for a given date.
 
 import { NextRequest, NextResponse } from "next/server";
-import { createAdminSupabaseClient }  from "@/lib/supabase-admin";
+import { createAdminSupabaseClientSemCache as createAdminSupabaseClient }  from "@/lib/supabase-admin";
 import { CalendarRepository }         from "@/lib/appointments/repositories/calendar-repository";
 import { AvailabilityService }        from "@/lib/appointments/availability-service";
+
+export const dynamic = "force-dynamic";
 
 type Params = { params: Promise<{ slug: string }> };
 
