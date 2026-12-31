@@ -1,5 +1,7 @@
 "use client";
 
+import { PAISES_PADRAO } from "@/lib/paises";
+import { PaisesSugeridos } from "@/components/appointments/PaisesSugeridos";
 import { useState, useEffect } from "react";
 import {
   Plus, Trash2, Loader2, GripVertical, ExternalLink,
@@ -224,6 +226,7 @@ function FieldEditor({
 function defaultSettings(current: AppointmentCalendarSettings): AppointmentCalendarSettings {
   return {
     page: {
+      ...current.page,
       title:           current.page?.title           ?? null,
       subtitle:        current.page?.subtitle        ?? null,
       welcome_message: current.page?.welcome_message ?? null,
@@ -232,12 +235,14 @@ function defaultSettings(current: AppointmentCalendarSettings): AppointmentCalen
       brand_color:     current.page?.brand_color     ?? "#6366f1",
     },
     form: {
+      paises_sugeridos: current.form?.paises_sugeridos ?? PAISES_PADRAO,
       standard_fields: {
         phone:   current.form?.standard_fields?.phone   ?? "optional",
         company: current.form?.standard_fields?.company ?? "hidden",
         role:    current.form?.standard_fields?.role    ?? "hidden",
         city:    current.form?.standard_fields?.city    ?? "hidden",
         notes:   current.form?.standard_fields?.notes   ?? "optional",
+        country: current.form?.standard_fields?.country ?? "optional",
       },
     },
     success: {
@@ -431,7 +436,16 @@ export function PaginaPublicaTab({ calendar, onSave }: PaginaPublicaTabProps) {
             <VisibilitySelect label="Cargo"     value={settings.form!.standard_fields.role}    onChange={v => setStdField("role",    v)} />
             <VisibilitySelect label="Cidade"    value={settings.form!.standard_fields.city}    onChange={v => setStdField("city",    v)} />
             <VisibilitySelect label="Observações" value={settings.form!.standard_fields.notes} onChange={v => setStdField("notes",   v)} />
+            <VisibilitySelect label="País"      value={settings.form!.standard_fields.country ?? "optional"} onChange={v => setStdField("country", v)} />
           </div>
+        </div>
+
+        <div>
+          <SectionTitle>Países sugeridos</SectionTitle>
+          <p className="text-xs mb-3" style={{ color: "var(--muted-foreground)" }}>
+            Aparecem primeiro na escolha do país e do código do WhatsApp, nesta ordem. O primeiro é o padrão quando o navegador da pessoa não indica outro.
+          </p>
+          <PaisesSugeridos value={settings.form!.paises_sugeridos ?? PAISES_PADRAO} onChange={v => setForm({ paises_sugeridos: v })} />
         </div>
 
         {/* Custom fields list */}

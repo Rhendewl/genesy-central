@@ -48,6 +48,7 @@ function renderPreview(template: string): string {
 function settingsFromCalendar(calendar: AppointmentCalendar): AppointmentNotificationSettings {
   const saved = calendar.settings?.notifications;
   return {
+    ...saved,
     enabled:  saved?.enabled  ?? false,
     channels: saved?.channels ?? ["pwa"],
     title:    saved?.title    ?? DEFAULT_TITLE,

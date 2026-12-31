@@ -53,6 +53,14 @@ export async function PUT(req: NextRequest, { params }: Params) {
   }
 
   const svc    = new CalendarService(supabase);
+
+  // As abas salvam partes diferentes de "settings" (página, CRM, avisos, responsável):
+  // junta com o que já está salvo para uma aba não apagar a configuração da outra.
+  if (payload.settings) {
+    const atual = await svc.getCalendar(id, user.id);
+    if (atual.ok && atual.data) payload.settings = { ...(atual.data.settings ?? {}), ...payload.settings };
+  }
+
   const result = await svc.updateCalendar(id, user.id, payload);
 
   if (!result.ok) {

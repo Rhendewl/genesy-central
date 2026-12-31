@@ -2,6 +2,7 @@
 // Public — no auth required. Creates a booking on the calendar.
 // Input validation → slot availability check → DB insert (GIST exclusion handles races).
 
+import { paisPorCodigo } from "@/lib/paises";
 import { NextRequest, NextResponse }        from "next/server";
 import { createAdminSupabaseClient }        from "@/lib/supabase-admin";
 import { CalendarRepository }               from "@/lib/appointments/repositories/calendar-repository";
@@ -150,6 +151,8 @@ export async function POST(req: NextRequest, { params }: Params) {
       correlationId: null,
       iqScore: sourceIqScore,
       preferredLeadId: formContext?.leadId ?? null,
+      visitorCountry: paisPorCodigo(payload.visitor_country)?.nome ?? null,
+      assigneeProfileId: calendar.settings?.responsavel?.lead !== false ? calendar.settings?.responsavel?.profile_id ?? null : null,
     });
 
     // booking.created já é publicado dentro de BookingService.createPublicBooking()

@@ -105,6 +105,7 @@ export function BasicInfoTab({ calendar, onSave }: BasicInfoTabProps) {
   const [status,           setStatus]           = useState(calendar.status);
   const [durationMinutes,  setDurationMinutes]  = useState(calendar.duration_minutes);
   const [timezone,         setTimezone]         = useState(calendar.timezone);
+  const [fusoVisitante,    setFusoVisitante]    = useState(calendar.settings?.page?.fuso_visitante !== false);
   const [bookingWindowDays,setBookingWindowDays]= useState(calendar.booking_window_days);
   const [minNoticeHours,   setMinNoticeHours]   = useState(calendar.min_notice_hours);
   const [capacityPerSlot,  setCapacityPerSlot]  = useState(calendar.capacity_per_slot);
@@ -124,6 +125,7 @@ export function BasicInfoTab({ calendar, onSave }: BasicInfoTabProps) {
     setStatus(calendar.status);
     setDurationMinutes(calendar.duration_minutes);
     setTimezone(calendar.timezone);
+    setFusoVisitante(calendar.settings?.page?.fuso_visitante !== false);
     setBookingWindowDays(calendar.booking_window_days);
     setMinNoticeHours(calendar.min_notice_hours);
     setCapacityPerSlot(calendar.capacity_per_slot);
@@ -152,6 +154,7 @@ export function BasicInfoTab({ calendar, onSave }: BasicInfoTabProps) {
       buffer_after_minutes:  bufferAfter,
       daily_limit:           dailyLimit === "" ? null : Number(dailyLimit),
       ...locationModeToFields(locationMode, address, customUrl),
+      settings: { page: { ...(calendar.settings?.page ?? {}), fuso_visitante: fusoVisitante } as NonNullable<UpdateAppointmentCalendar["settings"]>["page"] },
     };
     await onSave(payload);
     setIsSaving(false);
@@ -243,10 +246,17 @@ export function BasicInfoTab({ calendar, onSave }: BasicInfoTabProps) {
               </select>
             </div>
             <div>
-              <FieldLabel>Fuso horário</FieldLabel>
+              <FieldLabel>Fuso dos seus horários</FieldLabel>
               <FusoPicker value={timezone} onChange={setTimezone} />
             </div>
           </div>
+          <button type="button" onClick={() => setFusoVisitante(v => !v)} className="ag-linha w-full text-left" aria-pressed={fusoVisitante}>
+            <span className="min-w-0">
+              <b>Mostrar no fuso de quem abre o link</b>
+              <small>{fusoVisitante ? "Quem está em Lisboa vê os horários no horário de Lisboa. Os horários livres continuam os que você definiu." : `Todos veem os horários no fuso da agenda (${timezone}).`}</small>
+            </span>
+            <span className={`ag-sw${fusoVisitante ? " on" : ""}`} aria-hidden />
+          </button>
 
           {/* Window + Notice */}
           <div className="grid grid-cols-2 gap-3">

@@ -8,16 +8,17 @@ import type { BusEvent }                        from "@/lib/event-bus/types";
 import type { BookingCreatedPayload }           from "@/lib/event-bus/domain-events";
 import { ConsumerPriority }                     from "@/lib/event-bus/types";
 import type { EventConsumer }                   from "@/lib/event-bus/types";
-import type { AppointmentNotificationSettings } from "@/types/appointments";
+import type { AppointmentCalendarSettings, AppointmentNotificationSettings } from "@/types/appointments";
 import { renderTemplate, dispatchPushToUser }   from "@/lib/notifications/push-dispatcher";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Db = SupabaseClient<any, any, any>;
 
-function buildVars(payload: BookingCreatedPayload): Record<string, string> {
+function buildVars(payload: BookingCreatedPayload, timeZone: string): Record<string, string> {
   const d    = new Date(payload.startsAt);
-  const date = d.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" });
-  const time = d.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit", hour12: false });
+  const tz   = (() => { try { new Intl.DateTimeFormat("pt-BR", { timeZone }); return timeZone; } catch { return "America/Sao_Paulo"; } })();
+  const date = d.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit", timeZone: tz });
+  const time = d.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: tz });
 
   return {
     calendar_name:    payload.calendarName,
@@ -26,9 +27,12 @@ function buildVars(payload: BookingCreatedPayload): Record<string, string> {
     lead_phone:       payload.visitorPhone ?? "",
     appointment_date: date,
     appointment_time: time,
-    created_at:       new Date().toLocaleDateString("pt-BR"),
+    created_at:       new Date().toLocaleDateString("pt-BR", { timeZone: tz }),
   };
 }
+
+const TITULO_PADRAO = "Novo agendamento • {{calendar_name}}";
+const TEXTO_PADRAO  = "{{lead_name}} marcou para {{appointment_date}} às {{appointment_time}}.";
 
 export function createPushNotificationConsumer(db: Db): EventConsumer {
   return {
@@ -40,24 +44,34 @@ export function createPushNotificationConsumer(db: Db): EventConsumer {
       const payload = event.payload as BookingCreatedPayload;
       if (!payload?.calendarId || !payload?.userId) return;
 
-      // 1. Load calendar notification settings
+      // 1. Configuração da agenda: avisos, responsável e fuso
       const { data: cal } = await db
         .from("appointment_calendars")
-        .select("settings")
+        .select("settings, timezone")
         .eq("id", payload.calendarId)
         .single();
 
-      const notifSettings = cal?.settings?.notifications as AppointmentNotificationSettings | undefined;
-      if (!notifSettings?.enabled) return;
-      if (!notifSettings.channels.includes("pwa")) return;
+      const settings      = (cal?.settings ?? {}) as AppointmentCalendarSettings;
+      const notifSettings = settings.notifications as AppointmentNotificationSettings | undefined;
+      const responsavelId = settings.responsavel?.profile_id ?? null;
 
-      // 2. Render templates
-      const vars  = buildVars(payload);
-      const title = renderTemplate(notifSettings.title, vars);
-      const body  = renderTemplate(notifSettings.body,  vars);
+      // 2. Quem recebe: o responsável sempre; o dono quando os avisos estão ligados (e, com responsável, se "dono_tambem" não foi desligado).
+      const destinos = new Set<string>();
+      if (responsavelId) {
+        const { data: perfil } = await db.from("user_profiles").select("auth_user_id").eq("id", responsavelId).maybeSingle();
+        if (perfil?.auth_user_id) destinos.add(perfil.auth_user_id as string);
+      }
+      const avisosLigados = !!notifSettings?.enabled && (notifSettings.channels ?? ["pwa"]).includes("pwa");
+      if (avisosLigados && (!responsavelId || notifSettings?.dono_tambem !== false)) destinos.add(payload.userId);
+      if (!destinos.size) return;
 
-      // 3. Dispatch to all user push subscriptions
-      await dispatchPushToUser(db, payload.userId, title, body);
+      // 3. Texto
+      const vars  = buildVars(payload, (cal?.timezone as string | undefined) ?? "America/Sao_Paulo");
+      const title = renderTemplate(notifSettings?.title?.trim() || TITULO_PADRAO, vars);
+      const body  = renderTemplate(notifSettings?.body?.trim()  || TEXTO_PADRAO,  vars);
+
+      // 4. Envia para cada pessoa (uma falha não impede as outras)
+      await Promise.allSettled(Array.from(destinos).map((userId) => dispatchPushToUser(db, userId, title, body)));
     },
   };
 }

@@ -16,6 +16,7 @@ import { GoogleCalendarSyncService } from "@/lib/google-calendar";
 import { validateCreateBooking, firstError } from "./validators";
 import { getAvailableSlots }     from "./scheduling";
 import { localTimeToUTC }        from "./scheduling/timezone-resolver";
+import { paisPorCodigo }         from "@/lib/paises";
 import type { ServiceResult }    from "./calendar-service";
 import type {
   AppointmentBooking,
@@ -105,6 +106,7 @@ export class BookingService {
     if (payload.visitor_company) customFormResponses._company = payload.visitor_company;
     if (payload.visitor_role)    customFormResponses._role    = payload.visitor_role;
     if (payload.visitor_city)    customFormResponses._city    = payload.visitor_city;
+    if (payload.visitor_country) { const pais = paisPorCodigo(payload.visitor_country); if (pais) { customFormResponses._country = pais.nome; customFormResponses._country_code = pais.codigo; } }
 
     // 5. Persist — DB GIST exclusion blocks concurrent duplicates
     try {
