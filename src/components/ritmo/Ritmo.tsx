@@ -52,7 +52,7 @@ function Faixa({ contagem, ideias, rodada, reserva, onCanteiro, onAdiantar, onPr
         <button type="button" className="rt-b s rt-b-prog" onClick={onProgramar}><InstagramGlyph size={15} />Programar post</button>
         {ideias > 0
           ? <button type="button" className="rt-b s" onClick={onCanteiro}><Package size={15} />Ver no canteiro</button>
-          : <button type="button" className="rt-b s" disabled={ocupado || reserva === 0} title={reserva === 0 ? "A reserva chega com a rodada de segunda" : `${reserva} pautas na reserva`} onClick={onAdiantar}><Truck size={15} />{reserva > 0 ? <>Adiantar entrega<span className="rt-fx-ct">{reserva}</span></> : "Sem reserva até segunda"}</button>}
+          : <button type="button" className="rt-b s" disabled={ocupado || reserva === 0} title={reserva === 0 ? "A reserva chega com a rodada de segunda" : `${reserva} pautas na reserva`} onClick={onAdiantar}><Truck size={15} />{reserva > 0 ? <>Adiantar<span className="max-sm:hidden"> entrega</span><span className="rt-fx-ct">{reserva}</span></> : "Sem reserva até segunda"}</button>}
       </div>
     </section>
   );
