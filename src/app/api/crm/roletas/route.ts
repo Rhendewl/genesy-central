@@ -46,7 +46,7 @@ export async function GET() {
       admin.from("meta_form_subscriptions").select("form_id,form_name,page_id,is_active").eq("user_id", ownerId),
       db.from("crm_pipelines").select("id,name,is_active,default_assignee_id,crm_stages(id,name,is_active,order_index)").order("order_index"),
       db.from("crm_lead_distribution").select("id,roulette_id,status,lead_id,pipeline_id,assigned_to,form_id,created_at,distributed_at").order("created_at", { ascending: false }).limit(200),
-      admin.from("user_profiles").select("id,full_name,avatar_url,role,is_active,auth_user_id,crm_pipeline_id").eq("owner_id", ownerId),
+      admin.from("user_profiles").select("id,full_name,avatar_url,role,is_active,pausado_em,auth_user_id,crm_pipeline_id").eq("owner_id", ownerId),
       admin.from("meta_page_subscriptions").select("meta_page_id,page_name,is_active").eq("user_id", ownerId).order("page_name"),
     ]);
     const resources = ["ambientes", "filas", "formulários das filas", "formulários Genesy", "formulários Meta", "pipelines", "histórico de distribuição", "corretores", "páginas do Facebook"];

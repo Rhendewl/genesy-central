@@ -101,14 +101,14 @@ export interface ResponsavelPipeline {
   podeWorkspace: boolean;
 }
 
-/** Responsável padrão (ativo) do pipeline. */
+/** Responsável padrão do pipeline (ativo ou com o acesso pausado). */
 export async function responsavelDoPipelineCompleto(db: Db, ownerId: string, pipelineId: string | null): Promise<ResponsavelPipeline | null> {
   if (!pipelineId) return null;
   const { data: pipeline } = await db.from("crm_pipelines").select("default_assignee_id").eq("id", pipelineId).eq("user_id", ownerId).maybeSingle();
   const perfilId = pipeline?.default_assignee_id as string | null | undefined;
   if (!perfilId) return null;
-  const { data: perfil } = await db.from("user_profiles").select("id,role,permissions,is_active,auth_user_id").eq("id", perfilId).eq("owner_id", ownerId).maybeSingle();
-  if (!perfil?.is_active) return null;
+  const { data: perfil } = await db.from("user_profiles").select("id,role,permissions,is_active,pausado_em,auth_user_id").eq("id", perfilId).eq("owner_id", ownerId).maybeSingle();
+  if (!perfil?.is_active && !perfil?.pausado_em) return null;
   const permissoes = Array.isArray(perfil.permissions) ? perfil.permissions as string[] : [];
   return {
     perfilId: perfil.id as string,

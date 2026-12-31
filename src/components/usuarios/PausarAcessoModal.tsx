@@ -85,7 +85,7 @@ export function PausarAcessoModal({ profile, salvando, onClose, onConfirm }: {
             </div>
           </div>
           <p className="text-xs leading-5 text-[var(--muted-foreground)]">
-            Enquanto durar a pausa, a pessoa não recebe notificações nem leads novos da roleta. Nada é apagado.
+            A pessoa não consegue entrar, mas continua na roleta e recebendo os avisos dos leads dela. Nada é apagado.
           </p>
         </div>
       </div>

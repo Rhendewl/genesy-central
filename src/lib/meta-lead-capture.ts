@@ -54,7 +54,7 @@ export async function captureMetaLead(db: SupabaseClient, event: MetaLeadEvent, 
     stageId = legacy.data.id;
   }
   if (assignedTo) {
-    const assignee = await db.from("user_profiles").select("id,auth_user_id").eq("id", assignedTo).eq("owner_id", ownerId).eq("is_active", true).maybeSingle();
+    const assignee = await db.from("user_profiles").select("id,auth_user_id").eq("id", assignedTo).eq("owner_id", ownerId).or("is_active.eq.true,pausado_em.not.is.null").maybeSingle();
     if (assignee.error || !assignee.data?.auth_user_id) throw new Error("O responsável configurado não está disponível. Atualize o responsável deste formulário.");
   }
   }

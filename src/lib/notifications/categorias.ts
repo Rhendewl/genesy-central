@@ -61,16 +61,24 @@ export function categoriaDoAviso(source: string, eventId: string): CategoriaAvis
   return POR_ORIGEM[source];
 }
 
-export const COLUNAS_DE_AVISO = "is_active, avisos_ativos, avisos_desligados";
+/**
+ * O que uma pessoa com o acesso pausado continua recebendo: tudo sobre os leads e as tarefas dela.
+ * Avisos da empresa (clientes, dinheiro, WhatsApp da conta) param durante a pausa.
+ */
+const SEGUEM_NA_PAUSA: CategoriaAviso[] = ["crm_leads", "crm_automacoes", "crm_lembretes", "gideon", "tarefas", "onboarding"];
+
+export const COLUNAS_DE_AVISO = "is_active, pausado_em, avisos_ativos, avisos_desligados";
 
 export interface PreferenciaDeAviso {
   is_active?: boolean | null;
+  pausado_em?: string | null;
   avisos_ativos?: boolean | null;
   avisos_desligados?: string[] | null;
 }
 
-/** Perfil inativo ou pausado não recebe nada. */
+/** Desativado não recebe nada; pausado recebe só o que é dele. */
 export function recebeAviso(perfil: PreferenciaDeAviso, categoria?: CategoriaAviso) {
-  if (perfil.is_active === false || perfil.avisos_ativos === false) return false;
+  if (perfil.avisos_ativos === false) return false;
+  if (perfil.is_active === false && !(perfil.pausado_em && categoria && SEGUEM_NA_PAUSA.includes(categoria))) return false;
   return !categoria || !(perfil.avisos_desligados ?? []).includes(categoria);
 }

@@ -19,7 +19,7 @@ export async function POST(req:NextRequest){
   const claim=await db.from("workflow_notifications").update({push_attempted_at:new Date().toISOString(),push_status:"processing"}).eq("id",n.id).is("push_attempted_at",null).select("id").maybeSingle();if(claim.error||!claim.data)continue;
   attempted++;
   try{
-   const recipient=await db.from("user_profiles").select("auth_user_id").eq("id",n.recipient_user_id).eq("owner_id",n.user_id).eq("is_active",true).maybeSingle();
+   const recipient=await db.from("user_profiles").select("auth_user_id").eq("id",n.recipient_user_id).eq("owner_id",n.user_id).or("is_active.eq.true,pausado_em.not.is.null").maybeSingle();
    if(recipient.error||!recipient.data?.auth_user_id)throw new Error("Recipient inactive");
    const result=await dispatchPushToUser(db,recipient.data.auth_user_id,n.title,n.body,{url:n.action_url,tag:n.event_id,categoria:"crm_lembretes"});
    await db.from("workflow_notifications").update({push_status:result.skippedReason??(result.failed?"partial":"accepted"),push_subscriptions:result.subscriptions,push_accepted:result.accepted,push_failed:result.failed,push_removed:result.removed,push_error:result.skippedReason??null}).eq("id",n.id);
