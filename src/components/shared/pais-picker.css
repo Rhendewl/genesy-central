@@ -1,0 +1,27 @@
+/* Escolha de país (PaisPicker). Claro por padrão; quem usa pode trocar as variáveis --pp-*. */
+.pp-botao { display: flex; align-items: center; gap: 10px; width: 100%; height: 50px; padding: 0 14px; border-radius: 14px; background: var(--pp-campo, #fff); box-shadow: inset 0 0 0 1px var(--pp-borda, rgba(15, 23, 42, .1)); color: var(--pp-texto, #0f172a); font-size: 15px; text-align: left; cursor: pointer; transition: box-shadow .15s; }
+.pp-botao:hover { box-shadow: inset 0 0 0 1.5px var(--pp-foco, var(--marca, #1d7fd6)); }
+.pp-botao.ddi { width: auto; padding: 0 10px 0 12px; gap: 7px; flex: none; }
+.pp-botao .pp-v { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 500; }
+.pp-botao .pp-v.vazio { color: var(--pp-suave, #94a3b8); font-weight: 400; }
+.pp-botao.ddi .pp-v { flex: none; font-weight: 600; }
+.pp-botao .pp-seta { color: var(--pp-suave, #94a3b8); flex: none; }
+.pp-req { position: absolute; opacity: 0; pointer-events: none; width: 1px; height: 1px; }
+.pp-fundo { position: fixed; inset: 0; z-index: 1000; background: rgba(15, 23, 42, .38); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); display: grid; place-items: center; padding: 16px; animation: pp-entra .18s ease; }
+@keyframes pp-entra { from { opacity: 0; } }
+.pp-janela { width: min(440px, 100%); max-height: min(620px, calc(100dvh - 32px)); display: flex; flex-direction: column; background: var(--pp-janela, #fff); color: var(--pp-texto, #0f172a); border-radius: 22px; box-shadow: 0 30px 80px rgba(15, 23, 42, .3); overflow: hidden; animation: pp-sobe .22s cubic-bezier(.2, .9, .3, 1.1); }
+@keyframes pp-sobe { from { transform: translateY(14px) scale(.98); opacity: 0; } }
+.pp-cab { display: flex; align-items: center; justify-content: space-between; padding: 16px 16px 6px 20px; }
+.pp-cab b { font-size: 17px; font-weight: 650; }
+.pp-cab button { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; color: var(--pp-suave, #64748b); background: var(--pp-leve, rgba(15, 23, 42, .05)); }
+.pp-busca { display: flex; align-items: center; gap: 9px; margin: 8px 16px 10px; height: 46px; padding: 0 14px; border-radius: 14px; background: var(--pp-leve, rgba(15, 23, 42, .05)); color: var(--pp-suave, #64748b); }
+.pp-busca input { flex: 1; min-width: 0; border: 0; outline: none; background: none; font-size: 15px; color: var(--pp-texto, #0f172a); }
+.pp-lista { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 0 8px 10px; }
+.pp-grupo { font-size: 11px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--pp-suave, #64748b); padding: 12px 12px 6px; }
+.pp-item { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 50px; padding: 0 12px; border-radius: 13px; text-align: left; font-size: 15px; color: inherit; }
+.pp-item:hover { background: var(--pp-leve, rgba(15, 23, 42, .05)); }
+.pp-item.on { background: color-mix(in srgb, var(--pp-foco, var(--marca, #1d7fd6)) 10%, transparent); }
+.pp-item .pp-nome { flex: 1; min-width: 0; }
+.pp-item .pp-ddi { font-size: 13px; color: var(--pp-suave, #64748b); font-variant-numeric: tabular-nums; }
+.pp-item .pp-check { color: var(--pp-foco, var(--marca, #1d7fd6)); }
+.pp-vazio { padding: 24px; text-align: center; color: var(--pp-suave, #64748b); font-size: 14px; }

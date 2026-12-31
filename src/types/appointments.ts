@@ -86,6 +86,8 @@ export interface AppointmentPageSettings {
   cover_image_url: string | null;
   logo_url:        string | null;
   brand_color:     string;    // hex, default "#6366f1"
+  /** Mostra os horários no fuso de quem abre o link (padrão: sim). */
+  fuso_visitante?: boolean;
 }
 
 export interface AppointmentFormSettings {
@@ -95,7 +97,10 @@ export interface AppointmentFormSettings {
     role:    StandardFieldVisibility;
     city:    StandardFieldVisibility;
     notes:   StandardFieldVisibility;
+    country?: StandardFieldVisibility;
   };
+  /** Países que aparecem primeiro na escolha (códigos ISO, ex.: ["BR", "PT"]). */
+  paises_sugeridos?: string[];
 }
 
 export interface AppointmentSuccessSettings {
@@ -125,6 +130,16 @@ export interface AppointmentNotificationSettings {
   channels: NotificationChannel[];
   title:    string;
   body:     string;
+  /** Com responsável definido, o dono também recebe o aviso (padrão: sim). */
+  dono_tambem?: boolean;
+}
+
+/** Quem atende a agenda: recebe o aviso de agendamento e pode virar o responsável do lead. */
+export interface AppointmentResponsavelSettings {
+  /** user_profiles.id do responsável. */
+  profile_id: string | null;
+  /** O lead criado ou movido pela agenda fica com o responsável no CRM (só preenche quando o lead não tem um). */
+  lead:       boolean;
 }
 
 export interface AppointmentCalendarSettings {
@@ -134,6 +149,7 @@ export interface AppointmentCalendarSettings {
   lgpd?:          AppointmentLGPDSettings;
   crm?:           AppointmentCrmSettings;
   notifications?: AppointmentNotificationSettings;
+  responsavel?:   AppointmentResponsavelSettings;
 }
 
 // ── Calendar aggregate ───────────────────────────────────────────────────────
@@ -459,6 +475,8 @@ export interface CreatePublicBookingPayload {
   visitor_company?:      string;
   visitor_role?:         string;
   visitor_city?:         string;
+  /** Código ISO do país escolhido no formulário. */
+  visitor_country?:      string;
   visitor_notes?:        string;
   visitor_timezone:      string;
   custom_form_responses: Record<string, unknown>;

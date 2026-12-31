@@ -42,6 +42,10 @@ export interface CrmSyncPayload {
   /** Lead já criado pela submissão do formulário. Tem precedência sobre
    *  qualquer deduplicação por e-mail/telefone. */
   preferredLeadId: string | null;
+  /** País escolhido no formulário (nome em português), quando houver. */
+  visitorCountry?: string | null;
+  /** user_profiles.id do responsável da agenda, quando ele deve ficar com o lead. */
+  assigneeProfileId?: string | null;
 }
 
 export class BookingCrmSyncService {
@@ -123,13 +127,14 @@ export class BookingCrmSyncService {
       // em "notes" — reservado para observações manuais do CRM).
       const { data: existingLead } = await this.db
         .from("leads")
-        .select("iq_score, integration_notes")
+        .select("iq_score, integration_notes, assigned_to")
         .eq("id", existingLeadId)
         .maybeSingle();
 
       const bookingEntry = [
         meetingScheduledLine(payload.startsAt, payload.calendarTimezone),
         `Calendário: ${payload.calendarName}`,
+        payload.visitorCountry ? `País: ${payload.visitorCountry}` : null,
         payload.visitorNotes ? `Observações: ${payload.visitorNotes}` : null,
       ].filter(Boolean).join("\n");
 
@@ -142,6 +147,8 @@ export class BookingCrmSyncService {
         .update({
           integration_notes: nextIntegrationNotes,
           ...(payload.iqScore !== null && existingLead?.iq_score === null ? { iq_score: payload.iqScore } : {}),
+          // Responsável da agenda só entra quando o lead ainda não tem um.
+          ...(payload.assigneeProfileId && !existingLead?.assigned_to ? { assigned_to: payload.assigneeProfileId } : {}),
         })
         .eq("id", existingLeadId);
 
@@ -168,6 +175,7 @@ export class BookingCrmSyncService {
       const integrationNotes = [
         meetingScheduledLine(payload.startsAt, payload.calendarTimezone),
         `Calendário: ${payload.calendarName}`,
+        payload.visitorCountry ? `País: ${payload.visitorCountry}` : null,
         payload.visitorNotes ? `Observações: ${payload.visitorNotes}` : null,
         payload.correlationId ? `Correlation ID: ${payload.correlationId}` : null,
       ].filter(Boolean).join("\n");
@@ -186,6 +194,10 @@ export class BookingCrmSyncService {
 
       if (!createResult.ok || !createResult.leadId) {
         throw new Error(`createLead failed: ${createResult.error}`);
+      }
+
+      if (payload.assigneeProfileId) {
+        await this.db.from("leads").update({ assigned_to: payload.assigneeProfileId }).eq("id", createResult.leadId);
       }
 
       // Link booking → lead

@@ -412,6 +412,7 @@ function BookingDrawer({
   const companyVal   = responses._company as string | undefined;
   const roleVal      = responses._role    as string | undefined;
   const cityVal      = responses._city    as string | undefined;
+  const countryVal   = responses._country as string | undefined;
   const attr         = (booking.attribution ?? {}) as Record<string, string | undefined>;
   const nextStatuses = VALID_NEXT[booking.status] ?? [];
 
@@ -586,6 +587,7 @@ function BookingDrawer({
               <InfoRow label="Empresa"  value={companyVal} />
               <InfoRow label="Cargo"    value={roleVal} />
               <InfoRow label="Cidade"   value={cityVal} />
+              <InfoRow label="País"     value={countryVal} />
               <InfoRow label="Timezone" value={booking.visitor_timezone} />
               {booking.visitor_notes && (
                 <div className="mt-2">

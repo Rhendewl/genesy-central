@@ -398,6 +398,9 @@ export function validateCreateBooking(
   if (requiresField("city") && !payload.visitor_city?.trim()) {
     errors.push(err("visitor_city", "Cidade é obrigatório"));
   }
+  if (requiresField("country") && !payload.visitor_country?.trim()) {
+    errors.push(err("visitor_country", "País é obrigatório"));
+  }
   if (requiresField("notes") && !payload.visitor_notes?.trim()) {
     errors.push(err("visitor_notes", "Observações são obrigatórias"));
   }

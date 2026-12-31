@@ -24,6 +24,7 @@ const SCAN_CAP_DAYS = 60;
 
 export function useBookingWidget(slug: string | null | undefined) {
   const [calendar,          setCalendar]          = useState<PublicCalendar | null>(null);
+  const [host,              setHost]              = useState<{ name: string; avatar_url: string | null } | null>(null);
   const [availableWeekdays, setAvailableWeekdays] = useState<number[]>([]);
   const [isLoading,         setIsLoading]         = useState(true);
   const [loadError,         setLoadError]         = useState<string | null>(null);
@@ -38,12 +39,13 @@ export function useBookingWidget(slug: string | null | undefined) {
     setLoadError(null);
     fetch(`/api/agendar/${slug}`, { cache: "no-store" })
       .then(r => r.json())
-      .then((data: { calendar?: PublicCalendar; available_weekdays?: number[]; error?: string }) => {
+      .then((data: { calendar?: PublicCalendar; available_weekdays?: number[]; host?: { name: string; avatar_url: string | null } | null; error?: string }) => {
         if (data.error || !data.calendar) {
           setLoadError(data.error ?? "Calendário não encontrado");
         } else {
           setCalendar(data.calendar);
           setAvailableWeekdays(data.available_weekdays ?? []);
+          setHost(data.host ?? null);
         }
       })
       .catch(() => setLoadError("Erro ao carregar o calendário"))
@@ -107,8 +109,8 @@ export function useBookingWidget(slug: string | null | undefined) {
   }, []);
 
   return {
-    calendar, isLoading, loadError,
-    visibleDays, today, isDayAvailable,
+    calendar, host, isLoading, loadError,
+    visibleDays, today, maxDate, isDayAvailable,
     selectedDate, selectDate, clearSelectedDate,
     slots, isFetchingSlots, fetchSlots,
   };

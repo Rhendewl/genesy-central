@@ -29,11 +29,19 @@ export async function GET(_req: NextRequest, { params }: Params) {
       new Set(rules.filter(r => r.is_available).map(r => r.day_of_week)),
     ).sort();
 
+    // Responsável da agenda aparece na página ("com Fulano"): só nome e foto.
+    let host: { name: string; avatar_url: string | null } | null = null;
+    const responsavelId = calendar.settings?.responsavel?.profile_id;
+    if (responsavelId) {
+      const { data: perfil } = await db.from("user_profiles").select("full_name, avatar_url, is_active").eq("id", responsavelId).maybeSingle();
+      if (perfil?.full_name && perfil.is_active !== false) host = { name: perfil.full_name as string, avatar_url: (perfil.avatar_url as string | null) ?? null };
+    }
+
     // Strip user_id before sending to client
     const { user_id: _, ...publicCalendar } = calendar;
 
     return NextResponse.json(
-      { calendar: publicCalendar, available_weekdays: availableWeekdays },
+      { calendar: publicCalendar, available_weekdays: availableWeekdays, host },
       { headers: { "Cache-Control": "no-store, no-cache, must-revalidate" } },
     );
   } catch (err) {
