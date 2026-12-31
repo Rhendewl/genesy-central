@@ -100,3 +100,9 @@
   .ap-topo h1 { font-size: 21.5px; }
   .ap-dia { width: 60px; height: 74px; }
 }
+/* No celular o botão de avançar fica sempre à vista, preso embaixo da tela. */
+@media (max-width: 560px) {
+  .ap-raiz:has(.ap-fixo) { padding-bottom: calc(96px + env(safe-area-inset-bottom)); }
+  .ap-fixo { position: fixed; left: 0; right: 0; bottom: 0; z-index: 50; padding: 14px 14px calc(14px + env(safe-area-inset-bottom)); background: linear-gradient(to bottom, rgba(243, 245, 249, 0), rgba(243, 245, 249, .92) 32%, #f3f5f9); }
+  .ap-fixo .ap-btn { max-width: 540px; margin: 0 auto; display: flex; }
+}
