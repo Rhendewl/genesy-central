@@ -1,7 +1,6 @@
 "use client";
 
 import { useState, useCallback, useEffect, useMemo, useRef, type CSSProperties } from "react";
-import { AnimatePresence, motion } from "framer-motion";
 import { Clock, MapPin, Video, User, Check, AlertCircle, Loader2, ChevronLeft, ChevronRight, Globe, CalendarDays, CalendarPlus } from "lucide-react";
 import type { AdminSlot, CreatePublicBookingPayload, PublicBookingResult, AppointmentCustomField } from "@/types/appointments";
 import { useBookingWidget } from "@/hooks/useBookingWidget";
@@ -177,26 +176,27 @@ export function BookingClient({ slug }: { slug: string }) {
   const fimEscolhido = selectedSlot ? new Date(selectedSlot.endsAt ?? new Date(new Date(selectedSlot.startsAt).getTime() + calendar.duration_minutes * 60000).toISOString()) : null;
   const horaFim = fimEscolhido ? fimEscolhido.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: fusoExibido }) : "";
   const diaEscolhidoTexto = horaEscolhida ? diaLongo(horaEscolhida.dia) : "";
-  const iniciais = (page.title || calendar.name).trim().charAt(0).toUpperCase();
 
   return (
     <div className="ap-raiz" style={{ "--marca": cor } as CSSProperties}>
       <main className="ap-caixa">
-        {page.cover_image_url && <div className="ap-capa" style={{ backgroundImage: `url(${page.cover_image_url})` }} />}
+        {page.cover_image_url && step === "picking" && <div className="ap-capa" style={{ backgroundImage: `url(${page.cover_image_url})` }} />}
+        {step === "picking" && (
         <header className="ap-topo">
-          {page.logo_url
+          {page.logo_url && (
             // eslint-disable-next-line @next/next/no-img-element
-            ? <img src={page.logo_url} alt="" className="ap-logo-img" />
-            : <span className="ap-logo">{iniciais}</span>}
+            <img src={page.logo_url} alt="" className="ap-logo-img" />
+          )}
           <h1>{page.title}</h1>
           {(page.subtitle || calendar.description) && <p className="ap-sub">{page.subtitle || calendar.description}</p>}
           <div className="ap-meta">
-            <span><Clock size={15} />{formatDuration(calendar.duration_minutes)}</span>
-            {local && <span><Icone size={15} />{local}</span>}
-            {host && <span><User size={15} />{host.name}</span>}
+            <span><Clock size={14} />{formatDuration(calendar.duration_minutes)}</span>
+            {local && <span><Icone size={14} />{local}</span>}
+            {host && <span><User size={14} />{host.name}</span>}
           </div>
           {page.welcome_message && <p className="ap-boas">{page.welcome_message}</p>}
         </header>
+        )}
 
         {step !== "success" && (
           <div className="ap-passos" aria-label={`Passo ${passo} de 3`}>
@@ -206,9 +206,8 @@ export function BookingClient({ slug }: { slug: string }) {
           </div>
         )}
 
-        <AnimatePresence mode="wait" initial={false}>
-          {step === "picking" && (
-            <motion.section key="picking" className="ap-sec" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} transition={{ duration: .2 }}>
+                  {step === "picking" && (
+            <section key="picking" className="ap-sec ap-entra">
               <div className="ap-linha-t"><b>Escolha o dia</b>
                 <div className="ap-setas"><button type="button" onClick={() => rolarTira(-1)} aria-label="Dias anteriores"><ChevronLeft size={16} /></button><button type="button" onClick={() => rolarTira(1)} aria-label="Próximos dias"><ChevronRight size={16} /></button></div>
               </div>
@@ -239,11 +238,11 @@ export function BookingClient({ slug }: { slug: string }) {
               <p className="ap-fuso"><Globe size={14} />Horários em {rotuloFuso}</p>
               {erro && <p className="ap-erro"><AlertCircle size={15} />{erro}</p>}
               <div className="ap-fixo"><button type="button" className="ap-btn" disabled={!selectedSlot} onClick={() => { setStep("form"); setErro(null); window.scrollTo({ top: 0, behavior: "smooth" }); }}>{selectedSlot ? `Continuar com ${horaEscolhida?.hora}` : "Escolha um horário"}</button></div>
-            </motion.section>
+            </section>
           )}
 
           {step === "form" && selectedSlot && (
-            <motion.section key="form" className="ap-sec" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} transition={{ duration: .2 }}>
+            <section key="form" className="ap-sec ap-entra">
               <div className="ap-escolha"><CalendarDays size={19} /><div><b>{diaEscolhidoTexto}</b><span>{horaEscolhida?.hora} às {horaFim} · {rotuloFuso}</span></div>
                 <button type="button" onClick={() => { setStep("picking"); setErro(null); }}>Trocar</button></div>
               <form className="ap-form" onSubmit={enviar} ref={formRef} onInput={conferirForm} onChange={conferirForm}>
@@ -272,11 +271,11 @@ export function BookingClient({ slug }: { slug: string }) {
                 {erro && <p className="ap-erro"><AlertCircle size={15} />{erro}</p>}
                 <div className="ap-fixo"><button type="submit" className="ap-btn" disabled={enviando || !formOk}>{enviando && <Loader2 size={17} className="animate-spin" />}{formOk || enviando ? "Confirmar agendamento" : "Preencha os campos para confirmar"}</button></div>
               </form>
-            </motion.section>
+            </section>
           )}
 
           {step === "success" && success && (
-            <motion.section key="ok" className="ap-sec ap-ok" initial={{ opacity: 0, scale: .98 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: .25 }}>
+            <section key="ok" className="ap-sec ap-ok ap-entra">
               <span className="ap-selo"><Check size={34} strokeWidth={2.6} /></span>
               <h2>{success.title}</h2>
               <p>{success.message}</p>
@@ -289,9 +288,8 @@ export function BookingClient({ slug }: { slug: string }) {
               {resultado && <button type="button" className="ap-btn" onClick={() => arquivoIcs(page.title || calendar.name, resultado.starts_at, resultado.ends_at, local)}><CalendarPlus size={17} />Salvar na minha agenda</button>}
               {success.redirect_url && success.button_label && <a href={success.redirect_url} className="ap-btn ap-btn-2">{success.button_label}</a>}
               {success.redirect_url && <small className="ap-ajuda">Redirecionando em instantes…</small>}
-            </motion.section>
+            </section>
           )}
-        </AnimatePresence>
       </main>
       <p className="ap-rodape">Agendamento por <b>Genesy</b></p>
     </div>

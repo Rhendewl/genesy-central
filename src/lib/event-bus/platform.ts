@@ -13,7 +13,7 @@ import { createWorkflowJobCanceller }         from "@/lib/event-bus/workflow/can
 import { createWorkflowTriggerConsumer }      from "@/lib/event-bus/workflow/consumer";
 import { createNpsResponseNotificationConsumer } from "@/lib/event-bus/clientes/consumers/nps-notification";
 import { createWhatsappCentralConsumer }      from "@/lib/event-bus/whatsapp-central/consumer";
-import { createAdminSupabaseClient }          from "@/lib/supabase-admin";
+import { createAdminSupabaseClientSemCache as createAdminSupabaseClient } from "@/lib/supabase-admin";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Platform-wide EventBus singleton for server-side domain events.

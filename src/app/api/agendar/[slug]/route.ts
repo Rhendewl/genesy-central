@@ -3,9 +3,11 @@
 // Returns calendar public info + weekdays that have availability rules.
 
 import { NextRequest, NextResponse } from "next/server";
-import { createAdminSupabaseClient } from "@/lib/supabase-admin";
+import { createAdminSupabaseClientSemCache as createAdminSupabaseClient } from "@/lib/supabase-admin";
 import { CalendarRepository }       from "@/lib/appointments/repositories/calendar-repository";
 import { AvailabilityRepository }   from "@/lib/appointments/repositories/availability-repository";
+
+export const dynamic = "force-dynamic";
 
 type Params = { params: Promise<{ slug: string }> };
 

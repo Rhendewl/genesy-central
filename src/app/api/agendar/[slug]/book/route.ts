@@ -4,12 +4,14 @@
 
 import { paisPorCodigo } from "@/lib/paises";
 import { NextRequest, NextResponse }        from "next/server";
-import { createAdminSupabaseClient }        from "@/lib/supabase-admin";
+import { createAdminSupabaseClientSemCache as createAdminSupabaseClient }        from "@/lib/supabase-admin";
 import { CalendarRepository }               from "@/lib/appointments/repositories/calendar-repository";
 import { BookingService }                   from "@/lib/appointments/booking-service";
 import { GoogleCalendarSyncService }        from "@/lib/google-calendar";
 import { BookingCrmSyncService }            from "@/lib/appointments/booking-crm-sync-service";
 import type { CreatePublicBookingPayload }  from "@/types/appointments";
+
+export const dynamic = "force-dynamic";
 
 type Params = { params: Promise<{ slug: string }> };
 
