@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useCallback } from "react";
 import { getSupabaseClient } from "@/lib/supabase";
+import type { PausaDeAcesso } from "@/lib/acesso-pausado";
 import { useCurrentMember } from "@/context/CurrentMemberContext";
 
 // Importa e re-exporta as constantes do módulo neutro (sem "use client")
@@ -27,6 +28,12 @@ export interface UserProfile {
   last_seen_at: string | null;
   permissions: string[];
   crm_pipeline_id: string | null;
+  pausado_em: string | null;
+  pausa_motivo: string | null;
+  pausa_titulo: string | null;
+  pausa_mensagem: string | null;
+  avisos_ativos: boolean;
+  avisos_desligados: string[];
   created_at: string;
   updated_at: string;
 }
@@ -206,7 +213,7 @@ export function useUsers() {
     }
   }, [fetchAll, member?.owner_id]);
 
-  const updateUser = useCallback(async (id: string, payload: UpdateUserPayload): Promise<{ error: string | null }> => {
+  const updateUser = useCallback(async (id: string, payload: UpdateUserPayload | { pausa: PausaDeAcesso } | { avisos: { ativos: boolean; desligados: string[] } }): Promise<{ error: string | null }> => {
     try {
       const response = await fetch(`/api/users/${id}`, {
         method: "PATCH",

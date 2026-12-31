@@ -1,6 +1,7 @@
 "use client";
 
 import { crmNotificationAfterLogin } from "@/lib/crm/notification-url";
+import { ROTA_ACESSO_PAUSADO, situacaoDeAcesso } from "@/lib/acesso-pausado";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
@@ -36,11 +37,16 @@ export default function AuthPage() {
 
       const { data: profiles, error: profileError } = await supabase
         .from("user_profiles")
-        .select("is_active")
+        .select("is_active, pausado_em")
         .eq("auth_user_id", authData.user.id);
 
       const hasProfile = !profileError && (profiles ?? []).length > 0;
       const hasActiveAccess = hasProfile && (profiles ?? []).some((profile) => profile.is_active);
+      if (!profileError && situacaoDeAcesso(profiles) === "pausado") {
+        router.push(ROTA_ACESSO_PAUSADO);
+        router.refresh();
+        return;
+      }
       if (!hasActiveAccess) {
         await supabase.auth.signOut({ scope: "local" });
         throw new Error(hasProfile ? "ACCESS_DISABLED" : "ACCESS_REMOVED");

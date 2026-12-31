@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import webpush from "web-push";
+import { COLUNAS_DE_AVISO, recebeAviso, type CategoriaAviso, type PreferenciaDeAviso } from "@/lib/notifications/categorias";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Db = SupabaseClient<any, any, any>;
@@ -27,13 +28,15 @@ export interface PushDispatchResult {
   accepted:      number;
   failed:        number;
   removed:       number;
-  skippedReason?: "no_subscriptions" | "vapid_not_configured";
+  skippedReason?: "no_subscriptions" | "vapid_not_configured" | "muted";
 }
 
 export interface PushNotificationOptions {
   icon?: string;
   tag?:  string;
   url?:  string;
+  /** Tipo do aviso, para respeitar o que foi desligado para a pessoa. */
+  categoria?: CategoriaAviso;
 }
 
 let vapidConfigured = false;
@@ -90,6 +93,13 @@ export async function dispatchPushToUser(
   body:   string,
   options: PushNotificationOptions = {},
 ): Promise<PushDispatchResult> {
+  // Pausado, inativo ou com este tipo desligado não recebe. Se a consulta falhar, o aviso sai mesmo assim.
+  const { data: perfis, error: perfilError } = await db.from("user_profiles").select(COLUNAS_DE_AVISO).eq("auth_user_id", userId);
+  if (perfilError) console.warn("[push-dispatcher] preferências não lidas:", perfilError.message);
+  if (perfis?.length && !(perfis as PreferenciaDeAviso[]).some((perfil) => recebeAviso(perfil, options.categoria))) {
+    return { subscriptions: 0, accepted: 0, failed: 0, removed: 0, skippedReason: "muted" };
+  }
+
   const { data: subs, error: subscriptionsError } = await db
     .from("push_subscriptions")
     .select("endpoint, p256dh, auth_key")

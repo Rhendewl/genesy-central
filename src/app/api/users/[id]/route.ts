@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createServerSupabaseClient } from "@/lib/supabase-server";
 import { createAdminSupabaseClient } from "@/lib/supabase-admin";
+import { lerPausa } from "@/lib/acesso-pausado";
+import { CATEGORIAS_DE_AVISO } from "@/lib/notifications/categorias";
 import { isAdministrativeMember } from "@/lib/user-access";
 
 export const dynamic = "force-dynamic";
@@ -76,17 +78,47 @@ export async function PATCH(req: NextRequest, { params }: Params) {
       update.crm_pipeline_id = body.crm_pipeline_id;
     }
 
+    const { admin, profile } = authorization;
+    const mexeNoAcesso = typeof body.is_active === "boolean" && body.is_active !== profile.is_active;
+    if (profile.auth_user_id === profile.owner_id && (mexeNoAcesso || body.pausa !== undefined || body.avisos !== undefined)) {
+      return NextResponse.json({ error: "O acesso e as notificações do dono da conta não podem ser alterados por aqui" }, { status: 403 });
+    }
+
+    if (body.avisos && typeof body.avisos === "object") {
+      const { ativos, desligados } = body.avisos as { ativos?: unknown; desligados?: unknown };
+      if (typeof ativos === "boolean") update.avisos_ativos = ativos;
+      if (Array.isArray(desligados)) {
+        update.avisos_desligados = CATEGORIAS_DE_AVISO.map(({ key }) => key).filter((key) => desligados.includes(key));
+      }
+    }
+
+    // Pausar = inativo com aviso. O login não é bloqueado, para a pessoa entrar e ver o motivo.
+    const pausar = body.pausa !== undefined && body.pausa !== null;
+    if (pausar) {
+      if (!profile.auth_user_id) return NextResponse.json({ error: "A pessoa ainda não aceitou o convite" }, { status: 400 });
+      const pausa = lerPausa(body.pausa);
+      if ("erro" in pausa) return NextResponse.json({ error: pausa.erro }, { status: 400 });
+      Object.assign(update, {
+        is_active: false,
+        pausado_em: profile.pausado_em ?? new Date().toISOString(),
+        pausa_motivo: pausa.motivo,
+        pausa_titulo: pausa.titulo,
+        pausa_mensagem: pausa.mensagem,
+      });
+    } else if (update.is_active === true) {
+      Object.assign(update, { pausado_em: null, pausa_motivo: null, pausa_titulo: null, pausa_mensagem: null });
+    }
+
     if (Object.keys(update).length === 0) {
       return NextResponse.json({ error: "Nada para atualizar" }, { status: 400 });
     }
 
-    const { admin, profile } = authorization;
     const statusChanged = typeof update.is_active === "boolean" && update.is_active !== profile.is_active;
     const desiredActive = update.is_active as boolean;
 
     // Ao desativar, bloqueia primeiro a conta de autenticação. Ao ativar,
     // libera somente depois de o perfil voltar a estar ativo no banco.
-    if (statusChanged && !desiredActive && profile.auth_user_id) {
+    if (statusChanged && !desiredActive && !pausar && profile.auth_user_id) {
       await setAuthAccess(admin, profile.auth_user_id, false);
     }
 
@@ -98,17 +130,23 @@ export async function PATCH(req: NextRequest, { params }: Params) {
       .single();
 
     if (updateError) {
-      if (statusChanged && !desiredActive && profile.auth_user_id) {
+      if (statusChanged && !desiredActive && !pausar && profile.auth_user_id) {
         await setAuthAccess(admin, profile.auth_user_id, true).catch(() => undefined);
       }
       throw new Error(updateError.message);
+    }
+
+    // Quem estava desativado (login bloqueado) e passa a pausado precisa conseguir entrar para ver o aviso.
+    if (pausar && !profile.is_active && !profile.pausado_em && profile.auth_user_id) {
+      await setAuthAccess(admin, profile.auth_user_id, true);
     }
 
     if (statusChanged && desiredActive && profile.auth_user_id) {
       try {
         await setAuthAccess(admin, profile.auth_user_id, true);
       } catch (error) {
-        await admin.from("user_profiles").update({ is_active: false }).eq("id", profile.id);
+        const { pausado_em, pausa_motivo, pausa_titulo, pausa_mensagem } = profile;
+        await admin.from("user_profiles").update({ is_active: false, pausado_em, pausa_motivo, pausa_titulo, pausa_mensagem }).eq("id", profile.id);
         throw error;
       }
     }

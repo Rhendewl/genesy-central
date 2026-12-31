@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { dispatchPushToUser } from "@/lib/notifications/push-dispatcher";
+import { COLUNAS_DE_AVISO, recebeAviso, type PreferenciaDeAviso } from "@/lib/notifications/categorias";
 import type { PortalAccountBalance } from "@/types";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -97,6 +98,7 @@ async function persistNotification(
     push = await dispatchPushToUser(db, recipient.auth_user_id, title, body, {
       tag: eventId,
       url: actionUrl,
+      categoria: "trafego_saldo",
     });
   } catch (error) {
     await db.from("workflow_notifications").update({
@@ -178,13 +180,13 @@ export async function processPortalBalanceAlerts(
   if (dueAlerts.length > 0) {
     const { data, error } = await db
       .from("user_profiles")
-      .select("id, owner_id, auth_user_id")
+      .select(`id, owner_id, auth_user_id, ${COLUNAS_DE_AVISO}`)
       .eq("owner_id", input.ownerUserId)
       .eq("is_active", true)
       .in("role", ["admin", "trafego"])
       .not("auth_user_id", "is", null);
     if (error) throw new Error(`Erro ao consultar destinatários do alerta: ${error.message}`);
-    recipients = (data ?? []) as RecipientProfile[];
+    recipients = ((data ?? []) as unknown as (RecipientProfile & PreferenciaDeAviso)[]).filter((perfil) => recebeAviso(perfil, "trafego_saldo"));
   }
 
   let alertsCreated = 0;

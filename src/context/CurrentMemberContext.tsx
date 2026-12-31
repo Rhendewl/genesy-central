@@ -10,6 +10,7 @@ import {
   type ReactNode,
 } from "react";
 import { getSupabaseClient } from "@/lib/supabase";
+import { ROTA_ACESSO_PAUSADO, situacaoDeAcesso } from "@/lib/acesso-pausado";
 import { deferAuthStateWork } from "@/lib/auth/defer-auth-state-work";
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -55,6 +56,7 @@ export function CurrentMemberProvider({ children }: { children: ReactNode }) {
   const [isLoading, setIsLoading] = useState(true);
   const hasLoadedRef = useRef(false);
   const loadRequestRef = useRef(0);
+  const teveAcessoRef = useRef(false);
 
   const load = useCallback(async (background = false) => {
     const requestId = ++loadRequestRef.current;
@@ -90,7 +92,7 @@ export function CurrentMemberProvider({ children }: { children: ReactNode }) {
         const { data: profiles, error: profileError } = await supabase
           .from("user_profiles")
           .select(
-            "id, owner_id, auth_user_id, full_name, email, role, job_title, crm_pipeline_id, is_active, avatar_url, permissions, theme"
+            "id, owner_id, auth_user_id, full_name, email, role, job_title, crm_pipeline_id, is_active, avatar_url, permissions, theme, pausado_em"
           )
           .eq("auth_user_id", session.user.id);
 
@@ -103,7 +105,14 @@ export function CurrentMemberProvider({ children }: { children: ReactNode }) {
           ?? activeProfiles[0]
           ?? null;
 
+        // Pausado com a plataforma aberta: vai para o aviso sem esperar a próxima navegação.
+        if (!data && teveAcessoRef.current && situacaoDeAcesso(profiles) === "pausado") {
+          window.location.replace(ROTA_ACESSO_PAUSADO);
+          return;
+        }
+
         if (data) {
+          teveAcessoRef.current = true;
           setMember({
             ...data,
             permissions: Array.isArray(data.permissions) ? data.permissions : [],

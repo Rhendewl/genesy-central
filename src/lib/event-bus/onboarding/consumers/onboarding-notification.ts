@@ -36,7 +36,7 @@ async function notifyProfile(
 
   if (prefs && (prefs as Record<PrefKey, boolean>)[prefKey] === false) return;
 
-  await dispatchPushToUser(db, authUserId, title, body);
+  await dispatchPushToUser(db, authUserId, title, body, { categoria: "onboarding" });
 }
 
 export function createOnboardingNotificationConsumer(db: Db): EventConsumer {

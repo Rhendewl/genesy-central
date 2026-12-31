@@ -225,6 +225,7 @@ export async function runWorkspaceTaskDeadlineReminders(db: Db, now = new Date()
           await dispatchPushToUser(db, pref.user_id, reminderTitle(advanceDay), reminderBody(task), {
             tag: `workspace-task-deadline-${task.id}`,
             url: buildWorkspaceTaskActionUrl(task.id, task.board_id),
+            categoria: "tarefas",
           });
           result.sent++;
         }
