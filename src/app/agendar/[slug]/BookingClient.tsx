@@ -83,7 +83,11 @@ export function BookingClient({ slug }: { slug: string }) {
   const [atribuicao] = useState(collectBookingAttribution);
   const [fusoVisitante, setFusoVisitante] = useState<string>("America/Sao_Paulo");
   const tiraRef = useRef<HTMLDivElement>(null);
+  const formRef = useRef<HTMLFormElement>(null);
+  const [formOk, setFormOk] = useState(false);
+  const conferirForm = useCallback(() => { setFormOk(!!formRef.current?.checkValidity()); }, []);
 
+  useEffect(() => { const t = setTimeout(conferirForm, 0); return () => clearTimeout(t); }, [conferirForm, step, nome, email, telefone, pais, empresa, cargo, cidade, obs, respostas, lgpdOk]);
   useEffect(() => { try { setFusoVisitante(Intl.DateTimeFormat().resolvedOptions().timeZone || "America/Sao_Paulo"); } catch { /* fica o padrão */ } }, []);
 
   const page = calendar ? getPageSettings(calendar) : null;
@@ -234,7 +238,7 @@ export function BookingClient({ slug }: { slug: string }) {
               )}
               <p className="ap-fuso"><Globe size={14} />Horários em {rotuloFuso}</p>
               {erro && <p className="ap-erro"><AlertCircle size={15} />{erro}</p>}
-              <button type="button" className="ap-btn" disabled={!selectedSlot} onClick={() => { setStep("form"); setErro(null); }}>{selectedSlot ? `Continuar com ${horaEscolhida?.hora}` : "Escolha um horário"}</button>
+              <div className="ap-fixo"><button type="button" className="ap-btn" disabled={!selectedSlot} onClick={() => { setStep("form"); setErro(null); window.scrollTo({ top: 0, behavior: "smooth" }); }}>{selectedSlot ? `Continuar com ${horaEscolhida?.hora}` : "Escolha um horário"}</button></div>
             </motion.section>
           )}
 
@@ -242,7 +246,7 @@ export function BookingClient({ slug }: { slug: string }) {
             <motion.section key="form" className="ap-sec" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} transition={{ duration: .2 }}>
               <div className="ap-escolha"><CalendarDays size={19} /><div><b>{diaEscolhidoTexto}</b><span>{horaEscolhida?.hora} às {horaFim} · {rotuloFuso}</span></div>
                 <button type="button" onClick={() => { setStep("picking"); setErro(null); }}>Trocar</button></div>
-              <form className="ap-form" onSubmit={enviar}>
+              <form className="ap-form" onSubmit={enviar} ref={formRef} onInput={conferirForm} onChange={conferirForm}>
                 <label>Nome<input className="ap-in" value={nome} onChange={(e) => setNome(e.target.value)} required autoComplete="name" placeholder="Seu nome completo" /></label>
                 {vis("country") !== "hidden" && <div className="ap-campo"><span className="ap-rot">{rot("País", "country")}</span><PaisPicker value={pais} onChange={setPais} sugeridos={sugeridos} required={vis("country") === "required"} /></div>}
                 {vis("phone") !== "hidden" && (
@@ -266,7 +270,7 @@ export function BookingClient({ slug }: { slug: string }) {
                     <span>{lgpd!.text || "Li e aceito a "}{lgpd!.link ? <a href={lgpd!.link} target="_blank" rel="noopener noreferrer">{lgpd!.title}</a> : <b>{lgpd!.title}</b>}</span></label>
                 )}
                 {erro && <p className="ap-erro"><AlertCircle size={15} />{erro}</p>}
-                <button type="submit" className="ap-btn" disabled={enviando}>{enviando && <Loader2 size={17} className="animate-spin" />}Confirmar agendamento</button>
+                <div className="ap-fixo"><button type="submit" className="ap-btn" disabled={enviando || !formOk}>{enviando && <Loader2 size={17} className="animate-spin" />}{formOk || enviando ? "Confirmar agendamento" : "Preencha os campos para confirmar"}</button></div>
               </form>
             </motion.section>
           )}
