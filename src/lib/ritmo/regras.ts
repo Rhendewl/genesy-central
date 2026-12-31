@@ -34,7 +34,11 @@ export interface Pauta {
   gravacao?: string | null;
   /** Ele já agendou no Instagram: no horário marcado a pauta vai sozinha pra "No ar". */
   programada?: boolean;
+  /** Legenda do post com hashtags (reel e carrossel; na frase a legenda é o roteiro). */
+  legenda?: string | null;
 }
+/** A legenda que vai no post. */
+export const legendaDe = (p: Pick<Pauta, "tipo" | "roteiro" | "legenda">) => (p.tipo === "frase" ? p.roteiro : p.legenda ?? "").trim();
 export interface Rodada { id: string; origem: "agenda" | "pedido"; tema: string | null; pedida_em: string; entregue_em: string | null; apresentada_em?: string | null; quantidade: number; resumo: string | null; descartes: Array<{ assunto: string; motivo: string }> }
 export interface ConfigAvisos { ativo: boolean; hora: string; tom: Tom; relembrar: boolean; domingo: boolean; ideias: boolean; instagram: string | null }
 export interface PostInstagram { id: string; tipo: "reel" | "carrossel" | "foto"; publicado_em: string; permalink: string | null }
@@ -223,6 +227,7 @@ export function lerPauta(corpo: unknown, nova: boolean): Record<string, unknown>
   if (nova || "roteiro" in c) s.roteiro = texto(c.roteiro, 8000);
   if ("porque" in c) s.porque = texto(c.porque, 600) || null;
   if ("observacao" in c) s.observacao = texto(c.observacao, 1000) || null;
+  if ("legenda" in c) s.legenda = texto(c.legenda, 2200) || null;
   if ("fontes" in c) s.fontes = (Array.isArray(c.fontes) ? c.fontes : []).map((f) => ({ nome: texto((f as Fonte)?.nome, 200), url: linkSeguro((f as Fonte)?.url) })).filter((f) => f.url).map((f) => ({ ...f, nome: f.nome || f.url })).slice(0, 8);
   if ("segundos" in c) { const n = Math.round(Number(c.segundos)); s.segundos = n > 0 && n <= 600 ? n : null; }
   if ("publicar_em" in c) {

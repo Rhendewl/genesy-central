@@ -33,9 +33,14 @@
 .rt-foco h2 { font-size: clamp(27px, 4.4vw, 44px); line-height: 1.1; font-weight: 600; letter-spacing: -.03em; text-wrap: balance; margin: 14px 0 12px; color: var(--text-title); }
 .rt-acoes { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 24px; }
 @media (max-width: 639px) { .rt-acoes .rt-b { width: 100%; } }
-.rt-extras { display: flex; flex-wrap: wrap; gap: 4px 20px; margin-top: 18px; font-size: 14px; }
-.rt-extras button { min-height: 40px; color: var(--text-body); font-weight: 500; }
-.rt-extras button:hover { color: var(--text-title); }
+/* Ações secundárias da carta: pílulas leves com ícone, numa faixa separada por um fio. */
+.rt-extras { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 20px; padding-top: 16px; border-top: 1px solid color-mix(in srgb, var(--text-title) 9%, transparent); font-size: 13.5px; }
+.rt-extras button { display: inline-flex; align-items: center; gap: 7px; min-height: 38px; padding: 0 15px; border-radius: 19px; color: var(--text-title); font-weight: 600; background: color-mix(in srgb, var(--text-title) 5%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text-title) 11%, transparent); transition: background .15s; }
+.rt-extras button svg { color: var(--muted-foreground); }
+.rt-extras button:hover:not(:disabled) { background: color-mix(in srgb, var(--text-title) 9%, transparent); }
+.rt-extras button.perigo { color: #f38c9c; }
+.rt-extras button.perigo svg { color: currentColor; }
+.light .rt-extras button.perigo { color: #c23a52; }
 .rt-roteiro { margin-top: 24px; padding-top: 22px; border-top: 1px solid var(--border); display: grid; gap: 14px; font-size: 17px; line-height: 1.55; color: var(--text-title); max-width: 62ch; white-space: pre-line; overflow-wrap: anywhere; }
 .rt-notas { display: grid; gap: 14px; font-size: 14px; line-height: 1.5; color: var(--text-body); }
 .rt-notas b { display: block; color: var(--text-title); font-weight: 600; }
@@ -410,3 +415,52 @@ button.rt-tag:hover { filter: brightness(1.15); }
   .rt-topo [role="tab"][aria-selected="true"] { padding: 0 11px; font-size: 12.5px; gap: 6px; }
 }
 @media (max-width: 767px) { .rt:has(.tpp-aba) { padding-bottom: 12px; } }
+
+/* Topo da carta: tipo e a cápsula de quando vai ao ar. */
+.rt-carta-topo { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; }
+.rt-carta-tipo { font-size: 14px; font-weight: 600; color: var(--rt-elo); }
+.rt-qc { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; min-height: 44px; padding: 4px 4px 4px 14px; border-radius: 24px; background: radial-gradient(80% 120% at 0% 0%, color-mix(in srgb, var(--rt-elo) 18%, transparent), transparent 70%), color-mix(in srgb, var(--text-title) 6%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--rt-elo) 32%, transparent); max-width: 100%; }
+.rt-qc.prog { background: radial-gradient(80% 120% at 0% 0%, rgba(52, 196, 119, .2), transparent 70%), color-mix(in srgb, var(--text-title) 6%, transparent); box-shadow: inset 0 0 0 1px rgba(52, 196, 119, .38); }
+.rt-qc-data { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 650; color: var(--text-title); white-space: nowrap; }
+.rt-qc-data svg { color: var(--rt-elo); }
+.rt-qc.prog .rt-qc-data svg { color: #34c477; }
+.rt-qc-mudar { height: 36px; padding: 0 14px; border-radius: 18px; font-size: 13px; font-weight: 600; color: #fff; background: linear-gradient(180deg, #2a8ae6, #1466b8); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .28); white-space: nowrap; }
+.rt-qc-mudar:hover { filter: brightness(1.07); }
+.rt-qc.aberta { border-radius: 22px; padding: 8px 8px 8px 14px; gap: 10px; }
+.rt-qc-campos { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px; animation: rt-qc-entra .22s ease-out; }
+@keyframes rt-qc-entra { from { opacity: 0; transform: translateX(-6px); } to { opacity: 1; transform: none; } }
+.rt-qc-campos label { display: grid; gap: 3px; font-size: 11px; font-weight: 600; color: var(--muted-foreground); }
+.rt-qc-campos label:first-child { width: 168px; }
+.rt-qc-campos label:nth-child(2) { width: 104px; }
+.rt-qc-campos .rt-quando-campo { min-height: 38px; border-radius: 12px; font-size: 14px; }
+.rt-qc-prog { display: inline-flex; align-items: center; gap: 8px; height: 38px; padding: 0 12px; border-radius: 19px; font-size: 12.5px; font-weight: 600; color: var(--text-title); background: color-mix(in srgb, var(--text-title) 5%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text-title) 12%, transparent); }
+.rt-qc-prog i { width: 18px; height: 18px; border-radius: 6px; display: grid; place-items: center; color: #fff; box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--text-title) 30%, transparent); }
+.rt-qc-prog.on { box-shadow: inset 0 0 0 1.5px rgba(52, 196, 119, .6); }
+.rt-qc-prog.on i { background: #34c477; box-shadow: none; }
+.rt-qc-bts { display: inline-flex; align-items: center; gap: 6px; }
+.rt-qc-bts .rt-link { font-size: 12.5px; margin-right: 4px; }
+.rt-qc-x { width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; color: var(--muted-foreground); background: color-mix(in srgb, var(--text-title) 6%, transparent); }
+@media (max-width: 640px) {
+  .rt-qc.aberta { width: 100%; }
+  .rt-qc-campos { width: 100%; }
+  .rt-qc-campos label:first-child { flex: 1.4; width: auto; min-width: 0; }
+  .rt-qc-campos label:nth-child(2) { flex: 1; width: auto; min-width: 0; }
+  .rt-qc-prog { flex: 1 0 100%; justify-content: flex-start; }
+  .rt-qc-bts { flex: 1 0 100%; justify-content: flex-end; }
+}
+
+/* Legenda do post na carta. */
+.rt-leg { margin-top: 16px; max-width: 64ch; padding: 14px 16px; border-radius: 18px; background: color-mix(in srgb, var(--text-title) 4%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text-title) 10%, transparent); }
+.rt-leg-cab { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 8px; }
+.rt-leg-cab b, .rt-leg.vazia b { font-size: 11px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: var(--muted-foreground); }
+.rt-leg-copiar { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 12px; border-radius: 15px; font-size: 12.5px; font-weight: 600; color: var(--text-title); background: color-mix(in srgb, var(--text-title) 7%, transparent); }
+.rt-leg p { white-space: pre-line; font-size: 14px; line-height: 1.55; color: var(--text-body, var(--text-title)); overflow-wrap: anywhere; }
+.rt-leg p.curta { display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+.rt-leg-mais { margin-top: 6px; font-size: 12.5px; font-weight: 600; color: var(--rt-elo); }
+.rt-leg.vazia { display: grid; gap: 4px; }
+.rt-leg.vazia span { font-size: 13px; color: var(--muted-foreground); }
+
+/* Programar post */
+.rt-b-prog svg { color: #e1306c; }
+.rt-prog-m { display: none; }
+@media (max-width: 767px) { .rt-prog-m { display: inline-flex; height: 46px; padding: 0 18px; border-radius: 23px; -webkit-backdrop-filter: blur(16px) saturate(140%); backdrop-filter: blur(16px) saturate(140%); box-shadow: inset 0 0 0 1px var(--glass-border), 0 8px 22px rgba(0, 0, 0, .18); } }

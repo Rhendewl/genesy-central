@@ -22,7 +22,9 @@ async function request(url: string, body: unknown) {
 
 /** Post que já ocupa um dia (pauta marcada ou agendamento na fila do Instagram). */
 /** `pronto`: já agendado no Instagram (verde). `fila`: marcado na fila, ainda sem agendar (amarelo). */
-export type PostMarcado = { quando: string; titulo: string; tipo: string; estado: string; pronto: boolean };
+export type PostMarcado = { quando: string; titulo: string; tipo: string; estado: string; pronto: boolean; id?: string };
+/** Pauta que pode ser programada nesta janela: escolhida, já aplica formato, legenda, dia e hora. */
+export type EscolhaDePauta = { id: string; titulo: string; sub: string; formato: InstagramStudioFormat; legenda: string; quando?: string; abertura?: string; cta?: string; contexto?: string };
 
 const FORMATOS: Array<{ id: InstagramStudioFormat; Icone: typeof ImageIcon }> = [
   { id: "image", Icone: ImageIcon }, { id: "carousel", Icone: Images }, { id: "reel", Icone: Film }, { id: "story", Icone: CircleDashed },
@@ -35,10 +37,13 @@ const somaDias = (dia: string, n: number) => studioDateKey(new Date(meioDia(dia)
 const minutos = (h: string) => { const [a, b] = h.split(":").map(Number); return a * 60 + (b || 0); };
 const valeAgendar = (dia: string, hora: string) => { try { studioSchedule(`${dia}T${hora}`); return true; } catch { return false; } };
 
-export function InstagramComposer({ connections, accountId, initialFormat, initialDate, initialCaption = "", onClose, onSaved, titulo, contexto, abertura, cta, marcados = [], media = [] }: {
+export function InstagramComposer({ connections, accountId, initialFormat, initialDate, initialCaption = "", onClose, onSaved, titulo: tituloFixo, contexto: contextoFixo, abertura: aberturaFixa, cta: ctaFixo, marcados: marcadosTodos = [], media = [], escolhas, escolhaInicial }: {
   connections: StudioConnection[]; accountId: string; initialFormat: InstagramStudioFormat; initialDate?: string; initialCaption?: string; onClose: () => void;
   /** `quando`: horário programado (ISO) ou null quando vai agora. */
-  onSaved: (quando?: string | null) => void;
+  onSaved: (quando?: string | null, escolhaId?: string | null) => void;
+  /** Pautas pendentes pra escolher na própria janela ("Programar post"). */
+  escolhas?: EscolhaDePauta[];
+  escolhaInicial?: string;
   /** Título da pauta (ou do post) mostrado no topo. */
   titulo?: string;
   /** Linha curta sob o título, ex.: "Da pauta · Reel". */
@@ -53,14 +58,20 @@ export function InstagramComposer({ connections, accountId, initialFormat, initi
   media?: Array<{ connection_id?: string; published_at: string; reach: number | null }>;
 }) {
   useModalOpen(true);
+  const [escolhaId, setEscolhaId] = useState<string | null>(escolhaInicial ?? escolhas?.[0]?.id ?? null);
+  const escolha = escolhas?.find(e => e.id === escolhaId) ?? null;
+  const titulo = escolhas ? escolha?.titulo : tituloFixo, contexto = escolhas ? escolha?.contexto : contextoFixo;
+  const abertura = escolhas ? escolha?.abertura : aberturaFixa, cta = escolhas ? escolha?.cta : ctaFixo;
+  const marcados = useMemo(() => marcadosTodos.filter(m => !m.id || m.id !== escolhaId), [marcadosTodos, escolhaId]);
   const [connectionId, setConnectionId] = useState(accountId);
-  const [format, setFormat] = useState(initialFormat);
+  const inicial = escolhas?.find(e => e.id === (escolhaInicial ?? escolhas[0]?.id));
+  const [format, setFormat] = useState(inicial?.formato ?? initialFormat);
   const [assets, setAssets] = useState<StudioDraftAsset[]>([]);
   const assetsRef = useRef(assets); assetsRef.current = assets;
   useEffect(() => () => assetsRef.current.forEach(asset => URL.revokeObjectURL(asset.url)), []);
   const [fit, setFit] = useState<"contain" | "cover">("contain");
   const [ratio, setRatio] = useState<StudioImageRatio>(initialFormat === "carousel" ? "portrait" : "square");
-  const [caption, setCaption] = useState(initialCaption);
+  const [caption, setCaption] = useState(inicial ? inicial.legenda : initialCaption);
   const [usou, setUsou] = useState({ abertura: false, cta: false });
   const [aba, setAba] = useState<"editar" | "ver">("editar");
   const [busy, setBusy] = useState(false), [error, setError] = useState(""), [progress, setProgress] = useState("");
@@ -75,11 +86,12 @@ export function InstagramComposer({ connections, accountId, initialFormat, initi
   const picos = useMemo(() => horariosDePico(media.filter(m => !m.connection_id || m.connection_id === connectionId)), [media, connectionId]);
   const hoje = studioDateKey(new Date());
   const [dia, setDia] = useState(() => {
-    if (initialDate) return initialDate.slice(0, 10);
+    const d0 = inicial?.quando ?? initialDate;
+    if (d0) return d0.slice(0, 10);
     const melhor = (picos.find(p => p.melhor) ?? picos[3]).hora;
     return valeAgendar(hoje, melhor) ? hoje : somaDias(hoje, 1);
   });
-  const [hora, setHora] = useState(() => initialDate?.includes("T") ? initialDate.slice(11, 16) : (picos.find(p => p.melhor) ?? picos[3]).hora);
+  const [hora, setHora] = useState(() => { const d0 = inicial?.quando ?? initialDate; return d0?.includes("T") ? d0.slice(11, 16) : (picos.find(p => p.melhor) ?? picos[3]).hora; });
   const dias = useMemo(() => Array.from({ length: 14 }, (_, k) => somaDias(hoje, k)), [hoje]);
   const porDia = useMemo(() => {
     const mapa = new Map<string, PostMarcado[]>();
@@ -134,6 +146,15 @@ export function InstagramComposer({ connections, accountId, initialFormat, initi
     assets.forEach(a => URL.revokeObjectURL(a.url)); setAssets([]); setFormat(next); ticket.current = null; committedBody.current = null;
     if (next === "carousel") setRatio("portrait");
   }
+  function aplicarEscolha(id: string | null) {
+    setEscolhaId(id); setUsou({ abertura: false, cta: false });
+    const e = escolhas?.find(x => x.id === id);
+    if (!e) return;
+    trocarFormato(e.formato);
+    setCaption(e.legenda);
+    if (e.quando && valeAgendar(e.quando.slice(0, 10), e.quando.slice(11, 16))) { setDia(e.quando.slice(0, 10)); setHora(e.quando.slice(11, 16)); }
+    ticket.current = null; committedBody.current = null;
+  }
   function validate(timing: "now" | "schedule") {
     if (!account?.can_publish) throw new Error("Selecione uma conta com permissão para publicar.");
     if (!assets.length) throw new Error(format === "reel" ? "Escolha o vídeo do Reel." : format === "carousel" ? "Escolha de 2 a 10 imagens." : "Escolha a mídia da publicação.");
@@ -163,7 +184,7 @@ export function InstagramComposer({ connections, accountId, initialFormat, initi
       setProgress("Confirmando na agenda…");
       await request("/api/marketing/instagram/studio", committedBody.current);
       toast.success(timing === "schedule" ? `Agendado pra ${quandoTexto()}.` : "Publicação na fila de envio. Acompanhe o status no painel.");
-      window.dispatchEvent(new Event("instagram-publication-updated")); onSaved((committedBody.current?.scheduledAt as string | undefined) ?? null); onClose();
+      window.dispatchEvent(new Event("instagram-publication-updated")); onSaved((committedBody.current?.scheduledAt as string | undefined) ?? null, escolhaId); onClose();
     } catch (e) { setError((e as Error).message); if ([400, 403, 404].includes((e as { status?: number }).status ?? 0)) { committedBody.current = null; ticket.current = null; } }
     finally { setBusy(false); setProgress(""); }
   }
@@ -198,7 +219,15 @@ export function InstagramComposer({ connections, accountId, initialFormat, initi
     <section className="ag-sec ag-so-cel"><div className="ag-fmt-cel">{FORMATOS.map(({ id, Icone }) => <button type="button" key={id} className={id === format ? "on" : ""} onClick={() => trocarFormato(id)} disabled={busy}><Icone size={15} />{STUDIO_FORMATS[id]}</button>)}</div></section>
   </>;
 
+  const seletor = escolhas && <section className="ag-sec"><div className="ag-rot">Pauta<em>{escolhas.length ? `${escolhas.length} pra programar` : "nenhuma pendente"}</em></div>
+    <div className="ag-pautas">
+      {escolhas.map(e => <button type="button" key={e.id} className={`ag-pt-op${e.id === escolhaId ? " on" : ""}`} disabled={busy} onClick={() => aplicarEscolha(e.id)}><b>{e.titulo}</b><small>{e.sub}</small></button>)}
+      <button type="button" className={`ag-pt-op${escolhaId === null ? " on" : ""}`} disabled={busy} onClick={() => aplicarEscolha(null)}><b>Post avulso</b><small>sem pauta da fila</small></button>
+    </div>
+  </section>;
+
   const trilhoEsq = <div className="ag-trilho">
+    {seletor}
     <section className="ag-sec ag-so-pc"><div className="ag-rot">Formato</div><div className="ag-fmt">{FORMATOS.map(({ id, Icone }) => <button type="button" key={id} aria-pressed={id === format} className={id === format ? "on" : ""} onClick={() => trocarFormato(id)} disabled={busy}><span className="ag-q"><Icone size={16} /></span>{STUDIO_FORMATS[id]}</button>)}</div></section>
     {campos}
     <section className="ag-sec"><div className="ag-rot">Mídia<em>{format === "reel" ? "MP4 ou MOV vertical" : format === "story" ? "imagem ou vídeo vertical" : format === "carousel" ? "2 a 10 imagens" : "JPG, PNG ou WebP"}</em></div>

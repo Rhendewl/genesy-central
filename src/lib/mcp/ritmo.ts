@@ -57,6 +57,21 @@ const COMO_APRENDER = [
   "Padrão com 3 posts ou menos é palpite: escreva como teste, não como regra.",
 ];
 
+/** Hashtags dos posts dele, com o alcance médio de quem usou contra a mediana do perfil. */
+function hashtagsQueRenderam(lidos: Array<{ legenda: string | null; alcance: number }>) {
+  const com = lidos.filter((p) => p.alcance > 0);
+  const ord = com.map((p) => p.alcance).sort((a, b) => a - b), mediana = ord.length ? ord[Math.floor(ord.length / 2)] : 0;
+  const mapa = new Map<string, number[]>();
+  for (const p of com) for (const t of Array.from(new Set((p.legenda ?? "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").match(/#[a-z0-9_]{3,30}/g) ?? []))) mapa.set(t, [...(mapa.get(t) ?? []), p.alcance]);
+  const lista = Array.from(mapa.entries()).filter(([, v]) => v.length >= 2).map(([tag, v]) => { const m = Math.round(v.reduce((a, b) => a + b, 0) / v.length); return { tag, posts: v.length, alcance_medio: m, contra_mediana: mediana ? `${m >= mediana ? "+" : ""}${Math.round((m / mediana - 1) * 100)}%` : null }; })
+    .sort((a, b) => b.alcance_medio - a.alcance_medio).slice(0, 12);
+  return {
+    como_usar: "De 3 a 5 hashtags na última linha da legenda: 1 ou 2 que já renderam (abaixo), 1 do tema da pauta e 1 local (#joaopessoa) quando fizer sentido. Minúsculas, sem acento, nada genérico (#reels, #viral, #instagood). Variar entre as pautas: não repita o mesmo bloco em todas.",
+    mediana_alcance: mediana, que_renderam: lista,
+    sugestoes_do_nicho: ["#mercadoimobiliario", "#imobiliaria", "#corretordeimoveis", "#marketingimobiliario", "#trafegopago", "#gestaocomercial", "#vendasimobiliarias", "#joaopessoa"],
+  };
+}
+
 async function lerAprendizado(db: Banco, dono: string) {
   const { lidos, analises } = await postsLidos(db, dono, dono, 168);
   const { data: cfg } = await db.from("ritmo_avisos").select("pedidos").eq("user_id", dono).maybeSingle();
@@ -72,6 +87,8 @@ async function lerAprendizado(db: Banco, dono: string) {
     achados: [...(l.semana ? [`${l.semana.titulo}. ${l.semana.texto}`] : []), ...l.achados.map((a) => `${a.titulo}. ${a.texto}`)],
     pedidos_do_dono: ((cfg?.pedidos ?? []) as Array<{ texto: string; media_id?: string | null }>).map((p) => ({ texto: p.texto, post_id: p.media_id ?? null })),
     posts_esperando_analise: pendentes,
+    hashtags: hashtagsQueRenderam(lidos),
+    legendas_que_renderam: [...lidos].sort((a, b) => b.alcance - a.alcance).slice(0, 3).map((p) => ({ formato: p.tipo, alcance: p.alcance, comentarios: p.comentarios, legenda: corta(p.legenda, 900) })),
   };
 }
 
@@ -175,6 +192,7 @@ function lerPautaDoAgente(v: unknown, i: number): PautaDoAgente {
     porque: corta(p.porque, 600), observacao: corta(p.observacao, 1000),
     fontes: (Array.isArray(p.fontes) ? p.fontes : []).map((f) => ({ nome: corta((f as Fonte)?.nome, 200) || corta((f as Fonte)?.url, 200), url: corta((f as Fonte)?.url, 800) })).filter((f) => f.url).slice(0, 5),
     segundos: p.tipo === "reel" ? (segundos > 0 && segundos <= 180 ? segundos : 40) : null,
+    legenda: p.tipo === "frase" ? null : corta(p.legenda, 2200) || null,
   };
 }
 
@@ -300,11 +318,12 @@ export const FERRAMENTAS_RITMO: McpFerramenta[] = [
               tipo: { type: "string", enum: ["reel", "carrossel", "frase"], description: "frase = foto de um caderno com uma frase escrita à mão (1 por lote)." },
               titulo: { type: "string", maxLength: 160, description: "Título de trabalho, curto. É o que aparece no aviso do celular." },
               aberturas: { type: "array", items: { type: "string", maxLength: 400 }, minItems: 3, maxItems: 8, description: "Reel e carrossel: exatamente 3 primeiras frases diferentes, para ele escolher. Frase: de 5 a 8 frases diferentes para o caderno (ele troca entre elas)." },
-              roteiro: { type: "string", maxLength: 8000, description: "O que vem DEPOIS da abertura. Falas separadas por linha em branco. Carrossel: \"1. ...\". Frase: a legenda do post." },
+              roteiro: { type: "string", maxLength: 8000, description: "O que vem DEPOIS da abertura. Falas separadas por linha em branco. Carrossel: \"1. ...\". Frase: a legenda do post, com 3 a 5 hashtags na última linha." },
               porque: { type: "string", maxLength: 600, description: "Por que agora, em uma frase." },
               observacao: { type: "string", maxLength: 1000, description: "O que conferir, trocar por exemplo real ou deixar pronto antes de gravar." },
               segundos: { type: "integer", description: "Duração falada, só no reel (30 a 45)." },
               inspiracao: { type: "object", description: "Quando a pauta é variação de um post que deu certo: o id do post (campo id em aprendizado.melhores) e o que está sendo repetido. Metade da rodada deve ter.", properties: { post_id: { type: "string" }, motivo: { type: "string", maxLength: 240, description: "O que se repete do post de referência (formato de gancho, cenário, pergunta, série...)." } }, required: ["post_id", "motivo"], additionalProperties: false },
+              legenda: { type: "string", maxLength: 2200, description: "Reel e carrossel (obrigatória): a legenda do post, pronta pra colar. Primeira linha que segura (não repete a abertura falada), 2 a 5 linhas curtas que completam a ideia, fecho com uma pergunta fácil ou \"Comenta PALAVRA\" (só material que existe), e na última linha de 3 a 5 hashtags minúsculas sem acento: nicho + tema + local (ver aprendizado.hashtags). Frase: não use; a legenda é o roteiro, com as hashtags no fim." },
               gravacao: { type: "string", maxLength: 600, description: "Como gravar, tirado das fichas dos melhores posts: cenário, roupa, enquadramento, o que aparece no primeiro segundo, ritmo de cortes. Frases curtas." },
               fontes: { type: "array", maxItems: 5, items: { type: "object", properties: { nome: { type: "string", description: "Veículo e data." }, url: { type: "string", description: "Link https da página aberta." } }, required: ["nome", "url"], additionalProperties: false } },
             },
