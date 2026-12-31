@@ -22,8 +22,10 @@ export async function persistOperationalAlert(db: Db, input: OperationalAlertInp
   let recipients = db
     .from("user_profiles")
     .select(`id,owner_id,auth_user_id,${COLUNAS_DE_AVISO}`)
-    .eq("owner_id", input.ownerUserId)
-    .eq("is_active", true);
+    .eq("owner_id", input.ownerUserId);
+  // Aviso por papel (administradores) é da empresa: só para quem está ativo. O aviso endereçado a uma
+  // pessoa (ex.: leads parados do responsável) chega também durante a pausa do acesso.
+  if(!input.recipientAuthUserId) recipients=recipients.eq("is_active",true);
   if(input.roles) recipients=recipients.in("role",input.roles);
   if(input.recipientAuthUserId) recipients=recipients.eq("auth_user_id",input.recipientAuthUserId);
   const {data,error}=await recipients.not("auth_user_id", "is", null);

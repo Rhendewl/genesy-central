@@ -65,7 +65,7 @@ export function createCrmStageNotificationConsumer(db: Db): EventConsumer {
       // Responsável: quem está com o lead; se ninguém, o responsável da pipeline.
       const responsibleId = (lead.assigned_to as string | null) ?? pipeline?.default_assignee_id ?? null;
       const { data: assignee } = responsibleId
-        ? await db.from("user_profiles").select("auth_user_id,is_active,full_name").eq("id", responsibleId).eq("owner_id", lead.user_id).maybeSingle()
+        ? await db.from("user_profiles").select("auth_user_id,is_active,pausado_em,full_name").eq("id", responsibleId).eq("owner_id", lead.user_id).maybeSingle()
         : { data: null };
 
       const vars: Record<string, string> = {
@@ -86,7 +86,8 @@ export function createCrmStageNotificationConsumer(db: Db): EventConsumer {
       // cadastrou. Leads de formulários, sites, Meta e roletas são criados pelo
       // sistema em nome do dono (payload.userId = dono), então o dono e o
       // responsável sempre são avisados da chegada.
-      const responsibleAuth = assignee?.is_active ? (assignee.auth_user_id as string | null) : null;
+      // Com o acesso pausado, o responsável continua sendo avisado dos leads que chegam.
+      const responsibleAuth = assignee?.is_active || assignee?.pausado_em ? (assignee.auth_user_id as string | null) : null;
       const createdByHand = isArrival && !rule && (lead.source ?? "manual") === "manual";
       const recipients = new Set<string>();
       for (const candidate of [lead.user_id as string, responsibleAuth]) {

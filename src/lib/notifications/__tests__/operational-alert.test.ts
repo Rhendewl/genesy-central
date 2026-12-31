@@ -54,7 +54,13 @@ describe('owner-only alert delivery',()=>{
   const notification={insert:()=>notification,select:()=>notification,single:async()=>({data:null,error:{code:'23505'}})};
   const db={from:(table:string)=>table==='user_profiles'?recipients:notification};
   const result=await persistOperationalAlert(db as never,{ownerUserId:'owner',recipientAuthUserId:'owner',eventId:'contract-signature:one',source:'client_contract',title:'Assinado',body:'Contrato',actionUrl:'/clientes?tab=contratos'});
-  expect(filters).toContainEqual(['owner_id','owner']);expect(filters).toContainEqual(['auth_user_id','owner']);expect(filters).toContainEqual(['is_active',true]);
+  expect(filters).toContainEqual(['owner_id','owner']);expect(filters).toContainEqual(['auth_user_id','owner']);expect(filters).not.toContainEqual(['is_active',true]); // endereçado à pessoa: chega também na pausa
   expect(result.created).toBe(0);expect(dispatchPushToUser).not.toHaveBeenCalled();
+ });
+ it('sends role alerts only to active members',async()=>{
+  const filters:unknown[][]=[];
+  const recipients={select:()=>recipients,in:()=>recipients,eq:(...args:unknown[])=>{filters.push(args);return recipients;},not:async()=>({data:[],error:null})};
+  await persistOperationalAlert({from:()=>recipients} as never,{ownerUserId:'owner',roles:['admin'],eventId:'e',source:'client_payment',title:'t',body:'b',actionUrl:'/'});
+  expect(filters).toContainEqual(['is_active',true]);
  });
 });

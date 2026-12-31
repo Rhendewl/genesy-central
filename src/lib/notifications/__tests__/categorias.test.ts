@@ -19,6 +19,15 @@ describe("categorias de aviso", () => {
     expect(recebeAviso({ is_active: false }, "tarefas")).toBe(false);
   });
 
+  it("na pausa, mantém os avisos dos leads da pessoa e corta os da empresa", () => {
+    const pausado = { is_active: false, pausado_em: "2026-12-31" };
+    expect(recebeAviso(pausado, "crm_leads")).toBe(true);
+    expect(recebeAviso(pausado, "gideon")).toBe(true);
+    expect(recebeAviso(pausado, "clientes_pagamentos")).toBe(false);
+    expect(recebeAviso(pausado)).toBe(false);
+    expect(recebeAviso({ ...pausado, avisos_desligados: ["crm_leads"] }, "crm_leads")).toBe(false);
+  });
+
   it("não oferece a um corretor os avisos que só administradores recebem", () => {
     const corretor = categoriasDoPapel("comercial").map(({ key }) => key);
     expect(corretor).toContain("crm_leads");

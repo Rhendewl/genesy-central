@@ -14,7 +14,7 @@ type Group = { id: string; name: string; created_at: string };
 type Queue = { id: string; group_id: string | null; name: string; enabled: boolean; participants: Participant[]; cursor_position: number; created_at: string };
 type Link = { roulette_id: string; source_kind: "genesy" | "meta"; form_id: string; page_id: string };
 type Pipeline = { id: string; name: string; is_active: boolean; default_assignee_id: string | null; crm_stages: { id: string; name: string; is_active: boolean; order_index: number }[] };
-type Profile = { id: string; full_name: string; avatar_url: string | null; role: string | null; is_active: boolean; auth_user_id: string | null; crm_pipeline_id: string | null };
+type Profile = { id: string; full_name: string; avatar_url: string | null; role: string | null; is_active: boolean; pausado_em?: string | null; auth_user_id: string | null; crm_pipeline_id: string | null };
 type History = { id: string; roulette_id: string; status: string; lead_id: string | null; pipeline_id: string | null; assigned_to: string | null; form_id: string | null; created_at: string };
 type Data = {
   groups: Group[]; queues: Queue[]; links: Link[];
@@ -241,7 +241,7 @@ function QueueEditor({ data, draft, setDraft, busy, profile, formLabel, onSave, 
 }) {
   const [search, setSearch] = useState("");
   const pages = data.metaPages ?? [];
-  const agents = data.profiles.filter(p => p.is_active && p.auth_user_id);
+  const agents = data.profiles.filter(p => (p.is_active || p.pausado_em) && p.auth_user_id);
   const [source, setSource] = useState<"meta" | "genesy">(pages.length || !data.forms.length ? "meta" : "genesy");
   const sourceSeg = useSegmentIndicator({ background: "var(--hover)" });
   const [pageId, setPageId] = useState(() => draft.forms.find(f => f.source_kind === "meta")?.page_id ?? (pages.find(p => p.is_active) ?? pages[0])?.meta_page_id ?? "");

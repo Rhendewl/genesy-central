@@ -93,7 +93,7 @@ export async function dispatchPushToUser(
   body:   string,
   options: PushNotificationOptions = {},
 ): Promise<PushDispatchResult> {
-  // Pausado, inativo ou com este tipo desligado não recebe. Se a consulta falhar, o aviso sai mesmo assim.
+  // Desativado ou com este tipo desligado não recebe; pausado segue recebendo o que é dele. Se a consulta falhar, o aviso sai mesmo assim.
   const { data: perfis, error: perfilError } = await db.from("user_profiles").select(COLUNAS_DE_AVISO).eq("auth_user_id", userId);
   if (perfilError) console.warn("[push-dispatcher] preferências não lidas:", perfilError.message);
   if (perfis?.length && !(perfis as PreferenciaDeAviso[]).some((perfil) => recebeAviso(perfil, options.categoria))) {

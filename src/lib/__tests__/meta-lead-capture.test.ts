@@ -13,7 +13,7 @@ function database(responses: Record<string, unknown[]>) {
   const filters: unknown[][] = [];
   return { filters, db: { from: (table: string) => {
     const result = responses[table]?.shift() ?? { data: null };
-    const chain = { select: () => chain, eq: (...args: unknown[]) => { filters.push([table, ...args]); return chain; }, order: () => chain, limit: () => chain,
+    const chain = { select: () => chain, or: (...args: unknown[]) => { filters.push([table, "or", ...args]); return chain; }, eq: (...args: unknown[]) => { filters.push([table, ...args]); return chain; }, order: () => chain, limit: () => chain,
       maybeSingle: async () => result, then: (resolve: (value: unknown) => unknown) => Promise.resolve(result).then(resolve) };
     return chain;
   } } as unknown as SupabaseClient };
