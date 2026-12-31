@@ -464,3 +464,10 @@ button.rt-tag:hover { filter: brightness(1.15); }
 .rt-b-prog svg { color: #e1306c; }
 .rt-prog-m { display: none; }
 @media (max-width: 767px) { .rt-prog-m { display: inline-flex; height: 46px; padding: 0 18px; border-radius: 23px; -webkit-backdrop-filter: blur(16px) saturate(140%); backdrop-filter: blur(16px) saturate(140%); box-shadow: inset 0 0 0 1px var(--glass-border), 0 8px 22px rgba(0, 0, 0, .18); } }
+/* Cápsula aberta: data e botões na primeira linha, campos na segunda. */
+@media (min-width: 641px) {
+  .rt-qc.aberta { position: relative; width: 100%; padding-top: 10px; }
+  .rt-qc.aberta .rt-qc-data { min-height: 38px; }
+  .rt-qc.aberta .rt-qc-campos { width: 100%; }
+  .rt-qc.aberta .rt-qc-bts { position: absolute; top: 8px; right: 8px; }
+}
