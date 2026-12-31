@@ -5,7 +5,7 @@ import { createAdminSupabaseClientSemCache } from "@/lib/supabase-admin";
 import { isAdministrativeMember } from "@/lib/user-access";
 import { hasPermissionKey } from "@/lib/module-permissions";
 import { dispatchPushToUser } from "@/lib/notifications/push-dispatcher";
-import { avisosDaHora, CONFIG_PADRAO, contarSemana, diaDe, EntradaInvalida, ligarPosts, programadasNoAr, semanaDe, type Aviso, type ConfigAvisos, type Pauta, type PostInstagram, type Rodada } from "./regras";
+import { avisosDaHora, CONFIG_PADRAO, contarSemana, diaDe, EntradaInvalida, ligarPosts, mudarStatus, programadasNoAr, semanaDe, type Aviso, type ConfigAvisos, type Pauta, type PostInstagram, type Rodada } from "./regras";
 import { ANO_COMECA, anoDaTorre, trofeus } from "./torre";
 
 export type Banco = ReturnType<typeof createAdminSupabaseClientSemCache>;
@@ -238,6 +238,56 @@ export async function adiantarReserva(db: Banco, dono: string, pessoa: string): 
   const { error: e2 } = await db.from("ritmo_pautas").update({ reserva: false, rodada_id: rodada.id, updated_at: agora.toISOString() }).in("id", reserva.map((p) => p.id));
   if (e2) throw new Error(e2.message);
   return { quantidade: reserva.length, rodada_id: rodada.id as string };
+}
+
+/** Muda a hora das pautas da fila com dia futuro. As já agendadas no Instagram ficam: lá o horário não mudaria junto. */
+export async function mudarHoraDaFila(db: Banco, pessoa: string, hora: string): Promise<number> {
+  if (!/^(0[5-9]|1\d|2[0-3]):[0-5]\d$/.test(hora)) throw new EntradaInvalida("Hora inválida");
+  const agora = new Date();
+  const { data, error } = await db.from("ritmo_pautas").select("id, publicar_em, programada").eq("user_id", pessoa).in("status", ["pronta", "gravada"]).gte("publicar_em", agora.toISOString());
+  if (error) throw new Error(error.message);
+  let n = 0;
+  for (const p of data ?? []) {
+    const novo = new Date(`${diaDe(p.publicar_em as string)}T${hora}:00-03:00`);
+    if (p.programada || novo <= agora) continue;
+    const { error: e } = await db.from("ritmo_pautas").update({ publicar_em: novo.toISOString(), updated_at: agora.toISOString() }).eq("id", p.id).eq("user_id", pessoa);
+    if (!e) n++;
+  }
+  return n;
+}
+
+/** Deixa um pedido para a próxima rodada do agente das pautas (guarda os 10 últimos). */
+export async function deixarPedido(db: Banco, dono: string, pessoa: string, bruto: unknown, mediaId?: unknown): Promise<number> {
+  const texto = (typeof bruto === "string" ? bruto : "").trim().slice(0, 300);
+  if (!texto) throw new EntradaInvalida("Pedido vazio");
+  const media = typeof mediaId === "string" && /^[0-9a-f-]{36}$/i.test(mediaId) ? mediaId : null;
+  const { data: cfg, error } = await db.from("ritmo_avisos").select("user_id, pedidos").eq("user_id", pessoa).maybeSingle();
+  if (error) throw new Error(error.message);
+  const atuais = (Array.isArray(cfg?.pedidos) ? cfg!.pedidos : []) as Array<{ texto: string; media_id?: string | null; em: string }>;
+  const lista = [...atuais.filter((p) => p.texto !== texto), { texto, media_id: media, em: new Date().toISOString() }].slice(-10);
+  const r = cfg ? await db.from("ritmo_avisos").update({ pedidos: lista }).eq("user_id", pessoa) : await db.from("ritmo_avisos").insert({ user_id: pessoa, owner_id: dono, ativo: false, pedidos: lista });
+  if (r.error) throw new Error(r.error.message);
+  return lista.length;
+}
+
+/** Marca o dia e a hora de uma pauta; ideia do canteiro entra na fila. `quando` = AAAA-MM-DDTHH:MM em Fortaleza. */
+export async function marcarPauta(db: Banco, pessoa: string, id: unknown, quando: unknown): Promise<Pauta> {
+  const em = typeof quando === "string" && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(quando) ? new Date(`${quando}:00-03:00`) : null;
+  if (!em || Number.isNaN(em.getTime())) throw new EntradaInvalida("Data inválida");
+  const agora = new Date();
+  if (em <= agora) throw new EntradaInvalida("Esse horário já passou. Peça outro dia ou outra hora.");
+  if (typeof id !== "string" || !/^[0-9a-f-]{36}$/i.test(id)) throw new EntradaInvalida("Pauta não encontrada");
+  const { data, error } = await db.from("ritmo_pautas").select("*").eq("id", id).eq("user_id", pessoa).maybeSingle();
+  if (error) throw new Error(error.message);
+  const p = data as Pauta | null;
+  if (!p) throw new EntradaInvalida("Pauta não encontrada");
+  if (p.programada) throw new EntradaInvalida("Essa pauta já está agendada no Instagram. Mude o horário por lá.");
+  if (p.status === "publicada" || p.status === "descartada") throw new EntradaInvalida(`Essa pauta já foi ${p.status === "publicada" ? "publicada" : "descartada"}.`);
+  const { data: nova, error: e } = await db.from("ritmo_pautas")
+    .update({ ...(p.status === "sugerida" ? mudarStatus(p, "pronta", agora) : {}), publicar_em: em.toISOString(), updated_at: agora.toISOString() })
+    .eq("id", id).eq("user_id", pessoa).select("*").single();
+  if (e) throw new Error(e.message);
+  return nova as Pauta;
 }
 
 /** Posts da conta escolhida na Obra Digital com métricas e ficha (para a leitura e para o agente). */

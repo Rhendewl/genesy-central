@@ -59,6 +59,8 @@ body:has(main :is([class*="fixed inset-0"],[class*="fixed inset-x-"],[class*="fi
 
 /* Convite do Gideon: acima do dock no celular, ao lado dele no computador. */
 .dk-convite{position:fixed;z-index:93;left:0;right:0;margin:0 auto;bottom:calc(var(--dock-fim) + 80px)}
+/* Torre da Obra Digital em tela cheia: o convite sobe para não cobrir o "Gravar agora". */
+@media (max-width:767px){body:has(.rt-im) .dk-convite{bottom:calc(var(--dock-espaco) + 170px)}}
 @media (min-width:768px){.dk-convite{z-index:60;left:94px;right:auto;margin:0;bottom:auto;top:var(--gideon-y,60vh);translate:0 -50%}}
 body:has(.dk[data-escondido=true]) .dk-convite,
 body:has(main :is([class*="fixed inset-0"],[class*="fixed inset-x-"],[class*="fixed bottom-"])) .dk-convite{display:none}

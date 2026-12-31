@@ -7,13 +7,14 @@
 //   o pacote já traz o formato da resposta (resumo, atenção, o que fazer).
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { createAdminSupabaseClient } from "@/lib/supabase-admin";
+import { createAdminSupabaseClient, createAdminSupabaseClientSemCache } from "@/lib/supabase-admin";
 import { todayInFortaleza } from "@/lib/crm/sale";
 import { GIDEON_METRICAS } from "@/lib/gideon/metricas";
 import { shiftDate, sugerirTipoEtapa, type StageRow } from "@/lib/gideon/regras";
 import { lerSite } from "@/lib/gideon/leitura/site";
 import { lerTrafego } from "@/lib/gideon/leitura/trafego";
 import { lerCrm } from "@/lib/gideon/leitura/crm";
+import { DIAS_OBRA, lerObra } from "@/lib/gideon/leitura/obra";
 import { DEFAULT_SITE_KEY } from "@/lib/site-analytics";
 import { ErroFerramenta, type McpFerramenta } from "./protocol";
 
@@ -366,6 +367,17 @@ const lerCrmFerramenta: McpFerramenta = {
   },
 };
 
+const lerObraFerramenta: McpFerramenta = {
+  name: "ler_obra",
+  title: "Ler os números da Obra Digital",
+  description: "Leitura pronta do conteúdo do Instagram do dono (módulo Obra Digital): posts, alcance, interação, tempo assistido e contatos no CRM comparados com o período anterior; meta da semana, fila de pautas e ideias do canteiro (com ids); melhores e piores posts e por quê; achados de formato, legenda e horário; e as ações que podem ser propostas. Use para qualquer pergunta sobre conteúdo, Instagram, o que gravar ou quando postar. Responda seguindo formato_resposta.",
+  inputSchema: { type: "object", properties: { dias: { ...PERIODO, minimum: 7, description: "Período em dias, até hoje. Padrão: 28. Compara com os mesmos dias imediatamente antes." } }, additionalProperties: false },
+  readOnly: true,
+  async handler(args, ctx) {
+    return lerObra(createAdminSupabaseClientSemCache(), ctx.ownerId, ctx.ownerId, Math.max(7, periodo(args, DIAS_OBRA)));
+  },
+};
+
 export const FERRAMENTAS_LEITURA: McpFerramenta[] = [
   lerAlertas,
   resumoCrm,
@@ -376,4 +388,5 @@ export const FERRAMENTAS_LEITURA: McpFerramenta[] = [
   lerSiteFerramenta,
   lerTrafegoFerramenta,
   lerCrmFerramenta,
+  lerObraFerramenta,
 ];

@@ -34,7 +34,7 @@ export function autenticarAgenteGideon(req: NextRequest): AuthAgente {
 }
 
 /** Ferramentas que no Gideon nunca rodam direto: viram cartão de confirmação. */
-export const SO_COM_CONFIRMACAO = new Set(["registrar_receita", "registrar_despesa", "marcar_receita_paga", "pedir_agente"]);
+export const SO_COM_CONFIRMACAO = new Set(["registrar_receita", "registrar_despesa", "marcar_receita_paga", "pedir_agente", "obra_marcar_pauta", "obra_mudar_horario", "obra_pedir_pauta", "obra_adiantar_entrega"]);
 
 export interface PropostaAgente { tool: string; args: Record<string, unknown> }
 export interface AcaoAgente { tool: string; resumo: string; id?: string }
@@ -86,10 +86,12 @@ export function historicoCurto(turnos: Turno[], max = 10): Turno[] {
 export type ContextoLeituraServidor =
   | { tela: "site"; site: string; nome: string; dias: number }
   | { tela: "trafego"; conta: string; campanha?: string; nome: string; dias: number }
-  | { tela: "crm"; pipelines: string[]; nome: string; dias: number };
+  | { tela: "crm"; pipelines: string[]; nome: string; dias: number }
+  | { tela: "obra"; nome: string; dias: number };
 
-/** Chave da leitura guardada no dia. */
-export function chaveLeitura(c: ContextoLeituraServidor, dia: string): string {
+/** Chave da leitura guardada no dia. A Obra Digital é de cada pessoa: a chave leva quem pediu. */
+export function chaveLeitura(c: ContextoLeituraServidor, dia: string, pessoa: string): string {
+  if (c.tela === "obra") return `obra:${pessoa}:${c.dias}:${dia}`;
   const alvo = c.tela === "site" ? c.site : c.tela === "crm" ? ([...c.pipelines].sort().join(",") || "todas") : `${c.conta}:${c.campanha ?? "-"}`;
   return `${c.tela}:${alvo}:${c.dias}:${dia}`;
 }
@@ -110,12 +112,16 @@ export function lerContextoLeitura(v: unknown): ContextoLeituraServidor | null {
     const pipelines = (c.pipelines as unknown[]).filter((p): p is string => typeof p === "string" && UUID.test(p)).slice(0, 20);
     return { tela: "crm", pipelines, nome, dias };
   }
+  if (c.tela === "obra") return { tela: "obra", nome, dias };
   return null;
 }
 
 /** A pergunta que vai para o Gideon (e aparece no chat) quando a pessoa clica em "Ler dados". */
 export function perguntaDaLeitura(c: ContextoLeituraServidor): string {
   const periodo = `últimos ${c.dias} dias`;
+  if (c.tela === "obra") {
+    return `Ler dados da Obra Digital, o conteúdo do Instagram (${periodo}), e ajudar a decidir o que fazer. O pacote já está pronto em contexto.pacote deste pedido; se não estiver, use ler_obra com dias=${c.dias}. Responda no formato_resposta do pacote e mande as ações em "propostas".`;
+  }
   if (c.tela === "crm") {
     return `Ler dados comerciais do CRM "${c.nome}" (${periodo}). Use ler_crm${c.pipelines.length ? ` com pipelines=${JSON.stringify(c.pipelines)}` : " (todas as pipelines ativas)"} e dias=${c.dias} e responda no formato da leitura.`;
   }

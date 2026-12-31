@@ -2,7 +2,8 @@ import { randomUUID } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import Anthropic from "@anthropic-ai/sdk";
 import { exigirAdminGideon } from "@/lib/gideon/acesso";
-import { createAdminSupabaseClient } from "@/lib/supabase-admin";
+import { createAdminSupabaseClient, createAdminSupabaseClientSemCache } from "@/lib/supabase-admin";
+import { lerObra } from "@/lib/gideon/leitura/obra";
 import { todayInFortaleza } from "@/lib/crm/sale";
 import { FERRAMENTAS_CHAT, ferramentaPorNome } from "@/lib/gideon/chat/ferramentas";
 import { promptGideon } from "@/lib/gideon/chat/prompt";
@@ -62,7 +63,7 @@ export async function POST(req: NextRequest) {
     }
     // A leitura de uma tela fica guardada no dia: reabrir é instantâneo e não gasta o agente de novo.
     const hojeFtz = todayInFortaleza();
-    const chave = leitura ? chaveLeitura(leitura, hojeFtz) : null;
+    const chave = leitura ? chaveLeitura(leitura, hojeFtz, acesso.authUserId) : null;
     if (chave && corpo?.atualizar !== true) {
       const { data: guardada } = await db.from("gideon_pedidos").select("id")
         .eq("owner_id", acesso.ownerId).eq("chave_cache", chave).eq("status", "respondido")
@@ -77,13 +78,23 @@ export async function POST(req: NextRequest) {
         if (copia) return NextResponse.json({ pedido_id: copia.id, guardada: true });
       }
     }
+    // Obra Digital: o pacote vai junto com o pedido (é da pessoa que pediu, e a sessão não precisa buscar).
+    let contexto: Record<string, unknown> | null = leitura;
+    if (leitura?.tela === "obra") {
+      try {
+        contexto = { ...leitura, pacote: await lerObra(createAdminSupabaseClientSemCache(), acesso.ownerId, acesso.authUserId, leitura.dias) };
+      } catch (e) {
+        console.error("[gideon/chat] obra", e);
+        return NextResponse.json({ error: "Não consegui ler os números da Obra Digital agora. Tente de novo." }, { status: 500 });
+      }
+    }
     const { data: perfilAg } = await db.from("user_profiles").select("full_name").eq("auth_user_id", acesso.authUserId).limit(1).maybeSingle();
     const { data: pedido, error } = await db.from("gideon_pedidos").insert({
       owner_id: acesso.ownerId,
       user_id: acesso.authUserId,
       nome: ((perfilAg?.full_name as string | undefined) ?? "").split(" ")[0] || null,
       tipo: leitura ? "leitura" : "chat",
-      contexto: leitura,
+      contexto,
       chave_cache: chave,
       historico: leitura ? [] : historicoCurto(historico.slice(0, -1)),
       pergunta: historico[historico.length - 1].content,

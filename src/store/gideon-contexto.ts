@@ -12,7 +12,8 @@ import { create } from "zustand";
 export type ContextoLeitura =
   | { tela: "site"; site: string; nome: string; dias: number }
   | { tela: "trafego"; conta: string; campanha?: string; nome: string; dias: number }
-  | { tela: "crm"; pipelines: string[]; nome: string; dias: number };
+  | { tela: "crm"; pipelines: string[]; nome: string; dias: number }
+  | { tela: "obra"; nome: string; dias: number };
 
 interface Estado {
   contexto: ContextoLeitura | null;
@@ -28,6 +29,7 @@ export const useGideonContextoStore = create<Estado>(set => ({
 export function chaveContexto(c: ContextoLeitura): string {
   if (c.tela === "site") return `site:${c.site}:${c.dias}`;
   if (c.tela === "crm") return `crm:${[...c.pipelines].sort().join(",") || "todas"}:${c.dias}`;
+  if (c.tela === "obra") return `obra:${c.dias}`;
   return `trafego:${c.conta}:${c.campanha ?? "-"}:${c.dias}`;
 }
 
@@ -35,6 +37,7 @@ export function chaveContexto(c: ContextoLeitura): string {
 export function chaveConvite(c: ContextoLeitura): string {
   if (c.tela === "site") return `site:${c.site}`;
   if (c.tela === "crm") return `crm:${[...c.pipelines].sort().join(",") || "todas"}`;
+  if (c.tela === "obra") return "obra";
   return `trafego:${c.conta}:${c.campanha ?? "-"}`;
 }
 
