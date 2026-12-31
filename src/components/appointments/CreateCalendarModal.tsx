@@ -1,25 +1,10 @@
 "use client";
 
 import { useState } from "react";
+import { FusoPicker } from "@/components/appointments/FusoPicker";
 import { motion, AnimatePresence } from "framer-motion";
 import { X, Loader2 } from "lucide-react";
 import type { NewAppointmentCalendar } from "@/types/appointments";
-
-const TIMEZONES = [
-  { value: "America/Sao_Paulo",  label: "Brasília (BRT)" },
-  { value: "America/Manaus",     label: "Manaus (AMT)" },
-  { value: "America/Belem",      label: "Belém (BRT)" },
-  { value: "America/Fortaleza",  label: "Fortaleza (BRT)" },
-  { value: "America/Recife",     label: "Recife (BRT)" },
-  { value: "America/Maceio",     label: "Maceió (BRT)" },
-  { value: "America/Bahia",      label: "Salvador (BRT)" },
-  { value: "America/Cuiaba",     label: "Cuiabá (AMT)" },
-  { value: "America/Porto_Velho", label: "Porto Velho (AMT)" },
-  { value: "America/Boa_Vista",  label: "Boa Vista (AMT)" },
-  { value: "America/Rio_Branco", label: "Rio Branco (ACT)" },
-  { value: "America/Noronha",    label: "Fernando de Noronha (FNT)" },
-  { value: "UTC",                label: "UTC" },
-];
 
 interface CreateCalendarModalProps {
   onClose:  () => void;
@@ -153,7 +138,7 @@ export function CreateCalendarModal({ onClose, onCreate }: CreateCalendarModalPr
                 <select
                   value={durationMinutes}
                   onChange={e => setDurationMinutes(Number(e.target.value))}
-                  className="w-full px-3 py-2 rounded-xl text-sm outline-none"
+                  className="h-11 w-full px-3 py-2 rounded-xl text-sm outline-none"
                   style={{
                     background: "var(--input)",
                     border:     "1px solid var(--border)",
@@ -169,20 +154,7 @@ export function CreateCalendarModal({ onClose, onCreate }: CreateCalendarModalPr
                 <label className="block text-xs mb-1.5 font-medium" style={{ color: "var(--muted-foreground)" }}>
                   Fuso horário
                 </label>
-                <select
-                  value={timezone}
-                  onChange={e => setTimezone(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl text-sm outline-none"
-                  style={{
-                    background: "var(--input)",
-                    border:     "1px solid var(--border)",
-                    color:      "var(--text-title)",
-                  }}
-                >
-                  {TIMEZONES.map(tz => (
-                    <option key={tz.value} value={tz.value}>{tz.label}</option>
-                  ))}
-                </select>
+                <FusoPicker value={timezone} onChange={setTimezone} />
               </div>
             </div>
 

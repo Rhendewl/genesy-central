@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import { FusoPicker } from "@/components/appointments/FusoPicker";
 import { Loader2, Globe, Clock, Link2, MapPin, MessageCircle, Video } from "lucide-react";
 import type {
   AppointmentCalendar,
@@ -10,22 +11,6 @@ import type {
 } from "@/types/appointments";
 
 // ── Constants ─────────────────────────────────────────────────────────────────
-
-const TIMEZONES = [
-  { value: "America/Sao_Paulo",   label: "Brasília (BRT / UTC-3)" },
-  { value: "America/Manaus",      label: "Manaus (AMT / UTC-4)" },
-  { value: "America/Belem",       label: "Belém (BRT / UTC-3)" },
-  { value: "America/Fortaleza",   label: "Fortaleza (BRT / UTC-3)" },
-  { value: "America/Recife",      label: "Recife (BRT / UTC-3)" },
-  { value: "America/Maceio",      label: "Maceió (BRT / UTC-3)" },
-  { value: "America/Bahia",       label: "Salvador (BRT / UTC-3)" },
-  { value: "America/Cuiaba",      label: "Cuiabá (AMT / UTC-4)" },
-  { value: "America/Porto_Velho", label: "Porto Velho (AMT / UTC-4)" },
-  { value: "America/Boa_Vista",   label: "Boa Vista (AMT / UTC-4)" },
-  { value: "America/Rio_Branco",  label: "Rio Branco (ACT / UTC-5)" },
-  { value: "America/Noronha",     label: "Fernando de Noronha (FNT / UTC-2)" },
-  { value: "UTC",                 label: "UTC" },
-];
 
 const DURATIONS = [5, 10, 15, 20, 30, 45, 60, 90, 120, 180, 240];
 
@@ -249,7 +234,7 @@ export function BasicInfoTab({ calendar, onSave }: BasicInfoTabProps) {
               <select
                 value={durationMinutes}
                 onChange={e => setDurationMinutes(Number(e.target.value))}
-                className={inputCls}
+                className={`${inputCls} h-11`}
                 style={inputStyle}
               >
                 {DURATIONS.map(v => (
@@ -259,16 +244,7 @@ export function BasicInfoTab({ calendar, onSave }: BasicInfoTabProps) {
             </div>
             <div>
               <FieldLabel>Fuso horário</FieldLabel>
-              <select
-                value={timezone}
-                onChange={e => setTimezone(e.target.value)}
-                className={inputCls}
-                style={inputStyle}
-              >
-                {TIMEZONES.map(tz => (
-                  <option key={tz.value} value={tz.value}>{tz.label}</option>
-                ))}
-              </select>
+              <FusoPicker value={timezone} onChange={setTimezone} />
             </div>
           </div>
 
