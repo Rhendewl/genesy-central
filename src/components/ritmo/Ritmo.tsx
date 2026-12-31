@@ -38,20 +38,21 @@ const aberta = (p: Pauta) => p.status === "pronta" || p.status === "gravada";
 /** A faixa da semana no topo das Pautas: anel de progresso, as 3 peças e os atalhos do canteiro. */
 function Faixa({ contagem, ideias, rodada, reserva, onCanteiro, onAdiantar, onProgramar, ocupado }: { contagem: Dados["contagem"]; ideias: number; rodada: Dados["rodada"]; reserva: number; onCanteiro: () => void; onAdiantar: () => void; onProgramar: () => void; ocupado: boolean }) {
   const total = postsDa(contagem), feitas = Math.min(META_POSTS, total), bateu = feitas >= META_POSTS, falta = META_POSTS - feitas;
-  const formatos = [[contagem.reel, "reel", "reels"], [contagem.carrossel, "carrossel", "carrosséis"], [contagem.foto, "estático", "estáticos"]].filter(([n]) => (n as number) > 0).map(([n, um, varios]) => `${n} ${n === 1 ? um : varios}`);
-  const C = 2 * Math.PI * 27;
+  // O formato de cada post que já foi ao ar, na ordem: reels, carrosséis, estáticos.
+  const formatos = [...Array<string>(contagem.reel).fill("Reel"), ...Array<string>(contagem.carrossel).fill("Carrossel"), ...Array<string>(contagem.foto).fill("Estático")];
+  const estado = bateu ? (total > META_POSTS ? `semana fechada, ${total} no ar` : "semana fechada") : `${falta === 1 ? "falta 1" : `faltam ${falta}`} até domingo`;
   return (
     <section className={`rt-cartao rt-faixa${bateu ? " bateu" : ""}`} aria-label="Sua semana">
-      <div className="rt-anel" aria-hidden><svg width="64" height="64" viewBox="0 0 64 64"><circle cx="32" cy="32" r="27" fill="none" stroke="currentColor" opacity=".12" strokeWidth="6" /><circle cx="32" cy="32" r="27" fill="none" stroke={bateu ? "#34c477" : "var(--rt-elo)"} strokeWidth="6" strokeLinecap="round" strokeDasharray={C} strokeDashoffset={C * (1 - feitas / 3)} /></svg><b>{feitas}/3</b></div>
-      <div className="min-w-0">
-        <b className="rt-faixa-t">{bateu ? `Semana fechada: ${total} posts no ar` : `${falta === 1 ? "Falta 1 post" : `Faltam ${falta} posts`} até domingo`}</b>
-        <small className="rt-suave">{ideias > 0 ? `${ideias} ${ideias === 1 ? "ideia" : "ideias"} no canteiro${rodada?.entregue_em ? ` · rodada de ${quando(rodada.entregue_em).toLowerCase()}` : ""}` : "Canteiro vazio · próxima rodada segunda, 6h45"}</small>
-        <span className="rt-pontos" aria-label={`${total} posts no ar`}><i className={feitas >= 1 ? "on" : ""} /><i className={feitas >= 2 ? "on" : ""} /><i className={feitas >= 3 ? "on" : ""} /><em>{formatos.length ? `no ar: ${formatos.join(", ")}` : "3 posts de qualquer formato"}</em></span>
+      <div className="rt-fx-cab"><b className="rt-fx-t"><em>{feitas} de {META_POSTS}</em> posts</b><span className="rt-fx-st"><i aria-hidden>·</i> {estado}</span></div>
+      <small className="rt-fx-can">{ideias > 0 ? `${ideias} ${ideias === 1 ? "ideia" : "ideias"} no canteiro${rodada?.entregue_em ? ` · rodada de ${quando(rodada.entregue_em).toLowerCase()}` : ""}` : "Canteiro vazio · próxima rodada segunda, 6h45"}</small>
+      <div className="rt-fx-barra" aria-label={`${total} ${total === 1 ? "post" : "posts"} no ar`}>
+        {Array.from({ length: META_POSTS }, (_, i) => <span key={i} className={i < feitas ? "on" : ""}><i /><small>{formatos[i] ?? "vaga"}</small></span>)}
       </div>
-      <div className="rt-faixa-acoes">
-        <button type="button" className="rt-b p s" onClick={onProgramar}><InstagramGlyph size={15} />Programar post</button>
-        <button type="button" className="rt-b s" onClick={onCanteiro}><Package size={15} />{ideias > 0 ? "Ver no canteiro" : "Ver a Torre"}</button>
-        {ideias === 0 && <button type="button" className="rt-b s" disabled={ocupado || reserva === 0} title={reserva === 0 ? "A reserva chega com a rodada de segunda" : undefined} onClick={onAdiantar}><Truck size={15} />{reserva > 0 ? `Adiantar entrega (${reserva} na reserva)` : "Sem reserva até segunda"}</button>}
+      <div className="rt-fx-acoes">
+        <button type="button" className="rt-b s rt-b-prog" onClick={onProgramar}><InstagramGlyph size={15} />Programar post</button>
+        {ideias > 0
+          ? <button type="button" className="rt-b s" onClick={onCanteiro}><Package size={15} />Ver no canteiro</button>
+          : <button type="button" className="rt-b s" disabled={ocupado || reserva === 0} title={reserva === 0 ? "A reserva chega com a rodada de segunda" : `${reserva} pautas na reserva`} onClick={onAdiantar}><Truck size={15} />{reserva > 0 ? <>Adiantar entrega<span className="rt-fx-ct">{reserva}</span></> : "Sem reserva até segunda"}</button>}
       </div>
     </section>
   );
@@ -274,7 +275,7 @@ export function Ritmo() {
   }, [escolhida, ir]);
 
   const acoesCab = (
-    <div className="rt-cores flex gap-2"><button type="button" className="rt-b rt-b-prog" onClick={() => setProgramando(true)} disabled={!dados} aria-label="Programar post" title="Programar post"><InstagramGlyph size={16} /><span className="max-sm:hidden">Programar post</span></button>{podeAvisos && <button type="button" className="rt-b" onClick={() => setAvisos(true)} disabled={!dados} aria-label="Avisos no celular" title="Avisos"><Bell size={17} /><span className={dados && !dados.config.ativo ? "" : "max-sm:hidden"}>{dados && !dados.config.ativo ? "Ligar avisos" : "Avisos"}</span></button>}<button type="button" className="rt-b" onClick={() => setEditor({ pauta: null })} disabled={!dados} aria-label="Nova pauta" title="Nova pauta"><Plus size={17} /><span className="max-sm:hidden">Nova pauta</span></button></div>
+    <div className="rt-cores flex gap-2">{podeAvisos && <button type="button" className="rt-b" onClick={() => setAvisos(true)} disabled={!dados} aria-label="Avisos no celular" title="Avisos"><Bell size={17} /><span className={dados && !dados.config.ativo ? "" : "max-sm:hidden"}>{dados && !dados.config.ativo ? "Ligar avisos" : "Avisos"}</span></button>}<button type="button" className="rt-b" onClick={() => setEditor({ pauta: null })} disabled={!dados} aria-label="Nova pauta" title="Nova pauta"><Plus size={17} /><span className="max-sm:hidden">Nova pauta</span></button></div>
   );
 
   const pill = (
@@ -304,7 +305,7 @@ export function Ritmo() {
     <>
       {topo}
       {/* Celular: sino e + nos cantos de baixo, espelhados (na Torre eles ladeiam o Gravar). */}
-      {tela !== "torre" && tela !== "teleprompter" && <div className="rt-cores rt-base-m">{podeAvisos ? <button type="button" className="rt-b rt-redondo" aria-label="Avisos no celular" onClick={() => setAvisos(true)}><Bell size={18} /></button> : <span />}<button type="button" className="rt-b rt-b-prog rt-prog-m" onClick={() => setProgramando(true)}><InstagramGlyph size={16} />Programar post</button><button type="button" className="rt-b rt-redondo" aria-label="Nova pauta" onClick={() => setEditor({ pauta: null })}><Plus size={19} /></button></div>}
+      {tela !== "torre" && tela !== "teleprompter" && <div className="rt-cores rt-base-m">{podeAvisos ? <button type="button" className="rt-b rt-redondo" aria-label="Avisos no celular" onClick={() => setAvisos(true)}><Bell size={18} /></button> : <span />}{tela !== "pautas" ? <button type="button" className="rt-b rt-b-prog rt-prog-m" onClick={() => setProgramando(true)}><InstagramGlyph size={16} />Programar post</button> : <span />}<button type="button" className="rt-b rt-redondo" aria-label="Nova pauta" onClick={() => setEditor({ pauta: null })}><Plus size={19} /></button></div>}
       <div className={`rt${imersivo ? " rt-im" : ""}`} data-fora-do-vidro={imersivo ? "" : undefined}>
         {tela === "torre" && <TorreView onAvisos={podeAvisos && dados ? () => setAvisos(true) : undefined} onNova={() => setEditor({ pauta: null })} dados={dados} destaque={destaque} pecaNova={pecaNova} onAbrirIdeia={(id) => escolher(id)} onAdiantar={() => void adiantar()} onAbrirPauta={() => { setTela("pautas"); if (destaque) escolher(destaque.id); }} onGravar={() => { if (destaque && destaque.tipo === "reel" && (destaque.status === "pronta" || destaque.status === "gravada")) setGravando(destaque); else { setTela("pautas"); if (destaque) escolher(destaque.id); } }} />}
         {tela === "semana" && <SemanaView pautas={pautas} posts={posts} onAbrir={(id) => escolher(id)} onGravar={(p) => setGravando(p)} onCanteiro={() => setTela("torre")} onNova={() => setEditor({ pauta: null })} />}
