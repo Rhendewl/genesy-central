@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import type { Session } from "@supabase/supabase-js";
 import { getSupabaseClient } from "@/lib/supabase";
 import { useGlobalStore } from "@/store";
+import { ROTA_ACESSO_PAUSADO } from "@/lib/acesso-pausado";
 import { Dock }             from "./Dock";
 import { DockCelular }      from "./DockCelular";
 import { TopoCelular }      from "./TopoCelular";
@@ -80,7 +81,7 @@ export function PrivateAuthLayout({ children }: { children: React.ReactNode }) {
   const isVgvFormPage = pathname?.startsWith("/venda/") ?? false;
   // Palco das apresentações ocupa a tela toda (a lista em /apresentacoes mantém o Dock).
   const isApresentacaoPalco = pathname?.startsWith("/apresentacoes/") ?? false;
-  const showDock = isAuthenticated && !isPortalPage && !isConvitePage && !isFormPage && !isAgendarPage && !isCommercialCollectionPage && !isVgvFormPage && !isApresentacaoPalco;
+  const showDock = isAuthenticated && !isPortalPage && !isConvitePage && !isFormPage && !isAgendarPage && !isCommercialCollectionPage && !isVgvFormPage && !isApresentacaoPalco && pathname !== ROTA_ACESSO_PAUSADO;
 
   // Mobile: folga da barra do topo e do dock (--topo-celular e --dock-espaco em globals.css)
   // Desktop: left padding for the dock sidebar; no top padding needed

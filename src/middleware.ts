@@ -2,6 +2,7 @@ import { crmNotificationAfterLogin } from "@/lib/crm/notification-url";
 import { isMembrosHost, MEMBROS_PATH_PREFIX } from "@/lib/membros/host";
 import { AOVIVO_PATH_PREFIX, isAoVivoHost } from "@/lib/aovivo/host";
 import { LP_PATH_PREFIX, isLpHost } from "@/lib/lp/host";
+import { ROTA_ACESSO_PAUSADO, situacaoDeAcesso } from "@/lib/acesso-pausado";
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
@@ -255,18 +256,35 @@ export async function middleware(request: NextRequest) {
   } = await supabase.auth.getUser();
 
   let hasActiveAccess = false;
+  let isPaused = false;
   if (user) {
     const { data: profiles, error: profileError } = await supabase
       .from("user_profiles")
-      .select("is_active")
+      .select("is_active, pausado_em")
       .eq("auth_user_id", user.id);
-    hasActiveAccess = !profileError && (profiles ?? []).some((profile) => profile.is_active);
+    const situacao = profileError ? "sem_acesso" : situacaoDeAcesso(profiles);
+    hasActiveAccess = situacao === "ativo";
+    isPaused = situacao === "pausado";
 
-    if (!hasActiveAccess) {
+    if (!hasActiveAccess && !isPaused) {
       // Limpa os cookies no carregamento da página de login. Em uma rota
       // protegida, o redirecionamento chega aqui logo na requisição seguinte.
       await supabase.auth.signOut({ scope: "local" });
     }
+  }
+
+  // Acesso pausado: a sessão continua, mas só para a pessoa ver o aviso escolhido
+  // pelo administrador. Leva junto os cookies renovados, senão a sessão cairia.
+  if (isPaused && pathname !== ROTA_ACESSO_PAUSADO) {
+    const resposta = pathname.startsWith("/api/")
+      ? NextResponse.json({ error: "Seu acesso está pausado" }, { status: 403 })
+      : NextResponse.redirect(new URL(ROTA_ACESSO_PAUSADO, request.nextUrl.origin));
+    supabaseResponse.cookies.getAll().forEach((cookie) => resposta.cookies.set(cookie));
+    return resposta;
+  }
+  if (isPaused) return supabaseResponse;
+  if (user && hasActiveAccess && pathname === ROTA_ACESSO_PAUSADO) {
+    return NextResponse.redirect(new URL("/", request.nextUrl.origin));
   }
 
   // Not authenticated + trying to access a protected route → redirect to login

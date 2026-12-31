@@ -26,6 +26,7 @@ export const POST = () => comAcesso(async ({ db, pessoa, usuario }) => {
   const p = pautas.find((x) => x.status === "pronta" && x.publicar_em) ?? null;
   const aviso = p ? avisoDaPauta(p, config.tom) : { titulo: "Os avisos da Obra Digital estão ligados", corpo: "A pauta do dia chega por aqui.", url: "/ritmo" };
   const r = await dispatchPushToUser(db, usuario, aviso.titulo, aviso.corpo, { url: aviso.url, tag: "ritmo-teste" });
+  if (r.skippedReason === "muted") return erro("Suas notificações foram desligadas pelo administrador da conta.", 409);
   if (!r.accepted) return erro(r.skippedReason === "no_subscriptions" ? "Nenhum aparelho com avisos ligados. Ative neste aparelho primeiro." : "O aviso não foi aceito pelos seus aparelhos. Ative de novo.", 409);
   return NextResponse.json({ aparelhos: r.accepted });
 });

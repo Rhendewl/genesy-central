@@ -2,6 +2,7 @@ import { crmNotificationUrl } from "@/lib/crm/notification-url";
 import type { ActionExecutor, ActionExecContext, ActionExecResult } from "../types";
 import { renderWorkflowTemplate } from "../variables";
 import { dispatchPushToUser } from "@/lib/notifications/push-dispatcher";
+import { COLUNAS_DE_AVISO, recebeAviso, type PreferenciaDeAviso } from "@/lib/notifications/categorias";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // core.notification.create — única ação da Fase 1. Domínio-agnóstica: só
@@ -69,13 +70,20 @@ export const notificationAction: ActionExecutor = {
 
     const { data: profiles, error: profilesError } = await ctx.db
       .from("user_profiles")
-      .select("id, auth_user_id")
+      .select(`id, auth_user_id, ${COLUNAS_DE_AVISO}`)
       .in("id", recipientIds);
     if (profilesError) return { ok: false, error: `Erro ao resolver destinatários: ${profilesError.message}` };
 
+    // Quem está pausado ou desligou este tipo de aviso sai da lista; a automação segue como concluída.
+    const silenciados = new Set(((profiles ?? []) as unknown as (PreferenciaDeAviso & { id: string })[])
+      .filter(perfil => !recebeAviso(perfil, "crm_automacoes")).map(perfil => perfil.id));
+    const destinatarios = recipientIds.filter(id => !silenciados.has(id));
+    const renderedSnapshot = { title, body, recipientType: config.recipientType, recipientIds: destinatarios };
+    if (destinatarios.length === 0) return { ok: true, renderedSnapshot };
+
     const {data: targetLead} = await ctx.db.from("leads").select("pipeline_id").eq("id",ctx.recordId).maybeSingle();
     const actionUrl=crmNotificationUrl(targetLead?.pipeline_id,ctx.recordId);
-    const rows = recipientIds.map(recipientId => ({
+    const rows = destinatarios.map(recipientId => ({
       user_id:           ctx.userId,
       recipient_user_id: recipientId,
       job_id:            ctx.jobId,
@@ -94,7 +102,7 @@ export const notificationAction: ActionExecutor = {
     if (error) return { ok: false, error: error.message };
 
     const authByProfile = new Map(
-      ((profiles as { id: string; auth_user_id: string | null }[]) ?? []).map(profile => [profile.id, profile.auth_user_id]),
+      ((profiles ?? []) as unknown as { id: string; auth_user_id: string | null }[]).map(profile => [profile.id, profile.auth_user_id]),
     );
 
     await Promise.all(((inserted as { id: string; recipient_user_id: string }[]) ?? []).map(async notification => {
@@ -112,6 +120,7 @@ export const notificationAction: ActionExecutor = {
         const push = await dispatchPushToUser(ctx.db, authUserId, title, body, {
           tag: `crm-workflow-${ctx.automationId}-${ctx.recordId}`,
           url: actionUrl,
+          categoria: "crm_automacoes",
         });
         const pushStatus = push.skippedReason === "no_subscriptions"
           ? "no_subscription"
@@ -137,6 +146,6 @@ export const notificationAction: ActionExecutor = {
       }
     }));
 
-    return { ok: true, renderedSnapshot: { title, body, recipientType: config.recipientType, recipientIds } };
+    return { ok: true, renderedSnapshot };
   },
 };

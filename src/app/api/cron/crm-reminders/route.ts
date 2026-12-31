@@ -21,7 +21,7 @@ export async function POST(req:NextRequest){
   try{
    const recipient=await db.from("user_profiles").select("auth_user_id").eq("id",n.recipient_user_id).eq("owner_id",n.user_id).eq("is_active",true).maybeSingle();
    if(recipient.error||!recipient.data?.auth_user_id)throw new Error("Recipient inactive");
-   const result=await dispatchPushToUser(db,recipient.data.auth_user_id,n.title,n.body,{url:n.action_url,tag:n.event_id});
+   const result=await dispatchPushToUser(db,recipient.data.auth_user_id,n.title,n.body,{url:n.action_url,tag:n.event_id,categoria:"crm_lembretes"});
    await db.from("workflow_notifications").update({push_status:result.skippedReason??(result.failed?"partial":"accepted"),push_subscriptions:result.subscriptions,push_accepted:result.accepted,push_failed:result.failed,push_removed:result.removed,push_error:result.skippedReason??null}).eq("id",n.id);
   }catch{await db.from("workflow_notifications").update({push_status:"failed",push_error:"Push não confirmado; aviso disponível na central"}).eq("id",n.id);}
  }

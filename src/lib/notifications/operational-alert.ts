@@ -1,10 +1,11 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { dispatchPushToUser } from "@/lib/notifications/push-dispatcher";
+import { categoriaDoAviso, COLUNAS_DE_AVISO, recebeAviso, type PreferenciaDeAviso } from "@/lib/notifications/categorias";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Db = SupabaseClient<any, any, any>;
 
-type Recipient = { id: string; owner_id: string; auth_user_id: string };
+type Recipient = PreferenciaDeAviso & { id: string; owner_id: string; auth_user_id: string };
 
 export type OperationalAlertInput = {
   ownerUserId: string;
@@ -20,7 +21,7 @@ export type OperationalAlertInput = {
 export async function persistOperationalAlert(db: Db, input: OperationalAlertInput) {
   let recipients = db
     .from("user_profiles")
-    .select("id,owner_id,auth_user_id")
+    .select(`id,owner_id,auth_user_id,${COLUNAS_DE_AVISO}`)
     .eq("owner_id", input.ownerUserId)
     .eq("is_active", true);
   if(input.roles) recipients=recipients.in("role",input.roles);
@@ -28,11 +29,14 @@ export async function persistOperationalAlert(db: Db, input: OperationalAlertInp
   const {data,error}=await recipients.not("auth_user_id", "is", null);
   if (error) throw new Error(`Erro ao consultar destinatários: ${error.message}`);
 
+  const categoria = categoriaDoAviso(input.source, input.eventId);
+  const destinatarios = ((data ?? []) as unknown as Recipient[]).filter((perfil) => recebeAviso(perfil, categoria));
+
   let created = 0;
   let accepted = 0;
   let failed = 0;
   let noSubscription = 0;
-  for (const recipient of (data ?? []) as Recipient[]) {
+  for (const recipient of destinatarios) {
     const { data: notification, error: insertError } = await db.from("workflow_notifications").insert({
       user_id: recipient.owner_id,
       recipient_user_id: recipient.id,
@@ -50,6 +54,7 @@ export async function persistOperationalAlert(db: Db, input: OperationalAlertInp
       const push = await dispatchPushToUser(db, recipient.auth_user_id, input.title, input.body, {
         tag: input.eventId,
         url: input.actionUrl,
+        categoria,
       });
       accepted += push.accepted;
       failed += push.failed;
@@ -77,5 +82,5 @@ export async function persistOperationalAlert(db: Db, input: OperationalAlertInp
       }).eq("id", notification.id);
     }
   }
-  return { recipients: data?.length ?? 0, created, accepted, failed, noSubscription };
+  return { recipients: destinatarios.length, created, accepted, failed, noSubscription };
 }

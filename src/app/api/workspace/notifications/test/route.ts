@@ -22,6 +22,9 @@ export async function POST() {
   if (result.skippedReason === "no_subscriptions") {
     return NextResponse.json({ error: "Nenhum dispositivo está inscrito para receber notificações." }, { status: 409 });
   }
+  if (result.skippedReason === "muted") {
+    return NextResponse.json({ error: "Suas notificações foram desligadas pelo administrador da conta." }, { status: 409 });
+  }
   if (result.skippedReason === "vapid_not_configured") {
     return NextResponse.json({ error: "Chaves VAPID não configuradas no ambiente." }, { status: 500 });
   }

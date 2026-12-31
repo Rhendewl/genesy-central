@@ -98,6 +98,7 @@ export function createCrmStageNotificationConsumer(db: Db): EventConsumer {
       const results = await Promise.allSettled(Array.from(recipients).map(userId => dispatchPushToUser(db, userId, title, body, {
         tag: `crm-stage-${event.id}`,
         url: crmNotificationUrl(payload.pipelineId,payload.leadId),
+        categoria: "crm_leads",
       })));
       results.forEach(r => { if (r.status === "rejected") console.error("[crm.stage-notification] Falha ao enviar push", r.reason); });
     },

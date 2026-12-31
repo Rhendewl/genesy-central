@@ -5,7 +5,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import {
   ArrowLeft, Plus, Search, Users, UserCheck, Mail, ShieldCheck,
   MoreHorizontal, Pencil, Power, KeyRound, Trash2, X,
-  ChevronDown, UserX, Check, Camera, Upload, Loader2, Link2, Copy,
+  ChevronDown, UserX, Check, Camera, Upload, Loader2, Link2, Copy, Bell, CirclePause, CirclePlay, MessageSquareText,
 } from "lucide-react";
 import Link from "next/link";
 import { toast } from "sonner";
@@ -25,6 +25,10 @@ import { useModalOpen } from "@/hooks/useModalOpen";
 import { PrimaryButton } from "@/components/ui/PrimaryButton";
 import { AdministrativeAccessGate } from "@/components/layout/AdministrativeAccessGate";
 import { usePipelines } from "@/hooks/usePipelines";
+import { useCurrentMember } from "@/context/CurrentMemberContext";
+import { NotificacoesModal } from "@/components/usuarios/NotificacoesModal";
+import { PausarAcessoModal } from "@/components/usuarios/PausarAcessoModal";
+import { motivoDePausa, type PausaDeAcesso } from "@/lib/acesso-pausado";
 import type { CrmPipelineWithStages } from "@/types/crm";
 import { isAdministrativeMember } from "@/lib/user-access";
 import {
@@ -47,6 +51,7 @@ const ROLES: UserRole[] = ["admin", "comercial", "gestor_comercial", "trafego", 
 const STATUS_OPTIONS = [
   { value: "",        label: "Todos os status" },
   { value: "true",    label: "Ativo" },
+  { value: "paused",  label: "Pausado" },
   { value: "false",   label: "Inativo" },
   { value: "pending", label: "Aguardando convite" },
 ];
@@ -196,7 +201,15 @@ function RoleBadge({ role }: { role: UserRole }) {
   );
 }
 
-function StatusDot({ active }: { active: boolean }) {
+function StatusDot({ active, pausa }: { active: boolean; pausa?: string | null }) {
+  if (pausa) {
+    return (
+      <span className="inline-flex flex-col text-[12px]" style={{ color: "#fbbf24" }}>
+        <span className="inline-flex items-center gap-1.5"><span className="h-1.5 w-1.5 rounded-full" style={{ background: "#fbbf24" }} />Pausado</span>
+        <span className="text-[10px] leading-4" style={{ color: "color-mix(in srgb, var(--text-title) 40%, transparent)" }}>{pausa}</span>
+      </span>
+    );
+  }
   return (
     <span className="inline-flex items-center gap-1.5 text-[12px]" style={{ color: active ? "#34d399" : "var(--icon)" }}>
       <span className="h-1.5 w-1.5 rounded-full" style={{ background: active ? "#34d399" : "var(--icon)" }} />
@@ -235,8 +248,11 @@ function StatsCard({ icon: Icon, label, value, accent, delay }: {
 // RowActions
 // ─────────────────────────────────────────────────────────────────────────────
 
-function RowActions({ profile, onEdit, onToggle, onReset, onDelete }: {
-  profile: UserProfile; onEdit: () => void; onToggle: () => void; onReset: () => void; onDelete: () => void;
+function RowActions({ profile, protegido, onEdit, onNotifications, onPause, onToggle, onReset, onDelete }: {
+  profile: UserProfile;
+  /** Dono da conta ou o próprio usuário: acesso e notificações não se mexem por aqui. */
+  protegido: boolean;
+  onEdit: () => void; onNotifications: () => void; onPause: () => void; onToggle: () => void; onReset: () => void; onDelete: () => void;
 }) {
   const [open, setOpen] = useState(false);
   const [openUp, setOpenUp] = useState(false);
@@ -245,14 +261,23 @@ function RowActions({ profile, onEdit, onToggle, onReset, onDelete }: {
   function handleToggleOpen() {
     if (!open && btnRef.current) {
       const rect = btnRef.current.getBoundingClientRect();
-      setOpenUp(window.innerHeight - rect.bottom < 180);
+      setOpenUp(window.innerHeight - rect.bottom < 280);
     }
     setOpen(v => !v);
   }
 
   const actions = [
     { icon: Pencil,   label: "Editar / Permissões", action: onEdit,   color: "color-mix(in srgb, var(--text-title) 80%, transparent)" },
-    { icon: Power,    label: profile.is_active ? "Desativar" : "Ativar", action: onToggle, color: profile.is_active ? "#f87171" : "#34d399" },
+    ...(protegido ? [] : [
+      { icon: Bell, label: "Notificações", action: onNotifications, color: "color-mix(in srgb, var(--text-title) 80%, transparent)" },
+      ...(profile.pausado_em ? [
+        { icon: CirclePlay, label: "Liberar acesso", action: onToggle, color: "#34d399" },
+        { icon: MessageSquareText, label: "Trocar aviso", action: onPause, color: "color-mix(in srgb, var(--text-title) 80%, transparent)" },
+      ] : [
+        ...(profile.auth_user_id ? [{ icon: CirclePause, label: "Pausar acesso", action: onPause, color: "#fbbf24" }] : []),
+        { icon: Power, label: profile.is_active ? "Desativar" : "Ativar", action: onToggle, color: profile.is_active ? "#f87171" : "#34d399" },
+      ]),
+    ]),
     { icon: KeyRound, label: "Resetar senha",        action: onReset,  color: "color-mix(in srgb, var(--text-title) 80%, transparent)" },
     { icon: Trash2,   label: "Remover",              action: onDelete, color: "#f87171" },
   ];
@@ -1052,6 +1077,8 @@ type ModalState =
   | { type: "create" }
   | { type: "edit"; profile: UserProfile }
   | { type: "delete"; profile: UserProfile }
+  | { type: "notifications"; profile: UserProfile }
+  | { type: "pause"; profile: UserProfile }
   | null;
 
 export default function UsuariosPage() {
@@ -1070,6 +1097,7 @@ function UsuariosContent() {
   } = useUsers();
   const [createdInviteLink, setCreatedInviteLink] = useState<string | null>(null);
   const { pipelines } = usePipelines();
+  const { member } = useCurrentMember();
 
   const [modal, setModal] = useState<ModalState>(null);
   const [saving, setSaving] = useState(false);
@@ -1085,7 +1113,8 @@ function UsuariosContent() {
         if (p.auth_user_id != null) return false;
       } else if (filterStatus !== "") {
         if (p.auth_user_id == null) return false;
-        if (String(p.is_active) !== filterStatus) return false;
+        const status = p.pausado_em ? "paused" : String(p.is_active);
+        if (status !== filterStatus) return false;
       }
       if (filterRole && p.role !== filterRole) return false;
       return true;
@@ -1128,7 +1157,27 @@ function UsuariosContent() {
   async function handleToggle(p: UserProfile) {
     const { error } = await toggleActive(p.id, p.is_active);
     if (error) toast.error("Erro ao alterar status", { description: error });
-    else toast.success(p.is_active ? "Usuário desativado" : "Usuário ativado");
+    else toast.success(p.pausado_em ? "Acesso liberado" : p.is_active ? "Usuário desativado" : "Usuário ativado");
+  }
+
+  async function handlePause(pausa: PausaDeAcesso) {
+    if (modal?.type !== "pause") return;
+    setSaving(true);
+    const { error } = await updateUser(modal.profile.id, { pausa });
+    setSaving(false);
+    if (error) { toast.error("Não foi possível pausar", { description: error }); return; }
+    toast.success(modal.profile.pausado_em ? "Aviso atualizado" : `Acesso de ${modal.profile.full_name} pausado`);
+    setModal(null);
+  }
+
+  async function handleNotifications(avisos: { ativos: boolean; desligados: string[] }) {
+    if (modal?.type !== "notifications") return;
+    setSaving(true);
+    const { error } = await updateUser(modal.profile.id, { avisos });
+    setSaving(false);
+    if (error) { toast.error("Não foi possível salvar", { description: error }); return; }
+    toast.success("Notificações atualizadas");
+    setModal(null);
   }
 
   async function handleReset(p: UserProfile) {
@@ -1323,13 +1372,16 @@ function UsuariosContent() {
                     Convite enviado
                   </span>
                 ) : (
-                  <StatusDot active={profile.is_active} />
+                  <StatusDot active={profile.is_active} pausa={profile.pausado_em ? motivoDePausa(profile.pausa_motivo)?.label ?? "Acesso pausado" : null} />
                 )}
                 <span className="text-[12px]" style={{ color: "color-mix(in srgb, var(--text-title) 30%, transparent)" }}>
                   {new Date(profile.created_at).toLocaleDateString("pt-BR")}
                 </span>
                 <RowActions
                   profile={profile}
+                  protegido={profile.auth_user_id !== null && (profile.auth_user_id === profile.owner_id || profile.id === member?.id)}
+                  onNotifications={() => setModal({ type: "notifications", profile })}
+                  onPause={() => setModal({ type: "pause", profile })}
                   onEdit={() => setModal({ type: "edit", profile })}
                   onToggle={() => handleToggle(profile)}
                   onReset={() => handleReset(profile)}
@@ -1444,6 +1496,12 @@ function UsuariosContent() {
             onAvatarUpload={(file) => uploadUserAvatar(modal.profile.id, file)}
             onAvatarRemove={() => removeUserAvatar(modal.profile.id)}
           />
+        )}
+        {modal?.type === "notifications" && (
+          <NotificacoesModal key="notificacoes" profile={modal.profile} salvando={saving} onClose={() => setModal(null)} onSave={(avisos) => void handleNotifications(avisos)} />
+        )}
+        {modal?.type === "pause" && (
+          <PausarAcessoModal key="pausa" profile={modal.profile} salvando={saving} onClose={() => setModal(null)} onConfirm={(pausa) => void handlePause(pausa)} />
         )}
         {modal?.type === "delete" && (
           <DeleteConfirm

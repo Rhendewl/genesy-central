@@ -18,6 +18,7 @@ import { ConsumerPriority } from "@/lib/event-bus/types";
 import type { EventConsumer } from "@/lib/event-bus/types";
 import type { TaskAssignedPayload, TaskStatusChangedPayload } from "@/lib/event-bus/domain-events";
 import { dispatchPushToUser } from "@/lib/notifications/push-dispatcher";
+import { COLUNAS_DE_AVISO, recebeAviso, type PreferenciaDeAviso } from "@/lib/notifications/categorias";
 import { buildWorkspaceTaskActionUrl } from "@/lib/workspace/task-notification-url";
 import { WORKSPACE_TASK_PRIORITIES, WORKSPACE_TASK_STATUSES } from "@/types/workspace";
 
@@ -57,13 +58,14 @@ async function notifyAssignees(
 
   const { data: profiles, error: profilesError } = await db
     .from("user_profiles")
-    .select("id, auth_user_id, owner_id")
+    .select(`id, auth_user_id, owner_id, ${COLUNAS_DE_AVISO}`)
     .in("id", assigneeIds);
   if (profilesError) throw new Error(`Erro ao resolver destinatários: ${profilesError.message}`);
 
-  for (const p of (profiles ?? []) as { id: string; auth_user_id: string | null; owner_id: string }[]) {
+  for (const p of (profiles ?? []) as unknown as (PreferenciaDeAviso & { id: string; auth_user_id: string | null; owner_id: string })[]) {
     if (!p.auth_user_id) continue;
     if (p.auth_user_id === actorUserId) continue; // nunca notifica quem executou a própria ação
+    if (!recebeAviso(p, "tarefas")) continue;
 
     const { data: prefs, error: preferencesError } = await db
       .from("workspace_task_notification_preferences")
@@ -118,6 +120,7 @@ async function notifyAssignees(
       push = await dispatchPushToUser(db, p.auth_user_id, title, body, {
         tag: `workspace-task-${taskId}-${prefKey}`,
         url: actionUrl,
+        categoria: "tarefas",
       });
     } catch (err) {
       await db.from("workflow_notifications").update({
