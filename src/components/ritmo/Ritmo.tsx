@@ -188,7 +188,7 @@ export function Ritmo() {
   }
 
   async function copiar(alvo: Pauta) {
-    try { await navigator.clipboard.writeText(textoFalado(alvo)); toast.success("Texto copiado"); }
+    try { await navigator.clipboard.writeText(textoFalado(alvo)); toast.success(alvo.tipo === "reel" ? "Roteiro copiado" : alvo.tipo === "carrossel" ? "Texto dos slides copiado" : "Texto copiado"); }
     catch { setLendo(true); toast.error("Não deu para copiar. O texto está aberto na tela."); }
   }
   async function excluir() {
@@ -242,7 +242,7 @@ export function Ritmo() {
       </div>
       {q.status === "sugerida" && descartando && <div className="rt-motivos"><p className="rt-suave">Por quê? Os agentes usam isso na próxima rodada.</p><div>{MOTIVOS.map((m) => <button key={m} type="button" className="rt-b" disabled={ocupado} onClick={() => void decidir(q, { status: "descartada", motivo: m })}>{m}</button>)}<button type="button" className="rt-b" disabled={ocupado} onClick={() => void decidir(q, { status: "descartada" })}>Só descartar</button></div></div>}
       {q.inspiracao && <div className="rt-insp"><b>Inspirada em</b>{q.inspiracao.link ? <a href={q.inspiracao.link} target="_blank" rel="noopener noreferrer">“{q.inspiracao.legenda}”</a> : <span>“{q.inspiracao.legenda}”</span>}{q.inspiracao.motivo && <small>{q.inspiracao.motivo}</small>}</div>}
-      {lendo && <><div className="rt-roteiro">{textoFalado(q)}</div>
+      {lendo && <><div className="rt-roteiro"><div className="rt-roteiro-cab"><b>{q.tipo === "reel" ? "Roteiro" : q.tipo === "carrossel" ? "Texto dos slides" : q.tipo === "frase" ? "Frase e legenda" : "Texto"}</b><button type="button" className="rt-leg-copiar" onClick={() => void copiar(q)}><Copy size={14} />Copiar</button></div><div className="rt-roteiro-txt">{textoFalado(q)}</div></div>
         {(q.observacao || q.gravacao || q.fontes.length > 0) && <div className="rt-notas mt-6">
           {q.gravacao && <p><b>{q.tipo === "frase" ? "Como fotografar" : "Como gravar"}</b>{q.gravacao}</p>}
           {q.observacao && <p><b>Antes de gravar</b>{q.observacao}</p>}
