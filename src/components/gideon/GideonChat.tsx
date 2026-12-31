@@ -21,6 +21,13 @@ const ATALHOS = [
   "Lançar uma saída",
 ];
 
+const ATALHOS_OBRA = [
+  "O que eu gravo primeiro esta semana?",
+  "Por que meu alcance mudou?",
+  "Qual post vale repetir, e como?",
+  "Meu conteúdo está trazendo contato?",
+];
+
 function negrito(linha: string, chave: string, destaque = "var(--text-title)"): ReactNode[] {
   return linha.split(/(\*\*[^*]+\*\*)/g).map((parte, i) =>
     parte.startsWith("**") && parte.endsWith("**")
@@ -127,17 +134,18 @@ function Itens({ linhas, chave, tom, resumo = false }: { linhas: string[]; chave
 
 function CartaoProposta({ proposta, onConfirmar, onCancelar }: { proposta: PropostaUi; onConfirmar: () => void; onCancelar: () => void }) {
   const financeiro = proposta.tool.startsWith("registrar_") || proposta.tool === "marcar_receita_paga";
+  const obra = proposta.tool.startsWith("obra_");
   const agente = proposta.tool === "pedir_agente" ? (proposta.args.agente === "bruce" ? "Bruce" : "Alfred") : null;
   return (
     <div className="mt-2 rounded-2xl p-3" style={{ border: "1px solid var(--glass-border)", background: "var(--hover)" }}>
-      <p className="text-[11px] font-medium uppercase tracking-wide" style={{ color: "var(--muted-foreground)" }}>{agente ? `Enviar ao ${agente}` : financeiro ? "Confirme o lançamento" : "Confirme"}</p>
+      <p className="text-[11px] font-medium uppercase tracking-wide" style={{ color: "var(--muted-foreground)" }}>{agente ? `Enviar ao ${agente}` : financeiro ? "Confirme o lançamento" : obra ? "Obra Digital" : "Confirme"}</p>
       <p className="mt-1 text-sm font-medium" style={{ color: "var(--text-title)" }}>{proposta.resumo}</p>
       {proposta.estado === "feita" ? (
         <p className="mt-2 flex items-center gap-1.5 text-xs" style={{ color: "#34d399" }}>
-          <Check size={14} /> {agente ? `Enviado ao ${agente}. A resposta aparece no módulo Agentes` : "Lançado"}{proposta.url ? <> · <Link href={proposta.url} className="underline">abrir</Link></> : null}
+          <Check size={14} /> {agente ? `Enviado ao ${agente}. A resposta aparece no módulo Agentes` : obra ? "Feito" : "Lançado"}{proposta.url ? <> · <Link href={proposta.url} className="underline">abrir</Link></> : null}
         </p>
       ) : proposta.estado === "cancelada" ? (
-        <p className="mt-2 text-xs" style={{ color: "var(--muted-foreground)" }}>{agente ? "Cancelado. Nada foi enviado." : "Cancelado. Nada foi lançado."}</p>
+        <p className="mt-2 text-xs" style={{ color: "var(--muted-foreground)" }}>{agente ? "Cancelado. Nada foi enviado." : obra ? "Cancelado. Nada mudou." : "Cancelado. Nada foi lançado."}</p>
       ) : (
         <>
           {proposta.estado === "erro" && <p className="mt-2 text-xs" style={{ color: "#f87171" }}>{proposta.erro}</p>}
@@ -231,9 +239,9 @@ export function GideonChat({ mensagens, enviando, hoje, onEnviar, onConfirmar, o
                 <BotaoLerDados contexto={contexto} enviando={enviando} onLerDados={onLerDados} />
               </div>
             )}
-            <p className="text-sm" style={{ color: "var(--text-title)" }}>Pergunte sobre o CRM, o tráfego ou o caixa, ou peça para eu criar uma tarefa, uma nota ou um lançamento.</p>
+            <p className="text-sm" style={{ color: "var(--text-title)" }}>{contexto?.tela === "obra" ? "Pergunte sobre o seu conteúdo" : "Pergunte sobre o CRM, o tráfego, o conteúdo ou o caixa"}, ou peça para eu criar uma tarefa, uma nota ou um lançamento.</p>
             <div className="flex flex-wrap gap-2">
-              {ATALHOS.map(a => (
+              {(contexto?.tela === "obra" ? ATALHOS_OBRA : ATALHOS).map(a => (
                 <button key={a} type="button" onClick={() => enviar(a)} className="rounded-full px-3 py-1.5 text-xs transition-colors hover:bg-[var(--hover)]" style={{ border: "1px solid var(--glass-border)", color: "var(--text-title)" }}>
                   {a}
                 </button>

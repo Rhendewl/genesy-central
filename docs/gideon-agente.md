@@ -18,6 +18,7 @@ Servidor dos agentes
 ```
 
 - **Lançamentos financeiros nunca rodam direto.** A sessão manda o conector com o cabeçalho `X-Genesy-Agente: gideon`, e `registrar_receita`, `registrar_despesa` e `marcar_receita_paga` são recusados. A sessão devolve `propostas` e a pessoa confirma no cartão (`/api/gideon/acoes`), como antes.
+- **Obra Digital:** no "Ler dados" de `/ritmo` a plataforma calcula o pacote (`src/lib/gideon/leitura/obra.ts`) e manda em `contexto.pacote`, com a Obra de quem pediu. No chat livre a sessão usa `ler_obra` (a Obra do dono). As decisões (`obra_marcar_pauta`, `obra_mudar_horario`, `obra_pedir_pauta`, `obra_adiantar_entrega`) voltam em `propostas` e só rodam com a confirmação no cartão.
 - **Tarefas** a sessão cria direto pelo conector e informa em `acoes`, que entram no histórico (`gideon_acoes`).
 - **Sinal de vida:** cada busca da ponte atualiza `gideon_agente_status`. Sem sinal há mais de 3 minutos, o chat avisa na hora que a sessão está desligada.
 - Pedidos sem resposta em 15 minutos expiram.

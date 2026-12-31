@@ -9,7 +9,8 @@
 // mesmas que os agentes do Telegram usam.
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { createAdminSupabaseClient } from "@/lib/supabase-admin";
+import { createAdminSupabaseClient, createAdminSupabaseClientSemCache } from "@/lib/supabase-admin";
+import { adiantarReserva, deixarPedido, marcarPauta, mudarHoraDaFila } from "@/lib/ritmo/servidor";
 import { FERRAMENTAS_GENESY } from "@/lib/mcp/ferramentas";
 import { FERRAMENTAS_FINANCEIRO } from "@/lib/mcp/financeiro";
 import { FERRAMENTAS_LEITURA } from "@/lib/mcp/leitura";
@@ -113,7 +114,62 @@ const pedirAgente: FerramentaChat = {
   },
 };
 
+// ─── Obra Digital: decisões da leitura, sempre com confirmação ────────────────
+// Valem para a Obra de quem confirma (cada administrador tem a sua).
+
+const quandoBr = (v: unknown) => {
+  const m = typeof v === "string" ? v.match(/^\d{4}-(\d{2})-(\d{2})T(\d{2}:\d{2})$/) : null;
+  return m ? `${m[2]}/${m[1]} às ${m[3]}` : "data inválida";
+};
+const daObra = (ctx: { ownerId: string; actorUserId?: string }) => ({ db: createAdminSupabaseClientSemCache(), pessoa: ctx.actorUserId ?? ctx.ownerId });
+
+const FERRAMENTAS_OBRA: FerramentaChat[] = [
+  {
+    name: "obra_marcar_pauta",
+    description: "Obra Digital: marca o dia e a hora de uma pauta da fila, ou põe uma ideia do canteiro na fila com dia marcado. Use o pauta_id de ler_obra. Vira um cartão para a pessoa confirmar.",
+    input_schema: { type: "object", properties: { pauta_id: { type: "string" }, quando: { type: "string", description: "AAAA-MM-DDTHH:MM, hora de Fortaleza." }, titulo: { type: "string", description: "Título da pauta, para o cartão." } }, required: ["pauta_id", "quando", "titulo"], additionalProperties: false },
+    tipo: "confirmar",
+    resumo: a => `Postar "${String(a.titulo ?? "").slice(0, 90)}" em ${quandoBr(a.quando)}`,
+    async run(args, ctx) { const { db, pessoa } = daObra(ctx); const p = await marcarPauta(db, pessoa, args.pauta_id, args.quando); return { pauta: { id: p.id, titulo: p.titulo, publicar_em: p.publicar_em } }; },
+  },
+  {
+    name: "obra_mudar_horario",
+    description: "Obra Digital: muda a hora de postar das pautas da fila que já têm dia marcado (menos as já agendadas no Instagram). Vira um cartão para a pessoa confirmar.",
+    input_schema: { type: "object", properties: { hora: { type: "string", description: "HH:MM, 10 minutos antes do pico (ex.: 18:50)." } }, required: ["hora"], additionalProperties: false },
+    tipo: "confirmar",
+    resumo: a => `Postar as pautas da fila às ${String(a.hora ?? "")}`,
+    async run(args, ctx) {
+      const { db, pessoa } = daObra(ctx);
+      const mudadas = await mudarHoraDaFila(db, pessoa, String(args.hora ?? ""));
+      if (!mudadas) throw new Error("Nenhuma pauta da fila com dia marcado para mudar.");
+      return { mudadas };
+    },
+  },
+  {
+    name: "obra_pedir_pauta",
+    description: "Obra Digital: deixa um pedido para a próxima rodada de ideias do agente das pautas. Vira um cartão para a pessoa confirmar.",
+    input_schema: { type: "object", properties: { texto: { type: "string", maxLength: 300 }, post_id: { type: "string", description: "Opcional: post que serve de modelo." } }, required: ["texto"], additionalProperties: false },
+    tipo: "confirmar",
+    resumo: a => `Pedir na próxima rodada: ${String(a.texto ?? "").slice(0, 300)}`,
+    async run(args, ctx) { const { db, pessoa } = daObra(ctx); return { pedidos: await deixarPedido(db, ctx.ownerId, pessoa, args.texto, args.post_id) }; },
+  },
+  {
+    name: "obra_adiantar_entrega",
+    description: "Obra Digital: solta agora as ideias de reserva no canteiro. Vira um cartão para a pessoa confirmar.",
+    input_schema: { type: "object", properties: {}, additionalProperties: false },
+    tipo: "confirmar",
+    resumo: () => "Adiantar a entrega: soltar as ideias de reserva no canteiro",
+    async run(_args, ctx) {
+      const { db, pessoa } = daObra(ctx);
+      const r = await adiantarReserva(db, ctx.ownerId, pessoa);
+      if (!r.quantidade) throw new Error("Não há ideias de reserva agora.");
+      return r;
+    },
+  },
+];
+
 export const FERRAMENTAS_CHAT: FerramentaChat[] = [
+  ...FERRAMENTAS_OBRA,
   ...FERRAMENTAS_LEITURA.map(f => deMcp(f.name, "leitura")),
   deMcp("listar_clientes", "leitura"),
   deMcp("ver_cliente", "leitura"),

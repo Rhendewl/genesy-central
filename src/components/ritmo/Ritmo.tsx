@@ -23,6 +23,7 @@ import { Teleprompter } from "./Teleprompter";
 import { TeleprompterAba } from "./TeleprompterPalco";
 import { useCurrentMember } from "@/context/CurrentMemberContext";
 import { isAdministrativeMember } from "@/lib/user-access";
+import { useGideonContexto } from "@/store/gideon-contexto";
 import "./ritmo.css";
 
 const TorreView = dynamic(() => import("./TorreView").then((m) => m.TorreView), { ssr: false, loading: () => <div className="grid min-h-[40vh] place-items-center"><Loader2 className="animate-spin text-[var(--muted-foreground)]" /></div> });
@@ -107,6 +108,9 @@ export function Ritmo() {
     setEscolhida(p.id);
     if (gravar && p.tipo === "reel" && p.status === "pronta") setGravando(p);
   }, [dados, pedida, gravar, router]);
+
+  // O Gideon lê os números daqui e ajuda a decidir. No teleprompter e gravando, ele não se oferece.
+  useGideonContexto(dados && tela !== "teleprompter" && !gravando ? { tela: "obra", nome: "Obra Digital", dias: 28 } : null);
 
   const pautas = useMemo(() => dados?.pautas ?? [], [dados]);
   const fila = useMemo(() => pautas.filter(aberta), [pautas]);
