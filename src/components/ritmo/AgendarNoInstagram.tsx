@@ -51,10 +51,11 @@ export function AgendarNoInstagram({ pauta, outras = [], onFechar, onAgendada }:
     return [...dasPautas, ...daFila];
   }, [dados, outras, pauta?.id]);
   const escolhas = useMemo<EscolhaDePauta[] | undefined>(() => pauta ? undefined : outras
-    .filter((p) => (p.status === "pronta" || p.status === "gravada") && p.tipo !== "stories" && !p.programada)
-    .sort((a, b) => (a.status === "gravada" ? 0 : 1) - (b.status === "gravada" ? 0 : 1) || (a.publicar_em ? Date.parse(a.publicar_em) : Infinity) - (b.publicar_em ? Date.parse(b.publicar_em) : Infinity))
+    // Entram também as marcadas como programadas: a marca pode ter sido só um toque em "Já programei", sem post na fila.
+    .filter((p) => (p.status === "pronta" || p.status === "gravada") && p.tipo !== "stories")
+    .sort((a, b) => Number(Boolean(a.programada)) - Number(Boolean(b.programada)) || (a.status === "gravada" ? 0 : 1) - (b.status === "gravada" ? 0 : 1) || (a.publicar_em ? Date.parse(a.publicar_em) : Infinity) - (b.publicar_em ? Date.parse(b.publicar_em) : Infinity))
     .map((p) => ({ id: p.id, titulo: p.titulo, formato: FORMATO[p.tipo], legenda: legendaDe(p), quando: futuroDe(p), abertura: aberturaDe(p), cta: ctaDoRoteiro(p.roteiro), contexto: `Da pauta · ${NOME[p.tipo]}`,
-      sub: `${NOME[p.tipo]} · ${p.status === "gravada" ? "gravada" : "na fila"}${p.publicar_em ? ` · ${quandoTexto(p.publicar_em).toLowerCase()}` : ""}` })), [pauta, outras]);
+      sub: `${NOME[p.tipo]} · ${p.programada ? "marcada como programada" : p.status === "gravada" ? "gravada" : "na fila"}${p.publicar_em ? ` · ${quandoTexto(p.publicar_em).toLowerCase()}` : ""}` })), [pauta, outras]);
   if (!dados) return <div className="fixed inset-0 z-[80] grid place-items-center bg-black/30"><Loader2 className="animate-spin text-white" /></div>;
   if (!dados.connections.length) return null;
   const conta = dados.connections.find((c) => c.can_publish) ?? dados.connections[0];
