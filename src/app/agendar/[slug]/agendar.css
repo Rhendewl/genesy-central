@@ -107,8 +107,8 @@
   .ap-fixo .ap-btn { max-width: 540px; margin: 0 auto; display: flex; }
 }
 /* Entrada de cada passo (CSS, sem biblioteca de animação, pra página carregar leve). */
-.ap-entra { animation: ap-entra .22s ease both; }
-@keyframes ap-entra { from { opacity: 0; transform: translateY(8px); } }
+.ap-entra { animation: ap-entra .22s ease backwards; }
+@keyframes ap-entra { from { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .ap-entra, .ap-selo, .ap-passo.on i::after { animation: none; } }
 
 /* Mais compacto: tudo de cada passo cabe na tela do celular. */
