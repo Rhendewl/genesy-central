@@ -191,7 +191,6 @@ export function InstagramComposer({ connections, accountId, initialFormat, initi
   useEffect(() => { if (!confirmarAgora) return; const t = setTimeout(() => setConfirmarAgora(false), 4000); return () => clearTimeout(t); }, [confirmarAgora]);
 
   const usarAbertura = () => { if (!abertura || usou.abertura) return; setCaption(c => abertura + (c ? `\n\n${c}` : "")); setUsou(u => ({ ...u, abertura: true })); };
-  const usarCta = () => { if (usou.cta) return; const texto = cta || "Me conta aqui nos comentários."; setCaption(c => (c ? `${c}\n\n` : "") + texto); setUsou(u => ({ ...u, cta: true })); };
   const soltar = (e: DragEvent) => { e.preventDefault(); setArrastando(false); if (!busy) void addFiles(e.dataTransfer.files); };
   const aceita = format === "reel" ? "video/mp4,video/quicktime,.mov" : format === "story" ? "image/jpeg,image/png,image/webp,video/mp4" : "image/jpeg,image/png,image/webp";
   const pendente = committedBody.current?.timing as "now" | "schedule" | undefined;
@@ -257,7 +256,7 @@ export function InstagramComposer({ connections, accountId, initialFormat, initi
   const trilhoDir = <div className="ag-trilho ag-dir">
     <section className="ag-sec"><div className="ag-rot">{format === "story" ? "Identificação na agenda" : "Legenda"}<em>{Array.from(caption).length.toLocaleString("pt-BR")} / 2.200</em></div>
       <textarea className="ag-leg" value={caption} onChange={e => setCaption(e.target.value)} disabled={busy} placeholder={format === "story" ? "Não aparece no Story, só na sua agenda" : "Escreva a legenda"} />
-      {format !== "story" && <div className="ag-chips">{abertura && <button type="button" className={`ag-chip${usou.abertura ? " on" : ""}`} onClick={usarAbertura} disabled={busy}><Sparkles size={13} />Abertura da pauta</button>}<button type="button" className={`ag-chip${usou.cta ? " on" : ""}`} onClick={usarCta} disabled={busy}><Plus size={13} />CTA</button></div>}
+      {format !== "story" && abertura && !caption.trim() && <div className="ag-chips"><button type="button" className="ag-chip" onClick={usarAbertura} disabled={busy}><Sparkles size={13} />Começar com a abertura da pauta</button></div>}
     </section>
     <section className="ag-sec"><div className="ag-rot">Dia<em>{(() => { const t = new Intl.DateTimeFormat("pt-BR", { timeZone: STUDIO_TIME_ZONE, month: "long", year: "numeric" }).format(meioDia(dia)); return t[0].toUpperCase() + t.slice(1); })()}</em></div>
       <div className="ag-dias">{dias.map(botaoDia)}{calendario}</div>
