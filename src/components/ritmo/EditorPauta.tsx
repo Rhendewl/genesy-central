@@ -24,6 +24,7 @@ export function EditorPauta({ pauta, onFechar, onSalvou }: { pauta: Pauta | null
   const [segundos, setSegundos] = useState(pauta?.segundos ? String(pauta.segundos) : "");
   const [fontes, setFontes] = useState((pauta?.fontes ?? []).map((f) => f.url).join("\n"));
   const [observacao, setObservacao] = useState(pauta?.observacao ?? "");
+  const [legenda, setLegenda] = useState(pauta?.legenda ?? "");
   const [salvando, setSalvando] = useState(false);
   useModalOpen(true);
 
@@ -33,7 +34,7 @@ export function EditorPauta({ pauta, onFechar, onSalvou }: { pauta: Pauta | null
       const nomes = new Map((pauta?.fontes ?? []).map((f) => [f.url, f.nome]));
       const cheias = listaCampos.filter((a) => a.trim());
       const corpo = {
-        tipo, titulo, aberturas: cheias, abertura: Math.min(pauta?.abertura ?? 0, Math.max(0, cheias.length - 1)), roteiro, observacao,
+        tipo, titulo, aberturas: cheias, abertura: Math.min(pauta?.abertura ?? 0, Math.max(0, cheias.length - 1)), roteiro, observacao, ...(frase ? {} : { legenda }),
         publicar_em: doCampo(quando), segundos: tipo === "reel" ? Number(segundos) || null : null,
         fontes: fontes.split("\n").map((u) => u.trim()).filter(Boolean).map((url) => ({ url, nome: nomes.get(url) ?? url })),
       };
@@ -59,6 +60,7 @@ export function EditorPauta({ pauta, onFechar, onSalvou }: { pauta: Pauta | null
           {frase && campos < 8 && <button type="button" className="rt-b mt-2" onClick={() => setAberturas([...listaCampos, ""])}>Mais uma frase</button>}
         </div>
         <Field label={tipo === "reel" ? "Roteiro" : frase ? "Legenda" : "Texto"} hint={frase ? "O texto do post, abaixo da foto." : "Deixe uma linha em branco entre as falas."}><textarea value={roteiro} maxLength={8000} onChange={(e) => setRoteiro(e.target.value)} className={`${textareaClass} w-full`} style={{ minHeight: 200 }} /></Field>
+        {!frase && <Field label="Legenda do post" hint="Com as hashtags no fim. Vai pronta pro Agendar no Instagram."><textarea value={legenda} maxLength={2200} onChange={(e) => setLegenda(e.target.value)} className={`${textareaClass} w-full`} style={{ minHeight: 120 }} /></Field>}
         <div className="block">
           <span className="mb-1.5 block text-xs font-semibold text-[var(--text-title)]">Quando postar</span>
           <DateTimeInput className={inputClass} value={quando} onChange={(e) => setQuando(e.target.value)} popupZIndex={100} placeholder="Escolher dia" />
