@@ -6,6 +6,7 @@
 //   • Deduplicates leads by email OR phone before creating.
 //   • Reuses LeadService directly — zero logic duplication.
 
+import { acharMesmoLead } from "@/lib/crm/mesmo-lead";
 import { moverLead } from "@/lib/whatsapp-central/ia-server";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { LeadService }         from "@/lib/crm/lead-service";
@@ -100,20 +101,10 @@ export class BookingCrmSyncService {
     // não há sincronização de CRM a executar.
     if (!existingLeadId && !hasActiveCrmIntegration) return;
 
-    // 1. Fallback para agendamentos standalone: deduplicar por e-mail/telefone.
-    const filters: string[] = [];
-    if (payload.visitorEmail) filters.push(`email.eq.${payload.visitorEmail}`);
-    if (payload.visitorPhone) filters.push(`contact.eq.${payload.visitorPhone}`);
-
-    if (!existingLeadId && filters.length > 0) {
-      const { data } = await this.db
-        .from("leads")
-        .select("id")
-        .eq("user_id", payload.userId)
-        .or(filters.join(","))
-        .limit(1)
-        .maybeSingle();
-      existingLeadId = data?.id ?? null;
+    // 1. Sem lead do formulário da plataforma: procura o mesmo lead por e-mail (sem diferenciar
+    //    maiúsculas) ou telefone (últimos dígitos). Ex.: quem veio do formulário da Meta e agendou.
+    if (!existingLeadId) {
+      existingLeadId = await acharMesmoLead(this.db, payload.userId, payload.visitorEmail, payload.visitorPhone);
     }
 
     const svc = new LeadService(this.db);
