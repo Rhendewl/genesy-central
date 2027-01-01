@@ -53,7 +53,7 @@ export class GoogleCalendarSyncService {
       }).then();
 
       // Update connection status
-      void this.repo.updateSyncStatus(payload.userId, "error", null, msg).catch(() => undefined);
+      void this.repo.updateSyncStatus(payload.organizerUserId || payload.userId, "error", null, msg).catch(() => undefined);
     }
   }
 
@@ -72,20 +72,24 @@ export class GoogleCalendarSyncService {
   }
 
   private async _doSync(payload: SyncBookingPayload): Promise<void> {
-    // 1. Check connection exists and auto_create_events is enabled
-    const connection = await this.repo.findByUserId(payload.userId);
-    console.log(`[GCal] STEP 1 connection=${connection ? `found (is_active=${connection.is_active} auto_create=${connection.auto_create_events})` : "NOT FOUND"}`);
-    if (!connection || !connection.is_active || !connection.auto_create_events) {
+    // 1. Conexão: a do responsável da agenda (cria o evento sempre que ele estiver conectado)
+    //    ou, sem responsável, a do dono (só com "criar eventos automaticamente" ligado).
+    const organizador = payload.organizerUserId || payload.userId;
+    const doResponsavel = !!payload.organizerUserId && payload.organizerUserId !== payload.userId;
+    const connection = await this.repo.findByUserId(organizador);
+    console.log(`[GCal] STEP 1 organizer=${organizador} connection=${connection ? `found (is_active=${connection.is_active} auto_create=${connection.auto_create_events})` : "NOT FOUND"}`);
+    if (!connection || !connection.is_active || (!doResponsavel && !connection.auto_create_events)) {
       console.log(`[GCal] STEP 1 ABORT — no connection or auto_create disabled`);
+      if (doResponsavel) throw new Error("O responsável da agenda não tem o Google Agenda conectado na plataforma.");
       return;
     }
 
     // 2. Mark syncing
-    await this.repo.updateSyncStatus(payload.userId, "syncing", null, null);
+    await this.repo.updateSyncStatus(organizador, "syncing", null, null);
     console.log(`[GCal] STEP 2 marked syncing`);
 
     // 3. Get valid (auto-refreshed) access token
-    const accessToken = await this.tokens.getValidAccessToken(payload.userId);
+    const accessToken = await this.tokens.getValidAccessToken(organizador);
     console.log(`[GCal] STEP 3 token retrieved (${accessToken.length} chars)`);
 
     // 4. Build event description
@@ -116,6 +120,7 @@ export class GoogleCalendarSyncService {
       .update({
         google_event_id:    event.id,
         google_calendar_id: "primary",
+        organizer_id:       organizador,
         updated_at:         new Date().toISOString(),
       })
       .eq("id", payload.bookingId)
@@ -135,7 +140,7 @@ export class GoogleCalendarSyncService {
     console.log(`[GCal] STEP 8 history recorded`);
 
     // 9. Update connection last_sync
-    await this.repo.updateSyncStatus(payload.userId, "success", new Date().toISOString(), null);
+    await this.repo.updateSyncStatus(organizador, "success", new Date().toISOString(), null);
     console.log(`[GCal] STEP 9 sync status updated to success`);
   }
 

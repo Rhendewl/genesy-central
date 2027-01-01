@@ -6,6 +6,7 @@
 //   • Deduplicates leads by email OR phone before creating.
 //   • Reuses LeadService directly — zero logic duplication.
 
+import { moverLead } from "@/lib/whatsapp-central/ia-server";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { LeadService }         from "@/lib/crm/lead-service";
 import { formatDateTimeInTimezone, utcToLocalDate } from "@/lib/appointments/scheduling/timezone-resolver";
@@ -46,6 +47,17 @@ export interface CrmSyncPayload {
   visitorCountry?: string | null;
   /** user_profiles.id do responsável da agenda, quando ele deve ficar com o lead. */
   assigneeProfileId?: string | null;
+}
+
+/** Nome que a captura põe quando o lead veio sem nome ("Lead", "Lead Meta", "Lead | FORM - X"). */
+export function nomeProvisorio(nome: string | null | undefined): boolean {
+  const n = (nome ?? "").trim();
+  return !n || /^lead( meta)?(\s*\|.*)?$/i.test(n);
+}
+/** Troca só a parte provisória, mantendo o nome do formulário: "Lead | FORM - MOVA" → "Ana | FORM - MOVA". */
+export function trocarNomeProvisorio(nome: string, novo: string): string {
+  const resto = (nome ?? "").match(/\|\s*(.+)$/)?.[1]?.trim();
+  return resto ? `${novo} | ${resto}` : novo;
 }
 
 export class BookingCrmSyncService {
@@ -110,15 +122,13 @@ export class BookingCrmSyncService {
       // Lead do formulário sempre é enriquecido com a reunião. A mudança de
       // etapa só ocorre quando o calendário possui integração CRM ativa.
       if (hasActiveCrmIntegration) {
-        const moveResult = await svc.moveLead(
-          existingLeadId,
-          cfg!.stage_id!,
-          { note: `Agendamento via calendário: ${payload.calendarName} em ${formatDateTimeInTimezone(new Date(payload.startsAt), payload.calendarTimezone)}` },
+        // Move pelo caminho do sistema: aqui não há usuário logado, e o crm_move_lead
+        // (que usa o dono da sessão) não acha o lead com o cliente de serviço.
+        const movido = await moverLead(
+          this.db, payload.userId, existingLeadId, cfg!.stage_id!,
+          `Agendamento via calendário: ${payload.calendarName} em ${formatDateTimeInTimezone(new Date(payload.startsAt), payload.calendarTimezone)}`,
         );
-
-        if (!moveResult.ok) {
-          throw new Error(`moveLead failed: ${moveResult.error}`);
-        }
+        if (!movido) throw new Error("Não foi possível mover o lead para a etapa da agenda.");
       }
 
       // Backfill de IQ: só se o lead existente ainda não tiver um (nunca
@@ -127,7 +137,7 @@ export class BookingCrmSyncService {
       // em "notes" — reservado para observações manuais do CRM).
       const { data: existingLead } = await this.db
         .from("leads")
-        .select("iq_score, integration_notes, assigned_to")
+        .select("iq_score, integration_notes, assigned_to, name")
         .eq("id", existingLeadId)
         .maybeSingle();
 
@@ -147,6 +157,9 @@ export class BookingCrmSyncService {
         .update({
           integration_notes: nextIntegrationNotes,
           ...(payload.iqScore !== null && existingLead?.iq_score === null ? { iq_score: payload.iqScore } : {}),
+          // Lead que chegou sem nome (formulário sem a pergunta de nome) ganha o nome do agendamento.
+          ...(nomeProvisorio(existingLead?.name as string | undefined) && payload.visitorName.trim()
+            ? { name: trocarNomeProvisorio(existingLead?.name as string, payload.visitorName.trim()) } : {}),
           // Responsável da agenda só entra quando o lead ainda não tem um.
           ...(payload.assigneeProfileId && !existingLead?.assigned_to ? { assigned_to: payload.assigneeProfileId } : {}),
         })

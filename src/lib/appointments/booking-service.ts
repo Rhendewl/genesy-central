@@ -258,7 +258,7 @@ export class BookingService {
       // nunca bloqueia a exclusão do agendamento em si.
       if (current.google_event_id && current.google_calendar_id) {
         await new GoogleCalendarSyncService(this.db).deleteBookingEvent(
-          userId, current.google_calendar_id, current.google_event_id,
+          (current as { organizer_id?: string | null }).organizer_id || userId, current.google_calendar_id, current.google_event_id,
         );
       }
 

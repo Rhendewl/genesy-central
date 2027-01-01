@@ -29,6 +29,16 @@ interface LeadGenResponse {
   created_time?:  string;
 }
 
+/** Pergunta de nome criada à mão no formulário ("nome_completo", "qual_é_o_seu_nome?", "your_name"…). */
+export function nomeDePerguntaPersonalizada(fm: Record<string, string>): string {
+  for (const [chave, valor] of Object.entries(fm)) {
+    const k = chave.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+    if (!valor.trim() || /empresa|company|imobiliaria|corretor|construtora|empreendimento|usuario|user_?name|instagram|arroba/.test(k)) continue;
+    if (/(^|[^a-z])(nome|name)([^a-z]|$)/.test(k)) return valor.trim();
+  }
+  return "";
+}
+
 function humanizeLabel(key: string): string {
   return key
     .replace(/_/g, " ")
@@ -63,6 +73,7 @@ export async function fetchMetaLead(
   const full_name =
     fm["full_name"] ||
     [first_name, last_name].filter(Boolean).join(" ") ||
+    nomeDePerguntaPersonalizada(fm) ||
     "";
 
   const phone = fm["phone_number"] || fm["whatsapp_number"] || fm["phone"] || fm["telefone"] || null;

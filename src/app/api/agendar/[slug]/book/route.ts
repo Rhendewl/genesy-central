@@ -2,6 +2,7 @@
 // Public — no auth required. Creates a booking on the calendar.
 // Input validation → slot availability check → DB insert (GIST exclusion handles races).
 
+import { organizadorDaAgenda } from "@/lib/appointments/responsavel";
 import { paisPorCodigo } from "@/lib/paises";
 import { NextRequest, NextResponse }        from "next/server";
 import { createAdminSupabaseClientSemCache as createAdminSupabaseClient }        from "@/lib/supabase-admin";
@@ -117,8 +118,10 @@ export async function POST(req: NextRequest, { params }: Params) {
         .eq("user_id", calendar.user_id);
     }
 
-    // 1. Google Calendar — awaited so Vercel doesn't kill the process before it completes.
+    // 1. Google Calendar — no calendário do responsável da agenda, se houver.
+    const organizerUserId = await organizadorDaAgenda(db, calendar.settings);
     await new GoogleCalendarSyncService(db).syncBooking({
+      organizerUserId,
       bookingId,
       calendarId:          calendar.id,
       calendarName:        calendar.name,

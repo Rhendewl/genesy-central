@@ -110,4 +110,7 @@ export interface SyncBookingPayload {
   location:         string | null;
   customFormResponses: Record<string, unknown>;
   correlationId:    string | null;
+  /** Quem recebe o evento no Google (auth user id do responsável da agenda).
+   *  Sem ele, usa a conexão do dono e respeita "criar eventos automaticamente". */
+  organizerUserId?: string | null;
 }
