@@ -35,7 +35,8 @@ function rotulo(bruto: string): string {
 /** "✅_sim,_é_o_que_busco!" → "✅ sim, é o que busco!" (valores de opção da Meta). */
 function resposta(bruta: string): string {
   let v = bruta.trim();
-  if (v.includes("_") && !v.includes(" ")) v = v.replace(/_/g, " ");
+  if (!v.includes("_") || v.includes(" ") || /@|^https?:/i.test(v)) return v; // e-mail, link, telefone e texto livre ficam como vieram
+  v = v.replace(/_/g, " ");
   return v.charAt(0).toLocaleUpperCase("pt-BR") + v.slice(1);
 }
 
@@ -85,7 +86,7 @@ function CartaoReuniao({ a }: { a: Agendamento }) {
         <div className="mt-2 flex items-start gap-2 rounded-lg bg-[var(--input)] px-2.5 py-2 text-xs">
           <Globe size={14} className="mt-px shrink-0 text-[var(--muted-foreground)]" />
           <span className="text-[var(--muted-foreground)]">
-            Para a pessoa{a.pais ? `, em ${a.pais}` : ""} ({cidade(pessoa!)}): <b className="text-[var(--text-title)] tabular-nums">{lp.hora}</b>{lp.dia !== br.dia ? ` de ${lp.dia.toLowerCase()}` : ""} · {difTxt}
+            Para a pessoa, {a.pais ? `em ${a.pais}` : `no fuso de ${cidade(pessoa!)}`}: <b className="text-[var(--text-title)] tabular-nums">{lp.hora}</b>{lp.dia !== br.dia ? ` de ${lp.dia.toLowerCase()}` : ""} · {difTxt}
           </span>
         </div>
       )}
