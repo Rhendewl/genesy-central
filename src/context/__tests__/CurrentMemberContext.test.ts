@@ -17,7 +17,8 @@ import { CurrentMemberProvider, useCurrentMember } from "../CurrentMemberContext
 
 let root: Root, host: HTMLDivElement, vistos: string[];
 function Tela() { const { member, isLoading } = useCurrentMember(); vistos.push(isLoading ? "carregando" : `${member?.full_name}:${member?.permissions.join()}`); return null; }
-const esperar = () => act(async () => { await new Promise((r) => setTimeout(r, 60)); });
+// Vários act curtos: dentro de um só, o React junta tudo e o "carregando" nem é desenhado.
+const esperar = async () => { for (let i = 0; i < 10; i++) await act(async () => { await new Promise((r) => setTimeout(r, 6)); }); };
 const avisar = async (evento: string, id: string) => { await act(async () => { s.avisar(evento, { user: { id } }); }); await esperar(); };
 
 describe("usuário atual", () => {
