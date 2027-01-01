@@ -57,6 +57,7 @@ export function CurrentMemberProvider({ children }: { children: ReactNode }) {
   const hasLoadedRef = useRef(false);
   const loadRequestRef = useRef(0);
   const teveAcessoRef = useRef(false);
+  const usuarioRef = useRef<string | null>(null); // de quem é o perfil que está na tela
 
   const load = useCallback(async (background = false) => {
     const requestId = ++loadRequestRef.current;
@@ -80,6 +81,7 @@ export function CurrentMemberProvider({ children }: { children: ReactNode }) {
         if (requestId !== loadRequestRef.current) return;
 
         if (!session) {
+          usuarioRef.current = null;
           setMember(null);
           setIsOwner(null);
           hasLoadedRef.current = true;
@@ -124,6 +126,7 @@ export function CurrentMemberProvider({ children }: { children: ReactNode }) {
           setIsOwner(false);
         }
 
+        usuarioRef.current = session.user.id;
         hasLoadedRef.current = true;
         setIsLoading(false);
         return;
@@ -166,6 +169,7 @@ export function CurrentMemberProvider({ children }: { children: ReactNode }) {
       if (event === "SIGNED_OUT" || !session) {
         loadRequestRef.current += 1;
         hasLoadedRef.current = true;
+        usuarioRef.current = null;
         setMember(null);
         setIsOwner(null);
         setIsLoading(false);
@@ -174,8 +178,11 @@ export function CurrentMemberProvider({ children }: { children: ReactNode }) {
 
       // A carga inicial acima já cobre INITIAL_SESSION. Renovações acontecem
       // em background para não esconder uma interface que já estava válida.
+      // O Supabase repete SIGNED_IN toda vez que a pessoa volta para a aba: sendo
+      // a mesma pessoa, a tela fica montada (janelas e textos digitados inclusive)
+      // e o acesso é conferido por trás. Outra pessoa recarrega tudo.
       if (event !== "INITIAL_SESSION") {
-        scheduleLoad(event === "TOKEN_REFRESHED");
+        scheduleLoad(event === "TOKEN_REFRESHED" || session.user.id === usuarioRef.current);
       }
     });
 
