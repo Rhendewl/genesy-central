@@ -1,5 +1,16 @@
 # Inteligência de concorrentes — Marketing
 
+## Tela em painel (01/01/2027)
+
+- **Página:** `src/app/marketing/concorrentes/page.tsx`, componentes em `src/components/marketing/concorrentes/`, estilo em `concorrentes.css` com os tokens `--ini-*` do Início. Substitui a galeria antiga (`CompetitorGallery`, `PostEvidence`).
+- **Achados:** `src/lib/marketing/competitor-insights.ts`, contas em código, sem IA. Um achado precisa de 5 posts de cada lado e 20% de diferença. Pedido de comentário compara comentários com comentários; o resto usa o "normal" do perfil (`postEvidence`). Assunto sai de palavras da legenda, sem contar hashtags; "Pessoal" aparece na lista e não vira recomendação.
+- **Foto do perfil:** `profile_picture_url` vem na coleta diária e fica no primeiro post do snapshot (sem coluna nova). `GET /api/marketing/competitors/avatars` busca as que faltam ou venceram numa consulta leve por perfil, guardada por 12 h na memória do servidor. Sem foto, iniciais. Esta consulta é à parte da coleta diária e não mexe na janela de 24 h.
+- **Você e eles:** posts e seguidores da conta escolhida na Obra Digital (ou da conta que consulta), só para administradores.
+- **Como cresceu:** `GET /api/marketing/competitors/curve`, com as coletas dos primeiros 10 dias do post.
+- **Virar pauta:** `POST /api/marketing/competitors/pauta` cria uma planta na Prancheta com a referência e o guia de cada parte. Não copia a legenda do concorrente.
+- **Guardar:** tabela `marketing_competitor_saved` (`20270101180000_concorrentes_guardados.sql`). Sem ela a tela funciona e o botão não aparece.
+- **Janelas:** `Janela.tsx`. No celular é uma folha presa embaixo que sobe com o teclado (`visualViewport`).
+
 ## Conexão pelo Unified Login (30/11/2026)
 
 A origem das consultas agora é uma conta conectada pela própria página, sem variáveis por conta e sem Página do Facebook.
@@ -42,7 +53,7 @@ Implementado em `/marketing/concorrentes`, dentro do layout, controle de acesso 
 ## Dados e limites
 
 - Somente `graph.facebook.com`, endpoint Business Discovery oficial. Sem scraping, dados privados ou coleta de insights de terceiros.
-- Uma chamada por perfil a cada 24 horas, inclusive após falhas. Máximo de 20 perfis por organização. Limites são controles internos conservadores, não promessa de quota Meta. Erro de rate limit adia toda a organização por 24 horas; falhas não provocam loop de retentativas.
+- Uma coleta por perfil a cada 24 horas, inclusive após falhas (a foto do perfil tem consulta própria, ver acima). Máximo de 20 perfis por organização. Limites são controles internos conservadores, não promessa de quota Meta. Erro de rate limit adia toda a organização por 24 horas; falhas não provocam loop de retentativas.
 - Até 50 publicações recentes por coleta. Não percorre paginação nem garante importação de todo o histórico; a UI identifica cobertura parcial. As publicações observadas ficam acumuladas, mas posts fora da janela recente deixam de receber atualização de métricas. Data de coleta aparece por post.
 - `like_count` e `comments_count` ausentes são `null`, nunca zero. Views, alcance, saves, shares, audiência e conversões não são solicitados, inferidos nem exibidos como fatos.
 - IPR = (curtidas + comentários) / média dos posts completos do mesmo perfil e `media_type` no período escolhido, incluindo o próprio post. Pelo menos cinco amostras e média positiva. Vídeos são agrupados como VIDEO; não presume que todo vídeo é Reel. Comparações têm viés por idade, amostragem e possível impulsionamento não observável.

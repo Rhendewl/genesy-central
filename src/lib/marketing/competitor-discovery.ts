@@ -190,7 +190,7 @@ export async function discover(
   // One bounded request per run. Recent window is explicit; never follow arbitrary paging URLs.
   url.searchParams.set(
     "fields",
-    `business_discovery.username(${target}){id,username,name,followers_count,media_count,media.limit(50){id,caption,media_type,media_url,thumbnail_url,permalink,timestamp,like_count,comments_count}}`,
+    `business_discovery.username(${target}){id,username,name,profile_picture_url,followers_count,media_count,media.limit(50){id,caption,media_type,media_url,thumbnail_url,permalink,timestamp,like_count,comments_count}}`,
   );
   const response = await fetch(url, {
     headers: { Authorization: `Bearer ${token}` },
@@ -236,9 +236,27 @@ export async function discover(
     instagram_id: String(data.id),
     username: String(data.username),
     name: typeof data.name === "string" ? data.name : null,
+    profile_picture_url: safeMediaPreview(data.profile_picture_url),
     followers_count: publicCount(data.followers_count),
     media_count: publicCount(data.media_count),
     posts,
     partial: !!data.media?.paging?.next || publicCount(data.media_count) === null || data.media_count > posts.length,
   };
+}
+
+/** Só a foto do perfil, numa consulta leve: cobre quem ainda não teve coleta com foto e as fotos cujo endereço expirou. */
+export async function discoverAvatar(
+  username: string,
+  { token, userId, version }: Pick<DiscoveryCredentials, "token" | "userId" | "version">,
+): Promise<string | null> {
+  const url = new URL(`https://graph.facebook.com/${version}/${userId}`);
+  url.searchParams.set("fields", `business_discovery.username(${normalizeUsername(username)}){profile_picture_url}`);
+  const response = await fetch(url, {
+    headers: { Authorization: `Bearer ${token}` },
+    cache: "no-store",
+    signal: AbortSignal.timeout(10000),
+  });
+  const json = await response.json();
+  if (!response.ok || json.error) throw metaDiscoveryError(response.status, json.error, token);
+  return safeMediaPreview(json.business_discovery?.profile_picture_url);
 }
