@@ -155,8 +155,16 @@ describe("tráfego", () => {
 
   it("avisa conta que não sincroniza", () => {
     const dados = base();
-    dados.accounts = [{ id: "a1", account_name: "Conta A", status: "connected", last_sync_at: ago(3 * D) }];
-    expect(rodar("trafego.conta_desatualizada", dados)[0].title).toBe("Conta A não sincroniza há 3 dias");
+    dados.accounts = [
+      { id: "a1", account_name: "Conta A", status: "connected", last_sync_at: ago(3 * D) },
+      { id: "a2", account_name: "Conta parada", status: "connected", last_sync_at: ago(3 * D) },
+    ];
+    dados.campaigns = [{ id: "cx", name: "X", objective: "leads", platform_account_id: "a1" }];
+    dados.metrics = [{ campaign_id: "cx", date: "2026-11-27", spend: 50, leads: 1, conversions: 0 }];
+    const sinais = rodar("trafego.conta_desatualizada", dados);
+    // Só a conta em uso (com gasto) gera aviso; a que não é usada fica quieta.
+    expect(sinais).toHaveLength(1);
+    expect(sinais[0].title).toBe("Conta A não sincroniza há 3 dias");
   });
 });
 
