@@ -36,10 +36,15 @@ export async function syncCompetitor(
         ),
         { status: 409 },
       );
+    // A foto do perfil viaja no primeiro post da observação, como as prévias: a função do banco guarda
+    // os posts inteiros no histórico e ignora o que não conhece.
+    const [first, ...rest] = observation.posts;
     const saved = await db.rpc("save_competitor_observation", {
       p_id: id,
       p_org: organizationId,
-      p_data: observation,
+      p_data: first && observation.profile_picture_url
+        ? { ...observation, posts: [{ ...first, profile_picture_url: observation.profile_picture_url }, ...rest] }
+        : observation,
     });
     if (saved.error)
       throw new Error(

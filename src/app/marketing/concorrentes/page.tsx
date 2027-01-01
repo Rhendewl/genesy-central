@@ -1,104 +1,238 @@
 "use client";
-import {useCallback,useEffect,useRef,useState} from "react";
-import {Activity,ArrowRight,BarChart3,Check,ChevronDown,Clock3,History,Link2,Loader2,Pause,Play,Plus,RefreshCw,Trash2,Unplug,Users,X} from "lucide-react";
-import "./competitors.css";
-import {CompetitorGallery} from "@/components/marketing/CompetitorGallery";
-import {Header} from "@/components/layout/Header";
-import {Dialog,DialogContent,DialogTitle,DialogDescription} from "@/components/ui/dialog";
-import {competitorUsernameInput,type rankPosts} from "@/lib/marketing/competitor-domain";
-type Profile={id:string;username:string;name:string|null;active:boolean;followers_count:number|null;last_sync_at:string|null;next_sync_at:string;sync_error:string|null;partial:boolean};
-type Snapshot={id:number;collected_at:string;followers_count:number|null;posts:{id:string;like_count:number|null;comments_count:number|null}[]};
-type DiscoveryAccount={id:string;username:string;name:string|null;profile_picture_url:string|null;status:"connected"|"error";last_error:string|null;expired:boolean;last_used_at:string|null};
-type Discovery={configured:boolean;source:"connection"|"server"|null;loginAvailable:boolean;account:DiscoveryAccount|null};
-type Data={profiles:Profile[];posts:ReturnType<typeof rankPosts>;history:Snapshot[];configured:boolean;discovery?:Discovery;isAdmin:boolean;truncated:boolean;loadedProfile:string;loadedDays:string};
-const CONNECT_ERRORS:Record<string,string>={
- authorization_denied:"O login foi cancelado na Meta. Nenhuma conta foi conectada.",
- invalid_session:"A sessão do login expirou ou pertence a outro usuário. Tente conectar novamente.",
- admin_only:"Apenas administradores podem conectar a conta usada nas consultas.",
- login_unavailable:"O login da Meta ainda não foi ativado no servidor.",
- no_accounts:"Nenhuma conta profissional do Instagram foi compartilhada no login. Conecte de novo e marque a conta na tela da Meta.",
- migration_pending:"A tabela de conexões ainda não existe no banco. Aplique a migração e tente de novo.",
- connection_failed:"Não foi possível concluir a conexão com a Meta. Tente novamente.",
+
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Loader2, Pause, Play, Plus, RefreshCw, Search, Settings2, Trash2, X } from "lucide-react";
+import { Header } from "@/components/layout/Header";
+import { AdicionarPerfil } from "@/components/marketing/concorrentes/AdicionarPerfil";
+import { Avatar, nomeCurto } from "@/components/marketing/concorrentes/Avatar";
+import { Capa } from "@/components/marketing/concorrentes/Capa";
+import { AvisoDeConexao, JanelaDaConexao, type Discovery } from "@/components/marketing/concorrentes/Conexao";
+import { Ficha } from "@/components/marketing/concorrentes/Ficha";
+import { Assuntos, CartaoDoAchado, Horarios, LinhaDeSeguidores, Placar } from "@/components/marketing/concorrentes/Graficos";
+import { Janela } from "@/components/marketing/concorrentes/Janela";
+import { Opcoes } from "@/components/marketing/concorrentes/Opcoes";
+import { hora, mil, n0, n1, plural, quando } from "@/components/marketing/concorrentes/formato";
+import { useModuleAccess } from "@/hooks/useModuleAccess";
+import type { RankedPost } from "@/lib/marketing/competitor-evidence";
+import { achadoPrincipal, assuntos, grade, lerPosts, linhaDoPlacar, nomeDoFiltro, passa, type Filtro, type Medida, type PostLido } from "@/lib/marketing/competitor-insights";
+import "@/components/inicio/inicio.css";
+import "./concorrentes.css";
+
+type Crescimento = { percent: number; days: number } | null;
+type Perfil = { id: string; username: string; name: string | null; active: boolean; followers_count: number | null; last_sync_at: string | null; next_sync_at: string; sync_error?: string | null; partial: boolean; avatar_url?: string | null; growth?: Crescimento };
+type Voce = { id: string; username: string; name: string | null; avatar_url: string | null; followers_count: number | null; growth: Crescimento; posts: RankedPost[] };
+type Coleta = { id: number; collected_at: string; followers_count: number | null };
+type Dados = { profiles: Perfil[]; posts: RankedPost[]; history: Coleta[]; configured: boolean; discovery?: Discovery; isAdmin: boolean; truncated: boolean; voce?: Voce | null; guardados?: string[] | null };
+type Aviso = { bom: boolean; texto: string };
+type Confirmar = { tipo: "excluir"; perfil: Perfil } | { tipo: "desconectar"; id: string };
+
+const ERROS_DA_CONEXAO: Record<string, string> = {
+  authorization_denied: "O login foi cancelado na Meta. Nenhuma conta foi conectada.",
+  invalid_session: "A sessão do login expirou ou pertence a outro usuário. Tente conectar novamente.",
+  admin_only: "Apenas administradores podem conectar a conta usada nas consultas.",
+  login_unavailable: "O login da Meta ainda não foi ativado no servidor.",
+  no_accounts: "Nenhuma conta profissional do Instagram foi compartilhada no login. Conecte de novo e marque a conta na tela da Meta.",
+  migration_pending: "A tabela de conexões ainda não existe no banco. Aplique a migração e tente de novo.",
+  connection_failed: "Não foi possível concluir a conexão com a Meta. Tente novamente.",
 };
-const num=(n:number|null|undefined)=>n==null?"—":new Intl.NumberFormat("pt-BR",{maximumFractionDigits:1}).format(n);
-const date=(s:string|null)=>s?new Date(s).toLocaleString("pt-BR",{day:"2-digit",month:"short",hour:"2-digit",minute:"2-digit"}):"Ainda não coletado";
-const state=(p:Profile)=>!p.active?{label:"Coleta pausada",tone:"paused"}:p.sync_error?{label:/perfil (não está disponível|indisponível)|Meta 110\/2207013/i.test(p.sync_error)?"Perfil indisponível":"Consulta não concluída",tone:"warning"}:p.last_sync_at?{label:"Monitoramento ativo",tone:"ready"}:{label:"Aguardando primeira coleta",tone:"pending"};
-export default function CompetitorsPage(){
- const [data,setData]=useState<Data|null>(null),[days,setDays]=useState("30"),[profile,setProfile]=useState("");
- const [adding,setAdding]=useState(false),[username,setUsername]=useState(""),[busy,setBusy]=useState(""),[loading,setLoading]=useState(true),[error,setError]=useState("");
- const [notice,setNotice]=useState<{tone:"success"|"warning";text:string}|null>(null),[formError,setFormError]=useState("");
- const sequence=useRef(0),mutationLock=useRef(false),mounted=useRef(false);
- useEffect(()=>{mounted.current=true;return()=>{mounted.current=false;};},[]);
- useEffect(()=>{
-  // Retorno do login da Meta: mostra o resultado uma vez e limpa o endereço.
-  const q=new URLSearchParams(window.location.search),ok=q.get("discovery"),err=q.get("discovery_error");
-  if(!ok&&!err)return;
-  const account=q.get("account")??"",handle=/^[A-Za-z0-9_.]{1,30}$/.test(account)?`@${account} `:"";
-  setNotice(ok==="connected"?{tone:"success",text:`Conta ${handle}conectada. As consultas de concorrentes passam a usar essa conta.`}:{tone:"warning",text:CONNECT_ERRORS[err??""]??CONNECT_ERRORS.connection_failed});
-  window.history.replaceState(null,"",window.location.pathname);
- },[]);
- const load=useCallback(async(selected=profile)=>{const ticket=++sequence.current;setLoading(true);try{const r=await fetch(`/api/marketing/competitors?days=${days}&profile=${encodeURIComponent(selected)}`,{cache:"no-store"});const j=await r.json();if(!r.ok)throw Error(j.error||"Não foi possível carregar os dados salvos.");if(mounted.current&&ticket===sequence.current){setData({...j,loadedProfile:selected,loadedDays:days});setError("");}}catch(e){if(mounted.current&&ticket===sequence.current)setError(e instanceof Error?e.message:"Falha ao carregar os dados.");}finally{if(mounted.current&&ticket===sequence.current)setLoading(false);}},[days,profile]);
- useEffect(()=>{void load();},[load]);
- let normalized="";try{normalized=competitorUsernameInput(username);}catch{/* Incomplete input stays editable. */}
- const profiles=data?.profiles??[],selected=profiles.find(p=>p.id===profile),posts=(data?.posts??[]).filter(p=>!profile||p.profile_id===profile);
- async function act(action:"add"|"sync"|"toggle"|"delete"|"disconnect",id?:string,active?:boolean){
-  if(mutationLock.current)return;mutationLock.current=true;setBusy(action==="add"?"add":id??action);setNotice(null);setFormError("");
-  try{
-   const r=await fetch("/api/marketing/competitors",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action,id,active,username,collect:action==="add"&&data?.configured===true})});const j=await r.json();if(!r.ok)throw Error(j.error||"Operação não confirmada.");
-   let next=profile;
-   if(action==="add"){
-    next=j.profile.id;setProfile(next);setUsername("");setAdding(false);
-    setNotice(j.collection?.success===false?{tone:"warning",text:`Perfil cadastrado. ${j.collection.error}`}:{tone:"success",text:j.collection?.success?`Perfil cadastrado e primeira coleta concluída: ${num(j.collection.collected)} publicações observadas.`:"Perfil cadastrado. Conecte uma conta do Instagram no topo da página para iniciar a primeira coleta."});
-   }else if(action==="delete"){if(profile===id){next="";setProfile("");}setNotice({tone:"success",text:"Concorrente excluído."});}
-   else if(action==="disconnect")setNotice({tone:"success",text:"Conta desconectada. As coletas param até uma nova conexão; o histórico continua salvo."});
-   else if(action==="sync")setNotice({tone:"success",text:`Coleta concluída: ${num(j.collected)} publicações observadas. Próxima coleta disponível em 24 horas.`});
-   else setNotice({tone:"success",text:active?"Coleta automática ativada. Use Coletar agora quando a janela estiver disponível.":"Coleta automática pausada. O histórico continua disponível."});
-   await load(next);
-  }catch(e){const message=e instanceof Error?e.message:"Operação não confirmada.";if(action==="add")setFormError(message);else{setNotice({tone:"warning",text:message});await load();}}
-  finally{mutationLock.current=false;setBusy("");}
- }
- const add=()=>{setFormError("");setAdding(true);};
- return <div className="competitor-radar pb-10"><Header title="Inteligência de concorrentes" subtitle="Escolha os perfis, acompanhe a coleta e encontre os conteúdos que merecem virar referência" actions={<div className="radar-header-actions"><button type="button" className="radar-button radar-button-subtle" disabled={Boolean(busy)||loading} title="Recarrega os dados salvos. Para buscar novos dados da Meta, use Coletar agora no perfil." onClick={()=>void load()}><RefreshCw size={15} className={loading?"animate-spin":""}/> Recarregar dados</button>{data?.isAdmin&&<button type="button" className="radar-button radar-button-primary" disabled={Boolean(busy)||profiles.length>=20} onClick={add}><Plus size={16}/> Adicionar concorrente</button>}</div>}/>
-  <div className="radar-content">
-   {error&&<div role="alert" className="radar-feedback is-warning">{error}<button type="button" onClick={()=>void load()}>Tentar carregar novamente</button></div>}
-   {notice&&<div role={notice.tone==="warning"?"alert":"status"} className={`radar-feedback is-${notice.tone}`}><span>{notice.text}</span><button type="button" aria-label="Dispensar aviso" onClick={()=>setNotice(null)}><X size={15}/></button></div>}
-   {loading&&!data&&<p role="status" className="radar-loading"><Loader2 size={18} className="animate-spin"/> Carregando seu radar…</p>}
-   {data&&<>
-    <DiscoveryBanner discovery={data.discovery} configured={data.configured} isAdmin={data.isAdmin} busy={Boolean(busy)} capacity={`${profiles.length}/20 perfis`} onDisconnect={id=>{if(window.confirm("Desconectar esta conta? As coletas de concorrentes param até uma nova conexão. O histórico continua salvo."))void act("disconnect",id);}}/>
-    <section className="radar-profiles" aria-labelledby="radar-profiles-title"><div className="radar-section-heading"><div><span className="radar-eyebrow">1 · ESCOLHA QUEM ESTUDAR</span><h2 id="radar-profiles-title">Seu radar de concorrentes</h2><p>Selecione um card para ver a análise daquele perfil ou compare todos juntos.</p></div>{profiles.length>0&&<button type="button" className={`radar-all ${!profile?"is-selected":""}`} aria-pressed={!profile} disabled={Boolean(busy)} onClick={()=>setProfile("")}><Users size={15}/> Todos os concorrentes {profile?null:<Check size={14}/>}</button>}</div>
-     {!profiles.length?<div className="radar-empty"><Users size={30}/><h3>Seu radar começa com um perfil</h3><p>Adicione o @ ou o link de uma conta profissional pública. A primeira coleta mostra os dados que a Meta disponibilizar.</p>{data.isAdmin&&<button type="button" className="radar-button radar-button-primary" onClick={add}><Plus size={16}/> Adicionar primeiro concorrente</button>}</div>:<div className="radar-profile-grid">{profiles.map(p=>{const status=state(p),count=data.posts.filter(post=>post.profile_id===p.id).length,due=Date.parse(p.next_sync_at)<=Date.now(),working=busy===p.id;return <section key={p.id} className={`radar-profile ${profile===p.id?"is-selected":""}`}>
-      <button type="button" className="radar-profile-select" aria-label={`Analisar @${p.username}`} aria-pressed={profile===p.id} disabled={Boolean(busy)} onClick={()=>setProfile(p.id)}><span className="radar-profile-avatar">{p.username.slice(0,2).toUpperCase()}</span><span className="radar-profile-identity"><strong>@{p.username}</strong><small>{p.name||"Perfil do Instagram"}</small></span><span className="radar-selection">{profile===p.id?<Check size={16}/>:<ArrowRight size={16}/>}</span></button>
-      <span className={`radar-profile-state is-${status.tone}`}><span/>{status.label}</span>
-      <div className="radar-profile-metrics"><div><strong>{num(p.followers_count)}</strong><span>seguidores</span></div><div><strong>{count}</strong><span>posts nos últimos {data.loadedDays} dias</span></div></div>
-      <p className="radar-profile-time"><Clock3 size={13}/> Última coleta: {date(p.last_sync_at)}</p>
-      {p.sync_error&&<p className="radar-profile-error">{p.sync_error}</p>}
-      {data.isAdmin&&<div className="radar-profile-actions"><button type="button" className="radar-collect" disabled={Boolean(busy)||!data.configured||!p.active||!due} onClick={()=>void act("sync",p.id)}>{working?<Loader2 size={15} className="animate-spin"/>:<RefreshCw size={14}/>} {working?"Consultando a Meta…":!p.active?"Coleta pausada":!data.configured?"Conexão pendente":!due?"Aguardando janela":p.last_sync_at?"Coletar agora":"Fazer primeira coleta"}</button><details className="radar-manage"><summary aria-label={`Gerenciar @${p.username}`}><ChevronDown size={16}/></summary><div><button type="button" disabled={Boolean(busy)} onClick={()=>void act("toggle",p.id,!p.active)}>{p.active?<Pause size={13}/>:<Play size={13}/>} {p.active?"Pausar coleta":"Ativar coleta"}</button><button type="button" className="radar-delete" disabled={Boolean(busy)} onClick={()=>{if(window.confirm(`Excluir @${p.username} e todo o histórico coletado?`))void act("delete",p.id);}}><Trash2 size={13}/> Excluir concorrente</button></div></details></div>}
-      <small className="radar-next-window">{p.active?`Próxima janela: ${date(p.next_sync_at)}`:"Histórico preservado · coleta automática desativada"}</small>
-     </section>;})}{data.isAdmin&&profiles.length<20&&<button type="button" className="radar-add-card" disabled={Boolean(busy)} onClick={add}><Plus size={24}/><strong>Adicionar concorrente</strong><span>Cole um @ ou link do perfil</span></button>}</div>}
-    </section>
-    {profiles.length>0&&<section className="radar-analysis" aria-busy={loading} aria-labelledby="radar-analysis-title"><div className="radar-section-heading"><div><span className="radar-eyebrow">2 · TRANSFORME DADOS EM REFERÊNCIAS</span><h2 id="radar-analysis-title">{selected?`Analisando @${selected.username}`:"Analisando todos os concorrentes"}</h2><p>{selected?"Formato, gancho e desempenho relativo ao histórico deste perfil.":"Compare cada publicação com a média do seu próprio perfil e formato."}</p></div><label className="radar-period">Período<select value={days} disabled={Boolean(busy)} onChange={e=>setDays(e.target.value)}>{[30,60,90].map(n=><option key={n} value={n}>Últimos {n} dias</option>)}</select></label></div>
-     {loading&&<p role="status" className="radar-loading"><Loader2 size={15} className="animate-spin"/> Atualizando análise… Os números exibidos são da última consulta concluída.</p>}
-     {selected&&<div className="radar-selection-summary"><Activity size={17}/><span><strong>@{selected.username}</strong> · {state(selected).label} · última coleta {date(selected.last_sync_at)}</span><button type="button" disabled={Boolean(busy)} onClick={()=>setProfile("")}>Comparar todos</button></div>}
-     {!posts.length&&<div className="radar-analysis-empty"><BarChart3 size={25}/><div><strong>{selected?.sync_error?"A consulta precisa de atenção":"A análise aparece após a coleta"}</strong><p>{selected?.sync_error||"Use Fazer primeira coleta no card do perfil. Publicações fora do período selecionado não aparecem aqui."}</p></div></div>}
-     {posts.length>0&&<CompetitorGallery key={profile||"all"} compact posts={posts} profiles={profiles} truncated={data.truncated}/>}
-     <details className="radar-details"><summary><BarChart3 size={16}/> Comparar números entre perfis <ChevronDown size={15}/></summary><div className="radar-comparison-scroll"><table><thead><tr><th>Perfil</th><th>Seguidores</th><th>Posts no período</th><th>Média de interações</th></tr></thead><tbody>{profiles.map(p=>{const pp=data.posts.filter(post=>post.profile_id===p.id),complete=pp.filter(post=>post.interactions!==null),mean=complete.length?complete.reduce((sum,post)=>sum+post.interactions!,0)/complete.length:null;return <tr key={p.id}><th><button type="button" disabled={Boolean(busy)} onClick={()=>setProfile(p.id)}>@{p.username}</button></th><td>{num(p.followers_count)}</td><td>{pp.length}</td><td>{num(mean)}<small>{complete.length} posts com métricas completas</small></td></tr>;})}</tbody></table><p>As médias gerais misturam formatos. Para modelar conteúdo, compare o desempenho por formato nos cards da análise. Dados ausentes permanecem indisponíveis.</p></div></details>
-     <details className="radar-details" key={`history-${profile}`}><summary><History size={16}/> Histórico de coletas {selected?`· @${selected.username}`:""}<ChevronDown size={15}/></summary>{!profile?<p>Selecione um card de concorrente acima para ver o histórico dele.</p>:data.loadedProfile!==profile?<p>Carregando histórico deste perfil…</p>:!data.history.length?<p>Ainda não há coletas registradas para este perfil.</p>:data.history.map(h=><details key={h.id} className="radar-observation"><summary>{date(h.collected_at)} · {num(h.followers_count)} seguidores · {h.posts.length} posts observados</summary><ul>{h.posts.map(post=><li key={post.id}>Post {post.id} · {num(post.like_count)} curtidas · {num(post.comments_count)} comentários</li>)}</ul></details>)}</details>
-    </section>}
-   </>}
-  </div>
-  <Dialog open={adding} onOpenChange={open=>{if(!mutationLock.current)setAdding(open);}}><DialogContent className="radar-add-dialog sm:max-w-lg" showCloseButton={!busy}><span className="radar-dialog-icon"><Users size={24}/></span><DialogTitle>Adicionar concorrente</DialogTitle><DialogDescription>Use o @ ou o link de uma conta profissional pública. A consulta oficial da Meta determina quais dados estão disponíveis.</DialogDescription><form onSubmit={e=>{e.preventDefault();if(normalized)void act("add");}}><label htmlFor="competitor-username">Perfil do Instagram<input id="competitor-username" autoFocus required maxLength={512} value={username} disabled={Boolean(busy)} onChange={e=>{setUsername(e.target.value);setFormError("");}} placeholder="@concorrente ou https://www.instagram.com/perfil/"/></label>{normalized&&<div className="radar-input-preview"><span className="radar-profile-avatar">{normalized.slice(0,2).toUpperCase()}</span><div><strong>@{normalized}</strong><span>Será adicionado ao seu radar</span></div><Check size={17}/></div>}<div className="radar-add-explainer"><Activity size={18}/><div><strong>{data?.configured?"Primeira coleta incluída":"Cadastro disponível · coleta pendente"}</strong><p>{data?.configured?"Vamos cadastrar o perfil e consultar os dados públicos. Depois, a coleta automática ocorre diariamente enquanto o perfil estiver ativo.":"O perfil será cadastrado. Conecte uma conta do Instagram no topo da página antes da primeira coleta."}</p><small>Contas pessoais, privadas ou com restrições podem não estar disponíveis. Curtidas ocultas não são estimadas.</small></div></div>{formError&&<p role="alert" className="radar-feedback is-warning">{formError}</p>}<div className="radar-dialog-actions"><button type="button" className="radar-button radar-button-subtle" disabled={Boolean(busy)} onClick={()=>setAdding(false)}>Cancelar</button><button type="submit" className="radar-button radar-button-primary" disabled={Boolean(busy)||!normalized}>{busy?<Loader2 size={15} className="animate-spin"/>:<Plus size={15}/>} {busy?"Cadastrando e consultando…":data?.configured?"Adicionar e coletar":"Adicionar perfil"}</button></div></form></DialogContent></Dialog>
- </div>;
-}
-function DiscoveryBanner({discovery,configured,isAdmin,busy,capacity,onDisconnect}:{discovery?:Discovery;configured:boolean;isAdmin:boolean;busy:boolean;capacity:string;onDisconnect:(id:string)=>void}){
- const account=discovery?.account??null,viaConnection=configured&&discovery?.source==="connection"&&account;
- const reconnect=!configured&&account&&(account.status==="error"||account.expired);
- const title=viaConnection?`Coleta configurada · consultas via @${account.username}`:configured?"Coleta configurada · fonte oficial Meta":reconnect?`Reconecte @${account.username} para continuar as coletas`:"Conecte uma conta do Instagram para consultar concorrentes";
- const text=configured?"Perfis ativos entram na coleta diária. O botão de cada perfil inicia a coleta na janela disponível.":reconnect?`${account.expired?"O acesso desta conta expirou.":account.last_error??"A Meta recusou o acesso salvo."} Entre de novo para retomar as consultas.`:!isAdmin?"Peça a um administrador para conectar uma conta do Instagram. Depois disso, basta adicionar o @ dos concorrentes.":discovery?.loginAvailable?"Entre com o Instagram ou o Facebook e escolha qualquer conta profissional. Ela só faz as consultas: não precisa de Página e não altera os relatórios nem as automações.":"O login da Meta ainda não foi ativado no servidor. Configure FACEBOOK_APP_ID, FACEBOOK_APP_SECRET e META_LOGIN_CONFIG_ID e reimplante.";
- const connectLabel=viaConnection?"Trocar conta":reconnect?"Reconectar":"Conectar conta";
- return <div className={`radar-connection ${configured?"is-ready":"is-pending"}`}><span className="radar-connection-dot"/><div><strong>{title}</strong><p>{text}</p></div>
-  {isAdmin&&(discovery?.loginAvailable||viaConnection)&&<div className="radar-connection-actions">
-   {discovery?.loginAvailable&&<a className={`radar-button ${configured?"radar-button-subtle":"radar-button-primary"}`} href="/api/marketing/competitors/connect" aria-disabled={busy||undefined}><Link2 size={15}/> {connectLabel}</a>}
-   {viaConnection&&<button type="button" className="radar-button radar-button-subtle" disabled={busy} onClick={()=>onDisconnect(account.id)}><Unplug size={15}/> Desconectar</button>}
-  </div>}
-  <span className="radar-capacity">{capacity}</span></div>;
+const PASSO = 12;
+
+export default function CompetitorsPage() {
+  const { hasAccess: podePauta } = useModuleAccess("ritmo");
+  const [dados, setDados] = useState<Dados | null>(null), [fotos, setFotos] = useState<Record<string, string>>({});
+  const [dias, setDias] = useState<"30" | "60" | "90">("30"), [perfil, setPerfil] = useState("");
+  const [carregando, setCarregando] = useState(true), [erro, setErro] = useState(""), [aviso, setAviso] = useState<Aviso | null>(null);
+  const [ocupado, setOcupado] = useState(""), [erroDoCadastro, setErroDoCadastro] = useState("");
+  const [janela, setJanela] = useState<"" | "adicionar" | "conexao">(""), [confirmar, setConfirmar] = useState<Confirmar | null>(null);
+  const [aba, setAba] = useState<"achados" | "placar" | "posts">("achados"), [medida, setMedida] = useState<Medida>("comentarios");
+  const [filtro, setFiltro] = useState<Filtro | null>(null), [formato, setFormato] = useState<"" | "VIDEO" | "CAROUSEL_ALBUM" | "IMAGE">(""), [ordem, setOrdem] = useState<"fortes" | "recentes">("fortes");
+  const [busca, setBusca] = useState(""), [limite, setLimite] = useState(PASSO), [aberto, setAberto] = useState<PostLido | null>(null);
+  const pedido = useRef(0), trava = useRef(false), montada = useRef(false), galeria = useRef<HTMLDivElement>(null), buscouFotos = useRef("");
+
+  useEffect(() => { montada.current = true; return () => { montada.current = false; }; }, []);
+  useEffect(() => {
+    // Retorno do login da Meta: mostra o resultado uma vez e limpa o endereço.
+    const q = new URLSearchParams(window.location.search), ok = q.get("discovery"), falha = q.get("discovery_error");
+    if (!ok && !falha) return;
+    const conta = q.get("account") ?? "", arroba = /^[A-Za-z0-9_.]{1,30}$/.test(conta) ? `@${conta} ` : "";
+    setAviso(ok === "connected" ? { bom: true, texto: `Conta ${arroba}conectada. As coletas passam a usar essa conta.` } : { bom: false, texto: ERROS_DA_CONEXAO[falha ?? ""] ?? ERROS_DA_CONEXAO.connection_failed });
+    window.history.replaceState(null, "", window.location.pathname);
+  }, []);
+
+  const carregar = useCallback(async (escolhido = perfil) => {
+    const vez = ++pedido.current;
+    setCarregando(true);
+    try {
+      const r = await fetch(`/api/marketing/competitors?days=${dias}&profile=${encodeURIComponent(escolhido)}`, { cache: "no-store" }), j = await r.json();
+      if (!r.ok) throw Error(j.error || "Não foi possível carregar os dados salvos.");
+      if (montada.current && vez === pedido.current) { setDados(j); setErro(""); }
+    } catch (e) { if (montada.current && vez === pedido.current) setErro(e instanceof Error ? e.message : "Falha ao carregar os dados."); }
+    finally { if (montada.current && vez === pedido.current) setCarregando(false); }
+  }, [dias, perfil]);
+  useEffect(() => { void carregar(); }, [carregar]);
+
+  // As fotos chegam depois dos dados, para a tela abrir sem esperar a Meta.
+  const lista = dados?.profiles, ids = (lista ?? []).map((p) => p.id).join();
+  useEffect(() => {
+    if (!ids || !dados?.configured || buscouFotos.current === ids) return;
+    buscouFotos.current = ids;
+    fetch("/api/marketing/competitors/avatars", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).then((j) => { if (montada.current && j?.avatars) setFotos(j.avatars); }).catch(() => undefined);
+  }, [ids, dados?.configured]);
+
+  const perfis = useMemo(() => (lista ?? []).map((p) => ({ ...p, avatar_url: fotos[p.id] ?? p.avatar_url ?? null })), [lista, fotos]);
+  const voce = dados?.voce ?? null, guardados = useMemo(() => (dados?.guardados ? new Set(dados.guardados) : null), [dados?.guardados]);
+  const porId = useMemo(() => new Map<string, { id: string; username: string; name: string | null; avatar_url?: string | null }>([...perfis, ...(voce ? [voce] : [])].map((p) => [p.id, p])), [perfis, voce]);
+  const selecionado = perfis.find((p) => p.id === perfil) ?? null;
+  const lidos = useMemo(() => { const s = new Map((lista ?? []).map((p) => [p.id, p.followers_count])); return lerPosts(dados?.posts ?? [], (id) => s.get(id)); }, [dados?.posts, lista]);
+  const meus = useMemo(() => (voce ? lerPosts(voce.posts, () => voce.followers_count) : null), [voce]);
+  const doPerfil = useMemo(() => (perfil ? lidos.filter((p) => p.post.profile_id === perfil) : lidos), [lidos, perfil]);
+  const achado = useMemo(() => achadoPrincipal(doPerfil), [doPerfil]), temas = useMemo(() => assuntos(doPerfil), [doPerfil]), horarios = useMemo(() => grade(doPerfil), [doPerfil]);
+  const meusTemas = useMemo(() => { if (!meus) return null; const m = new Map<string, number>(); for (const p of meus) if (p.assunto) m.set(p.assunto, (m.get(p.assunto) ?? 0) + 1); return m; }, [meus]);
+  const linhas = useMemo(() => [
+    ...(lista ?? []).map((p) => linhaDoPlacar(p, lidos.filter((l) => l.post.profile_id === p.id), Number(dias))),
+    ...(voce && meus ? [linhaDoPlacar(voce, meus, Number(dias))] : []),
+  ], [lista, lidos, voce, meus, dias]);
+  const visiveis = useMemo(() => {
+    const t = busca.trim().toLocaleLowerCase("pt-BR");
+    return doPerfil
+      .filter((p) => passa(p, filtro, guardados ?? undefined) && (!formato || p.post.media_type === formato) && (!t || `${p.post.caption ?? ""} ${porId.get(p.post.profile_id)?.username ?? ""}`.toLocaleLowerCase("pt-BR").includes(t)))
+      .sort((a, b) => (ordem === "recentes" ? 0 : (b.vezes ?? -1) - (a.vezes ?? -1)) || Date.parse(b.post.published_at) - Date.parse(a.post.published_at));
+  }, [doPerfil, filtro, guardados, formato, busca, ordem, porId]);
+  const acima = visiveis.filter((p) => (p.vezes ?? 0) > 1).length, ultima = perfis.map((p) => p.last_sync_at).filter((d): d is string => !!d).sort().pop();
+
+  const escolher = (id: string) => { setPerfil((atual) => (atual === id ? "" : id)); setLimite(PASSO); };
+  const ver = (f: Filtro | null) => {
+    setFiltro(f); setLimite(PASSO);
+    if (!f) return;
+    setAba("posts");
+    requestAnimationFrame(() => galeria.current?.scrollIntoView?.({ block: "start", behavior: window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }));
+  };
+
+  async function agir(acao: "add" | "sync" | "toggle" | "delete" | "disconnect", extra: { id?: string; active?: boolean; username?: string } = {}) {
+    if (trava.current) return;
+    trava.current = true; setOcupado(acao); setAviso(null); setErroDoCadastro("");
+    try {
+      const r = await fetch("/api/marketing/competitors", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: acao, ...extra, collect: acao === "add" && dados?.configured === true }) }), j = await r.json();
+      if (!r.ok) throw Error(j.error || "Não foi possível concluir.");
+      let proximo = perfil;
+      if (acao === "add") {
+        proximo = j.profile.id; setPerfil(proximo); setJanela("");
+        setAviso(j.collection?.success === false ? { bom: false, texto: `Perfil adicionado. ${j.collection.error}` } : { bom: true, texto: j.collection?.success ? `@${j.profile.username} adicionado, com ${plural(j.collection.collected, "post coletado", "posts coletados")}.` : "Perfil adicionado. A coleta começa quando uma conta for conectada." });
+      } else if (acao === "delete") { proximo = ""; setPerfil(""); setAviso({ bom: true, texto: "Perfil excluído." }); }
+      else if (acao === "disconnect") { setJanela(""); setAviso({ bom: true, texto: "Conta desconectada. As coletas param até uma nova conexão; o histórico continua salvo." }); }
+      else if (acao === "sync") setAviso({ bom: true, texto: `Coleta concluída: ${plural(j.collected, "post", "posts")}.` });
+      else setAviso({ bom: true, texto: extra.active ? "Coleta diária retomada." : "Coleta pausada. O histórico continua aqui." });
+      await carregar(proximo);
+    } catch (e) {
+      const texto = e instanceof Error ? e.message : "Não foi possível concluir.";
+      if (acao === "add") setErroDoCadastro(texto); else { setAviso({ bom: false, texto }); await carregar(); }
+    } finally { trava.current = false; setOcupado(""); setConfirmar(null); }
+  }
+  async function guardar(p: PostLido) {
+    const tinha = guardados?.has(p.chave) ?? false;
+    const por = (sim: boolean) => setDados((d) => (d?.guardados ? { ...d, guardados: sim ? [...d.guardados, p.chave] : d.guardados.filter((x) => x !== p.chave) } : d));
+    por(!tinha);
+    const r = await fetch("/api/marketing/competitors", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: tinha ? "unsave" : "save", id: p.post.profile_id, post: p.post.id }) }).catch(() => null);
+    if (!r?.ok) { por(tinha); setAberto(null); setAviso({ bom: false, texto: "Não foi possível guardar. Tente de novo." }); }
+  }
+
+  const cheio = perfis.length >= 20, adicionar = () => { setErroDoCadastro(""); setJanela("adicionar"); };
+  const liberada = selecionado ? Date.parse(selecionado.next_sync_at) <= Date.now() : false;
+  return (
+    <div className="inicio cc-tela" data-aba={aba}>
+      <Header
+        title="Concorrentes"
+        subtitle={dados ? (ultima ? `Coleta ${quando(ultima)}, ${hora(ultima)}` : "Nenhuma coleta ainda") : undefined}
+        actions={dados && perfis.length > 0 ? <>
+          <Opcoes rotulo="Período" valor={dias} opcoes={[["30", "30 dias"], ["60", "60"], ["90", "90"]]} onMudar={(d) => { setDias(d); setLimite(PASSO); }} />
+          {dados.isAdmin && <button type="button" className="cc-redondo" aria-label="Conta e coleta" title="Conta e coleta" onClick={() => setJanela("conexao")}><Settings2 size={18} /></button>}
+          {dados.isAdmin && <button type="button" className="cc-botao cc-prata cc-so-mais" disabled={cheio} title={cheio ? "Limite de 20 perfis" : undefined} onClick={adicionar}><Plus size={17} /> <span>Adicionar perfil</span></button>}
+        </> : undefined}
+      />
+      <div className="cc-conteudo">
+        {erro && <div role="alert" className="cc-recado"><span>{erro}</span><button type="button" className="cc-botao" onClick={() => void carregar()}>Tentar de novo</button></div>}
+        {aviso && <div role={aviso.bom ? "status" : "alert"} className="cc-recado" data-bom={aviso.bom || undefined}><span>{aviso.texto}</span><button type="button" className="cc-redondo" aria-label="Dispensar aviso" onClick={() => setAviso(null)}><X size={16} /></button></div>}
+        {!dados && !erro && <div role="status" aria-label="Carregando" className="cc-esqueletos"><i className="ini-esqueleto" /><i className="ini-esqueleto" /><i className="ini-esqueleto" /></div>}
+        {dados && !dados.configured && <AvisoDeConexao discovery={dados.discovery} isAdmin={dados.isAdmin} />}
+        {dados && !perfis.length && <div className="cc-vazio"><h2>Quem você quer acompanhar?</h2><p>Adicione um perfil pelo @ e veja o que funciona para ele: assuntos, horários e os posts que passaram do normal.</p>{dados.isAdmin && <button type="button" className="cc-botao cc-prata" onClick={adicionar}><Plus size={17} /> Adicionar perfil</button>}</div>}
+
+        {dados && perfis.length > 0 && <>
+          <div className="cc-abas md:hidden"><Opcoes rotulo="Parte da tela" valor={aba} opcoes={[["achados", "Achados"], ["placar", "Placar"], ["posts", "Posts"]]} onMudar={setAba} /></div>
+          <div className="cc-perfis" role="group" aria-label="Filtrar por perfil">
+            <button type="button" className="cc-perfil cc-todos" aria-pressed={!perfil} onClick={() => { setPerfil(""); setLimite(PASSO); }}><span><b>Todos</b><small>{plural(perfis.length, "perfil", "perfis")}</small></span></button>
+            {perfis.map((p) => (
+              <button key={p.id} type="button" className="cc-perfil" aria-label={`Ver só @${p.username}`} aria-pressed={perfil === p.id} data-parado={!p.active || !!p.sync_error || undefined} onClick={() => escolher(p.id)}>
+                <Avatar perfil={p} tamanho={42} />
+                <span><b>{nomeCurto(p)}</b><small>{mil(p.followers_count)}{p.growth && <i data-sobe={p.growth.percent >= 0 || undefined} title={`Seguidores em ${p.growth.days} dias`}> {p.growth.percent >= 0 ? "+" : ""}{n1(p.growth.percent)}%</i>}</small></span>
+              </button>
+            ))}
+          </div>
+
+          {selecionado && <section className="cc-selecionado" aria-label={`Perfil @${selecionado.username}`}>
+            <p><a href={`https://www.instagram.com/${selecionado.username}/`} target="_blank" rel="noopener noreferrer">@{selecionado.username}</a>
+              <span className={selecionado.sync_error ? "cc-atencao" : undefined}>{selecionado.sync_error || (!selecionado.active ? "Coleta pausada" : selecionado.last_sync_at ? `Coletado ${quando(selecionado.last_sync_at)} às ${hora(selecionado.last_sync_at)}` : "Aguardando a primeira coleta")}</span></p>
+            <LinhaDeSeguidores pontos={dados.history} />
+            {dados.isAdmin && <div className="cc-par">
+              {selecionado.active && <button type="button" className="cc-botao" disabled={!!ocupado || !dados.configured || !liberada} onClick={() => void agir("sync", { id: selecionado.id })}>{ocupado === "sync" ? <Loader2 size={16} className="animate-spin" /> : <RefreshCw size={16} />} {ocupado === "sync" ? "Coletando" : liberada ? "Coletar agora" : `Próxima ${quando(selecionado.next_sync_at)}, ${hora(selecionado.next_sync_at)}`}</button>}
+              <button type="button" className="cc-botao" disabled={!!ocupado} onClick={() => void agir("toggle", { id: selecionado.id, active: !selecionado.active })}>{selecionado.active ? <Pause size={16} /> : <Play size={16} />} {selecionado.active ? "Pausar" : "Retomar coleta"}</button>
+              <button type="button" className="cc-redondo cc-perigo" aria-label={`Excluir @${selecionado.username}`} disabled={!!ocupado} onClick={() => setConfirmar({ tipo: "excluir", perfil: selecionado })}><Trash2 size={17} /></button>
+            </div>}
+          </section>}
+
+          <div className="cc-paineis" aria-busy={carregando}>
+            <CartaoDoAchado achado={achado} posts={doPerfil.length} onVer={ver} />
+            <Placar linhas={linhas} perfis={porId} voce={voce?.id ?? ""} perfil={perfil} medida={medida} onMedida={setMedida} onPerfil={escolher} />
+            <Assuntos assuntos={temas} seus={meusTemas} onVer={ver} />
+            <Horarios grade={horarios} ativo={filtro} onVer={ver} />
+          </div>
+
+          <div ref={galeria} role="region" className="cc-posts cc-n-posts" aria-label="Posts">
+            <div className="cc-posts-topo">
+              <div><h2>{filtro ? nomeDoFiltro(filtro) : "Posts"}</h2><p className="cc-suave">{plural(visiveis.length, "post", "posts")}, {n0(acima)} acima do normal{dados.truncated ? ". Mostrando os 1.000 mais recentes" : ""}</p></div>
+              {filtro && <button type="button" className="cc-botao" onClick={() => ver(null)}>Ver todos <X size={15} /></button>}
+              <label className="cc-busca"><Search size={16} aria-hidden="true" /><input type="search" aria-label="Buscar na legenda ou no perfil" placeholder="Buscar" value={busca} onChange={(e) => { setBusca(e.target.value); setLimite(PASSO); }} /></label>
+              <Opcoes rotulo="Ordem" valor={ordem} opcoes={[["fortes", "Mais fortes"], ["recentes", "Recentes"]]} onMudar={setOrdem} />
+              <Opcoes rotulo="Formato" valor={formato} opcoes={[["", "Todos"], ["VIDEO", "Vídeo"], ["CAROUSEL_ALBUM", "Carrossel"], ["IMAGE", "Imagem"]]} onMudar={(f) => { setFormato(f); setLimite(PASSO); }} />
+              {guardados && guardados.size > 0 && filtro?.tipo !== "guardados" && <button type="button" className="cc-botao" onClick={() => ver({ tipo: "guardados" })}>Guardados ({guardados.size})</button>}
+            </div>
+            {visiveis.length ? <div className="cc-galeria">{visiveis.slice(0, limite).map((p) => (
+              <article key={p.chave}><button type="button" onClick={() => setAberto(p)} aria-label={`Abrir post de @${porId.get(p.post.profile_id)?.username}: ${p.gancho}`}>
+                <Capa lido={p} />
+                <span className="cc-post">
+                  <span className="cc-forca"><strong data-nivel={p.evidencia.level}>{p.vezes === null ? "—" : `${n1(p.vezes)}×`}</strong><small>{p.vezes === null ? "sem base" : p.evidencia.basis === "comments" ? "o normal em comentários" : "o normal"}</small></span>
+                  {p.post.preview_url && <span className="cc-gancho">{p.gancho}</span>}
+                  <span className="cc-autor"><Avatar perfil={porId.get(p.post.profile_id)!} tamanho={24} /><b>@{porId.get(p.post.profile_id)?.username}</b><small>{quando(p.post.published_at)}</small></span>
+                  <small>{p.post.like_count === null ? "" : `${plural(p.post.like_count, "curtida", "curtidas")}, `}{p.post.comments_count === null ? "comentários não informados" : plural(p.post.comments_count, "comentário", "comentários")}</small>
+                </span>
+              </button></article>
+            ))}</div> : <p className="cc-nada">{doPerfil.length ? "Nenhum post com esses filtros." : selecionado?.sync_error ?? "Nenhum post neste período. Aumente o período ou aguarde a próxima coleta."}</p>}
+            {visiveis.length > limite && <button type="button" className="cc-botao cc-mais" onClick={() => setLimite((n) => n + PASSO)}>Mostrar mais posts</button>}
+          </div>
+
+          <details className="cc-como"><summary>Como ler os números</summary>
+            <p><b>O normal</b> é a média de curtidas e comentários do próprio perfil, no mesmo formato e período, com pelo menos 5 posts. Um post em 2× teve o dobro disso. Assim um perfil grande e um pequeno podem ser comparados.</p>
+            <p>Quando o perfil esconde as curtidas, a conta usa só os comentários. Alcance, visualizações e salvamentos de outros perfis a Meta não informa. Posts novos ainda podem crescer, e post impulsionado também entra na conta.</p>
+          </details>
+        </>}
+      </div>
+
+      <AdicionarPerfil aberta={janela === "adicionar"} conectado={dados?.configured === true} ocupado={ocupado === "add"} erro={erroDoCadastro} onFechar={() => setJanela("")} onMudar={() => setErroDoCadastro("")} onAdicionar={(username) => void agir("add", { username })} />
+      <JanelaDaConexao aberta={janela === "conexao" && !confirmar} discovery={dados?.discovery} perfis={perfis.length} ocupado={!!ocupado} onFechar={() => setJanela("")} onDesconectar={(id) => setConfirmar({ tipo: "desconectar", id })} />
+      <Ficha lido={aberto} perfil={aberto ? porId.get(aberto.post.profile_id) ?? null : null} seu={aberto?.post.profile_id === voce?.id} guardado={guardados && aberto ? guardados.has(aberto.chave) : null} podePauta={podePauta} onGuardar={() => aberto && void guardar(aberto)} onFechar={() => setAberto(null)} />
+      <Janela
+        aberta={!!confirmar}
+        travada={!!ocupado}
+        onFechar={() => setConfirmar(null)}
+        titulo={confirmar?.tipo === "desconectar" ? "Desconectar a conta?" : "Excluir este perfil?"}
+        largura={420}
+        rodape={<div className="cc-par">
+          <button type="button" className="cc-botao" disabled={!!ocupado} onClick={() => setConfirmar(null)}>Cancelar</button>
+          <button type="button" className="cc-botao cc-perigo" disabled={!!ocupado} onClick={() => void (confirmar?.tipo === "excluir" ? agir("delete", { id: confirmar.perfil.id }) : confirmar && agir("disconnect", { id: confirmar.id }))}>{ocupado && <Loader2 size={16} className="animate-spin" />}{confirmar?.tipo === "desconectar" ? "Desconectar" : "Excluir"}</button>
+        </div>}
+      >
+        {confirmar?.tipo === "excluir" && <div className="cc-previa cc-folga"><Avatar perfil={confirmar.perfil} tamanho={44} /><p><b>{nomeCurto(confirmar.perfil)}</b><span>@{confirmar.perfil.username}</span></p></div>}
+        <p>{confirmar?.tipo === "desconectar" ? "As coletas param até uma nova conexão. O histórico continua salvo." : "O histórico coletado também é apagado e não volta."}</p>
+      </Janela>
+    </div>
+  );
 }
