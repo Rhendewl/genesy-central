@@ -92,7 +92,7 @@ export function Horarios({ grade, ativo, onVer }: { grade: Celula[][]; ativo: Fi
   return (
     <Cartao ordem={3} rotulo="Quando o público deles responde" className="cc-meio cc-n1">
       <Titulo>Quando o público deles responde</Titulo>
-      <p className="cc-suave">{melhor ? `${nomeDoHorario(melhor.dia, melhor.faixa)} rende ${n1(melhor.vezes!)}× o normal, com ${melhor.posts} posts na conta.` : "Nenhum horário tem 5 posts ainda. Aumente o período para comparar."}</p>
+      <p className="cc-suave">{!melhor ? "Nenhum horário tem 5 posts ainda. Aumente o período para comparar." : melhor.vezes! > 1 ? `${nomeDoHorario(melhor.dia, melhor.faixa)} rende ${n1(melhor.vezes!)}× o normal, com ${melhor.posts} posts na conta.` : "Nenhum horário com 5 posts ou mais passou do normal neste período."}</p>
       <div className="cc-grade">
         <span /> {DIAS.map((d) => <span key={d} className="cc-suave">{d}</span>)}
         {grade.map((linha, f) => [<span key={`f${f}`} className="cc-suave cc-faixa">{FAIXAS[f]}</span>, ...linha.map((c) => {
