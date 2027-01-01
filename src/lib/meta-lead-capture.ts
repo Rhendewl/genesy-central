@@ -1,4 +1,5 @@
 import { distributeFormLead } from "@/lib/crm/lead-roulette";
+import { acharMesmoLead } from "@/lib/crm/mesmo-lead";
 import { crmDate } from "@/lib/crm/operation-analytics";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { decryptToken } from "@/lib/crypto";
@@ -76,6 +77,12 @@ export async function captureMetaLead(db: SupabaseClient, event: MetaLeadEvent, 
     ...lead.custom_fields.map((field) => `${field.label}: ${field.value}`)].join("\n");
   const formName = routing.route?.form_name?.trim();
   const leadName = lead.full_name?.trim() || lead.first_name?.trim() || "Lead Meta";
+
+  // Quem agendou antes de o lead da Meta chegar já tem lead criado pela agenda:
+  // junta as respostas nesse lead em vez de criar outro (ele fica na etapa do agendamento).
+  const juntado = await juntarAoLeadDoAgendamento(db, ownerId, lead, event, notes, routing.route?.form_name ?? null);
+  if (juntado) return { status: "duplicate", step: "merged_with_booking", lead_id: juntado };
+
   const payload = {
     user_id: ownerId, name: `${leadName}${formName ? ` | ${formName}` : ""}`,
     deal_value: Number(routing.route?.crm_deal_value ?? 0),
@@ -119,4 +126,24 @@ export async function processMetaLeadEvent(db: SupabaseClient, event: MetaLeadEv
     await db.from("meta_webhook_logs").update({ status: "error", step: "capture_failed", error_message: error instanceof Error ? error.message : "Falha na captura", processed_at: new Date().toISOString() }).eq("id", log.id);
     throw error;
   }
+}
+
+/** Lead criado por um agendamento nos últimos 7 dias com o mesmo e-mail/telefone recebe os dados do formulário da Meta. */
+async function juntarAoLeadDoAgendamento(db: SupabaseClient, ownerId: string, lead: Awaited<ReturnType<typeof fetchMetaLead>>, event: MetaLeadEvent, notes: string, formName: string | null): Promise<string | null> {
+  const desde = new Date(Date.now() - 7 * 864e5).toISOString();
+  const { data: agendados } = await db.from("appointment_bookings").select("lead_id").eq("user_id", ownerId).not("lead_id", "is", null).gte("created_at", desde).limit(500);
+  const ids = Array.from(new Set((agendados ?? []).map((b) => b.lead_id as string)));
+  if (!ids.length) return null;
+  const alvo = await acharMesmoLead(db, ownerId, lead.email, lead.phone, { ids });
+  if (!alvo) return null;
+  const { data: atual } = await db.from("leads").select("integration_notes, leadgen_id, email, contact").eq("id", alvo).maybeSingle();
+  if (atual?.leadgen_id) return null; // já tem um formulário da Meta: deixa a captura normal seguir
+  await db.from("leads").update({
+    leadgen_id: event.leadgen_id, form_id: event.form_id, page_id: event.page_id, form_name: formName,
+    campaign_name: lead.campaign_name, ad_name: lead.ad_name, meta_form_answers: lead.answers,
+    integration_notes: [atual?.integration_notes, notes].filter(Boolean).join("\n\n"),
+    ...(!atual?.email && lead.email ? { email: lead.email } : {}),
+    updated_at: new Date().toISOString(),
+  }).eq("id", alvo);
+  return alvo;
 }

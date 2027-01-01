@@ -39,10 +39,16 @@ export function nomeDePerguntaPersonalizada(fm: Record<string, string>): string 
   return "";
 }
 
+const ROTULOS_META: Record<string, string> = {
+  email: "E-mail", phone_number: "Telefone", whatsapp_number: "WhatsApp", full_name: "Nome",
+  first_name: "Nome", last_name: "Sobrenome", city: "Cidade", state: "Estado", zip_code: "CEP",
+};
+
+/** Pergunta legível: "qual_o_seu_objetivo_com_esse_imóvel?" → "Qual o seu objetivo com esse imóvel?". */
 function humanizeLabel(key: string): string {
-  return key
-    .replace(/_/g, " ")
-    .replace(/\b\w/g, c => c.toUpperCase());
+  if (ROTULOS_META[key]) return ROTULOS_META[key];
+  const t = key.replace(/_/g, " ").trim();
+  return t.charAt(0).toLocaleUpperCase("pt-BR") + t.slice(1);
 }
 
 export async function fetchMetaLead(

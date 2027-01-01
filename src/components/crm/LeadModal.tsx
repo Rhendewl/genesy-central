@@ -4,6 +4,7 @@ import "./lead-collaboration.css";
 import { useSegmentIndicator } from "@/components/ui/useSegmentIndicator";
 import { splitIntegrationNotes } from "@/lib/crm/integration-attribution";
 import { LeadNotesPanel } from "./LeadNotesPanel";
+import { DadosDoFormulario } from "./DadosDoFormulario";
 import { LeadRemindersPanel } from "./LeadRemindersPanel";
 import { LeadStageMover } from "@/components/crm/LeadStageMover";
 import { LeadStageTimeline } from "./LeadStageTimeline";
@@ -492,9 +493,7 @@ export function LeadModal({
                       <Label className="text-[11px] font-medium text-[var(--muted-foreground)]">
                         Dados de Formulário/Agendamento
                       </Label>
-                      <div className="max-h-40 overflow-y-auto whitespace-pre-line rounded-xl border border-[var(--border)] bg-[var(--input)] px-3 py-2 text-xs text-[var(--muted-foreground)]">
-                        {integrationData.answers}
-                      </div>
+                      <DadosDoFormulario leadId={lead?.id} texto={integrationData.answers} />
                     </div>
                   )}
 
