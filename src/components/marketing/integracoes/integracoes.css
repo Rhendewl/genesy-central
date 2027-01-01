@@ -16,10 +16,11 @@
 
 .itg-grade { display: grid; gap: 18px; align-items: start; }
 @media (min-width: 1024px) { .itg-grade { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); } }
-.itg-card { position: relative; isolation: isolate; display: grid; gap: 16px; padding: 22px; border-radius: 26px; background: var(--glass-bg); box-shadow: var(--glass-shadow); overflow: hidden; }
+.itg-card { position: relative; isolation: isolate; display: grid; gap: 16px; padding: 22px; border-radius: 26px; background: var(--glass-bg); box-shadow: var(--glass-shadow); overflow: hidden; clip-path: inset(0 round 26px); }
 /* Borda em degradê e brilho de canto na cor da marca */
 .itg-card::before { content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit; padding: 1px; background: linear-gradient(150deg, color-mix(in srgb, var(--text-title) 22%, transparent), color-mix(in srgb, var(--text-title) 6%, transparent) 40%, color-mix(in srgb, var(--text-title) 12%, transparent)); -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; pointer-events: none; }
-.itg-card::after { content: ""; position: absolute; z-index: -2; top: -120px; right: -80px; width: 340px; height: 300px; border-radius: 50%; filter: blur(60px); opacity: .32; pointer-events: none; }
+/* Brilho do canto: máscara radial em vez de blur (o blur escapava do recorte arredondado e pesa na GPU). */
+.itg-card::after { content: ""; position: absolute; z-index: -2; top: -170px; right: -140px; width: 480px; height: 420px; opacity: .32; pointer-events: none; -webkit-mask-image: radial-gradient(closest-side, #000 20%, transparent); mask-image: radial-gradient(closest-side, #000 20%, transparent); }
 .itg-card.ig::after { background: var(--itg-ig); }
 .itg-card.meta::after { background: var(--itg-meta); opacity: .26; }
 .itg-card-cab { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 14px; align-items: center; }

@@ -402,13 +402,17 @@ const contaDesatualizada: GideonRegra = {
   code: "trafego.conta_desatualizada",
   module: "trafego",
   nome: "Conta sem sincronizar",
-  descricao: "Conta conectada que não sincroniza há mais de N horas.",
+  descricao: "Conta em uso (com gasto nos últimos 28 dias) que não sincroniza há mais de N horas, mesmo com a sincronização automática.",
   push: true,
   defaults: { horas: 36 },
   avaliar(dados, p) {
     const now = dados.now.getTime();
+    // Só contas em uso: as que tiveram gasto nos últimos 28 dias.
+    const contaDaCampanha = new Map(dados.campaigns.map(c => [c.id, c.platform_account_id]));
+    const emUso = new Set<string>();
+    for (const row of dados.metrics) if (num(row.spend) > 0) { const conta = contaDaCampanha.get(row.campaign_id); if (conta) emUso.add(conta); }
     return dados.accounts.flatMap(account => {
-      if (account.status !== "connected") return [];
+      if (account.status !== "connected" || !emUso.has(account.id)) return [];
       const last = account.last_sync_at ? new Date(account.last_sync_at).getTime() : 0;
       const age = now - last;
       if (age < p.horas * HOUR) return [];
@@ -418,12 +422,12 @@ const contaDesatualizada: GideonRegra = {
         severity: "alta" as const,
         fingerprint: `${this.code}:${account.id}`,
         title: `${account.account_name} não sincroniza ${last ? `há ${idadeLegivel(age)}` : "desde a conexão"}`,
-        detail: "Os números de tráfego dessa conta podem estar desatualizados. Reconecte em Tráfego → Integrações.",
+        detail: "A sincronização automática não conseguiu atualizar essa conta. Confira em Marketing → Integrações e, se pedir, reconecte.",
         actionUrl: "/marketing/integracoes",
         entityType: "ad_account",
         entityId: account.id,
         metrics: { horas_sem_sync: last ? Math.round(age / HOUR) : null },
-        tarefa: { titulo: `Reconectar a conta ${account.account_name} no Tráfego`, prazoDias: 0, prioridade: "alta", para: "dono" },
+        tarefa: { titulo: `Conferir a conta ${account.account_name} em Integrações`, prazoDias: 0, prioridade: "alta", para: "dono" },
       }];
     });
   },
