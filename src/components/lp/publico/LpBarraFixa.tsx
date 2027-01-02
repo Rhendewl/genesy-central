@@ -1,9 +1,15 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { MessageCircle } from "lucide-react";
+import { rastrear } from "./rastreio";
 
-/** Botão fixo no rodapé do celular; aparece quando nenhum dos formulários está na tela. */
-export function LpBarraFixa({ texto }: { texto: string }) {
+/**
+ * Botão fixo no rodapé do celular; aparece quando nenhuma das chamadas
+ * (formulário ou botão do WhatsApp) está na tela. Com `whatsapp`, abre a
+ * conversa direto; sem ele, desce até o formulário.
+ */
+export function LpBarraFixa({ texto, whatsapp, previa = false }: { texto: string; whatsapp?: string | null; previa?: boolean }) {
   const [visivel, setVisivel] = useState(false);
 
   useEffect(() => {
@@ -32,9 +38,25 @@ export function LpBarraFixa({ texto }: { texto: string }) {
 
   return (
     <div className="lp-barra" data-visivel={visivel} aria-hidden={!visivel}>
-      <a className="lp-btn lp-btn-cheio" href="#cadastro-2" tabIndex={visivel ? 0 : -1}>
-        {texto}
-      </a>
+      {whatsapp ? (
+        <a
+          className="lp-btn lp-btn-cheio lp-btn-zap"
+          href={whatsapp}
+          target="_blank"
+          rel="noopener noreferrer"
+          tabIndex={visivel ? 0 : -1}
+          onClick={(e) => {
+            if (previa) e.preventDefault();
+            else rastrear("Contact");
+          }}
+        >
+          <MessageCircle size={20} aria-hidden="true" /> {texto}
+        </a>
+      ) : (
+        <a className="lp-btn lp-btn-cheio" href="#cadastro-2" tabIndex={visivel ? 0 : -1}>
+          {texto}
+        </a>
+      )}
     </div>
   );
 }

@@ -4,6 +4,9 @@
 
 export type LpModelo = "lancamento" | "alto_padrao" | "oferta";
 
+/** Como a pessoa fala com o corretor: preenchendo o formulário ou pelo botão do WhatsApp. */
+export type LpChamada = "formulario" | "whatsapp";
+
 export interface LpDestaque {
   valor: string;
   rotulo: string;
@@ -62,7 +65,12 @@ export interface LpConteudo {
   galeria_titulo: string;
   galeria_texto: string;
   galeria: LpImagem[];
-  // 5. Formulário (aparece na primeira tela e de novo neste bloco)
+  // 5. Formulário ou botão do WhatsApp (aparece na primeira tela e de novo neste bloco)
+  /** Um ou outro, nunca os dois. Trocar guarda os textos do que saiu. */
+  chamada: LpChamada;
+  /** Para onde o botão do WhatsApp leva (chamada "whatsapp"). */
+  whatsapp_link: string;
+  whatsapp_botao: string;
   form_titulo: string;
   form_botao: string;
   form_nota: string;
@@ -219,6 +227,8 @@ export interface LpModeloInfo {
   conteudo: LpConteudo;
 }
 
+export const WHATSAPP_BOTAO_PADRAO = "Falar no WhatsApp";
+
 const BASE: LpConteudo = {
   cor: "#0e7c66",
   cor_botao: "",
@@ -240,6 +250,9 @@ const BASE: LpConteudo = {
   galeria_titulo: "",
   galeria_texto: "",
   galeria: [],
+  chamada: "formulario",
+  whatsapp_link: "",
+  whatsapp_botao: WHATSAPP_BOTAO_PADRAO,
   form_titulo: "",
   form_botao: "",
   form_nota: "",
@@ -431,6 +444,12 @@ export function urlSegura(v: unknown): string | null {
   return /^https:\/\/[^\s"'<>]+$/i.test(s) ? s : null;
 }
 
+/** Link do botão do WhatsApp. Aceita colado sem https:// (wa.me/55…). */
+export function linkSeguro(v: unknown): string | null {
+  const s = typeof v === "string" ? v.trim() : "";
+  return urlSegura(/^(wa\.me|(api|chat|web)\.whatsapp\.com)\//i.test(s) ? `https://${s}` : s);
+}
+
 export function corSegura(v: unknown, padrao: string): string {
   const s = typeof v === "string" ? v.trim() : "";
   return /^#[0-9a-f]{6}$/i.test(s) ? s.toLowerCase() : padrao;
@@ -509,6 +528,10 @@ export function normalizarConteudo(raw: unknown, modelo: LpModelo, modoEdicao = 
     galeria_titulo: texto(c.galeria_titulo, 80),
     galeria_texto: texto(c.galeria_texto, 200),
     galeria: imagens(c.galeria, LP_LIMITES.galeria),
+    chamada: c.chamada === "whatsapp" ? "whatsapp" : "formulario",
+    // No editor o link fica como foi digitado, para não sumir no meio da digitação.
+    whatsapp_link: modoEdicao ? texto(c.whatsapp_link, 1000) : (linkSeguro(c.whatsapp_link) ?? ""),
+    whatsapp_botao: texto(c.whatsapp_botao, 40) || (modoEdicao ? "" : WHATSAPP_BOTAO_PADRAO),
     form_titulo: texto(c.form_titulo, 80),
     form_botao: texto(c.form_botao, 40) || "Quero saber mais",
     form_nota: texto(c.form_nota, 120),
@@ -638,4 +661,14 @@ export function linkWhatsapp(numero: string, mensagem: string): string | null {
   const d = telefoneComDdi(numero);
   if (d.length < 12) return null;
   return `https://wa.me/${d}${mensagem ? `?text=${encodeURIComponent(mensagem)}` : ""}`;
+}
+
+/** Endereço do botão do WhatsApp da página; null quando falta o link. */
+export function linkDaChamada(c: Pick<LpConteudo, "whatsapp_link" | "whatsapp_numero" | "whatsapp_mensagem">): string | null {
+  return linkSeguro(c.whatsapp_link) ?? linkWhatsapp(c.whatsapp_numero, c.whatsapp_mensagem);
+}
+
+/** Página com botão do WhatsApp e sem link não pode ir ao ar: o botão não levaria a lugar nenhum. */
+export function faltaParaPublicar(c: LpConteudo): string | null {
+  return c.chamada === "whatsapp" && !linkDaChamada(c) ? "Coloque o link do WhatsApp no bloco 5 antes de publicar." : null;
 }

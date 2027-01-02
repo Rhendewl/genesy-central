@@ -38,7 +38,7 @@ export function iniciarPixel(id: string | null | undefined) {
 }
 
 /** Evento do pixel com o mesmo id que o servidor envia (o Meta conta uma vez só). */
-export function rastrear(evento: "Lead" | "ViewContent", eventoId?: string) {
+export function rastrear(evento: "Lead" | "Contact" | "ViewContent", eventoId?: string) {
   if (typeof window === "undefined" || !window.fbq) return;
   if (eventoId) window.fbq("track", evento, {}, { eventID: eventoId });
   else window.fbq("track", evento);

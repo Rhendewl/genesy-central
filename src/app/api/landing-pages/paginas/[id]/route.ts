@@ -4,7 +4,7 @@ import { validateWebhookUrl } from "@/lib/forms/webhook-delivery";
 import { verifyPixelAccess } from "@/lib/site-meta-pixel";
 import { LP_SLUGS_RESERVADOS } from "@/lib/lp/host";
 import { LEAD_COLUNAS, PAGINA_COLUNAS, erro, limparCachePublico, linhaParaLead, linhaParaPagina, novoSegredo, paginaDoDono, paginaParaPainel, requireLpAdmin } from "@/lib/lp/server";
-import { ehModelo, normalizarConteudo, slugTexto } from "@/lib/lp/types";
+import { ehModelo, faltaParaPublicar, normalizarConteudo, slugTexto, type LpConteudo } from "@/lib/lp/types";
 
 export const dynamic = "force-dynamic";
 
@@ -54,6 +54,10 @@ export async function PATCH(req: NextRequest, { params }: Params) {
   if (modelo !== pagina.modelo) campos.modelo = modelo;
   if ("conteudo" in body) campos.conteudo = normalizarConteudo(body.conteudo, modelo);
   if ("publicado" in body) campos.publicado = body.publicado === true;
+  if (campos.publicado ?? pagina.publicado) {
+    const falta = "conteudo" in campos || campos.publicado ? faltaParaPublicar((campos.conteudo as LpConteudo | undefined) ?? pagina.conteudo) : null;
+    if (falta) return erro(falta, 400);
+  }
 
   if ("slug" in body) {
     const slug = slugTexto(String(body.slug ?? ""));
