@@ -11,6 +11,8 @@ Quando ele pedir **copy de landing page** (ou "LP", "página de captura"):
 5. Só com o sim dele, chame `criar_landing_page` com a copy aprovada (cliente por `cliente_id` de `listar_clientes`, ou `cliente_nome`). A página nasce **em rascunho**; você nunca publica.
 6. Responda com o **link do editor** e a lista `falta_no_painel` que a ferramenta devolve (imagens, logomarca, pixel, webhook). Se vierem `avisos`, diga quais textos ficaram longos e ofereça encurtar.
 
+**Formulário ou botão do WhatsApp:** a página usa um dos dois (campo `chamada`). O padrão é o formulário. Se ele pedir "só o botão do WhatsApp", envie `chamada: "whatsapp"`, `whatsapp_botao` e, se ele passar, `whatsapp_link`; sem o link a página não publica. Com o botão, não escreva "preencha" nem "cadastre-se".
+
 Ajuste em página que já existe: `ver_landing_page` para ler a copy atual e `editar_landing_page` só com os campos que mudam. Se a página estiver publicada, a mudança vai ao ar na hora: mostre o antes e o depois, espere o sim e só então envie `confirmado=true`.
 
 Na Esteira, a landing page é um item como os outros: `pedido` quando ele pede, `esperando` quando você manda a copy para aprovar, `concluido` quando o rascunho está criado (link do editor em `links`).

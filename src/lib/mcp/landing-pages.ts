@@ -3,7 +3,7 @@ import { lpUrlPublica } from "@/lib/lp/host";
 import { CAMPOS_COPY, ErroCopy, copyDoConteudo, guiaDaCopy, lerCopy } from "@/lib/lp/copy";
 import { PAGINA_COLUNAS, PASTA_COLUNAS, integracoesDaPasta, limparCachePublico, linhaParaPagina, linhaParaPastaInterna, type PaginaInterna, type PastaInterna } from "@/lib/lp/server";
 import { slugLivre } from "@/lib/lp/slug";
-import { conteudoInicial, ehModelo, itensDoPadrao, normalizarConteudo, type LpConteudo } from "@/lib/lp/types";
+import { conteudoInicial, ehModelo, faltaParaPublicar, itensDoPadrao, linkDaChamada, normalizarConteudo, type LpConteudo } from "@/lib/lp/types";
 import { ErroFerramenta, type McpFerramenta } from "./protocol";
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -83,8 +83,12 @@ function pendencias(pagina: PaginaInterna): string[] {
   if (!c.galeria.length) lista.push("Fotos das áreas comuns (bloco 4; sem fotos o bloco não aparece)");
   if (!c.logo_url) lista.push("Logomarca do cliente");
   if (!pagina.meta_pixel_id) lista.push("Pixel do Meta");
-  if (!pagina.webhook_url) lista.push("Webhook para o CRM do cliente");
-  if (!c.whatsapp_numero) lista.push("WhatsApp do atendimento (botão depois do cadastro)");
+  if (c.chamada === "whatsapp") {
+    if (!linkDaChamada(c)) lista.push("Link do WhatsApp (bloco 5; sem ele a página não publica)");
+  } else {
+    if (!pagina.webhook_url) lista.push("Webhook para o CRM do cliente");
+    if (!c.whatsapp_numero) lista.push("WhatsApp do atendimento (botão depois do cadastro)");
+  }
   lista.push("Revisar na prévia e publicar");
   return lista;
 }
@@ -100,6 +104,8 @@ const COPY_SCHEMA = {
     CAMPOS_COPY.map((f) => {
       const descricao = `${f.bloco}. ${f.como}${f.ideal ? ` Ideal até ${f.ideal} caracteres.` : ""}`;
       if (f.tipo === "texto") return [f.chave, { type: "string", maxLength: f.max, description: descricao }];
+      if (f.tipo === "link") return [f.chave, { type: "string", maxLength: f.max, description: descricao }];
+      if (f.tipo === "opcao") return [f.chave, { type: "string", enum: [...(f.opcoes ?? [])], description: descricao }];
       if (f.tipo === "lista") return [f.chave, { type: "array", items: { type: "string", maxLength: 60 }, description: descricao }];
       if (f.tipo === "precos") return [f.chave, { type: "array", maxItems: 2, description: descricao, items: { type: "object", properties: { rotulo: { type: "string", maxLength: 40 }, valor: { type: "string", maxLength: 24 } }, required: ["rotulo", "valor"] } }];
       if (f.tipo === "numeros") return [f.chave, { type: "array", description: descricao, items: { type: "object", properties: { valor: { type: "string", maxLength: 24 }, rotulo: { type: "string", maxLength: 40 } }, required: ["valor", "rotulo"] } }];
@@ -241,6 +247,8 @@ export const FERRAMENTAS_LANDING_PAGES: McpFerramenta[] = [
         throw new ErroFerramenta("Esta página está publicada: a mudança vai ao ar na hora. Mostre ao dono o que vai mudar e, com o sim dele, chame de novo com confirmado=true.");
       }
       const conteudo = normalizarConteudo({ ...pagina.conteudo, ...copy.conteudo }, pagina.modelo);
+      const falta = pagina.publicado ? faltaParaPublicar(conteudo) : null;
+      if (falta) throw new ErroFerramenta(`A página está no ar. ${falta} Envie "whatsapp_link" junto.`);
       const { data, error } = await db().from("lp_paginas").update({ conteudo }).eq("id", pagina.id).eq("owner_id", ctx.ownerId).select(PAGINA_COLUNAS).single();
       if (error || !data) throw new Error(error?.message ?? "Falha ao salvar");
       limparCachePublico(pagina.slug);

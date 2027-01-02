@@ -46,6 +46,17 @@ describe("copy de landing page pelo conector", () => {
   });
 });
 
+describe("copy com o botão do WhatsApp", () => {
+  it("dispensa os campos do formulário e valida a escolha e o link", () => {
+    const c: Record<string, unknown> = { ...exemplo(), chamada: "whatsapp", whatsapp_link: "wa.me/5583999990000", whatsapp_botao: "Pedir a tabela" };
+    for (const k of ["form_titulo", "form_botao", "obrigado_titulo", "obrigado_texto", "perguntas"]) delete c[k];
+    expect(lerCopy(c, true).conteudo).toMatchObject({ chamada: "whatsapp", whatsapp_link: "https://wa.me/5583999990000", whatsapp_botao: "Pedir a tabela" });
+    expect(() => lerCopy({ ...c, chamada: "formulario" }, true)).toThrow(/Falta "form_titulo"/);
+    expect(() => lerCopy({ chamada: "telefone" }, false)).toThrow(/formulario, whatsapp/);
+    expect(() => lerCopy({ whatsapp_link: "meu zap" }, false)).toThrow(/https/);
+  });
+});
+
 describe("padrão do cliente", () => {
   const marca = normalizarMarca({ logo_url: "https://cdn.exemplo.com/logo.png", cliente_nome: "Exalt", cor: "#112233", cor_botao: "", cor_form: "#445566", rodape: "Exalt Imóveis. CRECI 1-J.", whatsapp_numero: "(85) 99999-0000", politica_url: "javascript:1" });
 

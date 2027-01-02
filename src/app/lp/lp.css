@@ -74,6 +74,17 @@
 .lp-btn-form { background: var(--lp-form); color: var(--lp-form-sobre); }
 .lp-btn-whats { background: #128c4b; color: #ffffff; margin-top: 20px; }
 
+/* ── Botão do WhatsApp (no lugar do formulário) ─────────────────────────── */
+.lp-btn-zap, .lp-oferta .lp-btn-zap { background: #128c4b; color: #ffffff; }
+.lp-zap { margin-top: 30px; scroll-margin-top: 24px; }
+.lp-zap .lp-btn-zap { min-height: 60px; padding: 16px 32px; font-size: 1.0625rem; box-shadow: 0 20px 36px -20px rgba(0, 0, 0, 0.55); }
+.lp-zap .lp-btn-zap svg { flex: none; }
+.lp-zap-nota { margin-top: 12px; font-size: 0.875rem; opacity: 0.78; }
+/* Sobre a cor de destaque o botão vai em branco: verde sobre a cor da marca briga. */
+.lp-contato .lp-btn-zap, .lp-oferta .lp-hero .lp-btn-zap { background: #ffffff; color: #14181b; }
+.lp-contato .lp-btn-zap svg, .lp-oferta .lp-hero .lp-btn-zap svg { color: #128c4b; }
+@media (max-width: 639px) { .lp-zap .lp-btn-zap { width: 100%; } }
+
 /* ── Formulário ─────────────────────────────────────────────────────────── */
 .lp-form { background: #ffffff; color: #14181b; border-radius: calc(var(--lp-raio) * 2); padding: 26px 22px; box-shadow: 0 24px 48px -28px rgba(0, 0, 0, 0.55); scroll-margin-top: 24px; }
 @media (min-width: 768px) { .lp-form { padding: 34px 32px; } }
@@ -122,6 +133,14 @@
   .lp-hero-grade { flex: 1; grid-template-columns: minmax(0, 1fr) 420px; gap: 72px; align-items: end; padding-top: 56px; padding-bottom: 72px; }
   .lp-hero-form { margin-bottom: 0; }
   .lp-hero + * { padding-top: 120px; }
+}
+/* Sem formulário, nada avança sobre o bloco seguinte e o texto ocupa a coluna. */
+.lp[data-chamada="whatsapp"] .lp-hero-grade { padding-bottom: 56px; }
+.lp[data-chamada="whatsapp"] .lp-hero + * { padding-top: 72px; }
+.lp[data-chamada="whatsapp"] .lp-contato-grade { grid-template-columns: minmax(0, 720px); }
+@media (min-width: 960px) {
+  .lp[data-chamada="whatsapp"] .lp-hero-grade { grid-template-columns: minmax(0, 620px); padding-bottom: 72px; }
+  .lp[data-chamada="whatsapp"] .lp-hero + * { padding-top: 120px; }
 }
 
 /* ── Preço em destaque (primeira tela e bloco do formulário) ───────────── */
@@ -274,6 +293,13 @@
   .lp-lancamento .lp-hero .lp-form { box-shadow: 0 40px 80px -30px rgba(0, 0, 0, 0.7); }
 }
 
+.lp-lancamento[data-chamada="whatsapp"] .lp-hero-grade { padding-bottom: 64px; }
+@media (max-width: 959px) { .lp-lancamento .lp-topo[data-vazio="true"] { display: none; } }
+@media (min-width: 960px) {
+  .lp-lancamento[data-chamada="whatsapp"] .lp-hero { min-height: min(92svh, 820px); }
+  .lp-lancamento[data-chamada="whatsapp"] .lp-hero-grade { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); }
+}
+
 /* ═══════════════════ Modelo 2: Alto padrão ═══════════════════════════════ */
 .lp-alto {
   --lp-fonte-display: var(--lp-serifa);
@@ -325,6 +351,8 @@
 .lp-alto .lp-cf-legenda { font-family: var(--lp-display); font-size: 1.0625rem; opacity: 0.9; }
 .lp-alto .lp-contato .lp-form { border: 0; box-shadow: 0 30px 60px -40px rgba(0, 0, 0, 0.45); }
 .lp-alto .lp-marca { font-size: 1.5rem; font-weight: 500; }
+
+@media (min-width: 960px) { .lp-alto[data-chamada="whatsapp"] .lp-hero-grade { grid-template-columns: minmax(0, 760px); } }
 
 /* ═══════════════════ Modelo 3: Oferta direta ═════════════════════════════ */
 .lp-oferta {

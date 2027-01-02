@@ -3,13 +3,13 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, Building2, Copy, Copyright, ExternalLink, EyeOff, Rocket, Save, FileText, Images, ListChecks, MapPin, Palette, PanelTop, Plug, RotateCcw, Sparkles, UploadCloud, Users } from "lucide-react";
+import { ArrowLeft, Building2, Copy, Copyright, ExternalLink, EyeOff, Rocket, Save, FileText, Images, ListChecks, MapPin, MessageCircle, Palette, PanelTop, Plug, RotateCcw, Sparkles, UploadCloud, Users } from "lucide-react";
 import { toast } from "sonner";
 import { motion } from "framer-motion";
 import { ConfirmActionModal } from "@/components/ui/ConfirmActionModal";
-import { LinhaOpcao } from "@/components/aovivo/admin/ui";
+import { LinhaOpcao, Segmentos } from "@/components/aovivo/admin/ui";
 import { lpUrlPublica } from "@/lib/lp/host";
-import { LP_LIMITES, LP_MODELOS, coresDaPagina, mascaraWhatsapp, modeloInfo, normalizarConteudo, type LpConteudo, type LpModelo, type LpPagina } from "@/lib/lp/types";
+import { LP_LIMITES, LP_MODELOS, coresDaPagina, faltaParaPublicar, linkDaChamada, linkSeguro, mascaraWhatsapp, modeloInfo, normalizarConteudo, type LpConteudo, type LpModelo, type LpPagina } from "@/lib/lp/types";
 import { lpApi, type PaginaCompleta } from "./api";
 import { BlocoPagina, estadoFotos } from "./BlocoPagina";
 import { Botao, Contorno, EtiquetaEstado } from "./ui";
@@ -121,6 +121,13 @@ export function LpEditor({ id }: { id: string }) {
   /** Salva o rascunho. Com `publicar`, salva e coloca a página no ar no mesmo passo. */
   async function salvar(publicar = false) {
     if (!r || !base) return;
+    const falta = publicar || dados?.pagina.publicado ? faltaParaPublicar(r.conteudo) : null;
+    if (falta) {
+      trocarAba("pagina");
+      setBloco("formulario");
+      toast.error(falta);
+      return;
+    }
     const corpo: Record<string, unknown> = publicar ? { publicado: true } : {};
     if (r.nome !== base.nome) corpo.nome = r.nome;
     if (r.slug !== base.slug) corpo.slug = r.slug;
@@ -191,6 +198,8 @@ export function LpEditor({ id }: { id: string }) {
   const cores = coresDaPagina(co);
   const nDif = co.beneficios.filter((b) => b.titulo.trim()).length;
   const nPerg = co.perguntas.filter((p) => p.pergunta.trim()).length;
+  const noWhatsapp = co.chamada === "whatsapp";
+  const semLink = noWhatsapp && !linkDaChamada(co);
   const temLocal = Boolean(co.local_titulo || co.local_texto || co.local_pontos.some(Boolean) || co.local_imagem_url);
 
   return (
@@ -340,7 +349,7 @@ export function LpEditor({ id }: { id: string }) {
                     )}
                   />
                 </Grupo>
-                <p className="text-[11px] text-[var(--muted-foreground)]">O formulário também aparece aqui. Ele é configurado no bloco 5.</p>
+                <p className="text-[11px] text-[var(--muted-foreground)]">{noWhatsapp ? "O botão do WhatsApp também aparece aqui. Ele é configurado no bloco 5." : "O formulário também aparece aqui. Ele é configurado no bloco 5."}</p>
               </BlocoPagina>
 
               <BlocoPagina id="empreendimento" cor="#38bdf8" numero={2} icone={Building2} titulo="O empreendimento" resumo={co.empreendimento_titulo || "Fachada e imagens gerais"} {...estadoFotos(co.empreendimento_imagens.length, Boolean(co.empreendimento_titulo || co.empreendimento_texto))} aberto={bloco === "empreendimento"} onAbrir={abrirBloco}>
@@ -385,44 +394,67 @@ export function LpEditor({ id }: { id: string }) {
                 </Grupo>
               </BlocoPagina>
 
-              <BlocoPagina id="formulario" cor="#fb923c" numero={5} icone={ListChecks} titulo="Formulário" resumo={`Nome, WhatsApp${co.pedir_email ? ", e-mail" : ""}${nPerg ? ` e ${nPerg} ${nPerg === 1 ? "pergunta" : "perguntas"}` : ""}`} estado="ok" aberto={bloco === "formulario"} onAbrir={abrirBloco}>
-                <Grupo titulo="O cartão do formulário" dica="O mesmo cartão aparece na primeira tela e neste bloco.">
-                  <Texto papel="titulo" rotulo="Título do cartão" valor={co.form_titulo} onChange={(v) => c({ form_titulo: v })} ideal={40} max={80} />
-                  <Texto papel="botao" rotulo="Texto do botão" dica="diga o que a pessoa recebe" valor={co.form_botao} onChange={(v) => c({ form_botao: v })} ideal={28} max={40} />
-                  <Texto papel="pequeno" rotulo="Frase abaixo do botão" dica="opcional" valor={co.form_nota} onChange={(v) => c({ form_nota: v })} max={120} />
+              <BlocoPagina id="formulario" cor="#fb923c" numero={5} icone={noWhatsapp ? MessageCircle : ListChecks} titulo={noWhatsapp ? "Botão do WhatsApp" : "Formulário"} resumo={noWhatsapp ? co.whatsapp_botao || "Falar no WhatsApp" : `Nome, WhatsApp${co.pedir_email ? ", e-mail" : ""}${nPerg ? ` e ${nPerg} ${nPerg === 1 ? "pergunta" : "perguntas"}` : ""}`} estado={semLink ? "atencao" : "ok"} aviso={semLink ? "Falta o link" : undefined} aberto={bloco === "formulario"} onAbrir={abrirBloco}>
+                <Grupo titulo="Como a pessoa fala com o corretor" dica="Vale para a primeira tela e para este bloco. Trocar guarda os textos do outro.">
+                  <Segmentos
+                    valor={co.chamada}
+                    onChange={(chamada) => c({ chamada })}
+                    opcoes={[
+                      { valor: "formulario", rotulo: <span className="inline-flex items-center gap-1.5"><ListChecks size={13} /> Formulário</span> },
+                      { valor: "whatsapp", rotulo: <span className="inline-flex items-center gap-1.5"><MessageCircle size={13} /> Botão do WhatsApp</span> },
+                    ]}
+                  />
                 </Grupo>
-                <Grupo titulo="Campos" dica="Todos ficam à vista, um abaixo do outro. Nome e WhatsApp já vêm.">
-                  <LinhaOpcao titulo="Pedir e-mail" descricao="Vira campo obrigatório. Só ligue se o CRM do cliente exigir." ligado={co.pedir_email} onChange={(v) => c({ pedir_email: v })} />
-                  <div>
-                    <Rotulo dica="cada uma vira uma lista de escolha; a resposta vai junto para o CRM">Perguntas de qualificação</Rotulo>
-                    <ListaCampos
-                      itens={co.perguntas}
-                      onChange={(v) => c({ perguntas: v })}
-                      novo={() => ({ id: `p${Date.now().toString(36)}`, pergunta: "", opcoes: ["", ""] })}
-                      limite={LP_LIMITES.perguntas}
-                      adicionar="Adicionar pergunta"
-                      linha={(p, m) => (
-                        <div className="space-y-2 rounded-xl border border-[var(--border)] p-3">
-                          <input className={`${campo} font-semibold`} value={p.pergunta} maxLength={120} placeholder="Você busca para morar ou investir?" aria-label="Pergunta" onChange={(e) => m({ pergunta: e.target.value })} />
-                          <ListaCampos itens={p.opcoes} onChange={(v) => m({ opcoes: v })} novo={() => ""} limite={LP_LIMITES.opcoes} adicionar="Adicionar opção" linha={(o, mo) => <input className={campo} value={o} maxLength={60} placeholder="Opção" aria-label="Opção de resposta" onChange={(e) => mo(e.target.value)} />} />
-                        </div>
-                      )}
-                    />
-                  </div>
-                </Grupo>
-                <Grupo titulo="Texto ao lado do formulário" dica="Só no bloco do formulário, mais abaixo na página.">
+                {noWhatsapp ? (
+                  <Grupo titulo="O botão" dica="Abre a conversa direto, sem cadastro. Os contatos não entram na aba Leads; o clique vira o evento Contact no pixel.">
+                    <Texto rotulo="Link do WhatsApp" dica="obrigatório para publicar" valor={co.whatsapp_link} onChange={(v) => c({ whatsapp_link: v.trim() })} max={1000} placeholder="https://wa.me/5583999999999" />
+                    {co.whatsapp_link && !linkSeguro(co.whatsapp_link) && <p className="text-[11px] text-amber-400">Esse link não abre. Ele precisa começar com https:// ou wa.me/</p>}
+                    <Texto papel="botao" rotulo="Texto do botão" valor={co.whatsapp_botao} onChange={(v) => c({ whatsapp_botao: v })} ideal={28} max={40} placeholder="Falar no WhatsApp" />
+                    <Texto papel="pequeno" rotulo="Frase abaixo do botão" dica="opcional" valor={co.form_nota} onChange={(v) => c({ form_nota: v })} max={120} />
+                  </Grupo>
+                ) : (
+                  <>
+                    <Grupo titulo="O cartão do formulário" dica="O mesmo cartão aparece na primeira tela e neste bloco.">
+                      <Texto papel="titulo" rotulo="Título do cartão" valor={co.form_titulo} onChange={(v) => c({ form_titulo: v })} ideal={40} max={80} />
+                      <Texto papel="botao" rotulo="Texto do botão" dica="diga o que a pessoa recebe" valor={co.form_botao} onChange={(v) => c({ form_botao: v })} ideal={28} max={40} />
+                      <Texto papel="pequeno" rotulo="Frase abaixo do botão" dica="opcional" valor={co.form_nota} onChange={(v) => c({ form_nota: v })} max={120} />
+                    </Grupo>
+                    <Grupo titulo="Campos" dica="Todos ficam à vista, um abaixo do outro. Nome e WhatsApp já vêm.">
+                      <LinhaOpcao titulo="Pedir e-mail" descricao="Vira campo obrigatório. Só ligue se o CRM do cliente exigir." ligado={co.pedir_email} onChange={(v) => c({ pedir_email: v })} />
+                      <div>
+                        <Rotulo dica="cada uma vira uma lista de escolha; a resposta vai junto para o CRM">Perguntas de qualificação</Rotulo>
+                        <ListaCampos
+                          itens={co.perguntas}
+                          onChange={(v) => c({ perguntas: v })}
+                          novo={() => ({ id: `p${Date.now().toString(36)}`, pergunta: "", opcoes: ["", ""] })}
+                          limite={LP_LIMITES.perguntas}
+                          adicionar="Adicionar pergunta"
+                          linha={(p, m) => (
+                            <div className="space-y-2 rounded-xl border border-[var(--border)] p-3">
+                              <input className={`${campo} font-semibold`} value={p.pergunta} maxLength={120} placeholder="Você busca para morar ou investir?" aria-label="Pergunta" onChange={(e) => m({ pergunta: e.target.value })} />
+                              <ListaCampos itens={p.opcoes} onChange={(v) => m({ opcoes: v })} novo={() => ""} limite={LP_LIMITES.opcoes} adicionar="Adicionar opção" linha={(o, mo) => <input className={campo} value={o} maxLength={60} placeholder="Opção" aria-label="Opção de resposta" onChange={(e) => mo(e.target.value)} />} />
+                            </div>
+                          )}
+                        />
+                      </div>
+                    </Grupo>
+                  </>
+                )}
+                <Grupo titulo={noWhatsapp ? "Texto acima do botão" : "Texto ao lado do formulário"} dica={noWhatsapp ? "Só no bloco de chamada, mais abaixo na página." : "Só no bloco do formulário, mais abaixo na página."}>
                   <Texto papel="titulo" rotulo="Título do bloco" valor={co.final_titulo} onChange={(v) => c({ final_titulo: v })} ideal={50} max={120} />
                   <Texto negrito papel="apoio" rotulo="Linha de apoio" valor={co.final_texto} onChange={(v) => c({ final_texto: v })} ideal={110} max={200} linhas={2} />
                 </Grupo>
-                <Grupo titulo="Depois do cadastro" dica="Aparece no lugar do formulário. Com o número, a pessoa ganha um botão para chamar no WhatsApp na hora.">
-                  <Texto papel="titulo" rotulo="Título" valor={co.obrigado_titulo} onChange={(v) => c({ obrigado_titulo: v })} max={80} />
-                  <Texto negrito papel="apoio" rotulo="Texto" valor={co.obrigado_texto} onChange={(v) => c({ obrigado_texto: v })} ideal={120} max={240} linhas={2} />
-                  <label className="block">
-                    <Rotulo dica="opcional, com DDD">WhatsApp do atendimento</Rotulo>
-                    <input className={campo} value={mascaraWhatsapp(co.whatsapp_numero)} inputMode="tel" placeholder="(85) 99999-9999" onChange={(e) => c({ whatsapp_numero: e.target.value.replace(/\D/g, "").slice(0, 13) })} />
-                  </label>
-                  <Texto rotulo="Mensagem já escrita no WhatsApp" dica="opcional" valor={co.whatsapp_mensagem} onChange={(v) => c({ whatsapp_mensagem: v })} max={240} placeholder="Olá! Acabei de me cadastrar e quero receber a tabela." />
-                </Grupo>
+                {!noWhatsapp && (
+                  <Grupo titulo="Depois do cadastro" dica="Aparece no lugar do formulário. Com o número, a pessoa ganha um botão para chamar no WhatsApp na hora.">
+                    <Texto papel="titulo" rotulo="Título" valor={co.obrigado_titulo} onChange={(v) => c({ obrigado_titulo: v })} max={80} />
+                    <Texto negrito papel="apoio" rotulo="Texto" valor={co.obrigado_texto} onChange={(v) => c({ obrigado_texto: v })} ideal={120} max={240} linhas={2} />
+                    <label className="block">
+                      <Rotulo dica="opcional, com DDD">WhatsApp do atendimento</Rotulo>
+                      <input className={campo} value={mascaraWhatsapp(co.whatsapp_numero)} inputMode="tel" placeholder="(85) 99999-9999" onChange={(e) => c({ whatsapp_numero: e.target.value.replace(/\D/g, "").slice(0, 13) })} />
+                    </label>
+                    <Texto rotulo="Mensagem já escrita no WhatsApp" dica="opcional" valor={co.whatsapp_mensagem} onChange={(v) => c({ whatsapp_mensagem: v })} max={240} placeholder="Olá! Acabei de me cadastrar e quero receber a tabela." />
+                  </Grupo>
+                )}
               </BlocoPagina>
 
               <BlocoPagina id="localizacao" cor="#60a5fa" numero={6} icone={MapPin} titulo="Localização" resumo={co.local_titulo || "Endereço e pontos próximos"} estado={temLocal ? "ok" : "escondido"} aberto={bloco === "localizacao"} onAbrir={abrirBloco}>

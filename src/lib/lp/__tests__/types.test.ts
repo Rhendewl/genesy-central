@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { LP_MODELOS, coresDaPagina, linkWhatsapp, mascaraWhatsapp, normalizarConteudo, slugTexto, telefoneComDdi, telefoneValido, textoSobre, urlSegura } from "../types";
+import { LP_MODELOS, coresDaPagina, faltaParaPublicar, linkDaChamada, linkSeguro, linkWhatsapp, mascaraWhatsapp, normalizarConteudo, slugTexto, telefoneComDdi, telefoneValido, textoSobre, urlSegura } from "../types";
 
 describe("landing pages: conteúdo", () => {
   it("os três modelos já vêm com título, botão e pelo menos uma pergunta", () => {
@@ -126,5 +126,38 @@ describe("carrossel sem fim", () => {
     expect(distanciaCircular(0, -1, 5)).toBe(1);
     expect(distanciaCircular(2, 7.5, 5)).toBeCloseTo(-0.5);
     expect(distanciaCircular(1, 0, 2)).toBe(1);
+  });
+});
+
+describe("landing pages: formulário ou botão do WhatsApp", () => {
+  it("página antiga, sem o campo, continua com o formulário", () => {
+    const c = normalizarConteudo({ titulo: "Um título" }, "lancamento");
+    expect(c.chamada).toBe("formulario");
+    expect(c.whatsapp_botao).toBe("Falar no WhatsApp");
+    expect(faltaParaPublicar(c)).toBeNull();
+    expect(normalizarConteudo({ chamada: "telefone" }, "oferta").chamada).toBe("formulario");
+  });
+
+  it("aceita o link colado sem https e recusa o que não é link", () => {
+    expect(linkSeguro("wa.me/5583999990000")).toBe("https://wa.me/5583999990000");
+    expect(linkSeguro("https://api.whatsapp.com/send?phone=5583999990000&text=Oi")).toBe("https://api.whatsapp.com/send?phone=5583999990000&text=Oi");
+    expect(linkSeguro("javascript:alert(1)")).toBeNull();
+    expect(linkSeguro("http://wa.me/55")).toBeNull();
+    expect(linkSeguro("")).toBeNull();
+  });
+
+  it("com o botão, só publica se houver para onde levar", () => {
+    const sem = normalizarConteudo({ chamada: "whatsapp", whatsapp_link: "meu zap" }, "lancamento");
+    expect(sem.whatsapp_link).toBe("");
+    expect(faltaParaPublicar(sem)).toMatch(/link do WhatsApp/);
+    const com = normalizarConteudo({ chamada: "whatsapp", whatsapp_link: "wa.me/5583999990000" }, "lancamento");
+    expect(linkDaChamada(com)).toBe("https://wa.me/5583999990000");
+    expect(faltaParaPublicar(com)).toBeNull();
+    // Sem link próprio, vale o WhatsApp do atendimento (vem do padrão do cliente).
+    expect(linkDaChamada({ whatsapp_link: "", whatsapp_numero: "83999990000", whatsapp_mensagem: "" })).toBe("https://wa.me/5583999990000");
+  });
+
+  it("no editor o link fica como foi digitado", () => {
+    expect(normalizarConteudo({ whatsapp_link: "https:/", whatsapp_botao: "" }, "lancamento", true)).toMatchObject({ whatsapp_link: "https:/", whatsapp_botao: "" });
   });
 });

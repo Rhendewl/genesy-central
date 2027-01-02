@@ -3,9 +3,9 @@
 // campo e os limites de tamanho. Esta tabela é a fonte única do guia, da
 // validação e da gravação. Puro, sem banco.
 
-import { LP_ICONES, LP_ICONE_PADRAO, LP_LIMITES, LP_MODELOS, type LpConteudo } from "./types";
+import { LP_ICONES, LP_ICONE_PADRAO, LP_LIMITES, LP_MODELOS, linkSeguro, type LpConteudo } from "./types";
 
-type Tipo = "texto" | "numeros" | "precos" | "diferenciais" | "perguntas" | "lista";
+type Tipo = "texto" | "opcao" | "link" | "numeros" | "precos" | "diferenciais" | "perguntas" | "lista";
 
 export interface CampoCopy {
   chave: string;
@@ -18,6 +18,10 @@ export interface CampoCopy {
   /** Limite duro (erro se passar). */
   max?: number;
   obrigatorio?: boolean;
+  /** Só vale para a página com formulário: com o botão do WhatsApp, deixa de ser obrigatório. */
+  soFormulario?: boolean;
+  /** Valores aceitos (tipo "opcao"). */
+  opcoes?: readonly string[];
   como: string;
 }
 
@@ -46,14 +50,17 @@ export const CAMPOS_COPY: CampoCopy[] = [
   { chave: "diferenciais", interno: "beneficios", bloco: B3, tipo: "diferenciais", obrigatorio: true, como: `Exatamente 4 itens {icone, titulo, texto} (máximo ${LP_LIMITES.beneficios}). Título até 60 caracteres (ideal 28), texto de apoio até 140 (ideal 70). Ícone: uma das chaves da lista de ícones.` },
   { chave: "areas_titulo", interno: "galeria_titulo", bloco: B4, tipo: "texto", ideal: 40, max: 80, obrigatorio: true, como: "Título do carrossel de áreas comuns. Ex.: Áreas comuns, Lazer completo." },
   { chave: "areas_texto", interno: "galeria_texto", bloco: B4, tipo: "texto", ideal: 90, max: 200, como: "Uma linha de apoio (opcional). Ex.: Tudo entregue equipado e decorado." },
-  { chave: "form_titulo", interno: "form_titulo", bloco: B5, tipo: "texto", ideal: 40, max: 80, obrigatorio: true, como: "Título do cartão do formulário (aparece na primeira tela e de novo no bloco 5). Diga o que a pessoa recebe." },
-  { chave: "form_botao", interno: "form_botao", bloco: B5, tipo: "texto", ideal: 28, max: 40, obrigatorio: true, como: "Texto do botão, com verbo e o que a pessoa recebe. Ex.: Quero receber a tabela. Nunca Enviar." },
+  { chave: "chamada", interno: "chamada", bloco: B5, tipo: "opcao", opcoes: ["formulario", "whatsapp"], como: "Como a pessoa fala com o corretor, na primeira tela e no bloco 5: formulario (padrão, com cadastro) ou whatsapp (só um botão que abre a conversa, sem cadastro). Use whatsapp quando o dono pedir. Com whatsapp, form_titulo, form_botao, perguntas e obrigado_* não aparecem." },
+  { chave: "whatsapp_link", interno: "whatsapp_link", bloco: B5, tipo: "link", max: 1000, como: "Só com chamada whatsapp: o link que o botão abre (https://wa.me/55…). Sem ele a página não publica. Nunca invente; se não vier no briefing, o dono preenche no painel." },
+  { chave: "whatsapp_botao", interno: "whatsapp_botao", bloco: B5, tipo: "texto", ideal: 28, max: 40, como: "Só com chamada whatsapp: o texto do botão. Ex.: Falar no WhatsApp, Pedir a tabela." },
+  { chave: "form_titulo", interno: "form_titulo", bloco: B5, tipo: "texto", ideal: 40, max: 80, obrigatorio: true, soFormulario: true, como: "Título do cartão do formulário (aparece na primeira tela e de novo no bloco 5). Diga o que a pessoa recebe." },
+  { chave: "form_botao", interno: "form_botao", bloco: B5, tipo: "texto", ideal: 28, max: 40, obrigatorio: true, soFormulario: true, como: "Texto do botão, com verbo e o que a pessoa recebe. Ex.: Quero receber a tabela. Nunca Enviar." },
   { chave: "form_nota", interno: "form_nota", bloco: B5, tipo: "texto", ideal: 60, max: 120, como: "Frase miúda abaixo do botão. Ex.: Um corretor responde em minutos." },
   { chave: "perguntas", interno: "perguntas", bloco: B5, tipo: "perguntas", como: `De 0 a ${LP_LIMITES.perguntas} perguntas de qualificação {pergunta, opcoes}. Viram listas de escolha depois de Nome e WhatsApp. Pergunta até 120 caracteres; de 2 a ${LP_LIMITES.opcoes} opções de até 60. Uma ou duas bastam (morar ou investir, prazo de compra, faixa de renda).` },
   { chave: "form_bloco_titulo", interno: "final_titulo", bloco: B5, tipo: "texto", ideal: 50, max: 120, obrigatorio: true, como: "Título ao lado do formulário no bloco 5. Uma chamada direta para o cadastro." },
   { chave: "form_bloco_texto", interno: "final_texto", bloco: B5, tipo: "texto", ideal: 110, max: 200, como: "Linha de apoio ao lado do formulário no bloco 5." },
-  { chave: "obrigado_titulo", interno: "obrigado_titulo", bloco: B5, tipo: "texto", ideal: 30, max: 80, obrigatorio: true, como: "Título que aparece depois do cadastro. Ex.: Tabela a caminho." },
-  { chave: "obrigado_texto", interno: "obrigado_texto", bloco: B5, tipo: "texto", ideal: 120, max: 240, obrigatorio: true, como: "O que acontece agora. Ex.: Um corretor vai enviar a tabela no seu WhatsApp em instantes." },
+  { chave: "obrigado_titulo", interno: "obrigado_titulo", bloco: B5, tipo: "texto", ideal: 30, max: 80, obrigatorio: true, soFormulario: true, como: "Título que aparece depois do cadastro. Ex.: Tabela a caminho." },
+  { chave: "obrigado_texto", interno: "obrigado_texto", bloco: B5, tipo: "texto", ideal: 120, max: 240, obrigatorio: true, soFormulario: true, como: "O que acontece agora. Ex.: Um corretor vai enviar a tabela no seu WhatsApp em instantes." },
   { chave: "whatsapp_mensagem", interno: "whatsapp_mensagem", bloco: B5, tipo: "texto", ideal: 100, max: 240, como: "Mensagem já escrita para a pessoa mandar no WhatsApp depois do cadastro (opcional)." },
   { chave: "local_titulo", interno: "local_titulo", bloco: B6, tipo: "texto", ideal: 40, max: 80, obrigatorio: true, como: "Título da localização. Ex.: Perto do que importa." },
   { chave: "local_texto", interno: "local_texto", bloco: B6, tipo: "texto", ideal: 160, max: 320, como: "Uma ou duas frases sobre o endereço (opcional)." },
@@ -102,18 +109,28 @@ export function lerCopy(raw: unknown, completa: boolean): CopyLida {
 
   const conteudo: Record<string, unknown> = {};
   const avisos: string[] = [];
+  const semFormulario = c.chamada === "whatsapp";
   for (const campo of CAMPOS_COPY) {
     const v = c[campo.chave];
+    const exige = completa && Boolean(campo.obrigatorio) && !(semFormulario && campo.soFormulario);
     const veio = v !== undefined && v !== null;
     if (!veio) {
-      if (completa && campo.obrigatorio) throw new ErroCopy(`Falta "${campo.chave}" (${campo.bloco}). ${campo.como}`);
+      if (exige) throw new ErroCopy(`Falta "${campo.chave}" (${campo.bloco}). ${campo.como}`);
       continue;
     }
     if (campo.tipo === "texto") {
       const s = curto(v, campo.chave, campo.max ?? 200);
-      if (!s && completa && campo.obrigatorio) throw new ErroCopy(`"${campo.chave}" está vazio (${campo.bloco}). ${campo.como}`);
+      if (!s && exige) throw new ErroCopy(`"${campo.chave}" está vazio (${campo.bloco}). ${campo.como}`);
       if (campo.ideal && s.length > campo.ideal) avisos.push(`"${campo.chave}" tem ${s.length} caracteres; o ideal para o celular é até ${campo.ideal}.`);
       conteudo[campo.interno] = s;
+    } else if (campo.tipo === "opcao") {
+      if (typeof v !== "string" || !campo.opcoes?.includes(v)) throw new ErroCopy(`"${campo.chave}" precisa ser um de: ${campo.opcoes?.join(", ")}.`);
+      conteudo[campo.interno] = v;
+    } else if (campo.tipo === "link") {
+      const s = curto(v, campo.chave, campo.max ?? 1000);
+      const link = s ? linkSeguro(s) : "";
+      if (link === null) throw new ErroCopy(`"${campo.chave}" precisa ser um link que comece com https:// ou wa.me/.`);
+      conteudo[campo.interno] = link;
     } else if (campo.tipo === "precos") {
       const itens = arranjo(v, "precos", LP_LIMITES.precos).map((item, i) => {
         const d = obj(item);
@@ -200,6 +217,7 @@ export function guiaDaCopy() {
       "Textos curtos: o público vem de Reels e TikTok. Respeite o tamanho ideal de cada campo; passar do limite é erro.",
       "Número no lugar de adjetivo: metragem, quartos, parcela, entrada, distância em minutos, ano de entrega.",
       "Use só fatos do briefing. Sem briefing suficiente, pergunte ao dono (condição comercial, plantas, lazer, endereço, entrega) antes de escrever. Nunca invente preço, prazo, metragem, distância, escassez ou prova social.",
+      "A página usa o formulário ou o botão do WhatsApp (campo chamada), nunca os dois. Sem pedido do dono, use o formulário. Com o botão, a subheadline e o texto do bloco 5 não falam em preencher nem em se cadastrar.",
       "O formulário já pede Nome e WhatsApp. As perguntas de qualificação são no máximo 3 e viram listas de escolha.",
       "O botão diz o que a pessoa recebe (tabela, plantas, simulação, visita).",
       "Preço: os dois valores principais vão no campo precos (destaque próprio na página). Na subheadline, se citar preço ou condição, ponha esse trecho em negrito com dois asteriscos de cada lado (**assim**). Negrito só nesse caso; nunca em frase inteira.",

@@ -2,8 +2,9 @@ import type { CSSProperties } from "react";
 import { MapPin, Navigation } from "lucide-react";
 import { lpImg } from "@/lib/lp/imagem";
 import { Rico } from "@/lib/lp/rico";
-import { coresDaPagina, textoSobre, type LpConteudo, type LpModelo } from "@/lib/lp/types";
+import { coresDaPagina, linkDaChamada, textoSobre, type LpConteudo, type LpModelo } from "@/lib/lp/types";
 import { LpBarraFixa } from "./LpBarraFixa";
+import { LpBotaoWhatsapp } from "./LpBotaoWhatsapp";
 import { LpCarrossel } from "./LpCarrossel";
 import { LpFormulario } from "./LpFormulario";
 import { LpIcone } from "./icones";
@@ -43,6 +44,10 @@ export function LpPagina({ slug, modelo, conteudo: c, previa = false }: { slug: 
       {c.preco_nota && <p className="lp-preco-nota">{c.preco_nota}</p>}
     </div>
   );
+  // A página usa o formulário ou o botão do WhatsApp, nos mesmos dois lugares.
+  const noWhatsapp = c.chamada === "whatsapp";
+  const zap = noWhatsapp ? linkDaChamada(c) : null;
+  const botaoZap = (ancora: string) => <LpBotaoWhatsapp href={zap} texto={c.whatsapp_botao} nota={c.form_nota} ancora={ancora} previa={previa} />;
   const diferenciais = c.beneficios.filter((b) => b.titulo);
   const pontos = c.local_pontos.filter(Boolean);
   const fotosEmp = c.empreendimento_imagens;
@@ -56,14 +61,14 @@ export function LpPagina({ slug, modelo, conteudo: c, previa = false }: { slug: 
   ) : null;
 
   return (
-    <div className={`lp ${CLASSE[modelo]}`} style={estilo}>
+    <div className={`lp ${CLASSE[modelo]}`} style={estilo} data-chamada={c.chamada}>
       {/* 1. Primeira tela */}
       <header className="lp-hero" data-lp-secao="hero" data-foto={Boolean(c.fundo_url)}>
         {c.fundo_url && (
           // eslint-disable-next-line @next/next/no-img-element
           <img className="lp-hero-fundo" {...lpImg(c.fundo_url, "100vw", previa)} alt="" fetchPriority="high" decoding="async" />
         )}
-        <div className="lp-miolo lp-topo">{marca}</div>
+        <div className="lp-miolo lp-topo" data-vazio={!marca}>{marca}</div>
         <div className="lp-miolo lp-hero-grade">
           <div className="lp-hero-texto">
             {c.selo && <span className="lp-selo">{c.selo}</span>}
@@ -76,6 +81,7 @@ export function LpPagina({ slug, modelo, conteudo: c, previa = false }: { slug: 
               </p>
             )}
             {blocoPreco}
+            {noWhatsapp && botaoZap("cadastro")}
             {destaques.length > 0 && (
               <dl className="lp-fatos" style={{ ["--n" as string]: destaques.length }}>
                 {destaques.map((d, i) => (
@@ -87,9 +93,11 @@ export function LpPagina({ slug, modelo, conteudo: c, previa = false }: { slug: 
               </dl>
             )}
           </div>
-          <div className="lp-hero-form">
-            <LpFormulario slug={slug} conteudo={c} ancora="cadastro" previa={previa} />
-          </div>
+          {!noWhatsapp && (
+            <div className="lp-hero-form">
+              <LpFormulario slug={slug} conteudo={c} ancora="cadastro" previa={previa} />
+            </div>
+          )}
         </div>
       </header>
 
@@ -164,14 +172,15 @@ export function LpPagina({ slug, modelo, conteudo: c, previa = false }: { slug: 
         <div className="lp-miolo lp-contato-grade">
           <div className="lp-cabeca">
             <h2 className="lp-h2">
-              <Rico texto={c.final_titulo || c.form_titulo || c.titulo} />
+              <Rico texto={c.final_titulo || (noWhatsapp ? c.titulo : c.form_titulo || c.titulo)} />
             </h2>
             {c.final_texto && <p className="lp-texto">
                 <Rico texto={c.final_texto} />
               </p>}
             {blocoPreco}
+            {noWhatsapp && botaoZap("cadastro-2")}
           </div>
-          <LpFormulario slug={slug} conteudo={c} ancora="cadastro-2" previa={previa} />
+          {!noWhatsapp && <LpFormulario slug={slug} conteudo={c} ancora="cadastro-2" previa={previa} />}
         </div>
       </section>
 
@@ -235,7 +244,7 @@ export function LpPagina({ slug, modelo, conteudo: c, previa = false }: { slug: 
         </div>
       </footer>
 
-      <LpBarraFixa texto={c.form_botao} />
+      {noWhatsapp ? zap && <LpBarraFixa texto={c.whatsapp_botao} whatsapp={zap} previa={previa} /> : <LpBarraFixa texto={c.form_botao} />}
     </div>
   );
 }
