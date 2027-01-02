@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { lpUrlPublica } from "@/lib/lp/host";
 import { semMarcas } from "@/lib/lp/rico";
+import { prepararImagens } from "@/lib/lp/imagem-servidor";
 import { paginaPublicaRapida } from "@/lib/lp/server";
 import { LpPagina } from "@/components/lp/publico/LpPagina";
 import { LpRastreio } from "@/components/lp/publico/LpRastreio";
@@ -30,6 +31,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function LandingPage({ params }: Props) {
   const pagina = await paginaPublicaRapida(params.slug);
   if (!pagina) notFound();
+  prepararImagens(pagina); // em segundo plano; não segura a resposta
   return (
     <>
       <LpRastreio slug={pagina.slug} pixelId={pagina.meta_pixel_id} />
