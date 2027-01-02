@@ -3,6 +3,7 @@ import { encryptToken } from "@/lib/crypto";
 import { validateWebhookUrl } from "@/lib/forms/webhook-delivery";
 import { verifyPixelAccess } from "@/lib/site-meta-pixel";
 import { LP_SLUGS_RESERVADOS } from "@/lib/lp/host";
+import { prepararImagens } from "@/lib/lp/imagem-servidor";
 import { LEAD_COLUNAS, PAGINA_COLUNAS, erro, limparCachePublico, linhaParaLead, linhaParaPagina, novoSegredo, paginaDoDono, paginaParaPainel, requireLpAdmin } from "@/lib/lp/server";
 import { ehModelo, faltaParaPublicar, normalizarConteudo, slugTexto, type LpConteudo } from "@/lib/lp/types";
 
@@ -128,6 +129,8 @@ export async function PATCH(req: NextRequest, { params }: Params) {
   if (error) return erro(error.message);
   const salva = linhaParaPagina(data);
   limparCachePublico(pagina.slug, salva.slug);
+  // Ao salvar, as fotos já ficam prontas nos tamanhos da página, antes da primeira visita.
+  prepararImagens(salva);
   return NextResponse.json({ pagina: paginaParaPainel(salva) });
 }
 
