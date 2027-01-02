@@ -21,8 +21,8 @@ Um único servidor MCP, dentro do próprio app (`/api/mcp`), dá ao Alfred, ao B
 | `guia_landing_page` | A estrutura das landing pages (7 blocos), o nome e o limite de cada campo, as regras de copy, os ícones e um exemplo. O bot lê antes de escrever qualquer copy de LP. |
 | `listar_landing_pages` | Pastas de clientes e páginas (links, visitas, leads) e o que o padrão de cada cliente já traz. |
 | `ver_landing_page` | A copy atual de uma página nos campos do guia e o que falta no painel. |
-| `criar_landing_page` | Cria a página em rascunho na pasta do cliente, com a copy aplicada num dos três modelos. Nunca publica. Herda o padrão do cliente. |
-| `editar_landing_page` | Troca só os textos enviados. Em página publicada exige `confirmado=true`. |
+| `criar_landing_page` | Cria a página em rascunho na pasta do cliente, com a copy aplicada num dos três modelos. Nunca publica. Herda o padrão do cliente. `chamada` escolhe entre `formulario` (padrão) e `whatsapp` (só o botão; `whatsapp_link` e `whatsapp_botao`). |
+| `editar_landing_page` | Troca só os textos enviados. Em página publicada exige `confirmado=true`. Página com o botão do WhatsApp e sem link não publica. |
 | `ritmo_sinais` | O que o agente precisa para escrever pautas do Instagram do dono: guia da fala dele, dores do público (sem identificação), o que rendeu, concorrentes, temas que não repetem e o que ele mudou ou descartou. |
 | `ritmo_criar_pautas` | Entrega pautas como ideias para o dono escolher no Ritmo. O Revisor (`src/lib/ritmo/revisor.ts`) recusa cara de IA, número sem fonte, link que não abre, tema repetido e tamanho errado. |
 
