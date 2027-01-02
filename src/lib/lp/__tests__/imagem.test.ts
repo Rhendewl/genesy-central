@@ -12,7 +12,7 @@ vi.mock("@/lib/supabase-admin", () => ({
           arquivos.set(k, corpo);
           return { error: null };
         },
-        list: async (pasta: string) => ({ data: [...arquivos.keys()].filter((k) => k.startsWith(`${pasta}/`)).map((k) => ({ name: k.slice(pasta.length + 1) })), error: null }),
+        list: async (pasta: string) => ({ data: Array.from(arquivos.keys()).filter((k) => k.startsWith(`${pasta}/`)).map((k) => ({ name: k.slice(pasta.length + 1) })), error: null }),
       }),
     },
   }),

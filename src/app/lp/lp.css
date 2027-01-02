@@ -210,17 +210,14 @@
   position: absolute; top: 0; left: 50%; width: var(--cf-l); aspect-ratio: 3 / 2; margin-left: calc(var(--cf-l) / -2); padding: 0; border: 0;
   border-radius: var(--lp-raio-foto); overflow: hidden; background-color: color-mix(in srgb, #ffffff 8%, var(--lp-escuro));
   box-shadow: 0 36px 60px -34px rgba(0, 0, 0, 0.75);
-  transform: translateX(calc(var(--d) * 47%)) translateZ(calc(var(--a) * -260px)) rotateY(clamp(-36deg, calc(var(--d) * -36deg), 36deg));
   background-size: cover; background-position: center;
-  transition: transform 0.65s cubic-bezier(0.22, 0.8, 0.2, 1), opacity 0.4s ease;
-  will-change: transform;
+  will-change: transform; backface-visibility: hidden;
 }
-/* Fora de cena: some e, no fim da transição, deixa de ocupar memória de vídeo. */
-.lp-cf-foto[data-longe="true"] { opacity: 0; visibility: hidden; pointer-events: none; transition: transform 0.65s cubic-bezier(0.22, 0.8, 0.2, 1), opacity 0.4s ease, visibility 0s 0.4s; }
+/* transform, opacity, z-index e --a vêm de LpCarrossel, quadro a quadro. Nada de
+   transition aqui: duas animações disputando a mesma foto é o que fazia travar. */
+.lp-cf-foto[data-longe="true"] { visibility: hidden; pointer-events: none; }
 .lp-cf { cursor: grab; }
 .lp-cf[data-arrastando="true"] { cursor: grabbing; }
-/* Enquanto arrasta, as fotos seguem o dedo sem atraso; a que dá a volta troca de lado sem animar. */
-.lp-cf[data-arrastando="true"] .lp-cf-foto, .lp-cf[data-arrastando="true"] .lp-cf-foto img, .lp-cf-foto[data-salto="true"], .lp-cf-foto[data-salto="true"] img { transition: none; }
 .lp-cf-controle { cursor: auto; }
 .lp-cf-foto img { width: 100%; height: 100%; object-fit: cover; pointer-events: none; }
 /* A moldura nunca fica vazia: mostra a miniatura até a foto estar pronta para desenhar. */
@@ -230,7 +227,7 @@
    mesmo visual de uma película por cima, mas uma película animada dentro de um
    recorte obriga o navegador a montar cada foto à parte e derruba a fluidez. */
 .lp-cf-foto { --veu: #0b0d0e; --forca: 0.42; }
-.lp-cf-foto img { opacity: calc(1 - var(--a) * var(--forca)); transition: opacity 0.5s ease; }
+.lp-cf-foto img { opacity: calc(1 - var(--a) * var(--forca)); }
 .lp .lp-cf .lp-cf-foto[data-pronta="true"] { background-color: var(--veu); background-image: none !important; background-clip: padding-box; }
 /* Enquanto só há a miniatura, a película é fixa (sem animar). */
 .lp-cf-foto:not([data-pronta="true"])::after { content: ""; position: absolute; inset: 0; background: var(--veu); opacity: calc(var(--a) * var(--forca)); pointer-events: none; }
