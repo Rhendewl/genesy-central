@@ -115,7 +115,7 @@ describe("landing pages: telefone, cor e links", () => {
   });
 });
 
-import { distanciaCircular } from "@/components/lp/publico/LpCarrossel";
+import { distanciaCircular } from "@/lib/lp/carrossel";
 
 describe("carrossel sem fim", () => {
   it("mede a distância pelo caminho mais curto da roda", () => {
